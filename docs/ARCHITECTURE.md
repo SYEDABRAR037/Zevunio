@@ -191,3 +191,13 @@ The private GitHub repository is configured as `origin` on `main`. Local credent
 The local worker is implemented, but no hosted schedule or cleanup alerting is configured. The retention intervals in `VERIFICATION_POLICY.md` are provisional. Production needs privacy/legal review of retention and backup limits, under-18 eligibility, age-appropriate notices, consent/guardian requirements where applicable, safety controls and whether minors may use the service. The current schema does not collect birth dates or establish a minors policy.
 
 See [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), [SECURITY.md](SECURITY.md), [VERIFICATION_POLICY.md](VERIFICATION_POLICY.md) and [SUPABASE_SETUP.md](SUPABASE_SETUP.md) for schema, policy and operations details.
+
+## Phase 3.3A profile completion and student management
+
+Student profile routes use the cookie-backed SSR client and current database state. `/dashboard` requires a current student role, current approved verification and a positive database completion result. Incomplete approved students are sent to `/profile/complete`. Final completion is recalculated by PostgreSQL before the server action redirects. The `active_opportunities` view and underlying RLS policies independently require the same conditions, including live expiry and reverification checks.
+
+`/profile` and `/profile/complete` read student-owned rows under RLS. `public.my_student_profile_details()` exposes only the current student's biography and a photo-available flag, while `avatar_path` remains inaccessible to normal API clients. Profile writes flow through `save_student_profile_details`; academic data remains read-only from reviewer-approved snapshots. The completion formula is computed from current stored data and does not use a mutable completeness flag.
+
+`/admin/students` and `/admin/students/[id]` use current server identity and role checks and call role-checked RPCs. Database functions bound search and pagination and return only explicitly approved profile fields. `admin_student_profile` generates a redacted audit event. Profile image retrieval uses a separate no-store server route that rechecks current owner or administrator access before reading the private Storage bucket.
+
+Profile-photo intake is a development-only server route. It validates decoded image bytes, dimensions and size, re-encodes as JPEG and writes with the server-only client. Verification evidence remains in a different private bucket and follows the separate reviewer/retention workflow. No profile image or verification file is public.

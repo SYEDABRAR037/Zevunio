@@ -1,5 +1,5 @@
 begin;
-select plan(127);
+select plan(157);
 
 -- Synthetic metadata only. No object bytes or real identity document are used.
 update public.student_verifications
@@ -191,6 +191,26 @@ select is((select count(*)::integer from public.user_roles where user_id='100000
 set local role authenticated;
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
 select is((select count(*)::integer from public.active_opportunities),2,'verified students can discover active organiser and moderated student opportunities');
+select is((public.student_profile_completion()->>'complete')::boolean,true,'student profile completion is calculated from validated stored data');
+select ok(private.can_discover_opportunities(),'a currently verified student with a complete profile passes the database discovery gate');
+select lives_ok(
+  $$select public.save_student_profile_details('','','','','',null,array[]::text[],array[]::uuid[],array[]::text[],array[]::uuid[])$$,
+  'a student may clear required details while editing a private draft'
+);
+select is((public.student_profile_completion()->>'complete')::boolean,false,'clearing required profile values immediately recalculates the profile as incomplete');
+select is((select count(*)::integer from public.active_opportunities),0,'clearing required profile values immediately removes dashboard feed access');
+reset role;
+update public.profiles set display_name='Fictional Student One',bio='Synthetic student profile used only for local database security tests.' where user_id='10000000-0000-4000-8000-000000000001';
+insert into public.student_profile_skills(user_id,skill_id) select '10000000-0000-4000-8000-000000000001',id from public.skills where name='Python';
+insert into public.student_interests(user_id,interest_id) values
+  ('10000000-0000-4000-8000-000000000001','41000000-0000-4000-8000-000000000001'),
+  ('10000000-0000-4000-8000-000000000001','41000000-0000-4000-8000-000000000003');
+update public.student_social_profiles set linkedin_url='https://linkedin.com/in/fictional-student-one',
+  instagram_url='https://instagram.com/fictional_student_one/',github_url='https://github.com/fictional-student-one'
+where user_id='10000000-0000-4000-8000-000000000001';
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select is((select count(*)::integer from public.active_opportunities),2,'restoring valid mandatory profile fields restores access for a currently verified student');
 select is(
   (select count(*)::integer from storage.objects where bucket_id='student-verification'),
   0,
@@ -216,10 +236,16 @@ select is(
 );
 select is((select count(*)::integer from public.active_opportunities where id='50000000-0000-4000-8000-000000000001'),1,'eligibility remains based on reviewer-approved attributes after a denied edit');
 select is((select count(*)::integer from public.active_opportunities where id='50000000-0000-4000-8000-000000000003'),0,'cancelled opportunities are excluded');
-select lives_ok(
+select throws_ok(
   $$update public.profiles set display_name='Attempted Cross-Account Edit' where user_id='10000000-0000-4000-8000-000000000002'$$,
-  'cross-account profile update affects no accessible rows'
+  '42501', null,
+  'column privileges reject a cross-account profile update'
 );
+reset role;
+select is((select count(*)::integer from public.profiles where user_id='10000000-0000-4000-8000-000000000002' and display_name='Fictional Student Two'),1,
+  'denied cross-account profile update leaves persisted account data unchanged');
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
 select throws_ok(
   $$insert into public.opportunities(title,description,category_id,created_by,status,participation_format,country_code,registration_deadline,registration_url,source_url)
     values ('Student bypass attempt','Synthetic attempt to bypass review.','40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','published','online','IN',now()+interval '10 days','https://registration.example.invalid','https://source.example.invalid')$$,
@@ -689,6 +715,78 @@ select lives_ok(
 );
 reset role;
 select is((select academic_year::integer from public.student_profiles where user_id='10000000-0000-4000-8000-000000000002'),5,'the existing fifth-year academic claim is preserved without adding a seventh UI choice');
+
+-- Phase 3.3A profile privacy, completion and administrator RPC checks.
+select ok(
+  (select bool_and(rowsecurity) from pg_tables where schemaname='public' and tablename in ('skills','student_profile_skills','student_social_profiles')),
+  'profile skills, custom skills and social links all have Row Level Security enabled'
+);
+select is((select count(*)::integer from storage.buckets where id='student-profile-photos' and not public and file_size_limit=5242880 and allowed_mime_types=array['image/jpeg']),1,'profile photographs use a dedicated private bucket with a five-megabyte JPEG output limit');
+select is((select count(*)::integer from pg_policies where schemaname='storage' and tablename='objects' and coalesce(qual,'')||coalesce(with_check,'') like '%student-profile-photos%'),0,'profile photographs have no direct Storage API policies');
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
+select throws_ok($$select public.complete_student_profile_photo_deletion('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000001.jpg')$$,'42501',null,'ordinary users cannot invoke the service-only photo-deletion completion function');
+reset role;
+select ok(
+  not has_column_privilege('authenticated','public.profiles','avatar_path','SELECT')
+  and not has_table_privilege('authenticated','public.student_profile_skills','insert')
+  and not has_table_privilege('authenticated','public.student_social_profiles','insert')
+  and not has_table_privilege('authenticated','public.skills','insert'),
+  'ordinary API roles cannot read photo object paths or directly write profile skill and social records'
+);
+set local role anon;
+select throws_ok($$select public.student_profile_completion()$$,'42501',null,'anonymous users cannot inspect student profile completion');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
+select is((public.student_profile_completion()->>'complete')::boolean,false,'an unverified student can inspect their own incomplete profile status');
+select throws_ok($$select public.admin_student_stats()$$,'42501','administrator permission required','an unverified student cannot retrieve the administrator student statistics');
+select throws_ok($$select * from public.admin_student_directory('','','all',25,0)$$,'42501','administrator permission required','an unverified student cannot query the administrator student directory');
+select is((select count(*)::integer from public.student_social_profiles where user_id='10000000-0000-4000-8000-000000000001'),0,'a student cannot read another student’s private social profile');
+select throws_ok($$select public.authorized_student_photo_path('10000000-0000-4000-8000-000000000001')$$,'42501','profile photo permission denied','a student cannot request another student’s private profile photo');
+select is((select count(*)::integer from storage.objects where bucket_id='student-profile-photos'),0,'a student cannot retrieve even their own profile photo through direct Storage access');
+select throws_ok($$update public.profiles set bio='Changed by a cross-account request' where user_id='10000000-0000-4000-8000-000000000001'$$,'42501',null,'a student cannot modify profile fields through direct table updates');
+select throws_ok(
+  $$select public.save_student_profile_details('Synthetic Student','A valid synthetic biography for a test account.','https://linkedin.com.evil.invalid/in/user','https://instagram.com/synthetic_student/','https://github.com/synthetic-student',null,array[]::text[],array[]::uuid[],array[]::text[],array[]::uuid[])$$,
+  'P0001','invalid LinkedIn profile URL','server-side validation rejects misleading social-link hostnames'
+);
+select lives_ok(
+  $$select public.save_student_profile_details('Fictional Student Two Onboarded',null,null,null,null,null,array[]::text[],array[]::uuid[],array['Synthetic only skill']::text[],array['41000000-0000-4000-8000-000000000001']::uuid[])$$,
+  'a student can save a private custom skill without changing the shared taxonomy'
+);
+reset role;
+select ok(
+  exists(select 1 from public.student_profile_skills where user_id='10000000-0000-4000-8000-000000000002' and custom_skill_name='Synthetic only skill' and skill_id is null)
+  and not exists(select 1 from public.skills where lower(name)=lower('Synthetic only skill')),
+  'custom student skills remain private and are not published into the shared skill directory'
+);
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000010';
+select ok(public.student_current_verification() and not (public.student_profile_completion()->>'complete')::boolean,'an approved but incomplete profile cannot pass the combined dashboard and discovery gate');
+select is((select count(*)::integer from public.active_opportunities),0,'an approved student with an incomplete profile cannot access the active opportunity feed');
+select is((select count(*)::integer from public.opportunities),0,'direct opportunity-table queries cannot bypass mandatory profile completion');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select ok(
+  (public.admin_student_stats()->>'total_students')::integer >= 5
+  and exists(select 1 from public.admin_student_directory('Fictional Student One','approved','all',25,0) d where d.user_id='10000000-0000-4000-8000-000000000001'),
+  'administrator statistics are database-backed and approved students remain searchable in the directory'
+);
+select ok(
+  (public.admin_student_profile('10000000-0000-4000-8000-000000000001') ? 'account')
+  and not (public.admin_student_profile('10000000-0000-4000-8000-000000000001') ? 'password'),
+  'administrator profile reads return an account profile without credentials'
+);
+select ok(
+  not (public.admin_student_profile('10000000-0000-4000-8000-000000000001') ? 'document_path'),
+  'administrator profile reads exclude identity-document paths'
+);
+select ok(
+  exists(select 1 from public.audit_logs where actor_id='10000000-0000-4000-8000-000000000007' and action='admin.student_profile_viewed' and entity_id='10000000-0000-4000-8000-000000000001'),
+  'administrator profile reads emit a redacted audit event'
+);
+reset role;
 
 select * from finish();
 rollback;

@@ -487,6 +487,20 @@ isOneToOne: false
       referencedColumns: ["user_id"]
     }
                   ]
+                },"skills": {
+                  Row: {
+                    "created_at": string,"id": string,"is_active": boolean,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"name": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"name"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 },"student_interests": {
                   Row: {
                     "created_at": string,"interest_id": string,"user_id": string
@@ -507,6 +521,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "student_interests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "student_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"student_profile_skills": {
+                  Row: {
+                    "created_at": string,"custom_skill_name": string | null,"id": string,"skill_id": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"custom_skill_name"?: string | null,"id"?: string,"skill_id"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"custom_skill_name"?: string | null,"id"?: string,"skill_id"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_profile_skills_skill_id_fkey"
+      columns: ["skill_id"]
+isOneToOne: false
+      referencedRelation: "skills"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_profile_skills_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "student_profiles"
@@ -575,6 +615,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"student_social_profiles": {
+                  Row: {
+                    "achievements": (string)[],"created_at": string,"github_url": string | null,"instagram_url": string | null,"linkedin_url": string | null,"portfolio_url": string | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "achievements"?: (string)[],"created_at"?: string,"github_url"?: string | null,"instagram_url"?: string | null,"linkedin_url"?: string | null,"portfolio_url"?: string | null,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "achievements"?: (string)[],"created_at"?: string,"github_url"?: string | null,"instagram_url"?: string | null,"linkedin_url"?: string | null,"portfolio_url"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_social_profiles_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "student_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"student_verifications": {
                   Row: {
                     "created_at": string,"document_path": string | null,"expires_at": string | null,"rejection_reason_code": string | null,"retention_delete_at": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["verification_status"],"submission_object_path": string | null,"submission_started_at": string | null,"submission_token": string | null,"submitted_at": string | null,"updated_at": string,"user_id": string
@@ -641,10 +701,27 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "claim_verification_document_cleanup":
+            "admin_student_directory":
+{ Args: { "p_completion"?: string,"p_limit"?: number,"p_offset"?: number,"p_search"?: string,"p_status"?: string }; Returns: {
+              "academic_year": number,"approved_at": string,"branch": string,"city": string,"course": string,"email": string,"full_name": string,"institution": string,"profile_complete": boolean,"registered_at": string,"state": string,"user_id": string,"verification_status": string
+            }[]
+                           },
+"admin_student_profile":
+{ Args: { "p_user_id": string }; Returns: Json
+                           },
+"admin_student_stats":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"authorized_student_photo_path":
+{ Args: { "p_user_id": string }; Returns: string
+                           },
+"claim_verification_document_cleanup":
 { Args: { "p_limit"?: number }; Returns: {
               "attempt_count": number,"bucket_id": string,"claim_token": string,"job_id": string,"object_path": string,"subject_id": string,"verification_kind": string
             }[]
+                           },
+"complete_student_profile_photo_deletion":
+{ Args: { "p_object_path": string,"p_user_id": string }; Returns: undefined
                            },
 "complete_verification_document_cleanup":
 { Args: { "p_claim_token": string,"p_job_id": string }; Returns: undefined
@@ -660,6 +737,9 @@ isOneToOne: false
                            },
 "moderate_opportunity_submission":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_submission_id": string }; Returns: undefined
+                           },
+"my_student_profile_details":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "publish_organisation_opportunity":
 { Args: { "p_opportunity_id": string }; Returns: undefined
@@ -715,6 +795,12 @@ isOneToOne: false
 "save_student_onboarding_v2":
 { Args: { "p_academic_year": number | null,"p_adult_pilot_attested": boolean,"p_branch_id": string | null,"p_college_id": string | null,"p_course_id": string,"p_custom_course_name": string | null,"p_custom_institution_city": string | null,"p_custom_institution_name": string | null,"p_custom_institution_state": string | null,"p_custom_institution_type": string | null,"p_custom_institution_website": string | null,"p_custom_specialisation_name": string | null,"p_display_name": string,"p_graduation_year": number,"p_interest_ids": (string)[],"p_programme_duration_years": number | null }; Returns: undefined
                            },
+"save_student_profile_details":
+{ Args: { "p_achievements": (string)[],"p_bio": string,"p_custom_skills": (string)[],"p_display_name": string,"p_github_url": string,"p_instagram_url": string,"p_interest_ids": (string)[],"p_linkedin_url": string,"p_portfolio_url": string,"p_skill_ids": (string)[] }; Returns: undefined
+                           },
+"save_student_profile_photo_path":
+{ Args: { "p_object_path": string }; Returns: undefined
+                           },
 "schedule_stale_verification_upload_cleanup":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -740,6 +826,12 @@ isOneToOne: false
                            },
 "set_verification_retention_policy":
 { Args: { "p_reviewed_days": number,"p_unreviewed_days": number }; Returns: undefined
+                           },
+"student_current_verification":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"student_profile_completion":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "submit_academic_programme_request":
 { Args: { "p_college_id": string,"p_discipline": string,"p_name": string }; Returns: string

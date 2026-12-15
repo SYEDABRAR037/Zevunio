@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import sharp from "sharp";
-import { deleteSyntheticAccount, getLocalTestCredential, getSyntheticAccountRoles, getSyntheticProfileName, getSyntheticStudentDocumentPath, syntheticStorageObjectExists, waitForAuthLink } from "./helpers";
+import { deleteSyntheticAccount, getLocalTestCredential, getSyntheticAccountRoles, getSyntheticProfileName, getSyntheticProfilePhotoPath, getSyntheticStudentDocumentPath, syntheticStorageObjectExists, waitForAuthLink } from "./helpers";
 
 const syntheticPassword = () => `Z${randomBytes(30).toString("base64url")}9a!`;
 const syntheticEmail = () => `zevunio-${Date.now()}-${Math.floor(Math.random() * 10000)}@example.invalid`;
@@ -14,6 +14,14 @@ async function createSyntheticEvidence(label: string) {
     <text x="320" y="226" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#475569">SYNTHETIC TEST IMAGE · NOT A REAL ID</text>
   </svg>`);
   return sharp(image).png().toBuffer();
+}
+
+async function createSyntheticAvatar() {
+  return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+    <rect width="640" height="640" rx="320" fill="#ece9ff"/><circle cx="320" cy="320" r="235" fill="#7165e8"/>
+    <path d="M200 432c18-79 61-118 120-118s102 39 120 118" fill="#fff"/><circle cx="320" cy="236" r="70" fill="#fff"/>
+    <text x="320" y="555" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="700" fill="#111322">TEST</text>
+  </svg>`)).png().toBuffer();
 }
 
 async function registerAndConfirm(page: import("@playwright/test").Page, request: import("@playwright/test").APIRequestContext, email: string, password: string, route: string, expectedRoute: string) {
@@ -119,8 +127,8 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     const previousDocumentPath = await getSyntheticStudentDocumentPath(email);
     if (!previousDocumentPath) throw new Error("The synthetic student upload was not recorded.");
     await page.goto("/dashboard");
-    await expect(page.getByText("College verification · Under review")).toBeVisible();
-    await page.screenshot({ path: "test-results/phase3b-student-dashboard.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    await expect(page).toHaveURL(/\/verification\/status$/);
+    await expect(page.getByText("Under review", { exact: true })).toBeVisible();
     await expect.poll(() => getSyntheticAccountRoles(email)).toEqual(["student"]);
     await expect.poll(() => getSyntheticProfileName(email)).toBe("Synthetic Zevunio Tester");
 
@@ -132,7 +140,7 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await page.getByLabel("Email address").fill(reviewer.email);
     await page.getByLabel("Password", { exact: true }).fill(reviewer.password);
     await page.getByRole("button", { name: "Log in" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/admin\/verifications$/);
     await page.goto("/admin/verifications");
     const studentApplication = page.locator("li").filter({ hasText: "Synthetic Zevunio Tester" }).first();
     await expect(studentApplication.getByRole("heading", { name: "Synthetic Zevunio Tester" })).toBeVisible();
@@ -148,8 +156,8 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await page.getByLabel("Email address").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Log in" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+    await expect(page).toHaveURL(/\/verification\/status$/);
+    await expect(page.getByText(`Signed in as ${email}`)).toHaveCount(0);
     await page.goto("/verification/status");
     await expect(page.getByText("Needs an update", { exact: true })).toBeVisible();
     await page.getByLabel("Choose an image").setInputFiles({ name: "fictional-resubmission.png", mimeType: "image/png", buffer: syntheticPng });
@@ -165,7 +173,7 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await page.getByLabel("Email address").fill(reviewer.email);
     await page.getByLabel("Password", { exact: true }).fill(reviewer.password);
     await page.getByRole("button", { name: "Log in" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/admin\/verifications$/);
     await page.goto("/admin/verifications");
     const resubmittedApplication = page.locator("li").filter({ hasText: "Synthetic Zevunio Tester" }).first();
     await expect(resubmittedApplication.getByRole("heading", { name: "Synthetic Zevunio Tester" })).toBeVisible();
@@ -185,8 +193,41 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await page.getByLabel("Email address").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Log in" }).click();
+    await expect(page).toHaveURL(/\/profile\/complete$/);
+    await expect(page.getByRole("heading", { name: "Complete your profile" })).toBeVisible();
+    await page.screenshot({ path: "test-results/phase3.3a-profile-personal.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    await page.getByLabel("Upload a JPEG, PNG or WebP profile photo").setInputFiles({ name: "malformed.png", mimeType: "image/png", buffer: Buffer.from("not a decoded image") });
+    await expect(page.getByText("This file is not a readable image.")).toBeVisible();
+    await page.getByLabel("Upload a JPEG, PNG or WebP profile photo").setInputFiles({ name: "synthetic-profile-avatar.png", mimeType: "image/png", buffer: await createSyntheticAvatar() });
+    await expect(page.getByText("Your profile photo has been securely saved.")).toBeVisible();
+    await page.screenshot({ path: "test-results/phase3.3a-profile-photo-upload.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    await page.getByLabel("About Me · Required").fill("I enjoy learning, building ideas with other students and discovering new opportunities.");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { name: "Academics and skills" })).toBeVisible();
+    await page.getByLabel("Search skills").fill("Python");
+    await page.getByRole("button", { name: "Python", exact: true }).click();
+    await page.screenshot({ path: "test-results/phase3.3a-profile-academics-skills.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { name: "Social profiles" })).toBeVisible();
+    await page.getByLabel("LinkedIn profile URL · Required").fill("https://www.linkedin.com/in/synthetic-zevunio-student");
+    await page.getByLabel("Instagram profile URL · Required").fill("https://www.instagram.com/synthetic_zevunio_student/");
+    await page.getByLabel("GitHub profile URL · Required").fill("https://github.com/synthetic-zevunio-student");
+    await page.screenshot({ path: "test-results/phase3.3a-profile-social-links.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { name: "Review your profile" })).toBeVisible();
+    await page.screenshot({ path: "test-results/phase3.3a-profile-review.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    await page.getByRole("button", { name: "Complete profile" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Welcome, Synthetic/ })).toBeVisible();
+    await page.screenshot({ path: "test-results/phase3.3a-student-dashboard.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    const profilePhotoPath = await getSyntheticProfilePhotoPath(email);
+    if (!profilePhotoPath) throw new Error("The synthetic profile photo path was not persisted.");
+    expect(await syntheticStorageObjectExists("student-profile-photos", profilePhotoPath)).toBe(true);
+    expect((await page.request.get("/api/profile-photo?userId=10000000-0000-4000-8000-000000000001")).status()).toBe(404);
+    await page.goto("/profile");
+    await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+    await expect(page.getByText("Synthetic Zevunio Tester")).toBeVisible();
+    await page.screenshot({ path: "test-results/phase3.3a-completed-profile.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
     await page.goto("/verification/status");
     await expect(page.getByText("Verified", { exact: true })).toBeVisible();
     if (!resubmittedDocumentUrl) throw new Error("Reviewer image route was not rendered.");
@@ -217,6 +258,16 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await page.getByLabel("Password", { exact: true }).fill(recoveredPassword);
     await page.getByRole("button", { name: "Log in" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
+    await page.goto("/profile/complete");
+    const savedPhotoPath = await getSyntheticProfilePhotoPath(email);
+    if (!savedPhotoPath) throw new Error("The completed synthetic profile is missing its private photo reference.");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "Remove photo" }).click();
+    await expect(page.getByText("Your photo was removed. Upload a replacement before completing your profile.")).toBeVisible();
+    expect(await syntheticStorageObjectExists("student-profile-photos", savedPhotoPath)).toBe(false);
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/profile\/complete$/);
+    await expect(page.getByText("Required", { exact: true })).toBeVisible();
   } finally {
     await deleteSyntheticAccount(email);
   }
@@ -255,7 +306,7 @@ test("organiser registration does not grant an organiser role from the account s
     await page.getByLabel("Email address").fill(reviewer.email);
     await page.getByLabel("Password", { exact: true }).fill(reviewer.password);
     await page.getByRole("button", { name: "Log in" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/admin\/verifications$/);
     await page.goto("/admin/verifications");
     const organisationApplication = page.locator("li").filter({ hasText: "Synthetic Campus Society" }).first();
     await expect(organisationApplication.getByRole("heading", { name: "Synthetic Campus Society" })).toBeVisible();
@@ -269,8 +320,7 @@ test("organiser registration does not grant an organiser role from the account s
     await page.getByLabel("Email address").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Log in" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+    await expect(page).toHaveURL(/\/verification\/status$/);
     await page.goto("/organiser/dashboard");
     await expect(page.getByText("Verified", { exact: true })).toBeVisible();
   } finally {
@@ -284,13 +334,40 @@ test("ordinary students cannot open the verification reviewer queue", async ({ p
   await page.getByLabel("Email address").fill(student.email);
   await page.getByLabel("Password", { exact: true }).fill(student.password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/verification\/status$/);
   await page.goto("/admin/verifications");
   await expect(page).toHaveURL(/\/login\?next=/);
   await expect(page.getByRole("heading", { name: "Log in to Zevunio" })).toBeVisible();
   await expect(page.getByText("Verification review", { exact: true })).toHaveCount(0);
   await page.goto("/admin/college-requests");
   await expect(page).toHaveURL(/\/login\?next=/);
+  await page.goto("/admin/students");
+  await expect(page.getByRole("heading", { name: "Student management" })).toHaveCount(0);
+});
+
+test("administrator can search approved students and open the audited private profile", async ({ page }) => {
+  const administrator = getLocalTestCredential("administrator");
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(administrator.email);
+  await page.getByLabel("Password", { exact: true }).fill(administrator.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/admin\/verifications$/);
+  await expect(page.getByRole("link", { name: "Students" })).toBeVisible();
+  await page.goto("/admin/students");
+  await expect(page.getByRole("heading", { name: "Student management" })).toBeVisible();
+  await expect(page.getByText("Registered students", { exact: true })).toBeVisible();
+  await page.getByPlaceholder("Name, email, institution, course, branch or state").fill("Synthetic Verified Student");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  const row = page.getByRole("row").filter({ hasText: "Synthetic Verified Student" });
+  await expect(row).toBeVisible();
+  await expect(row.getByText("Approved", { exact: true })).toBeVisible();
+  await page.screenshot({ path: "test-results/phase3.3a-admin-student-directory.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+  await row.getByRole("link", { name: "View profile" }).click();
+  await expect(page.getByRole("heading", { name: "Synthetic Verified Student" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reviewer-approved snapshot" })).toBeVisible();
+  await expect(page.getByText("Self-reported links", { exact: true })).toBeVisible();
+  await expect(page.getByText(/document paths are intentionally excluded/)).toBeVisible();
+  await page.screenshot({ path: "test-results/phase3.3a-admin-student-profile.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
 });
 
 test("programme request API rejects cross-origin and anonymous submissions", async ({ request }) => {
@@ -321,7 +398,7 @@ test("unverified students can search the directory and resume a saved onboarding
   await page.getByLabel("Email address").fill(student.email);
   await page.getByLabel("Password", { exact: true }).fill(student.password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/verification\/status$/);
   await page.goto("/onboarding/student");
 
   const collegeSearch = page.getByLabel("Search schools, colleges and institutions");
@@ -387,7 +464,7 @@ test("unverified students can search the directory and resume a saved onboarding
   await page.getByLabel("Email address").fill(reviewer.email);
   await page.getByLabel("Password", { exact: true }).fill(reviewer.password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/admin\/verifications$/);
 });
 
 test("resend confirmation uses a generic response", async ({ page, request }) => {

@@ -100,6 +100,28 @@ insert into public.student_interests(user_id,interest_id) values
  ('10000000-0000-4000-8000-000000000001','41000000-0000-4000-8000-000000000003')
 on conflict do nothing;
 
+-- Fully synthetic completion fixture keeps the existing eligibility test account
+-- valid under the new profile-completion discovery gate. The Storage row is
+-- metadata-only and exists solely inside disposable pgTAP transactions.
+update public.student_profiles sp set course_id=(select id from public.academic_courses where code='btech' limit 1),
+  verified_course_id=(select id from public.academic_courses where code='btech' limit 1),
+  verified_education_level=education_level, custom_course_name=null, verified_custom_course_name=null
+where sp.user_id='10000000-0000-4000-8000-000000000001';
+update public.profiles set bio='Synthetic student profile used only for local database security tests.',
+  avatar_path='10000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000001.jpg'
+where user_id='10000000-0000-4000-8000-000000000001';
+insert into public.student_profile_skills(user_id,skill_id)
+select '10000000-0000-4000-8000-000000000001',id from public.skills where name='Python' on conflict do nothing;
+insert into public.student_social_profiles(user_id,linkedin_url,instagram_url,github_url)
+values('10000000-0000-4000-8000-000000000001','https://linkedin.com/in/fictional-student-one',
+  'https://instagram.com/fictional_student_one/','https://github.com/fictional-student-one')
+on conflict(user_id) do update set linkedin_url=excluded.linkedin_url,instagram_url=excluded.instagram_url,github_url=excluded.github_url;
+insert into storage.objects(bucket_id,name,owner,owner_id,metadata)
+values('student-profile-photos','10000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000001.jpg',
+  '10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',
+  '{"mimetype":"image/jpeg","size":42}'::jsonb)
+on conflict do nothing;
+
 insert into public.opportunities(id,title,description,organisation_id,category_id,created_by,status,participation_format,country_code,state,city,venue,starts_at,ends_at,registration_deadline,registration_url,source_url,registration_fee,currency_code,prize_information,participation_mode,minimum_team_size,maximum_team_size,banner_path,published_at) values
  ('50000000-0000-4000-8000-000000000001','Fictional Future Systems Hackathon','Synthetic event fixture for local database policy tests.','30000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000004','published','hybrid','IN','Karnataka','Bengaluru','Example Convention Centre',now()+interval '60 days',now()+interval '62 days',now()+interval '45 days','https://register.example.invalid/future-systems',null,0,'INR','Fictional prize pool of INR 50,000.','team',2,4,'30000000-0000-4000-8000-000000000001/future-systems.webp',now()),
  ('50000000-0000-4000-8000-000000000002','Expired Fictional Workshop','Expired synthetic event retained to prove discovery filtering.','30000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000004','published','online','IN',null,null,null,now()-interval '30 days',now()-interval '29 days',now()-interval '40 days','https://register.example.invalid/expired',null,0,'INR',null,'individual',null,null,null,now()-interval '60 days'),

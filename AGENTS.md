@@ -96,6 +96,17 @@ Zevunio helps verified college students in India discover events, competitions, 
 - The AIKosh AISHE dataset was not importable without login during the Phase 3.2 source review. Do not bypass that restriction. Seek an authorized machine-readable government export and verify its license before claiming official national coverage.
 - The provisional adult-only pilot acknowledgement remains required for protected student access. Supporting Class 11/12 academic categories does not enable real minor accounts and is not evidence of age.
 
+## Phase 3.3A mandatory profiles and administration
+
+- Student dashboard and opportunity access require both current reviewer-approved verification and `public.student_profile_completion()` reporting complete from stored values. Do not add a client-owned completion flag or rely on a route-only check. Opportunity RLS and the active opportunity view use the same live gate.
+- The student profile completion route is available only after current approval. It collects a photo, name, biography, skill, interest and the three currently required self-reported social URLs. The social-link requirement is a product decision with potential access and accessibility impacts. Keep it private and document that it is not identity or ownership proof.
+- `20261215070000_student_profile_completion.sql` adds the private skills and social-profile tables, completion RPCs, profile-save RPC, admin directory/profile RPCs, and a dedicated private `student-profile-photos` bucket. Ordinary API roles cannot select avatar object keys or directly write profile fields. SQL-null draft parameters preserve omitted fields. Explicitly clearing a required field is allowed but makes the stored profile incomplete and immediately blocks protected dashboard/feed access. Keep verification evidence in its own bucket.
+- Photo replacement and deletion must remain server-mediated. Deletion is confirmed through the Storage API before the service-only database RPC clears the path. It causes profile completion to fail until a replacement is uploaded. Profile-photo retention scheduling and account-erasure cleanup remain production requirements.
+- Profile-photo intake is local-development-only. The server route validates decoded image bytes, enforces limits, strips metadata through re-encoding, writes a random per-user key with the server-only secret, and streams authorized images with no-store headers. Do not enable real photo or identity-document collection without privacy review and operational controls.
+- `/admin/students` and `/admin/students/[id]` are administrator-only. Their RPCs recheck current roles and log redacted profile-access events. Never include Auth credentials, raw identity numbers, document paths or identity images in the profile details response.
+- Generated types come from the disposable local database with `npm run db:types`. Validate schema changes with `npm run db:lint`, `npm run db:test`, and `npm run db:test:api`, then run retention and browser checks. Current Phase 3.3A validation outcomes are kept in `docs/TESTING.md`.
+- Preserve historical college requests and audit rows. Do not promote student-provided academic claims, custom skills or social profile links to trusted shared reference data.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

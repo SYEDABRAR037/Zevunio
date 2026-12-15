@@ -112,6 +112,12 @@ export async function deleteSyntheticAccount(email: string) {
   const userId = getSyntheticUserId(email, false);
   if (!userId) return;
   const supabase = createLocalAdminClient();
+  const { data: profilePhoto, error: profilePhotoError } = await supabase.from("profiles").select("avatar_path").eq("user_id", userId).maybeSingle();
+  if (profilePhotoError) throw new Error("Could not inspect the synthetic profile photo fixture.");
+  if (profilePhoto?.avatar_path) {
+    const { error } = await supabase.storage.from("student-profile-photos").remove([profilePhoto.avatar_path]);
+    if (error) throw new Error("Could not clean up the synthetic profile photo.");
+  }
   const { data: studentVerification, error: studentVerificationError } = await supabase.from("student_verifications")
     .select("document_path").eq("user_id", userId).maybeSingle();
   if (studentVerificationError) throw new Error("Could not inspect the synthetic student verification fixture.");
@@ -167,7 +173,16 @@ export async function getSyntheticStudentDocumentPath(email: string) {
   return data.document_path;
 }
 
-export async function syntheticStorageObjectExists(bucket: "student-verification" | "organisation-verification", path: string) {
+export async function getSyntheticProfilePhotoPath(email: string) {
+  const userId = getSyntheticUserId(email);
+  if (!userId) throw new Error("Synthetic student account was not created.");
+  const supabase = createLocalAdminClient();
+  const { data, error } = await supabase.from("profiles").select("avatar_path").eq("user_id", userId).single();
+  if (error) throw new Error("Could not inspect the synthetic profile photo path.");
+  return data.avatar_path;
+}
+
+export async function syntheticStorageObjectExists(bucket: "student-verification" | "organisation-verification" | "student-profile-photos", path: string) {
   const supabase = createLocalAdminClient();
   const { data, error } = await supabase.storage.from(bucket).download(path);
   return data !== null && error === null;

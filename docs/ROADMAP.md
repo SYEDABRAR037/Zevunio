@@ -73,6 +73,15 @@ This roadmap is a proposed sequence. Each phase should have acceptance criteria 
 
 Before accepting real verification documents or enabling public student access, complete privacy/legal review of retention, deletion and backup limits, under-18 eligibility/consent/safety, reviewer access, upload abuse controls/scanning, production email and supervised expiry/cleanup scheduling.
 
+### 3.3A — Administrator student management and mandatory profile completion (implemented locally)
+- Added administrator-only `/admin/students` directory and `/admin/students/[id]` profile detail routes. Database-backed statistics, bounded search/filter/pagination and the existing revocation workflow are available to administrators. The verification review queue remains unchanged.
+- Approved students require current verification and complete stored profile data before dashboard and opportunity-feed access. PostgreSQL recalculates completion, and opportunity RLS blocks direct API access by incomplete, expired, revoked or academically stale accounts.
+- Added a four-step profile experience, private photo handling, required biography, skills, interests and self-reported LinkedIn, Instagram and GitHub URLs, with optional portfolio and achievements.
+- Migration `20261215070000_student_profile_completion.sql` adds three RLS-enabled tables, restricted profile and admin RPCs, and a private photo bucket. It preserves existing account, institution, academic and verification records.
+- Mandatory social links may exclude students and should be reconsidered with accessibility and privacy review. Real profile photos and identity-document intake remain disabled outside local development.
+
+**Phase 3.3A validation:** Local reset and lint passed, 157 pgTAP and 26 REST/Storage checks passed, retention integration and 9 Playwright tests passed, and lint/typecheck/webpack build/audit passed. Detailed results are in [TESTING.md](TESTING.md). Phase 3.3B and Phase 4 have not started.
+
 ## Phase 4 — Opportunity lifecycle
 - Implement organiser opportunity creation, editing and publication.
 - Implement verified-student submissions and moderation queues.

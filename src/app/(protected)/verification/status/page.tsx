@@ -80,6 +80,9 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
       && studentResult.data.adult_pilot_policy_version === "adult-only-pilot-v1")
     && ["not_submitted", "rejected", "expired", "reverification_required"].includes(studentStatus);
   const isReviewer = (rolesResult.data ?? []).some(({ role }) => role === "moderator" || role === "administrator");
+  const isStudent = (rolesResult.data ?? []).some(({ role }) => role === "student");
+  const { data: completionData } = isStudent ? await supabase.rpc("student_profile_completion") : { data: null };
+  const profileComplete = Boolean((completionData as { complete?: boolean } | null)?.complete);
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -106,7 +109,14 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
           </dl>
           {studentResult.data?.academic_reverification_required_at && <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950" role="status">Your academic profile changed after its last review. Opportunity access is paused until the updated affiliation is reviewed.</p>}
           {verificationResult.data?.status === "rejected" && <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">{rejectionCopy(verificationResult.data.rejection_reason_code)}</p>}
-          {studentStatus === "approved" && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-950">Your college affiliation is verified through {formatDate(verificationResult.data?.expires_at ?? null) ?? "the recorded expiry date"}.</p>}
+          {studentStatus === "approved" && <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950" role="status">
+            <h3 className="font-semibold">You’re verified!</h3>
+            <p className="mt-2 text-sm leading-6">Your student affiliation has been approved. Complete your profile to start exploring opportunities on Zevunio.</p>
+            <p className="mt-2 text-xs">Verification is current through {formatDate(verificationResult.data?.expires_at ?? null) ?? "the recorded expiry date"}.</p>
+            <Link className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700" href={profileComplete ? "/dashboard" : "/profile/complete"}>
+              {profileComplete ? "Continue to dashboard" : "Complete your profile"}<ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </div>}
           {studentStatus === "not_submitted" && !canSubmitStudentEvidence && <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">Complete your student profile before submitting evidence.</p>}
           {canSubmitStudentEvidence && <VerificationUploadForm
             endpoint="/api/verification/student"

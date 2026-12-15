@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -50,6 +50,11 @@ runLocalSql(`delete from public.organisations where created_by in (select id fro
 const oldIds = runLocalSql(`select id from auth.users where email in (${fixtureEmails});`).split("\n").filter(Boolean);
 for (const id of oldIds) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Local fixture account lookup returned an invalid identifier.");
+  const { data: oldProfile } = await supabase.from("profiles").select("avatar_path").eq("user_id", id).maybeSingle();
+  if (oldProfile?.avatar_path) {
+    const { error: photoDeleteError } = await supabase.storage.from("student-profile-photos").remove([oldProfile.avatar_path]);
+    if (photoDeleteError) throw new Error("Could not clean up a previous synthetic profile image.");
+  }
   const { error } = await supabase.auth.admin.deleteUser(id);
   if (error) throw new Error("Could not rotate a previous local synthetic account.");
 }
@@ -86,10 +91,11 @@ insert into public.user_roles(user_id, role) values
 insert into public.student_profiles(
   user_id, college_id, branch_id, academic_year, graduation_year,
   adult_pilot_attested_at, adult_pilot_policy_version,
-  verified_college_id, verified_branch_id, verified_academic_year, verified_graduation_year
+  verified_college_id, verified_branch_id, verified_academic_year, verified_graduation_year,
+  course_id, verified_course_id, verified_education_level
 ) values
-  ('${studentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, now(), 'adult-only-pilot-v1', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028),
-  ('${unverifiedStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000002', 2, 2029, now(), 'adult-only-pilot-v1', null, null, null, null);
+  ('${studentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, now(), 'adult-only-pilot-v1', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, (select id from public.academic_courses where code='btech' limit 1), (select id from public.academic_courses where code='btech' limit 1), 'undergraduate'),
+  ('${unverifiedStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000002', 2, 2029, now(), 'adult-only-pilot-v1', null, null, null, null, (select id from public.academic_courses where code='bdes' limit 1), null, 'undergraduate');
 
 update public.student_verifications set
   status='approved', submitted_at=now()-interval '2 days', reviewed_at=now()-interval '1 day',
@@ -99,6 +105,12 @@ where user_id='${studentId}';
 insert into public.student_interests(user_id, interest_id) values
   ('${studentId}', '41000000-0000-4000-8000-000000000001'),
   ('${unverifiedStudentId}', '41000000-0000-4000-8000-000000000002');
+
+update public.profiles set bio='I enjoy learning, collaborating on student projects and exploring new opportunities.' where user_id='${studentId}';
+insert into public.student_profile_skills(user_id,skill_id)
+select '${studentId}',id from public.skills where name in ('Python','Communication');
+insert into public.student_social_profiles(user_id,linkedin_url,instagram_url,github_url,portfolio_url,achievements)
+values('${studentId}','https://linkedin.com/in/fictional-zevunio-student','https://instagram.com/fictional_zevunio_student/','https://github.com/fictional-zevunio-student',null,array[]::text[]);
 
 insert into public.organisations(name, website_url, country_code, created_by) values
   ('Synthetic Local Verified Organisation', 'https://verified-org.example.invalid', 'IN', '${organiserId}'),
@@ -129,6 +141,18 @@ const { error: seedEvidenceError } = await supabase.storage.from("student-verifi
   { contentType: "image/jpeg", upsert: true, cacheControl: "0" },
 );
 if (seedEvidenceError) throw new Error("Could not create the local synthetic reviewer image fixture.");
+
+const profileImage = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <rect width="640" height="640" rx="320" fill="#ece9ff"/><circle cx="320" cy="320" r="235" fill="#7165e8"/>
+  <path d="M200 432c18-79 61-118 120-118s102 39 120 118" fill="#fff"/><circle cx="320" cy="236" r="70" fill="#fff"/>
+  <text x="320" y="555" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="700" fill="#111322">TEST</text>
+</svg>`)).jpeg({ quality: 88 }).toBuffer();
+const profilePhotoPath = `${studentId}/${randomUUID()}.jpg`;
+const { error: profilePhotoError } = await supabase.storage.from("student-profile-photos").upload(profilePhotoPath, profileImage, {
+  contentType: "image/jpeg", upsert: false, cacheControl: "0",
+});
+if (profilePhotoError) throw new Error("Could not create the local synthetic student profile image.");
+runLocalSql(`update public.profiles set avatar_path='${profilePhotoPath}' where user_id='${studentId}';`);
 
 for (const fixture of accountFixtures) {
   const { error } = await supabase.auth.signInWithPassword(credentials[fixture.label]);

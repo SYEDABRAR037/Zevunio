@@ -124,6 +124,40 @@ An initial pgTAP retry encountered a pre-existing synthetic Storage metadata row
 
 Ignored screenshot artifacts from the browser run are `test-results/phase3.2-class-12-and-other-institution.png`, `phase3.2-academic-year-options.png`, `phase3.2-class-11-custom-stream.png`, `phase3.2-course-and-branch-selection.png`, `phase3.2-institution-search.png` and `phase3.2-stream-selection.png`.
 
+## Phase 3.3A results
+
+Validated locally on 2026-12-15 against the disposable Supabase stack at `127.0.0.1:54322`. The database had no linked hosted project. Synthetic student, moderator and administrator identities were used. Profile and verification images were generated in memory. No real personal images, identity documents, production credentials or paid services were used.
+
+| Check | Result |
+| --- | --- |
+| `npx supabase db reset --local` | Passed. Applied the full migration chain, including `20261215070000_student_profile_completion.sql`, and synthetic seed data. |
+| `npm run db:lint` | Passed. No errors in `public` or restricted `private` schemas. |
+| `npm run db:test` | Passed. 157/157 pgTAP assertions. Directory import tests also passed duplicate rejection, idempotency and provenance checks. |
+| `npm run db:test:api` | Passed. 26 local REST and Storage assertions, including administrator RPC access, private social/photo data, direct upload denial and cross-account denials. |
+| `npm run db:test:retention` | Passed. Expiry, concurrent claims, confirmed Storage deletion, retry backoff and idempotent orphan cleanup. |
+| `npm run db:types` | Passed. TypeScript database types generated from local Supabase. Supabase CLI printed its existing formatting advisory, then repository normalization completed. |
+| `npm run test:e2e` | Passed. 9/9 Playwright tests, including verified profile completion, social URL validation, administrator directory/profile, and photo deletion followed by dashboard re-gating. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed using the existing `next build --webpack` configuration. |
+| `npm audit` | Passed. Zero known vulnerabilities reported. |
+
+The local profile migration added three RLS-enabled public tables, for 29 application tables with RLS. Tests confirm explicitly clearing required profile fields recalculates completion, immediately blocks the opportunity feed, and restores access only after valid data is restored. Profile deletion uses Storage API confirmation before clearing the database reference. Profile-photo scheduled retention and full Auth-account erasure cleanup remain outstanding production requirements.
+
+Screenshots from the successful synthetic browser run are kept under ignored `test-results/` paths:
+
+- `phase3.3a-profile-personal.png`
+- `phase3.3a-profile-photo-upload.png`
+- `phase3.3a-profile-academics-skills.png`
+- `phase3.3a-profile-social-links.png`
+- `phase3.3a-profile-review.png`
+- `phase3.3a-student-dashboard.png`
+- `phase3.3a-completed-profile.png`
+- `phase3.3a-admin-student-directory.png`
+- `phase3.3a-admin-student-profile.png`
+
+Early validation runs exposed and fixed a synthetic Storage seed conflict target, SQL variable/column typos, a profile-draft null insert, reviewer route precedence for accounts with baseline student and reviewer roles, and client-side LinkedIn path normalization. All final counts above are from successful runs after those corrections.
+
 ## Local Auth test note
 
 The current local GoTrue version returns a database scan error from `auth.admin.listUsers` after confirmed test accounts have null `confirmation_token`. The E2E helper avoids list-users and reads the exact generated `example.invalid` test identity from the local `auth.users` table, then deletes it through the local Auth Admin API. It refuses non-loopback Supabase API URLs, runs only in the Node test process and never prints keys, auth tokens or email links. This local CLI/Auth interaction should be rechecked when the Supabase CLI is upgraded.

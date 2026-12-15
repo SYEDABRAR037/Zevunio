@@ -114,6 +114,45 @@ async function main() {
 
   console.log("PASS verified student REST feed returns two active rows");
 
+  const unverifiedCompletion = await apiRequest("/rest/v1/rpc/student_profile_completion", unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  const completionData = await readRows(unverifiedCompletion);
+  if (completionData.complete !== false) throw new Error("An unverified student's completion response was not incomplete.");
+  console.log("PASS unverified student can inspect only their own incomplete profile status");
+
+  const studentAdminStats = await apiRequest("/rest/v1/rpc/admin_student_stats", unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  if (studentAdminStats.ok) throw new Error("An ordinary student invoked the administrator statistics RPC.");
+  console.log("PASS administrator statistics RPC rejects ordinary students");
+
+  const studentSocial = await readRows(await apiRequest(
+    "/rest/v1/student_social_profiles?select=user_id,linkedin_url,instagram_url,github_url&user_id=eq.10000000-0000-4000-8000-000000000001",
+    unverifiedId,
+  ));
+  if (studentSocial.length !== 0) throw new Error("A student retrieved another account's private social URLs.");
+  console.log("PASS another student's social links remain private through REST");
+
+  const crossAccountPhotoPath = await apiRequest("/rest/v1/rpc/authorized_student_photo_path", unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_user_id: "10000000-0000-4000-8000-000000000001" }),
+  });
+  if (crossAccountPhotoPath.ok) throw new Error("A student requested another account's private photo path.");
+  console.log("PASS cross-account private photo path request is denied");
+
+  const protectedColumnResponse = await apiRequest(
+    "/rest/v1/profiles?select=avatar_path,bio&user_id=eq.10000000-0000-4000-8000-000000000002",
+    unverifiedId,
+  );
+  if (protectedColumnResponse.ok) throw new Error("A student read a protected avatar path through the profiles table.");
+  console.log("PASS protected profile columns are unavailable through the direct REST table");
+
   const anonymousDirectorySearch = await apiRequest("/rest/v1/rpc/search_colleges", null, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -191,9 +230,7 @@ async function main() {
     },
   );
 
-  if (!crossAccountPatch.ok) {
-    throw new Error(`Cross-account REST update failed with HTTP ${crossAccountPatch.status}.`);
-  }
+  if (crossAccountPatch.ok) throw new Error("A cross-account profile update was accepted by direct REST.");
 
   const profileRows = await readRows(
     await apiRequest(
@@ -208,9 +245,56 @@ async function main() {
 
   console.log("PASS cross-account REST update leaves the other profile unchanged");
 
+  const adminId = "10000000-0000-4000-8000-000000000007";
+  const adminStats = await readRows(await apiRequest("/rest/v1/rpc/admin_student_stats", adminId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  }));
+  if (typeof adminStats.total_students !== "number" || adminStats.total_students < 5) {
+    throw new Error("Administrator statistics did not return actual local student counts.");
+  }
+  console.log("PASS administrator statistics return actual local account counts");
+
+  const adminDirectory = await readRows(await apiRequest("/rest/v1/rpc/admin_student_directory", adminId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_search: "Fictional Student One", p_status: "approved", p_completion: "all", p_limit: 25, p_offset: 0 }),
+  }));
+  if (!adminDirectory.some((row) => row.user_id === verifiedId && row.verification_status === "approved")) {
+    throw new Error("Administrator directory did not include the approved synthetic student.");
+  }
+  console.log("PASS administrator directory returns approved students and filters");
+
+  const adminProfile = await readRows(await apiRequest("/rest/v1/rpc/admin_student_profile", adminId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_user_id: verifiedId }),
+  }));
+  if (adminProfile.account?.email !== "student.one@example.invalid"
+    || "password" in adminProfile || "document_path" in adminProfile
+    || JSON.stringify(adminProfile).includes("avatar_path")) {
+    throw new Error("Administrator profile did not return the authorised redacted profile shape.");
+  }
+  console.log("PASS administrator profile RPC returns authorised details without secrets or object paths");
+
   const documentPath = `${unverifiedId}/synthetic-${randomUUID()}.png`;
   const storagePath = `/storage/v1/object/student-verification/${documentPath}`;
   const syntheticPng = await sharp({ create: { width: 16, height: 16, channels: 3, background: "#7165e8" } }).png().toBuffer();
+
+  const profilePhotoPath = `10000000-0000-4000-8000-000000000001/${randomUUID()}.jpg`;
+  const profileDirectUpload = await apiRequest(`/storage/v1/object/student-profile-photos/${profilePhotoPath}`, verifiedId, {
+    method: "POST",
+    headers: { "content-type": "image/jpeg" },
+    body: await sharp({ create: { width: 16, height: 16, channels: 3, background: "#7165e8" } }).jpeg().toBuffer(),
+  });
+  if (profileDirectUpload.ok) throw new Error("Direct profile photo upload bypassed server image validation.");
+  console.log("PASS direct Storage upload to the private profile-photo bucket is denied");
+
+  const profileDirectRead = await apiRequest(`/storage/v1/object/student-profile-photos/${profilePhotoPath}`, unverifiedId);
+  if (profileDirectRead.ok) throw new Error("An unverified student retrieved a private profile photo through Storage.");
+  console.log("PASS direct Storage read of private profile photos is denied");
+
   const trustedUpload = await trustedStorageRequest(storagePath, {
     method: "POST",
     headers: { "content-type": "image/png" },

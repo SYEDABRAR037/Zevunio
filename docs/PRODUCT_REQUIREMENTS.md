@@ -2,7 +2,7 @@
 
 **Product:** Zevunio
 **Tagline:** Discover beyond your campus.
-**Status:** Phases 3A–3D and onboarding/directory refinements through Phase 3.2 are implemented locally. Identity upload and review endpoints remain local-only; no real documents, production services or production credentials are used.
+**Status:** Phases 3A–3D, onboarding/directory refinements through Phase 3.2, and Phase 3.3A administrator student management and mandatory profile completion are implemented locally. Identity and profile-image upload/review endpoints remain local-only; no real documents, personal images, production services or production credentials are used.
 
 ## Vision
 Build a scalable, secure, pan-India student opportunity discovery and networking platform. Help college students find relevant opportunities and act before registration deadlines pass.
@@ -17,6 +17,8 @@ Build a scalable, secure, pan-India student opportunity discovery and networking
 Phase 3A provides the public Zevunio introduction, student and organiser account entry points, email/password authentication, email confirmation and recovery, and a protected account shell. Phase 3B adds database-driven student and organiser setup, verification status and a protected organiser workspace. Phase 3C adds validated local synthetic image intake and moderator review. Phase 3D adds a service-only retention queue, expiry scheduler and retryable Storage deletion worker. Phases 3.1 and 3.2 refine email confirmation and onboarding, add a broad supplementary institution directory, support Class 11 and Class 12 claims, and provide general course and specialisation search. Organiser signup remains a route preference only: it does not grant an organiser role or publishing access. Production identity-document intake remains disabled, and opportunity discovery is not implemented.
 
 Class 11 and Class 12 selections are supported for synthetic local testing under the same provisional adult-only pilot gate. Academic year is not used as age proof. Zevunio does not currently support real under-18 accounts or collect minors' identity documents. These policies require legal and privacy review before launch.
+
+Phase 3.3A adds administrator-only student search and profile detail routes, plus mandatory post-verification student profile completion. Required details include a profile photograph, 20–500 character biography, at least one skill and interest, and self-reported LinkedIn, Instagram and GitHub profile URLs. Academic data comes from reviewer-approved snapshots. Profile and social details remain private to the student and authorised administrators. Requiring three social links may exclude students who lack or avoid those accounts. This is an explicit, reviewable product decision and must be evaluated for accessibility and proportionality before launch.
 
 ## Opportunity types
 Hackathons, college fests, internships, scholarships, workshops, competitions, seminars and other student-relevant opportunities.
