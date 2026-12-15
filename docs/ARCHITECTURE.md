@@ -145,6 +145,18 @@ The local auth browser suite exercises mobile navigation, student signup and ema
 
 The local database adds `college_requests`, onboarding metadata on `organiser_verifications`, student adult-pilot and academic-reverification fields, server-only upload/review/retention RPCs and narrow profile review access. Its `active_opportunities` view checks current student access. Phase 3C adds decoded image validation, private reviewer retrieval and approve/reject/revoke screens. Phase 3D adds the private cleanup queue, stale-reservation scheduling, object deletion confirmation, retry leases and local expiry execution. Current assertions and browser-test results are recorded in [TESTING.md](TESTING.md).
 
+## Phase 3.1 confirmation and directory implementation
+
+Signup actions return an error unless the Auth request succeeds. Successful requests set short-lived HttpOnly cookies for the submitted email and allowlisted post-confirmation role intent, then redirect to `/signup/check-email`. The callback performs PKCE exchange and continues to student or organiser onboarding. Resend uses generic responses and a server-enforced cooldown. Local Mailpit guidance is only rendered for a loopback development origin.
+
+Student onboarding uses `/api/onboarding/colleges` and `/api/onboarding/programmes`. The routes verify claims, read current roles and call stable invoker search functions through the cookie-backed user client. RLS applies to each lookup, responses are paginated and `private, no-store`. The browser only holds the selected result and current query. The database uses trigram indexes for names and aliases, plus location matching. Institution-specific and general programme options remain distinguishable. `POST /api/onboarding/programme-requests` verifies same-origin requests, requires a live student role and calls the restricted RPC. Database role checks, duplicate/rate controls and audit behavior remain the authority.
+
+Institution reference data is imported separately from student/opportunity fixtures through the local-only CSV importer. Existing `colleges` UUIDs are preserved. Upstream update dates, local source-check dates and license review state are tracked separately. Current import coverage is two records in Maharashtra pending redistribution review, not nationwide. See [INSTITUTION_DIRECTORY.md](INSTITUTION_DIRECTORY.md).
+
+Missing-college requests remain separate from the catalog and require moderator/admin review. Review can reject, approve from an HTTPS source or merge with an existing active college. Approval of a catalog request does not set student verification fields. Onboarding drafts are saved via an auth-derived RPC and do not change reviewer-approved snapshots.
+
+When both institution-specific and general programme search return no results, a student can submit an institution-specific programme request. The request remains private and pending. The reviewer queue shares `/admin/college-requests` and requires an official HTTPS source plus a typical duration before adding the option. Rejection or approval is recorded in the audit log.
+
 
 ## Phase 2 implementation decisions
 

@@ -1,5 +1,5 @@
 begin;
-select plan(84);
+select plan(109);
 
 -- Synthetic metadata only. No object bytes or real identity document are used.
 update public.student_verifications
@@ -37,9 +37,9 @@ select is(
     'profiles','user_roles','colleges','academic_branches','student_profiles','student_verifications','organisations',
     'organisation_members','organiser_verifications','categories','interests','student_interests','opportunities',
     'opportunity_eligibility_groups','opportunity_eligibility','opportunity_submissions','saved_opportunities',
-  'notifications','notification_preferences','reports','audit_logs','college_requests'
+  'notifications','notification_preferences','reports','audit_logs','college_requests','college_aliases','academic_programme_requests'
   ]::name[]) and rowsecurity),
-  22,
+  24,
   'Row Level Security is enabled on every application table'
 );
 select is(
@@ -449,6 +449,157 @@ select is((select status::text from public.student_verifications where user_id='
   'expired','an unreviewed verification expires after its document is removed');
 select is((select document_path from public.student_verifications where user_id='10000000-0000-4000-8000-000000000002'),
   null::text,'completed cleanup clears the stored object reference');
+
+set local role anon;
+select throws_ok(
+  $$select * from public.search_colleges('Army Institute of Technology',12,0)$$,
+  '42501', null,
+  'anonymous users cannot execute authenticated directory search'
+);
+reset role;
+select ok(
+  not has_table_privilege('authenticated','public.college_aliases','insert')
+  and not has_table_privilege('authenticated','public.college_aliases','update')
+  and not has_table_privilege('authenticated','public.college_aliases','delete'),
+  'students can read verified aliases but cannot modify directory aliases'
+);
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
+select is(
+  (select count(*)::integer from public.search_colleges('Army Institute of Technology',12,0) where aishe_code='C-42054'),
+  1,
+  'an unverified student can find the officially sourced Army Institute of Technology record by name'
+);
+select is(
+  (select count(*)::integer from public.search_colleges('AIT',12,0) where aishe_code='C-42054'),
+  1,
+  'an unverified student can find the institute through its source-verified AIT alias'
+);
+select ok(
+  exists (select 1 from public.search_colleges('Pune',20,0) where name='Army Institute of Technology' and state='Maharashtra'),
+  'directory search matches institution location without loading the full directory'
+);
+select ok(
+  exists (select 1 from public.search_academic_branches('Bachelor of Commerce','20000000-0000-4000-8000-000000000001') where is_general),
+  'unverified students can search the labelled general programme directory'
+);
+select throws_ok(
+  $$select public.review_college_request('90000000-0000-4000-8000-000000000009','rejected',null,null,'college',null)$$,
+  '42501', null,
+  'students cannot approve or reject institution requests'
+);
+reset role;
+
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
+select lives_ok(
+  $$select public.submit_college_request('Fictional Approved Directory Entry','Karnataka','Mysuru',null)$$,
+  'a student can submit a second distinct institution request'
+);
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000006';
+select lives_ok(
+  $$select public.review_college_request((select id from public.college_requests where proposed_name='Fictional Approved Directory Entry'),'accepted','https://directory.example.invalid/approved',null,'college','synthetic source check')$$,
+  'an authorised reviewer can approve a request after supplying an HTTPS source'
+);
+reset role;
+select is(
+  (select count(*)::integer from public.colleges where name='Fictional Approved Directory Entry' and source_license_status='permission-review-required'),
+  1,
+  'reviewed institutions retain provenance and a pending license-review marker'
+);
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
+select lives_ok(
+  $$select public.submit_college_request('Fictional Merge Directory Entry','Karnataka','Bengaluru',null)$$,
+  'a separate student can submit an institution request for merging'
+);
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000006';
+select lives_ok(
+  $$select public.review_college_request((select id from public.college_requests where proposed_name='Fictional Merge Directory Entry'),'accepted',null,'20000000-0000-4000-8000-000000000001','college','duplicate of existing synthetic test record')$$,
+  'an authorised reviewer can merge a request into an existing institution'
+);
+reset role;
+select is(
+  (select merged_into_college_id from public.college_requests where proposed_name='Fictional Merge Directory Entry'),
+  '20000000-0000-4000-8000-000000000001'::uuid,
+  'the merge decision is persisted against the chosen directory record'
+);
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000006';
+select lives_ok(
+  $$select public.review_college_request((select id from public.college_requests where proposed_name='Fictional Northstar College'),'rejected',null,null,'college','synthetic rejection fixture')$$,
+  'an authorised reviewer can reject a pending institution request'
+);
+reset role;
+select is((select status from public.college_requests where proposed_name='Fictional Northstar College'),'rejected','the rejection decision is persisted');
+
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
+select lives_ok(
+  $$select public.submit_academic_programme_request('20000000-0000-4000-8000-000000000001','Synthetic Robotics Programme','engineering')$$,
+  'an unverified student can request a missing institution programme'
+);
+select is(
+  (select status from public.academic_programme_requests where proposed_name='Synthetic Robotics Programme'),
+  'pending_review',
+  'a requested programme stays pending and is not automatically added'
+);
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
+select throws_ok(
+  $$select public.submit_academic_programme_request('20000000-0000-4000-8000-000000000001','Synthetic Robotics Programme','engineering')$$,
+  'P0001', 'a matching programme request is already under review',
+  'another student cannot create a duplicate pending programme request'
+);
+select is(
+  (select count(*)::integer from public.academic_programme_requests where proposed_name='Synthetic Robotics Programme'),
+  0,
+  'a different student cannot read another account programme request'
+);
+select throws_ok(
+  $$select public.review_academic_programme_request((select id from public.academic_programme_requests where proposed_name='Synthetic Robotics Programme'),'rejected',null,null,null)$$,
+  '42501', null,
+  'students cannot review programme requests'
+);
+reset role;
+set local role anon;
+select throws_ok(
+  $$select * from public.academic_programme_requests$$,
+  '42501', null,
+  'anonymous users cannot read programme requests'
+);
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000006';
+select lives_ok(
+  $$select public.review_academic_programme_request((select id from public.academic_programme_requests where proposed_name='Synthetic Robotics Programme'),'accepted','https://directory.example.invalid/synthetic-robotics',4::smallint,'synthetic source review')$$,
+  'an authorised reviewer can approve a programme with a source and duration'
+);
+reset role;
+select is(
+  (select b.source_url from public.academic_programme_requests r join public.academic_branches b on b.id=r.resulting_branch_id where r.proposed_name='Synthetic Robotics Programme'),
+  'https://directory.example.invalid/synthetic-robotics',
+  'approved programme provenance is stored on the institution-specific option'
+);
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000006';
+select throws_ok(
+  $$select public.review_academic_programme_request((select id from public.academic_programme_requests where proposed_name='Synthetic Robotics Programme'),'rejected',null,null,null)$$,
+  'P0001', 'programme request is no longer pending',
+  'a completed programme request cannot be decided twice'
+);
+reset role;
+select ok(
+  not has_table_privilege('authenticated','public.academic_programme_requests','insert')
+  and not has_table_privilege('authenticated','public.academic_programme_requests','update')
+  and not has_table_privilege('authenticated','public.academic_programme_requests','delete'),
+  'programme requests can only be changed through restricted functions'
+);
 
 select * from finish();
 rollback;

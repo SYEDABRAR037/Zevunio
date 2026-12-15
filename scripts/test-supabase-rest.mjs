@@ -114,6 +114,44 @@ async function main() {
 
   console.log("PASS verified student REST feed returns two active rows");
 
+  const anonymousDirectorySearch = await apiRequest("/rest/v1/rpc/search_colleges", null, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_query: "Army Institute of Technology", p_limit: 12, p_offset: 0 }),
+  });
+  if (anonymousDirectorySearch.ok) throw new Error("Anonymous REST call executed authenticated institution search.");
+  console.log("PASS anonymous REST directory search is denied");
+
+  const nameSearch = await readRows(await apiRequest("/rest/v1/rpc/search_colleges", unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_query: "Army Institute of Technology", p_limit: 12, p_offset: 0 }),
+  }));
+  if (!nameSearch.some((row) => row.name === "Army Institute of Technology" && row.aishe_code === "C-42054")) {
+    throw new Error("Unverified student could not find the sourced Army Institute of Technology record by name.");
+  }
+  console.log("PASS unverified student REST directory search matches the institution name");
+
+  const aliasSearch = await readRows(await apiRequest("/rest/v1/rpc/search_colleges", unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_query: "AIT", p_limit: 12, p_offset: 0 }),
+  }));
+  if (!aliasSearch.some((row) => row.name === "Army Institute of Technology")) {
+    throw new Error("Unverified student could not find the institute through its verified alias.");
+  }
+  console.log("PASS unverified student REST directory search matches the verified alias");
+
+  const locationSearch = await readRows(await apiRequest("/rest/v1/rpc/search_colleges", unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_query: "Pune", p_limit: 20, p_offset: 0 }),
+  }));
+  if (!locationSearch.some((row) => row.name === "Army Institute of Technology" && row.state === "Maharashtra")) {
+    throw new Error("Institution directory location search did not match Army Institute of Technology in Pune.");
+  }
+  console.log("PASS unverified student REST directory search matches the city and state");
+
   await apiRequest(
     "/rest/v1/student_verifications?user_id=eq.10000000-0000-4000-8000-000000000002",
     unverifiedId,

@@ -25,6 +25,17 @@ async function registerAndConfirm(page: import("@playwright/test").Page, request
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/signup\/check-email$/);
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(page.getByTestId("confirmation-email")).toHaveText(email);
+  await expect(page.getByRole("link", { name: "Open local Mailpit" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const accountKind = route.endsWith("organiser") ? "organiser" : "student";
+  await page.screenshot({ path: `test-results/phase3.1-${accountKind}-check-email.png`, fullPage: true, style: "nextjs-portal { display: none !important; }" });
+  await expect(page.getByRole("link", { name: /Entered the wrong email/ })).toBeVisible();
+  await page.getByRole("link", { name: /Entered the wrong email/ }).click();
+  await expect(page).toHaveURL(route);
+  await expect(page.getByLabel("Email address")).toHaveValue(email);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
 
   const confirmationUrl = await waitForAuthLink(request, email, "signup");
   await page.goto(confirmationUrl);
@@ -42,6 +53,18 @@ test("public landing is responsive and keeps listings illustrative", async ({ pa
   await expect(page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Opportunities" })).toBeVisible();
 });
 
+test("invalid sign-up input stays on the form and shows an error", async ({ page }) => {
+  await page.goto("/signup/student");
+  await page.getByLabel("Full name").fill("Synthetic Sign-up Tester");
+  await page.getByLabel("Email address").fill(syntheticEmail());
+  await page.getByLabel("Password", { exact: true }).fill(syntheticPassword());
+  await page.getByLabel("Confirm password").fill(syntheticPassword());
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("The passwords don’t match.", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/signup\/student$/);
+  await expect(page.getByRole("heading", { name: "Check your email" })).toHaveCount(0);
+});
+
 test("student confirms email, logs in, gets protected access, and recovers a password", async ({ page, request }) => {
   test.setTimeout(60_000);
   const email = syntheticEmail();
@@ -54,10 +77,10 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: "test-results/phase3b-student-onboarding.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
     await page.getByLabel("Full name").fill("Synthetic Zevunio Tester");
-    await page.getByLabel("Find your college").fill("Example Fictional");
-    await page.getByLabel("College", { exact: true }).selectOption("20000000-0000-4000-8000-000000000001");
-    await page.getByLabel("Find your programme or branch").fill("Computer");
-    await page.getByLabel("Programme or branch", { exact: true }).selectOption("21000000-0000-4000-8000-000000000001");
+    await page.getByLabel("Search colleges and institutions").fill("Example Fictional");
+    await page.getByRole("option", { name: /Example Fictional Institute/ }).click();
+    await page.getByLabel("Search programmes and branches").fill("Computer");
+    await page.getByRole("option", { name: /Computer Science/ }).click();
     await page.getByLabel("Current academic year").selectOption("3");
     await page.getByLabel("Expected graduation year").selectOption("2028");
     await page.getByRole("button", { name: "Continue" }).click();
@@ -84,12 +107,13 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     const previousDocumentPath = await getSyntheticStudentDocumentPath(email);
     if (!previousDocumentPath) throw new Error("The synthetic student upload was not recorded.");
     await page.goto("/onboarding/student");
-    await page.getByLabel("College name").fill("Fictional Northstar College");
+    await page.getByRole("button", { name: /Can’t find your college\?/ }).click();
+    await page.getByLabel("Institution name (required)").fill("Fictional Northstar College");
     await page.getByLabel("Official website").fill("https://northstar.example.invalid");
-    await page.getByLabel("State or union territory").fill("Karnataka");
-    await page.getByLabel("City").fill("Mysuru");
-    await page.getByRole("button", { name: "Request a college listing" }).click();
-    await expect(page.getByText(/won’t be added automatically/)).toBeVisible();
+    await page.getByLabel("State or union territory (required)").fill("Karnataka");
+    await page.getByLabel("City (required)").fill("Mysuru");
+    await page.getByRole("button", { name: "Submit institution request" }).click();
+    await expect(page.getByText(/Status: pending review.*won’t be added automatically/)).toBeVisible();
 
     await page.goto("/dashboard");
     await expect(page.getByText("College verification · Under review")).toBeVisible();
@@ -257,6 +281,101 @@ test("ordinary students cannot open the verification reviewer queue", async ({ p
   await expect(page).toHaveURL(/\/login\?next=/);
   await expect(page.getByRole("heading", { name: "Log in to Zevunio" })).toBeVisible();
   await expect(page.getByText("Verification review", { exact: true })).toHaveCount(0);
+  await page.goto("/admin/college-requests");
+  await expect(page).toHaveURL(/\/login\?next=/);
+});
+
+test("programme request API rejects cross-origin and anonymous submissions", async ({ request }) => {
+  const appOrigin = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://127.0.0.1:3000").origin;
+  const url = `${appOrigin}/api/onboarding/programme-requests`;
+  const data = {
+    collegeId: "10000000-0000-4000-8000-000000000001",
+    programmeName: "Synthetic Unauthorised Programme",
+    discipline: "science",
+  };
+  const crossOrigin = await request.post(url, {
+    headers: { Origin: "https://untrusted.example.invalid" },
+    data,
+  });
+  expect(crossOrigin.status()).toBe(403);
+
+  const anonymous = await request.post(url, {
+    headers: { Origin: appOrigin },
+    data,
+  });
+  expect(anonymous.status()).toBe(401);
+});
+
+test("unverified students can search the directory and resume a saved onboarding draft", async ({ page }) => {
+  test.setTimeout(60_000);
+  const student = getLocalTestCredential("student_unverified");
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(student.email);
+  await page.getByLabel("Password", { exact: true }).fill(student.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/onboarding/student");
+
+  const collegeSearch = page.getByLabel("Search colleges and institutions");
+  await collegeSearch.fill("Army Institute of Technology");
+  await expect(page.getByRole("option", { name: /Army Institute of Technology/ })).toBeVisible();
+  await collegeSearch.fill("AIT");
+  await expect(page.getByRole("option", { name: /Army Institute of Technology/ })).toBeVisible();
+  await collegeSearch.fill("Pune");
+  await expect(page.getByRole("option", { name: /Army Institute of Technology/ })).toBeVisible();
+  await collegeSearch.fill("Army Institute of Technology");
+  await expect(page.getByRole("option", { name: /^Army Institute of Technology/ })).toBeVisible();
+  await page.screenshot({ path: "test-results/phase3.1-college-search-army-institute.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+  await collegeSearch.fill("No Institution With This Name 58431");
+  await expect(page.getByText(/No matching results/)).toBeVisible();
+
+  await page.route("**/api/onboarding/colleges**", (route) => route.abort());
+  await collegeSearch.fill("Network Failure Search");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.unroute("**/api/onboarding/colleges**");
+
+  await collegeSearch.fill("Army Institute of Technology");
+  await page.getByRole("option", { name: /Army Institute of Technology/ }).click();
+  const programmeSearch = page.getByLabel("Search programmes and branches");
+  await programmeSearch.fill("Synthetic Physics and Astronomy Programme");
+  await expect(page.getByText(/No matching results/)).toBeVisible();
+  const programmeRequestToggle = page.getByRole("button", { name: "Can’t find your programme? Request it for review." });
+  await programmeRequestToggle.click();
+  await expect(page.locator("#programme-request-form")).toBeVisible();
+  await page.screenshot({ path: "test-results/phase3.1-programme-request.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+  await page.locator("#programme_request_discipline").selectOption("science", { timeout: 3_000 });
+  const programmeRequestSubmit = page.getByRole("button", { name: "Submit programme request" });
+  await programmeRequestSubmit.scrollIntoViewIfNeeded();
+  await programmeRequestSubmit.click();
+  await expect(page.getByRole("status").filter({ hasText: "Programme request submitted for reviewer checks" })).toBeVisible();
+
+  await programmeSearch.fill("Bachelor of Commerce");
+  await page.getByRole("option", { name: /Bachelor of Commerce/ }).click();
+  await expect(page.getByText(/General programme directory\. Confirm your programme/)).toBeVisible();
+  await page.getByLabel("Full name").fill("Fictional Directory Student");
+  await page.getByLabel("Current academic year (required)").selectOption("1");
+  await page.getByLabel("Expected graduation year (required)").selectOption(String(new Date().getFullYear() + 4));
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Progress saved" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Choose what you want to explore" })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByLabel("Search colleges and institutions")).toHaveValue("Army Institute of Technology");
+  await expect(page.getByLabel("Search programmes and branches")).toHaveValue("Bachelor of Commerce");
+  await expect(page.getByLabel("Current academic year (required)")).toHaveValue("1");
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  const reviewer = getLocalTestCredential("moderator");
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(reviewer.email);
+  await page.getByLabel("Password", { exact: true }).fill(reviewer.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/admin/college-requests");
+  const programmeRequest = page.locator("section[aria-labelledby='programme-request-heading'] li").filter({ hasText: "Synthetic Physics and Astronomy Programme" });
+  await expect(programmeRequest.getByRole("heading", { name: "Synthetic Physics and Astronomy Programme" })).toBeVisible();
+  await programmeRequest.getByRole("button", { name: "Reject request" }).click();
+  await expect(page.getByText("The programme request decision was saved.", { exact: true })).toBeVisible();
 });
 
 test("resend confirmation uses a generic response", async ({ page, request }) => {
@@ -281,7 +400,7 @@ test("resend confirmation uses a generic response", async ({ page, request }) =>
 
     const confirmationUrl = await waitForAuthLink(request, email, "signup", resendRequestedAfter);
     await page.goto(confirmationUrl);
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/onboarding\/student$/);
   } finally {
     await deleteSyntheticAccount(email);
   }

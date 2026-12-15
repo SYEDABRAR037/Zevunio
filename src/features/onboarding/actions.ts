@@ -59,6 +59,33 @@ export async function saveStudentOnboardingAction(
   redirect("/verification/status?onboarding=complete");
 }
 
+export async function saveStudentOnboardingDraftAction(formData: FormData): Promise<OnboardingActionState> {
+  const displayName = readText(formData, "display_name");
+  const collegeId = readText(formData, "college_id");
+  const branchId = readText(formData, "branch_id");
+  const academicYear = Number(readText(formData, "academic_year"));
+  const graduationYear = Number(readText(formData, "graduation_year"));
+  const interestIds = formData.getAll("interest_ids").filter((value): value is string => typeof value === "string");
+
+  if (displayName.length < 2 || displayName.length > 100 || !collegeId || !branchId
+    || !Number.isInteger(academicYear) || academicYear < 1 || academicYear > 8
+    || !Number.isInteger(graduationYear) || interestIds.length > 12) {
+    return { error: "Complete the required study details before continuing." };
+  }
+
+  const { supabase } = await requireAuthenticatedUser("/onboarding/student");
+  const { error } = await supabase.rpc("save_student_onboarding_draft", {
+    p_display_name: displayName,
+    p_college_id: collegeId,
+    p_branch_id: branchId,
+    p_academic_year: academicYear,
+    p_graduation_year: graduationYear,
+    p_interest_ids: interestIds,
+  });
+  if (error) return { error: "We couldn’t save your progress. Check the selected institution and programme, then retry." };
+  return { message: "Your progress is saved. You can return to this setup later." };
+}
+
 export async function submitCollegeRequestAction(
   _previousState: OnboardingActionState,
   formData: FormData,
@@ -73,7 +100,7 @@ export async function submitCollegeRequestAction(
   }
 
   const { supabase } = await requireAuthenticatedUser("/onboarding/student");
-  const { error } = await supabase.rpc("submit_college_request", {
+  const { data: requestId, error } = await supabase.rpc("submit_college_request", {
     p_name: name,
     p_state: state,
     p_city: city,
@@ -84,7 +111,7 @@ export async function submitCollegeRequestAction(
     return { error: "We couldn’t submit this request. A recent request may still be under review." };
   }
 
-  return { message: "Your college request is in the review queue. It won’t be added automatically." };
+  return { message: `Request submitted. Status: pending review. It won’t be added automatically.${requestId ? ` Reference ${requestId.slice(0, 8)}.` : ""}` };
 }
 
 export async function createOrganisationApplicationAction(

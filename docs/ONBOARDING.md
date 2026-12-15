@@ -5,11 +5,15 @@
 ## Student profile
 
 1. A confirmed student account opens `/onboarding/student`.
-2. The form loads active colleges, college-scoped branches and interests from the database.
+2. The form searches the institutional directory through a debounced, paginated server route. Matching supports official names, verified aliases, city, district and state; the entire directory is never sent to the browser. Search remains available to unverified students under the existing authenticated RLS policy. The present reference import contains only two Maharashtra records and is not nationwide.
 3. The student adds a name, college, branch, current academic year, expected graduation year and at least one interest.
 4. For the provisional local adult-only pilot, the student confirms they are 18 or older. Zevunio stores the policy version and acknowledgement timestamp, not a date of birth.
 5. The server action calls `public.save_student_onboarding`. The function derives the user from `auth.uid()`, requires the baseline student role, validates the college/branch pair, year bounds and active interest IDs, and saves profile and interests atomically.
 6. The student sees `/verification/status` and may submit a generated/test image only when the local upload route is enabled. Upload endpoints are 404 in production.
+
+The single institution combobox displays the selected institution and location. Missing institutions can be requested through a contextual disclosure that prefills the current query. Requests collect name, state/territory, city and optional HTTPS website, check the catalog and pending duplicates, and remain pending until reviewer approval, rejection or merge. A request never bypasses identity verification. Onboarding drafts are saved between steps so the student may leave and continue later.
+
+The programme combobox searches both reliable institution-specific programmes and the general reference catalogue. General results are labeled and do not imply the selected institution offers them. A missing programme can be submitted through the same-origin authenticated request route. Reviewer approval requires an official HTTPS source and typical duration. Academic-year choices respect the selected programme duration where it is known. Student-claimed values remain separate from reviewer-approved snapshots.
 
 The browser cannot write academic columns directly. The database RPC never changes `verified_college_id`, `verified_branch_id`, `verified_academic_year` or `verified_graduation_year`. If a currently approved student changes claimed academic details, the RPC sets `academic_reverification_required_at` and writes a minimal audit event with no academic values. `private.is_verified_student()` and the `active_opportunities` view immediately deny protected discovery until a reviewer approves the updated profile.
 

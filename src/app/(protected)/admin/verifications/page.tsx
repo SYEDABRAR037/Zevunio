@@ -74,7 +74,10 @@ export default async function VerificationReviewPage({ searchParams }: { searchP
 
   return (
     <div className="mx-auto max-w-6xl">
-      <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:text-violet-800" href="/verification/status"><ArrowLeft aria-hidden="true" className="size-4" />Back to verification status</Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:text-violet-800" href="/verification/status"><ArrowLeft aria-hidden="true" className="size-4" />Back to verification status</Link>
+        <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-brand-ink hover:bg-slate-50" href="/admin/college-requests"><Building2 aria-hidden="true" className="size-4" />Institution requests</Link>
+      </div>
       <p className="mt-6 text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Restricted reviewer access</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">Verification review</h1>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Review only the submitted evidence and profile details needed to confirm affiliation. Every decision is checked against your current database role and recorded without document contents.</p>

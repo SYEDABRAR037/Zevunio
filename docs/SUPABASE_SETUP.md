@@ -21,6 +21,8 @@ npx supabase config validate
 
 `db:reset` destroys and recreates the **local** database, applies ordered migrations, then loads fictional `supabase/seed.sql` data. Confirm that the CLI reports the local target. Do not add `--linked` or `--remote` to these development commands.
 
+For Phase 3.1, validate the institution reference CSV with `npm run db:import:institutions -- --dry-run`, then import locally with `npm run db:import:institutions`. The script checks the running Docker container name and refuses remote targets. Read [INSTITUTION_DIRECTORY.md](INSTITUTION_DIRECTORY.md) before adding records. The current two records are Maharashtra-only and have a permission-review-required redistribution status.
+
 Phase 3D local validation is recorded in [TESTING.md](TESTING.md): reset, schema lint, 84 pgTAP assertions, 12 direct REST/Storage checks, the synthetic retention worker integration, and generated TypeScript types all target only this local stack. The worker commands are `npm run db:maintenance` (one cycle) and `npm run db:maintenance:watch` (local polling); both reject non-loopback API URLs. No hosted schedule is configured.
 
 The config validation command above is an optional no-remote config check. `supabase status` prints locally generated credentials. Keep them in your local environment and never paste them into chat, documentation or commits. The publishable key is for browser and user-scoped server clients. `SUPABASE_SECRET_KEY` is server-only and is used only by local-only verification routes, reviewer evidence retrieval, maintenance and synthetic account setup. Do not use hosted credentials here. `.env.local` is ignored by Git.
@@ -31,6 +33,7 @@ The config validation command above is an optional no-remote config check. `supa
 npm run db:lint
 npm run db:test
 npm run db:test:api
+npm run db:test:directory
 npm run db:test:retention
 npm run db:types
 npm run lint
@@ -111,3 +114,5 @@ Both commands require the local API URL on `127.0.0.1` or `localhost` port `5432
 ## Phase 3 local validation
 
 On 2026-12-15, a fresh local reset applied the foundation, authentication, onboarding, secure review and retention migrations and loaded fictional seed data on the local stack at `127.0.0.1:54322`. Actual results are listed in [TESTING.md](TESTING.md). Local services only; no hosted project was connected or modified.
+
+Phase 3.1 validation on 2026-12-15 reset only the local database at `127.0.0.1:54322`, applied all six migrations and loaded synthetic seed data. Schema lint and 109 pgTAP assertions passed. The REST/Storage suite passed 16 checks and retention integration passed. The imported development subset contains two source-linked institutions in Maharashtra. It is not a nationwide directory. Mailpit remains at `http://127.0.0.1:54324`; the signup confirmation page exposes a local-only shortcut during development, and no production mail provider is configured.

@@ -73,6 +73,19 @@ Zevunio helps verified college students in India discover events, competitions, 
 - Verification image tests generate tiny images in memory with `sharp`; no real student/organisation evidence is allowed in development, fixtures or test reports. The cleanup queue stores only UUIDs and generated object keys in the non-exposed `private` schema.
 - Local UI screenshots are written under ignored `test-results/`. Never commit test screenshots or browser artifacts unless documentation specifically needs a reviewed asset.
 
+## Phase 3.1 directory and confirmation work
+
+- Signup confirmation uses a dedicated page and short-lived HttpOnly signup cookies. Keep the email out of URLs, return an error on failed signup requests, use generic resend responses, and enforce server and visible resend cooldowns. Mailpit shortcuts must remain development-only.
+- The institution directory is reference data, not proof of student identity or organiser authority. Preserve RLS for unverified student search. Do not infer institution coverage from the importer's accepted state list.
+- `supabase/reference-data/institutions.csv` records provenance, official source links, optional upstream update dates, local source-check dates and license-review status. Keep public source data separate from synthetic fixtures. Never invent codes, aliases or affiliation facts.
+- The current CSV is a two-institution Maharashtra-only development subset. Its `permission-review-required` entries are not cleared for production redistribution. Do not claim nationwide directory coverage until an authoritative, current, redistributable dataset has been verified and imported.
+- Run `npm run db:import:institutions -- --dry-run` to validate the CSV. The importer accepts writes only through the named Zevunio local Supabase Docker container. It is idempotent, reports counts and never removes institutions missing from a later source file.
+- Directory API routes use the signed-in user-scoped Supabase client, live role checks, no-store responses, paginated RPC queries and RLS. Never load the national institution directory into client memory or use the service key for student search.
+- Programme-request HTTP submissions require a same-origin request and live authenticated role check, then call the restricted student-role RPC. Keep server and database checks even when the UI hides the request form.
+- General academic programmes are explicitly labelled as general options. Do not imply that a specific institution offers a programme unless it has institution-specific verified catalog data.
+- Missing institution-specific programmes can be requested through the pending academic-programme request workflow. Only reviewers can decide a request, and approval needs an HTTPS source plus typical duration. Preserve RLS and do not insert options from student claims.
+- College requests remain pending until a moderator or administrator decides them through the restricted workflow. Approval requires an HTTPS source; catalog presence does not satisfy identity verification.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

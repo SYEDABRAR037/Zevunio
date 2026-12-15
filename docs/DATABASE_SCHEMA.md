@@ -1,6 +1,6 @@
 # Zevunio database schema
 
-**Status:** Phases 2–3D local database foundation. Ordered migrations are the source of truth; production identity-document collection remains disabled.
+**Status:** Phases 2–3D plus Phase 3.1 directory changes are local. Ordered migrations are the source of truth; production identity-document collection remains disabled.
 
 **Foundation migration:** `supabase/migrations/20261215000000_security_foundation.sql`
 
@@ -11,8 +11,13 @@ erDiagram
   AUTH_USERS ||--|| PROFILES : has
   AUTH_USERS ||--o{ USER_ROLES : assigned
   AUTH_USERS ||--o{ COLLEGE_REQUESTS : requests
+  AUTH_USERS ||--o{ ACADEMIC_PROGRAMME_REQUESTS : requests
   PROFILES ||--o| STUDENT_PROFILES : extends
   COLLEGES ||--o{ ACADEMIC_BRANCHES : offers
+  COLLEGES ||--o{ COLLEGE_ALIASES : known_as
+  COLLEGES ||--o{ ACADEMIC_PROGRAMME_REQUESTS : has_requests
+  ACADEMIC_BRANCHES o|--o{ ACADEMIC_PROGRAMME_REQUESTS : resulting_option
+  COLLEGES o|--o{ COLLEGES : affiliated_university
   COLLEGES ||--o{ STUDENT_PROFILES : attends
   ACADEMIC_BRANCHES ||--o{ STUDENT_PROFILES : studies
   PROFILES ||--o| STUDENT_VERIFICATIONS : verifies
@@ -46,14 +51,16 @@ Auth identities are owned by Supabase Auth in `auth.users`. Zevunio rows referen
 | --- | --- |
 | `profiles` | Minimal public-facing profile attributes. A user can read and edit only their own profile. |
 | `user_roles` | Global role assignments. A signup trigger creates only `student`. No client insert, update or delete grants. |
-| `colleges` | Institution catalog with country and location metadata. Readable to authenticated students to support onboarding and discovery. |
-| `academic_branches` | Branches scoped to a college. A composite foreign key prevents selecting a branch from a different college. |
+| `colleges` | Existing institution records plus type, ownership, AISHE/source identifiers, state/district/city, official URL, source references, upstream update date, local source-check date and affiliation. RLS-visible to authenticated students, including students who have not yet verified. |
+| `college_aliases` | Source-attributed alternate names and abbreviations. Students and reviewers may select; only restricted import/reviewer workflows may write. |
+| `academic_branches` | Institution-specific programmes use a college FK. General programme-directory entries have a null college FK and are explicitly marked as general in search results. Discipline and typical duration support broad higher-education paths. |
 | `student_profiles` | Student-claimed college, branch, academic year and graduation year, plus reviewer-approved `verified_*` snapshots. Claims and interests are writable only through `save_student_onboarding`. It stores a versioned adult-pilot acknowledgement timestamp, no birth date, and an internal `academic_reverification_required_at` gate. Eligibility reads approved snapshots only. |
 | `student_verifications` | Current verification state, reviewer decision metadata, expiry and an opaque object key. Upload reservation token/start/path fields are trusted-server-only. No ID number is stored and the object key is not granted to client SELECT. |
 | `organisations` | Organiser identity and website. Creation assigns the creator the `owner` permission in a trigger. |
 | `organisation_members` | Organisation-scoped owner, admin, publisher, editor and viewer permissions. Membership changes have no client write grant. |
 | `organiser_verifications` | Current organisation verification decision, reviewer metadata, expiry, private object key, server-only upload reservation fields and member/reviewer-only onboarding metadata (type, official email, optional college affiliation and representative). |
 | `college_requests` | Student-proposed college name, state, city and optional HTTPS website. Students can read only their own request. Acceptance is reviewer-only; a request never creates a college automatically. |
+| `academic_programme_requests` | Student request for an institution-specific option missing from both institution and general programme search. Students read their own requests; reviewers read and decide them. Approval requires an HTTPS source and stores a reviewer-selected duration. |
 | `categories` | Opportunity taxonomy such as hackathon, fest, internship, workshop, scholarship, fellowship, conference, competition and other. |
 | `interests` | Student discovery preference taxonomy. |
 | `student_interests` | Many-to-many student interest relation, editable only by its verified owner. |
@@ -95,6 +102,8 @@ Supabase owns the `storage` schema and enables RLS on `storage.objects`. The app
 
 Create ordered files in `supabase/migrations/` with `npx supabase migration new <name>`. Do not edit an already-applied migration. Apply locally with `npm run db:reset`, review with `npm run db:lint`, run pgTAP with `npm run db:test`, exercise REST and Storage authorization with `npm run db:test:api`, and regenerate `src/types/database.types.ts` with `npm run db:types` after schema changes. Type generation targets the local `public` schema. The migration was applied successfully to the disposable local stack. Validation passed 45/45 pgTAP assertions, ten direct API checks and schema lint with no application-schema errors. Local catalog inspection found 21 application tables with RLS, 38 public foreign keys, 62 public indexes, 31 public/private functions, 15 non-internal public triggers and one public view. No hosted database was linked or modified.
 
+The counts in this paragraph describe the Phase 2 historical baseline. Phase 3.1 adds `college_aliases` and `academic_programme_requests`, bringing the current public application-table count to 24. The latest local reset applied all six migrations, schema lint found no errors, and the 109-assertion pgTAP suite passed. REST/Storage, retention and browser outcomes are recorded in [TESTING.md](TESTING.md).
+
 ## Phase 3A migration
 
 `20261215010000_auth_profile_display_name.sql` replaces the Auth user-created trigger body so signup copies the bounded `display_name` value into `profiles`. The value remains user-controlled presentation text and does not assign roles or verification. This migration adds no tables, columns, grants or public RPCs, so the generated `public` TypeScript database types remain unchanged. A fresh local reset applied both migrations and the synthetic seed successfully.
@@ -122,5 +131,17 @@ The migration adds no tables. It retains 22 application tables; regenerate `src/
 The migration adds `submission_object_path` to both verification rows and tightens reservation-field consistency. The service-only reserve RPCs now persist the intended path before writing to Storage; stale reservations are safely enqueued after ten minutes. A `BEFORE UPDATE` trigger applies the private configurable reviewed/unreviewed retention day settings. `AFTER INSERT/UPDATE/DELETE` triggers enqueue current or replaced object keys. The provisional defaults are seven days after review and 30 days for unreviewed evidence.
 
 `claim_verification_document_cleanup` uses row locks, `SKIP LOCKED` and ten-minute leases. The service-role-only worker calls Storage `remove()`, verifies absence with Storage `list()`, then invokes the completion RPC to clear only a matching metadata reference; otherwise it records a redacted orphan-deletion audit event. Pending applications are moved to `expired` after document deletion. Failures store a fixed error category and retry with capped exponential backoff. Review RPCs block while a current cleanup lease owns the document row, preventing concurrent review/deletion. The local worker invokes expiry and orphan-reservation scheduling; no hosted scheduler is configured.
+
+## Phase 3.1 institution directory migration
+
+`20261215050000_institution_directory.sql` extends existing `colleges` rows without replacing UUIDs or student affiliations. It adds institutional classification, source provenance, AISHE/source identifiers, a self-referencing affiliating-university FK, location metadata and local source-check dates. `college_aliases` is a separate RLS-protected table so alternate names retain attribution and do not overwrite official names. Unique indexes prevent duplicate AISHE/source IDs and aliases. `pg_trgm` indexes support approximate name and alias matching.
+
+The migration adds broad, nullable-college programme options to `academic_branches`. A null `college_id` means general reference taxonomy only. It does not assert institution-specific availability. `search_colleges` and `search_academic_branches` are stable invoker functions with authenticated execution grants and RLS-backed source rows. API routes query bounded pages and do not send the directory wholesale to browsers. Search ranking prioritizes exact/prefix institution names, then aliases and location, with trigram fallback.
+
+`save_student_onboarding_draft` persists steps through an auth-derived restricted RPC. The approved `verified_*` academic snapshot remains reviewer-controlled. `submit_college_request` checks existing catalog matches, duplicate pending requests and per-user rate limits under transaction locks. `review_college_request` is reviewer-only and supports rejection, authoritative-source approval and merging into an existing institution. No request automatically creates a directory record.
+
+When institution-specific and general programme search both have no match, `submit_academic_programme_request` creates a pending request after checking active institution, existing programmes, duplicate pending requests and the per-user request limit. Students can read only their own rows. `review_academic_programme_request` is reviewer-only, row-locks a pending request, rejects repeat decisions, and requires an HTTPS source plus a 1–8 year duration before creating an institution-specific programme. The approval source and local source-check date are retained on the branch. Requests never change student verification or approved academic snapshots.
+
+The CSV importer is `scripts/import-institution-directory.mjs`; it validates state/territory, HTTPS provenance, source dates, codes and duplicates, supports `--dry-run`, and writes only to the named local Supabase Docker database. It upserts idempotently and never deletes missing entries. Current source/reuse limitations and actual coverage are documented in [INSTITUTION_DIRECTORY.md](INSTITUTION_DIRECTORY.md). Directory presence never grants identity or organisation verification.
 
 After this migration, regenerate types from local Supabase with `npm run db:types`. Use `npm run db:test:retention` for local synthetic object deletion, retry, idempotency and concurrent-claim coverage. See [VERIFICATION_POLICY.md](VERIFICATION_POLICY.md) for operational details and production privacy gaps.

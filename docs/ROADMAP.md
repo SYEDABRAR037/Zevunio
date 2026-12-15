@@ -50,7 +50,17 @@ This roadmap is a proposed sequence. Each phase should have acceptance criteria 
 - Storage API deletion is confirmed before database references are cleared. Fixed-category error handling, exponential retry backoff, leases, idempotency and two-worker claim concurrency are tested locally.
 - Expanded pgTAP, REST/Storage and Playwright tests run only against disposable local services with synthetic identities/images.
 
-**Latest local validation:** 84/84 pgTAP assertions, 12 REST/Storage checks, database lint, generated local types, strict typecheck, lint, webpack build, five Playwright tests and `npm audit` (zero known vulnerabilities) passed. The full synthetic retention integration run passed, including deletion confirmation, retries, idempotency and concurrent claims; a later repeat encountered sandbox Docker socket denial and was restarted with authorized local engine access. See [TESTING.md](TESTING.md) for the exact run status.
+**Phase 3C–3D historical validation:** 84 pgTAP assertions, 12 REST/Storage checks, retention integration, strict typecheck, lint, webpack build and five Playwright tests passed before Phase 3.1. The latest results below supersede those counts.
+
+### 3.1 — Confirmation, onboarding UX and institution directory (implemented locally)
+- Student and organiser signup show a dedicated confirmation step after a successful Auth request, with secure email display, correct-email editing, generic resend feedback, server cooldown and development-only Mailpit guidance.
+- Student college and programme selection use accessible, database-backed, debounced comboboxes. Search APIs are bounded, no-store, RLS-backed and available during unverified onboarding. General programmes are labeled as such.
+- Onboarding draft progress persists between steps. Missing-institution requests are contextual and reviewer-moderated, with duplicate checks and approve/reject/merge operations.
+- Missing institution-specific programme options can be requested for review. Reviewer approval records an official source and typical duration; general catalogue entries remain clearly labeled.
+- Migration `20261215050000_institution_directory.sql` adds source metadata and aliases, trigram search, general programme options and restricted request-review functions while preserving existing college UUIDs.
+- The current source-linked import contains two institutions in Maharashtra. Nationwide coverage is not established. AISHE's current website policy requires Ministry permission for reproduction; its directory is a search interface, while the OGD downloadable college resources are dated 2011–13. The current subset remains flagged for redistribution permission review. See [INSTITUTION_DIRECTORY.md](INSTITUTION_DIRECTORY.md).
+
+**Phase 3.1 exit status:** local database, REST/Storage, retention, browser, lint, typecheck, build and audit results are recorded in [TESTING.md](TESTING.md). The database suite contains 109 passing pgTAP assertions and 16 passing REST/Storage checks. The latest full browser run passed eight tests. Do not claim nationwide coverage or start Phase 4 until an authorised current directory feed and its reuse terms are resolved. Real document intake, production email and under-18 policy also remain disabled or unresolved.
 
 Before accepting real verification documents or enabling public student access, complete privacy/legal review of retention, deletion and backup limits, under-18 eligibility/consent/safety, reviewer access, upload abuse controls/scanning, production email and supervised expiry/cleanup scheduling.
 

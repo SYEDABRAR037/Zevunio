@@ -15,6 +15,8 @@
 
 Review is manual. The database stores status, timestamps, reviewer ID, expiry, an opaque object key and a fixed reason code. It does not store raw college ID numbers. Ordinary browser reads cannot select document paths.
 
+The college directory is an institutional reference source only. A selected college, AISHE code, verified alias or approved institution-addition request does not confirm that the student attends that institution. Student affiliation remains pending until an authorised reviewer checks permitted evidence and records the reviewer-approved academic snapshot. Real evidence intake remains disabled outside local development.
+
 ## Submission and review
 
 - In local development only, students may submit a generated/test JPEG, PNG or WebP image up to 5 MiB. The server decodes it with `sharp`, enforces a 20-million-pixel and 10,000-pixel-per-axis ceiling, rejects multi-frame files, applies orientation, and re-encodes to JPEG without source metadata.

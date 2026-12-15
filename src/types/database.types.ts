@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "academic_branches": {
                   Row: {
-                    "college_id": string,"created_at": string,"id": string,"name": string
+                    "college_id": string | null,"created_at": string,"discipline": string,"duration_years": number | null,"id": string,"is_active": boolean,"name": string,"source_checked_at": string | null,"source_url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "college_id": string,"created_at"?: string,"id"?: string,"name": string
+                    "college_id"?: string | null,"created_at"?: string,"discipline"?: string,"duration_years"?: number | null,"id"?: string,"is_active"?: boolean,"name": string,"source_checked_at"?: string | null,"source_url"?: string | null
                   }
                   Update: {
-                    "college_id"?: string,"created_at"?: string,"id"?: string,"name"?: string
+                    "college_id"?: string | null,"created_at"?: string,"discipline"?: string,"duration_years"?: number | null,"id"?: string,"is_active"?: boolean,"name"?: string,"source_checked_at"?: string | null,"source_url"?: string | null
                   }
                   Relationships: [
                     {
@@ -22,6 +22,32 @@ export type Database = {
       columns: ["college_id"]
 isOneToOne: false
       referencedRelation: "colleges"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"academic_programme_requests": {
+                  Row: {
+                    "college_id": string,"created_at": string,"decision_note": string | null,"discipline": string,"id": string,"proposed_name": string,"requester_id": string,"resulting_branch_id": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"source_url": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "college_id": string,"created_at"?: string,"decision_note"?: string | null,"discipline": string,"id"?: string,"proposed_name": string,"requester_id": string,"resulting_branch_id"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source_url"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "college_id"?: string,"created_at"?: string,"decision_note"?: string | null,"discipline"?: string,"id"?: string,"proposed_name"?: string,"requester_id"?: string,"resulting_branch_id"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source_url"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "academic_programme_requests_college_id_fkey"
+      columns: ["college_id"]
+isOneToOne: false
+      referencedRelation: "colleges"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "academic_programme_requests_resulting_branch_id_fkey"
+      columns: ["resulting_branch_id"]
+isOneToOne: false
+      referencedRelation: "academic_branches"
       referencedColumns: ["id"]
     }
                   ]
@@ -53,33 +79,65 @@ isOneToOne: false
                   Relationships: [
 
                   ]
-                },"college_requests": {
+                },"college_aliases": {
                   Row: {
-                    "city": string,"created_at": string,"id": string,"proposed_name": string,"requester_id": string,"reviewed_at": string | null,"reviewed_by": string | null,"state": string,"status": string,"website_url": string | null
+                    "alias": string,"college_id": string,"created_at": string,"id": string,"source_name": string,"source_url": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "city": string,"created_at"?: string,"id"?: string,"proposed_name": string,"requester_id": string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"state": string,"status"?: string,"website_url"?: string | null
+                    "alias": string,"college_id": string,"created_at"?: string,"id"?: string,"source_name": string,"source_url": string
                   }
                   Update: {
-                    "city"?: string,"created_at"?: string,"id"?: string,"proposed_name"?: string,"requester_id"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"state"?: string,"status"?: string,"website_url"?: string | null
+                    "alias"?: string,"college_id"?: string,"created_at"?: string,"id"?: string,"source_name"?: string,"source_url"?: string
                   }
                   Relationships: [
-
+                    {
+      foreignKeyName: "college_aliases_college_id_fkey"
+      columns: ["college_id"]
+isOneToOne: false
+      referencedRelation: "colleges"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"college_requests": {
+                  Row: {
+                    "city": string,"created_at": string,"decision_note": string | null,"id": string,"merged_into_college_id": string | null,"proposed_name": string,"requester_id": string,"reviewed_at": string | null,"reviewed_by": string | null,"state": string,"status": string,"website_url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "city": string,"created_at"?: string,"decision_note"?: string | null,"id"?: string,"merged_into_college_id"?: string | null,"proposed_name": string,"requester_id": string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"state": string,"status"?: string,"website_url"?: string | null
+                  }
+                  Update: {
+                    "city"?: string,"created_at"?: string,"decision_note"?: string | null,"id"?: string,"merged_into_college_id"?: string | null,"proposed_name"?: string,"requester_id"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"state"?: string,"status"?: string,"website_url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "college_requests_merged_into_college_id_fkey"
+      columns: ["merged_into_college_id"]
+isOneToOne: false
+      referencedRelation: "colleges"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"colleges": {
                   Row: {
-                    "city": string | null,"country_code": string,"created_at": string,"id": string,"is_active": boolean,"name": string,"state": string | null,"updated_at": string,"website_url": string | null
+                    "affiliating_university_id": string | null,"aishe_code": string | null,"city": string | null,"country_code": string,"created_at": string,"district": string | null,"id": string,"institution_type": string | null,"is_active": boolean,"name": string,"ownership_type": string | null,"source_checked_at": string | null,"source_institution_id": string | null,"source_license_status": string,"source_name": string | null,"source_references": (string)[],"source_system": string | null,"source_updated_at": string | null,"state": string | null,"updated_at": string,"website_url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "city"?: string | null,"country_code"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name": string,"state"?: string | null,"updated_at"?: string,"website_url"?: string | null
+                    "affiliating_university_id"?: string | null,"aishe_code"?: string | null,"city"?: string | null,"country_code"?: string,"created_at"?: string,"district"?: string | null,"id"?: string,"institution_type"?: string | null,"is_active"?: boolean,"name": string,"ownership_type"?: string | null,"source_checked_at"?: string | null,"source_institution_id"?: string | null,"source_license_status"?: string,"source_name"?: string | null,"source_references"?: (string)[],"source_system"?: string | null,"source_updated_at"?: string | null,"state"?: string | null,"updated_at"?: string,"website_url"?: string | null
                   }
                   Update: {
-                    "city"?: string | null,"country_code"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name"?: string,"state"?: string | null,"updated_at"?: string,"website_url"?: string | null
+                    "affiliating_university_id"?: string | null,"aishe_code"?: string | null,"city"?: string | null,"country_code"?: string,"created_at"?: string,"district"?: string | null,"id"?: string,"institution_type"?: string | null,"is_active"?: boolean,"name"?: string,"ownership_type"?: string | null,"source_checked_at"?: string | null,"source_institution_id"?: string | null,"source_license_status"?: string,"source_name"?: string | null,"source_references"?: (string)[],"source_system"?: string | null,"source_updated_at"?: string | null,"state"?: string | null,"updated_at"?: string,"website_url"?: string | null
                   }
                   Relationships: [
-
+                    {
+      foreignKeyName: "colleges_affiliating_university_id_fkey"
+      columns: ["affiliating_university_id"]
+isOneToOne: false
+      referencedRelation: "colleges"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"interests": {
                   Row: {
@@ -434,11 +492,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "student_profiles_branch_id_college_id_fkey"
-      columns: ["branch_id","college_id"]
+      foreignKeyName: "student_profiles_branch_id_fkey"
+      columns: ["branch_id"]
 isOneToOne: false
       referencedRelation: "academic_branches"
-      referencedColumns: ["id","college_id"]
+      referencedColumns: ["id"]
     },{
       foreignKeyName: "student_profiles_college_id_fkey"
       columns: ["college_id"]
@@ -452,11 +510,11 @@ isOneToOne: true
       referencedRelation: "profiles"
       referencedColumns: ["user_id"]
     },{
-      foreignKeyName: "student_profiles_verified_branch_id_verified_college_id_fkey"
-      columns: ["verified_branch_id","verified_college_id"]
+      foreignKeyName: "student_profiles_verified_branch_id_fkey"
+      columns: ["verified_branch_id"]
 isOneToOne: false
       referencedRelation: "academic_branches"
-      referencedColumns: ["id","college_id"]
+      referencedColumns: ["id"]
     },{
       foreignKeyName: "student_profiles_verified_college_id_fkey"
       columns: ["verified_college_id"]
@@ -572,6 +630,12 @@ isOneToOne: false
 "reserve_student_verification_upload":
 { Args: { "p_object_path": string,"p_upload_token": string,"p_user_id": string }; Returns: string
                            },
+"review_academic_programme_request":
+{ Args: { "p_decision": string,"p_decision_note"?: string,"p_duration_years"?: number,"p_request_id": string,"p_source_url"?: string }; Returns: string
+                           },
+"review_college_request":
+{ Args: { "p_decision": string,"p_decision_note"?: string,"p_institution_type"?: string,"p_merge_into_college_id"?: string,"p_request_id": string,"p_source_url"?: string }; Returns: string
+                           },
 "review_organisation_verification":
 { Args: { "p_decision": Database["public"]['Enums']["verification_status"],"p_expires_at"?: string,"p_organisation_id": string,"p_reason_code"?: string }; Returns: undefined
                            },
@@ -587,11 +651,27 @@ isOneToOne: false
 "save_student_onboarding":
 { Args: { "p_academic_year": number,"p_adult_pilot_attested": boolean,"p_branch_id": string,"p_college_id": string,"p_display_name": string,"p_graduation_year": number,"p_interest_ids": (string)[] }; Returns: undefined
                            },
+"save_student_onboarding_draft":
+{ Args: { "p_academic_year": number,"p_branch_id": string,"p_college_id": string,"p_display_name": string,"p_graduation_year": number,"p_interest_ids"?: (string)[] }; Returns: undefined
+                           },
 "schedule_stale_verification_upload_cleanup":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"search_academic_branches":
+{ Args: { "p_college_id"?: string,"p_query": string }; Returns: {
+              "college_id": string,"discipline": string,"duration_years": number,"id": string,"is_general": boolean,"name": string
+            }[]
+                           },
+"search_colleges":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_query": string }; Returns: {
+              "aishe_code": string,"city": string,"district": string,"id": string,"institution_type": string,"name": string,"ownership_type": string,"relevance": number,"state": string
+            }[]
+                           },
 "set_verification_retention_policy":
 { Args: { "p_reviewed_days": number,"p_unreviewed_days": number }; Returns: undefined
+                           },
+"submit_academic_programme_request":
+{ Args: { "p_college_id": string,"p_discipline": string,"p_name": string }; Returns: string
                            },
 "submit_college_request":
 { Args: { "p_city": string,"p_name": string,"p_state": string,"p_website_url"?: string }; Returns: string

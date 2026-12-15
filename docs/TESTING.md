@@ -77,6 +77,28 @@ Validated against the disposable local Supabase stack on 2026-12-15. The current
 
 The screenshot `test-results/phase3c-review-queue.png` is a local ignored artifact from the synthetic reviewer workflow. The local worker and evidence endpoints are disabled outside local development. No real identity documents or personal student data were used.
 
+## Phase 3.1 results
+
+Validated locally on 2026-12-15. The reset target was the disposable Supabase database at `127.0.0.1:54322`. All reference data and account fixtures were synthetic or source-linked public institution metadata. No hosted project or production credentials were used.
+
+| Check | Result |
+| --- | --- |
+| `npm run db:reset` | Passed. Applied all six ordered migrations and loaded synthetic seed data on the local database. |
+| `npm run db:lint` | Passed. No public/private schema lint errors. |
+| `npm run db:test` | Passed. 109/109 pgTAP assertions, plus importer tests for duplicate rejection and repeat-import idempotency. |
+| `npm run db:test:api` | Passed. 16 REST/Storage authorization checks, including unverified name, alias and location search and direct private-document access denials. |
+| `npm run db:test:retention` | Passed. Expiry scheduling, stale-reservation handling, three concurrent claims, confirmed Storage deletion, retry backoff and orphan cleanup. |
+| `npm run db:types` | Passed against local `127.0.0.1:54322`. The Supabase CLI printed a generated-format notice; the repository normalization script completed and types compile. |
+| `npm run test:e2e` | Passed. Eight Playwright tests, including student and organiser confirmation links through Mailpit, onboarding progress, Army Institute of Technology search by name/alias/location, programme request moderation and anonymous/cross-origin API denial. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed with the preserved `next build --webpack` configuration. |
+| `npm audit` | Passed. Zero known vulnerabilities at audit time. |
+
+The first pgTAP attempt after browser runs found a duplicate fixed synthetic Storage object from prior local test state and ran no assertions. No policy or test was removed. A reset of only `127.0.0.1:54322` cleared that local fixture, after which the complete database suite passed. The eight-test browser run passed after that reset.
+
+Ignored screenshot artifacts are available under `test-results/phase3.1-student-check-email.png`, `phase3.1-organiser-check-email.png`, `phase3.1-college-search-army-institute.png` and `phase3.1-programme-request.png`. The institution importer reported two source records in Maharashtra, not nationwide coverage. Redistribution is still flagged for permission review.
+
 ## Local Auth test note
 
 The current local GoTrue version returns a database scan error from `auth.admin.listUsers` after confirmed test accounts have null `confirmation_token`. The E2E helper avoids list-users and reads the exact generated `example.invalid` test identity from the local `auth.users` table, then deletes it through the local Auth Admin API. It refuses non-loopback Supabase API URLs, runs only in the Node test process and never prints keys, auth tokens or email links. This local CLI/Auth interaction should be rechecked when the Supabase CLI is upgraded.

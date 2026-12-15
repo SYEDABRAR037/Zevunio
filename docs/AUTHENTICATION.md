@@ -7,6 +7,7 @@
 - Student and organiser signup entry points collect a display name, email and password. Both create the same baseline `student` role through the database Auth trigger. The selected account type only chooses the safe internal first-onboarding route after confirmation; it is not a role assignment. Organiser signup does not create an organisation until the authenticated organiser application is submitted.
 - Email/password login, email confirmation, confirmation resend, forgot password, recovery link handling, password update and logout use Supabase Auth.
 - Signup requires a 12-character password with lowercase, uppercase and numeric characters. Inputs are validated in server actions; account errors use generic user-facing responses.
+- A successful signup request requiring confirmation redirects to `/signup/check-email`. The confirmation screen shows the email from a short-lived HttpOnly cookie, resend guidance/cooldown, correction link and Mailpit shortcut only on local development origins. A failed Auth request returns an error on the signup form and does not set confirmation cookies or show the success screen. Student and organiser paths share this behavior.
 - The callback exchanges a one-time PKCE code, checks the resulting claims, and redirects to an allowlisted internal path on the configured application origin.
 - Student accounts enter `/onboarding/student` after confirmation; organiser-intent accounts enter `/onboarding/organiser`. Both remain baseline student accounts until an authorised organisation review process grants scoped capabilities.
 - Authenticated pages use a cookie-backed Supabase SSR client. `getClaims()` verifies the current session on the server; `getSession()` and browser state are not used as server authorization.
@@ -35,8 +36,13 @@
 | `/api/verification/student` | Current authenticated student, local Supabase only | Server-validated private image intake. |
 | `/api/verification/organisations/{id}` | Current owner/admin member, local Supabase only | Server-validated organisation evidence intake. |
 | `/api/admin/verifications/{kind}/{id}/document` | Current moderator or administrator, local Supabase only | Authenticated, no-store image response; no signed URL or Storage path is returned. |
+| `/api/onboarding/colleges` | Authenticated student or reviewer | Bounded name, alias and location search under the user's RLS context. |
+| `/api/onboarding/programmes` | Authenticated student or reviewer | Bounded institution-specific and clearly labeled general programme search. |
+| `POST /api/onboarding/programme-requests` | Same-origin authenticated student | Validates current identity and delegates to the student-role RPC; RLS and transaction checks remain authoritative. |
 
 New accounts are unverified. Phase 3B implements claimed student onboarding and organiser applications. Phase 3C supports synthetic local images and manual reviewer decisions; production document intake is blocked by a server-side local-environment guard. The database validates lifecycle writes, and protected opportunity tables remain gated by current verification and RLS.
+
+The confirmation and search browser checks use local Mailpit and synthetic records. Screenshot artifacts are ignored under `test-results/phase3.1-*.png`. The currently imported institutional reference subset contains two source-linked Maharashtra institutions and is not nationwide.
 
 ## Session and redirect architecture
 

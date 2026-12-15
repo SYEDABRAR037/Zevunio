@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { createAuthCallbackUrl, getSafeReturnPath } from "@/lib/auth/redirects";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -44,7 +45,7 @@ export async function signInAction(_previousState: AuthActionState, formData: Fo
 
 export async function signUpAction(_previousState: AuthActionState, formData: FormData): Promise<AuthActionState> {
   const fullName = readString(formData, "fullName");
-  const accountType = readString(formData, "accountType");
+  const accountType = readString(formData, "accountType") === "organiser" ? "organiser" : "student";
   const email = readString(formData, "email").toLowerCase();
   const password = formData.get("password");
   const confirmPassword = formData.get("confirmPassword");
@@ -65,23 +66,37 @@ export async function signUpAction(_previousState: AuthActionState, formData: Fo
     return { error: "The passwords don’t match." };
   }
 
-  const supabase = await createSupabaseServerClient();
   const firstStep = accountType === "organiser" ? "/onboarding/organiser" : "/onboarding/student";
-  const { error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: { display_name: fullName },
-      // Account type is used only as a post-confirmation route preference. The
-      // database always provisions the baseline student role and never trusts it.
-      emailRedirectTo: createAuthCallbackUrl(firstStep),
-    },
-  });
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { display_name: fullName },
+        // Account type is used only as a post-confirmation route preference. The
+        // database always provisions the baseline student role and never trusts it.
+        emailRedirectTo: createAuthCallbackUrl(firstStep),
+      },
+    });
 
-  if (error) {
-    return { message: "If an account can be created for this address, a confirmation email will arrive shortly." };
+    if (error) {
+      return { error: "We couldn’t start your sign-up request right now. Please try again shortly." };
+    }
+  } catch {
+    return { error: "We couldn’t start your sign-up request right now. Please try again shortly." };
   }
 
+  const cookieStore = await cookies();
+  const cookieOptions = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    maxAge: 15 * 60,
+    path: "/signup",
+  };
+  cookieStore.set("zevunio_signup_email", email, cookieOptions);
+  cookieStore.set("zevunio_signup_account_type", accountType, cookieOptions);
   redirect("/signup/check-email");
 }
 
@@ -92,13 +107,44 @@ export async function resendConfirmationAction(_previousState: AuthActionState, 
     return { error: "Enter a valid email address." };
   }
 
-  const supabase = await createSupabaseServerClient();
-  await supabase.auth.resend({
-    type: "signup",
-    email,
-    options: { emailRedirectTo: createAuthCallbackUrl("/dashboard") },
-  });
+  const cookieStore = await cookies();
+  const cooldownUntil = Number(cookieStore.get("zevunio_resend_cooldown_until")?.value ?? 0);
+  if (Number.isFinite(cooldownUntil) && cooldownUntil > Date.now()) {
+    return { error: "Please wait a little before requesting another email." };
+  }
 
+  const accountType = readString(formData, "accountType") === "organiser" ? "organiser" : "student";
+  const nextPath = accountType === "organiser" ? "/onboarding/organiser" : "/onboarding/student";
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: createAuthCallbackUrl(nextPath) },
+    });
+    // GoTrue errors can distinguish confirmed, pending and unknown accounts.
+    // Keep the outcome enumeration-safe and use the local cooldown either way.
+    if (error) {
+      cookieStore.set("zevunio_resend_cooldown_until", String(Date.now() + 60_000), {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 60,
+        path: "/signup",
+      });
+      return { message: "If a confirmation is available for this address, it will arrive shortly." };
+    }
+  } catch {
+    return { error: "We couldn’t send that request right now. Please try again shortly." };
+  }
+
+  cookieStore.set("zevunio_resend_cooldown_until", String(Date.now() + 60_000), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 60,
+    path: "/signup",
+  });
   return { message: "If a confirmation is available for this address, it will arrive shortly." };
 }
 
