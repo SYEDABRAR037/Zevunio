@@ -33,8 +33,12 @@ export async function saveStudentProfileDraft(formData: FormData, complete = fal
   const skillIds = values(formData, "skillId", MAX_SKILLS);
   const customSkills = values(formData, "customSkill", MAX_SKILLS);
   const interestIds = values(formData, "interestId", MAX_INTERESTS);
+  const customInterests = values(formData, "customInterest", 10);
+  const opportunityTypeIds = values(formData, "opportunityTypeId", 20);
   const achievements = values(formData, "achievement", 10);
-  if (!skillIds || !customSkills || !interestIds || !achievements || skillIds.length + customSkills.length > MAX_SKILLS) {
+  if (!skillIds || !customSkills || !interestIds || !customInterests || !opportunityTypeIds || !achievements
+    || skillIds.length + customSkills.length > MAX_SKILLS || interestIds.length + customInterests.length > MAX_INTERESTS
+    || !customInterests.every((interest) => interest.trim().length >= 2 && interest.trim().length <= 80)) {
     return { ok: false, message: "Your selections exceed the supported limit." };
   }
 
@@ -52,6 +56,14 @@ export async function saveStudentProfileDraft(formData: FormData, complete = fal
   };
   const { error } = await supabase.rpc("save_student_profile_details", payload);
   if (error) return { ok: false, message: messageFor(error.message) };
+  const { error: preferenceError } = await supabase.rpc("save_student_discovery_preferences", {
+    p_interest_ids: interestIds,
+    p_custom_interests: customInterests,
+    p_explore_everything: formData.get("exploreEverything") === "true",
+    p_opportunity_type_ids: opportunityTypeIds,
+    p_require_interest: complete,
+  });
+  if (preferenceError) return { ok: false, message: messageFor(preferenceError.message) };
 
   revalidatePath("/profile");
   revalidatePath("/profile/complete");

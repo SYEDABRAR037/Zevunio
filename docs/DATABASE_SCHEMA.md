@@ -1,6 +1,6 @@
 # Zevunio database schema
 
-**Status:** Phases 2–3D plus Phase 3.1 and 3.2 onboarding/directory changes are local. Ordered migrations are the source of truth; production identity-document collection remains disabled.
+**Status:** Phases 2–3D plus Phases 3.1–3.3B onboarding, profile and verification changes are local. Ordered migrations are the source of truth; production identity-document collection remains disabled. Current schema has 34 exposed application tables with RLS.
 
 **Foundation migration:** `supabase/migrations/20261215000000_security_foundation.sql`
 
@@ -35,6 +35,12 @@ erDiagram
   OPPORTUNITIES ||--o| OPPORTUNITY_SUBMISSIONS : submitted_for_review
   PROFILES ||--o{ STUDENT_INTERESTS : chooses
   INTERESTS ||--o{ STUDENT_INTERESTS : selected
+  INTEREST_CATEGORIES ||--o{ INTERESTS : groups
+  STUDENT_PROFILES ||--o{ STUDENT_CUSTOM_INTERESTS : owns
+  STUDENT_PROFILES ||--o| STUDENT_DISCOVERY_PREFERENCES : configures
+  CATEGORIES ||--o{ OPPORTUNITY_TYPES : maps
+  STUDENT_PROFILES ||--o{ STUDENT_OPPORTUNITY_PREFERENCES : selects
+  OPPORTUNITY_TYPES ||--o{ STUDENT_OPPORTUNITY_PREFERENCES : chosen
   STUDENT_PROFILES ||--o{ SAVED_OPPORTUNITIES : saves
   OPPORTUNITIES ||--o{ SAVED_OPPORTUNITIES : saved
   PROFILES ||--o{ NOTIFICATIONS : receives
@@ -66,8 +72,13 @@ Auth identities are owned by Supabase Auth in `auth.users`. Zevunio rows referen
 | `college_requests` | Historical student-proposed college records retained for audit and authorised reviewer history. The new onboarding UI does not create requests or rely on request approval. Existing decisions remain non-destructive. |
 | `academic_programme_requests` | Student request for an institution-specific option missing from both institution and general programme search. Students read their own requests; reviewers read and decide them. Approval requires an HTTPS source and stores a reviewer-selected duration. |
 | `categories` | Opportunity taxonomy such as hackathon, fest, internship, workshop, scholarship, fellowship, conference, competition and other. |
-| `interests` | Student discovery preference taxonomy. |
+| `interest_categories` | Grouped student interest taxonomy, with stable slugs and display order. |
+| `interests` | Expanded active subject and activity interest taxonomy, grouped through `category_id`. Existing interest UUIDs are retained. |
 | `student_interests` | Many-to-many student interest relation, editable only by its verified owner. |
+| `student_custom_interests` | Private student-authored interest labels. They are never automatically published to the shared catalog. |
+| `student_discovery_preferences` | Owner-scoped Explore Everything flag and all-opportunity-types default. This preference does not affect eligibility. |
+| `opportunity_types` | Student-facing opportunity preferences mapped to the existing `categories` taxonomy to avoid duplicating category records. |
+| `student_opportunity_preferences` | Owner-scoped selected opportunity types. Empty selection means all types. |
 | `opportunities` | Opportunity content, location, format, schedule, HTTPS registration/source URLs, fee/currency, prizes, team bounds, state and owner. Draft and review transitions are guarded by a trigger and restricted RPCs. |
 | `opportunity_eligibility_groups` | One group per criterion and include/exclude operator. Groups are combined with AND. |
 | `opportunity_eligibility` | Alternative values inside a group. Values in one group are combined with OR and validated against that group's typed criterion. |
@@ -104,7 +115,7 @@ Supabase owns the `storage` schema and enables RLS on `storage.objects`. The app
 
 ## Migrations
 
-Create ordered files in `supabase/migrations/` with `npx supabase migration new <name>`. Do not edit an already-applied migration. Apply locally with `npm run db:reset`, review with `npm run db:lint`, run pgTAP with `npm run db:test`, exercise REST and Storage authorization with `npm run db:test:api`, and regenerate `src/types/database.types.ts` with `npm run db:types` after schema changes. Type generation targets the local `public` schema. The migration was applied successfully to the disposable local stack. Validation passed 45/45 pgTAP assertions, ten direct API checks and schema lint with no application-schema errors. Local catalog inspection found 21 application tables with RLS, 38 public foreign keys, 62 public indexes, 31 public/private functions, 15 non-internal public triggers and one public view. No hosted database was linked or modified.
+Create ordered files in `supabase/migrations/` with `npx supabase migration new <name>`. Do not edit an already-applied migration. Apply forward changes to an existing local database with `npx supabase migration up`; reserve `npm run db:reset` for a verified disposable database that may be rebuilt. Review with `npm run db:lint`, run pgTAP with `npm run db:test`, exercise REST and Storage authorization with `npm run db:test:api`, and regenerate `src/types/database.types.ts` with `npm run db:types` after schema changes. Type generation targets the local `public` schema. Historical Phase 2 counts are retained below for context.
 
 The counts in this paragraph describe the Phase 2 historical baseline. Phase 3.1 adds `college_aliases` and `academic_programme_requests`, bringing the current public application-table count to 24. The latest local reset applied all six migrations, schema lint found no errors, and the 109-assertion pgTAP suite passed. REST/Storage, retention and browser outcomes are recorded in [TESTING.md](TESTING.md).
 
@@ -166,10 +177,18 @@ The current local validation applied this migration and synthetic seed, imported
 
 `skills` is a 49-entry curated shared catalogue. `student_profile_skills` stores either a catalogue foreign key or a private custom skill name, enforced by an exactly-one check and per-user unique indexes. `student_social_profiles` stores private validated social URLs, optional portfolio and bounded achievements. Existing interests remain in `student_interests`; completion requires at least one active interest and does not duplicate interest data.
 
-`private.is_student_profile_complete(uuid)` computes completion from current Auth email confirmation, the reviewer-approved academic snapshot, active verification prerequisites, an actual photo object in the dedicated bucket, biography, at least one active or valid custom skill, an active interest and all three valid social URLs. `public.student_profile_completion()` returns the current student's completion percentage and missing field identifiers. No completion boolean is persisted or client-writable. `private.can_discover_opportunities()` combines this check with current student verification and is applied to the feed view and protected opportunity, eligibility and bookmark access policies.
+`private.is_student_profile_complete(uuid)` computes completion from current Auth email confirmation, the reviewer-approved academic snapshot, active verification prerequisites, an actual photo object in the dedicated bucket, biography, at least one active or valid custom skill, a catalog/custom interest or explicit Explore Everything preference, and all three valid social URLs. `public.student_profile_completion()` returns the current student's completion percentage and missing field identifiers. No completion boolean is persisted or client-writable. `private.can_discover_opportunities()` combines this check with current student verification and is applied to the feed view and protected opportunity, eligibility and bookmark access policies.
 
 `public.save_student_profile_details` is the user-scoped write boundary for biography, self-reported URLs, custom skills, catalogue skills, interests and optional achievements. It derives ownership from `auth.uid()`, validates values and preserves omitted required values during draft saves. `public.save_student_profile_photo_path` confirms the user's opaque key against a JPEG Storage object before recording it. `public.complete_student_profile_photo_deletion` is executable only by `service_role` and clears a matching reference only after the Storage API has confirmed absence. A separate private `student-profile-photos` bucket permits server-mediated image delivery only. It is not the student verification-document bucket and has no direct Storage policy.
 
 `public.admin_student_stats`, `public.admin_student_directory` and `public.admin_student_profile` recheck the current administrator role in each function. Directory search has bounded paging and filtering. The profile RPC returns an explicit allowlist, omits authentication secrets and verification-document paths, and writes a minimal audit event. The verified academic snapshot is presented separately from student-provided claims.
 
 The final local validation and test counts are listed in [TESTING.md](TESTING.md). Regenerate database types from the local database with `npm run db:types` after schema changes.
+
+## Phase 3.3B interest and verification update migration
+
+`20261215080000_interests_preferences_and_status_updates.sql` adds six grouped interest categories, maps the existing interest UUIDs without deleting prior selections, and expands the shared catalog to 65 active interests. It adds 20 active `opportunity_types` mapped to existing opportunity categories, plus `student_custom_interests`, `student_discovery_preferences` and `student_opportunity_preferences`. The preference tables reference a `student_profiles` row and cascade with account/profile deletion. Custom values are owner-scoped and stay separate from the shared taxonomy. A user-owned `public.save_student_discovery_preferences` RPC validates selection counts, duplicates, active catalog IDs and explicit `Explore Everything`; it cannot write trusted academic snapshots.
+
+The migration broadens student read access to safe taxonomy rows so unverified students can complete onboarding, while protected opportunities remain gated by live verification and profile completion. It extends database-derived profile completion to accept a valid custom interest or Explore Everything without changing other required fields. A unique notification event key and trusted status-transition trigger create redacted, retry-safe in-app notifications for approval, rejection, expiry and revocation. Ordinary users cannot insert notifications.
+
+Five new exposed application tables have RLS and owner/reviewer-aware policies. The status refresh route reads only the current user's live verification rows and responds with `private, no-store` headers. Apply with the local forward migration command, then regenerate types using `npm run db:types`. Do not reset a local database containing manual work merely to apply this migration.

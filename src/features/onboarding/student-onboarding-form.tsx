@@ -9,9 +9,9 @@ import { Input } from "@/components/ui/input";
 import { IndianStateCombobox } from "@/features/onboarding/indian-state-combobox";
 import { saveStudentOnboardingAction, saveStudentOnboardingDraftAction, type OnboardingActionState } from "@/features/onboarding/actions";
 import { SearchableDirectoryCombobox, type DirectoryOption } from "@/features/onboarding/searchable-directory-combobox";
+import { InterestPreferenceSelector, type InterestCategoryOption, type InterestOption, type InterestPreferenceValue, type OpportunityTypeOption } from "@/features/interests/interest-preference-selector";
 import type { Database } from "@/types/database.types";
 
-type Interest = Pick<Database["public"]["Tables"]["interests"]["Row"], "id" | "name">;
 type StateOption = Pick<Database["public"]["Tables"]["indian_states"]["Row"], "name" | "region_kind">;
 
 type StudentOnboardingFormProps = {
@@ -29,9 +29,11 @@ type StudentOnboardingFormProps = {
   initialEducationLevel: string;
   initialProgrammeDuration: number | null;
   initialGraduationYear: number | null;
-  initialInterestIds: string[];
+  initialDiscoveryPreferences: InterestPreferenceValue;
   initialName: string;
-  interests: Interest[];
+  interestCategories: InterestCategoryOption[];
+  interests: InterestOption[];
+  opportunityTypes: OpportunityTypeOption[];
   states: StateOption[];
   currentYear: number;
 };
@@ -87,7 +89,7 @@ export function StudentOnboardingForm(props: StudentOnboardingFormProps) {
   const [specialisationName, setSpecialisationName] = useState(props.initialCustomSpecialisationName);
   const [duration, setDuration] = useState(props.initialProgrammeDuration?.toString() ?? props.initialCourse?.typical_duration_years?.toString() ?? "");
   const [graduationYear, setGraduationYear] = useState(props.initialGraduationYear?.toString() ?? "");
-  const [selectedInterests, setSelectedInterests] = useState(() => new Set(props.initialInterestIds));
+  const [discoveryPreferences, setDiscoveryPreferences] = useState(props.initialDiscoveryPreferences);
   const [stepError, setStepError] = useState("");
   const [draftMessage, setDraftMessage] = useState("");
   const [savingDraft, setSavingDraft] = useState(false);
@@ -111,11 +113,13 @@ export function StudentOnboardingForm(props: StudentOnboardingFormProps) {
     document.getElementById(id)?.focus();
   }
 
-  async function saveDraft() {
+  async function saveDraft(requireInterest = false) {
     if (!formRef.current) return false;
     setSavingDraft(true);
     setDraftMessage("");
-    const result = await saveStudentOnboardingDraftAction(new FormData(formRef.current));
+    const form = new FormData(formRef.current);
+    form.set("require_interest", requireInterest ? "true" : "false");
+    const result = await saveStudentOnboardingDraftAction(form);
     setSavingDraft(false);
     if (result.error) {
       setStepError(result.error);
@@ -164,8 +168,10 @@ export function StudentOnboardingForm(props: StudentOnboardingFormProps) {
     }
 
     if (step === 2) {
-      if (selectedInterests.size === 0) { setStepError("Choose at least one interest to continue."); return; }
-      const saved = await saveDraft();
+      if (discoveryPreferences.interestIds.length + discoveryPreferences.customInterests.length === 0 && !discoveryPreferences.exploreEverything) {
+        setStepError("Choose an interest, add a custom interest, or select Explore Everything."); return;
+      }
+      const saved = await saveDraft(true);
       if (saved) setStep(3);
       return;
     }
@@ -194,16 +200,6 @@ export function StudentOnboardingForm(props: StudentOnboardingFormProps) {
     if ((option?.maximum_duration_years ?? 0) <= 4) setLegacyAcademicYear("");
     setGraduationYear(String(estimateCompletionYear(props.currentYear, stage, nextDuration)));
     setStepError("");
-    setDraftMessage("");
-  }
-
-  function toggleInterest(id: string) {
-    setSelectedInterests((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else if (next.size < 12) next.add(id);
-      return next;
-    });
     setDraftMessage("");
   }
 
@@ -334,13 +330,15 @@ export function StudentOnboardingForm(props: StudentOnboardingFormProps) {
       </fieldset>
 
       <fieldset data-step="2" hidden={step !== 2} className="space-y-5 border-0 p-0">
-        <legend className="text-lg font-semibold text-brand-ink">Choose what you want to explore</legend>
-        <p className="text-sm leading-6 text-slate-600">Pick at least one interest. You can change these later.</p>
-        <ul className="grid gap-3 sm:grid-cols-2">{props.interests.map((interest) => {
-          const checked = selectedInterests.has(interest.id);
-          return <li key={interest.id}><label className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-medium transition ${checked ? "border-violet-300 bg-violet-50 text-brand-ink" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}><input checked={checked} className="size-4 accent-brand-primary" name="interest_ids" onChange={() => toggleInterest(interest.id)} type="checkbox" value={interest.id} />{interest.name}</label></li>;
-        })}</ul>
-        {props.interests.length === 0 && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">No interests are available yet. Ask an administrator to add the initial options.</p>}
+        <legend className="sr-only">Choose discovery interests and preferred opportunity types</legend>
+        <InterestPreferenceSelector
+          categories={props.interestCategories}
+          interests={props.interests}
+          opportunityTypes={props.opportunityTypes}
+          value={discoveryPreferences}
+          onChange={(next) => { setDiscoveryPreferences(next); setStepError(""); setDraftMessage(""); }}
+          maxInterests={20}
+        />
       </fieldset>
 
       <fieldset data-step="3" hidden={step !== 3} className="space-y-5 border-0 p-0">

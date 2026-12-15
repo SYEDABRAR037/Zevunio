@@ -201,3 +201,11 @@ Student profile routes use the cookie-backed SSR client and current database sta
 `/admin/students` and `/admin/students/[id]` use current server identity and role checks and call role-checked RPCs. Database functions bound search and pagination and return only explicitly approved profile fields. `admin_student_profile` generates a redacted audit event. Profile image retrieval uses a separate no-store server route that rechecks current owner or administrator access before reading the private Storage bucket.
 
 Profile-photo intake is a development-only server route. It validates decoded image bytes, dimensions and size, re-encodes as JPEG and writes with the server-only client. Verification evidence remains in a different private bucket and follows the separate reviewer/retention workflow. No profile image or verification file is public.
+
+## Phase 3.3B interest and verification experience
+
+The shared interest directory is database-managed and grouped. The reusable `InterestPreferenceSelector` is used by onboarding and mandatory profile completion/editing. It keeps subject interests, private custom labels, the Explore Everything choice and opportunity-type preferences distinct. Database writes go through `save_student_discovery_preferences`, while existing `student_interests` UUIDs remain compatible. `/profile` and the administrator profile response display self-reported selections separately from reviewer-approved academic snapshots.
+
+Verification status is rendered from live, user-scoped database rows. `/api/verification/status` is a private no-store endpoint used by the pending-state refresh component. Polling is limited to 30 seconds while visible and stops after the decision changes. Database status-transition triggers generate deduplicated and redacted in-app notifications. The organizer section is displayed only when the current account has an organization membership/application record. Student-specific status is shown for active student context, not just the baseline student role on an organizer-only account.
+
+Phase 3.3B adds five exposed RLS-enabled tables and updates generated Supabase types from the local schema. Referral and points functionality remains a roadmap item for Phase 7.1 and has no database or application implementation in this phase.

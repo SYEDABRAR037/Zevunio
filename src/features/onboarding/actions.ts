@@ -41,12 +41,16 @@ function onboardingValues(formData: FormData) {
   const customCourseName = readText(formData, "custom_course_name");
   const customSpecialisationName = readText(formData, "custom_specialisation_name");
   const interestIds = formData.getAll("interest_ids").filter((value): value is string => typeof value === "string");
+  const customInterests = formData.getAll("custom_interests").filter((value): value is string => typeof value === "string");
+  const opportunityTypeIds = formData.getAll("opportunity_type_ids").filter((value): value is string => typeof value === "string");
+  const exploreEverything = formData.get("explore_everything") === "true";
   const customInstitution = Boolean(customInstitutionName);
 
   return {
     displayName, collegeId, courseId, branchId, academicYear, graduationYear, programmeDuration,
     customInstitutionName, customInstitutionType, customInstitutionState, customInstitutionCity,
-    customInstitutionWebsite, customCourseName, customSpecialisationName, interestIds, customInstitution,
+    customInstitutionWebsite, customCourseName, customSpecialisationName, interestIds, customInterests,
+    opportunityTypeIds, exploreEverything, customInstitution,
   };
 }
 
@@ -66,8 +70,10 @@ function validOnboarding(values: ReturnType<typeof onboardingValues>, requireInt
       && ["school", "junior_college", "college", "university", "institute", "other"].includes(values.customInstitutionType)
       && values.customInstitutionState.length >= 2 && values.customInstitutionCity.length >= 2 && values.customInstitutionCity.length <= 100 && websiteValid))
     && values.customCourseName.length <= 160 && values.customSpecialisationName.length <= 160
-    && values.interestIds.length <= 12 && (!requireInterests || values.interestIds.length >= 1)
-    && values.interestIds.every(uuid);
+    && values.interestIds.length + values.customInterests.length <= 20 && values.customInterests.length <= 10
+    && values.opportunityTypeIds.length <= 20 && values.interestIds.every(uuid) && values.opportunityTypeIds.every(uuid)
+    && values.customInterests.every((value) => value.trim().length >= 2 && value.trim().length <= 80)
+    && (!requireInterests || values.interestIds.length + values.customInterests.length > 0 || values.exploreEverything);
 }
 
 function onboardingArguments(values: ReturnType<typeof onboardingValues>, adultAttested: boolean) {
@@ -86,9 +92,25 @@ function onboardingArguments(values: ReturnType<typeof onboardingValues>, adultA
     p_custom_institution_state: optionalText(values.customInstitutionState),
     p_custom_institution_city: optionalText(values.customInstitutionCity),
     p_custom_institution_website: optionalText(values.customInstitutionWebsite),
-    p_interest_ids: values.interestIds,
+    // The legacy onboarding RPC limits its temporary write to twelve IDs.
+    // The dedicated discovery RPC below atomically replaces it with all choices.
+    p_interest_ids: values.interestIds.slice(0, 12),
     p_adult_pilot_attested: adultAttested,
   };
+}
+
+async function saveDiscoveryPreferences(
+  supabase: Awaited<ReturnType<typeof requireAuthenticatedUser>>["supabase"],
+  values: ReturnType<typeof onboardingValues>,
+  requireInterest: boolean,
+) {
+  return supabase.rpc("save_student_discovery_preferences", {
+    p_interest_ids: values.interestIds,
+    p_custom_interests: values.customInterests,
+    p_explore_everything: values.exploreEverything,
+    p_opportunity_type_ids: values.opportunityTypeIds,
+    p_require_interest: requireInterest,
+  });
 }
 
 export async function saveStudentOnboardingAction(
@@ -106,6 +128,8 @@ export async function saveStudentOnboardingAction(
     onboardingArguments(values, true) as unknown as Database["public"]["Functions"]["save_student_onboarding_v2"]["Args"],
   );
   if (error) return { error: "We couldn’t save these details. Check the selected institution, course, year and interests, then try again." };
+  const { error: preferencesError } = await saveDiscoveryPreferences(supabase, values, true);
+  if (preferencesError) return { error: "Your academic details were saved, but interest preferences could not be confirmed. Review them and retry." };
   redirect("/verification/status?onboarding=complete");
 }
 
@@ -121,6 +145,8 @@ export async function saveStudentOnboardingDraftAction(formData: FormData): Prom
     draftArguments as unknown as Database["public"]["Functions"]["save_student_onboarding_draft_v2"]["Args"],
   );
   if (error) return { error: "We couldn’t save your progress. Check the selected institution and course, then retry." };
+  const { error: preferencesError } = await saveDiscoveryPreferences(supabase, values, formData.get("require_interest") === "true");
+  if (preferencesError) return { error: "We couldn’t save the interest preferences. Choose a listed interest or Explore Everything, then retry." };
   return { message: "Your progress is saved. You can return to this setup later." };
 }
 

@@ -90,10 +90,10 @@ insert into public.categories(id,slug,name,sort_order) values
  ('40000000-0000-4000-8000-000000000008','competition','Competition',8),
  ('40000000-0000-4000-8000-000000000009','other','Other',9)
 on conflict (id) do nothing;
-insert into public.interests(id,slug,name) values
- ('41000000-0000-4000-8000-000000000001','software','Software'),
- ('41000000-0000-4000-8000-000000000002','design','Design'),
- ('41000000-0000-4000-8000-000000000003','entrepreneurship','Entrepreneurship')
+insert into public.interests(id,slug,name,category_id,sort_order) values
+ ('41000000-0000-4000-8000-000000000001','software-development','Software Development','42000000-0000-4000-8000-000000000001',1),
+ ('41000000-0000-4000-8000-000000000002','design-and-visual-creativity','Design and visual creativity','42000000-0000-4000-8000-000000000003',1),
+ ('41000000-0000-4000-8000-000000000003','entrepreneurship','Entrepreneurship','42000000-0000-4000-8000-000000000002',1)
 on conflict (id) do nothing;
 insert into public.student_interests(user_id,interest_id) values
  ('10000000-0000-4000-8000-000000000001','41000000-0000-4000-8000-000000000001'),

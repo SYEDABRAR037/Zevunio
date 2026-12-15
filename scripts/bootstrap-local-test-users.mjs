@@ -28,6 +28,8 @@ if (
 const accountFixtures = [
   { label: "student_verified", email: "zevunio.local.student@example.invalid", name: "Synthetic Verified Student" },
   { label: "student_unverified", email: "zevunio.local.student-pending@example.invalid", name: "Synthetic Unverified Student" },
+  { label: "student_expired", email: "zevunio.local.student-expired@example.invalid", name: "Synthetic Expired Student" },
+  { label: "student_revoked", email: "zevunio.local.student-revoked@example.invalid", name: "Synthetic Revoked Student" },
   { label: "organiser_verified", email: "zevunio.local.organiser@example.invalid", name: "Synthetic Verified Organiser" },
   { label: "organiser_unverified", email: "zevunio.local.organiser-pending@example.invalid", name: "Synthetic Unverified Organiser" },
   { label: "moderator", email: "zevunio.local.moderator@example.invalid", name: "Synthetic Moderator" },
@@ -55,6 +57,13 @@ for (const id of oldIds) {
     const { error: photoDeleteError } = await supabase.storage.from("student-profile-photos").remove([oldProfile.avatar_path]);
     if (photoDeleteError) throw new Error("Could not clean up a previous synthetic profile image.");
   }
+  const { data: oldVerification, error: verificationLookupError } = await supabase.from("student_verifications")
+    .select("document_path").eq("user_id", id).maybeSingle();
+  if (verificationLookupError) throw new Error("Could not inspect a previous synthetic verification image.");
+  if (oldVerification?.document_path) {
+    const { error: verificationDeleteError } = await supabase.storage.from("student-verification").remove([oldVerification.document_path]);
+    if (verificationDeleteError) throw new Error("Could not clean up a previous synthetic verification image.");
+  }
   const { error } = await supabase.auth.admin.deleteUser(id);
   if (error) throw new Error("Could not rotate a previous local synthetic account.");
 }
@@ -76,6 +85,8 @@ for (const fixture of accountFixtures) {
 
 const studentId = accountIds.student_verified;
 const unverifiedStudentId = accountIds.student_unverified;
+const expiredStudentId = accountIds.student_expired;
+const revokedStudentId = accountIds.student_revoked;
 const organiserId = accountIds.organiser_verified;
 const unverifiedOrganiserId = accountIds.organiser_unverified;
 const moderatorId = accountIds.moderator;
@@ -95,12 +106,22 @@ insert into public.student_profiles(
   course_id, verified_course_id, verified_education_level
 ) values
   ('${studentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, now(), 'adult-only-pilot-v1', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, (select id from public.academic_courses where code='btech' limit 1), (select id from public.academic_courses where code='btech' limit 1), 'undergraduate'),
-  ('${unverifiedStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000002', 2, 2029, now(), 'adult-only-pilot-v1', null, null, null, null, (select id from public.academic_courses where code='bdes' limit 1), null, 'undergraduate');
+  ('${unverifiedStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000002', 2, 2029, now(), 'adult-only-pilot-v1', null, null, null, null, (select id from public.academic_courses where code='bdes' limit 1), null, 'undergraduate'),
+  ('${expiredStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, now(), 'adult-only-pilot-v1', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, (select id from public.academic_courses where code='btech' limit 1), (select id from public.academic_courses where code='btech' limit 1), 'undergraduate'),
+  ('${revokedStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, now(), 'adult-only-pilot-v1', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, (select id from public.academic_courses where code='btech' limit 1), (select id from public.academic_courses where code='btech' limit 1), 'undergraduate');
 
 update public.student_verifications set
   status='approved', submitted_at=now()-interval '2 days', reviewed_at=now()-interval '1 day',
   reviewed_by='${moderatorId}', expires_at=now()+interval '1 year', retention_delete_at=now()-interval '1 day'
 where user_id='${studentId}';
+
+update public.student_verifications set status='expired', submitted_at=now()-interval '2 days',
+  reviewed_at=now()-interval '31 days', reviewed_by='${moderatorId}', expires_at=now()-interval '1 day'
+where user_id='${expiredStudentId}';
+
+update public.student_verifications set status='revoked', submitted_at=now()-interval '2 days',
+  reviewed_at=now()-interval '1 day', reviewed_by='${moderatorId}'
+where user_id='${revokedStudentId}';
 
 insert into public.student_interests(user_id, interest_id) values
   ('${studentId}', '41000000-0000-4000-8000-000000000001'),

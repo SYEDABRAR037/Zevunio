@@ -12,13 +12,15 @@ The four profile steps are personal information, verified academics and skills, 
 | --- | --- |
 | Account | Full name and Auth-confirmed email |
 | Academics | Current reviewer-approved institution, course where applicable, specialisation where required, academic year/class, and expected completion year |
-| Personal | Private profile photograph, 20–500 character biography, at least one skill, and at least one active interest |
+| Personal | Private profile photograph, 20–500 character biography, at least one skill, and a valid interest choice or explicit Explore Everything preference |
 | Social | HTTPS LinkedIn personal profile, Instagram profile and GitHub profile URLs |
 | Optional | HTTPS portfolio URL and up to ten short achievement entries |
 
 Academic fields are read-only in profile completion. Academic changes continue through the existing onboarding and reviewer re-verification workflow. Student claims do not become trusted eligibility attributes until review. Completion is derived by `private.is_student_profile_complete`, with missing-field reporting through `public.student_profile_completion`. There is no client-controlled completion flag.
 
 The requirement for three social links is an explicit product decision. It can exclude students who do not have or do not wish to use LinkedIn, Instagram or GitHub, and may create pressure to disclose accounts. The URLs are self-reported and are not evidence of ownership, identity or account activity. Zevunio does not fetch social pages or request social credentials. Social details are private to the student and administrators in this phase. Revisit the requirement with product, accessibility and privacy review before broad launch.
+
+Interests are separate from skills. Students may select from the grouped searchable interest catalog, add private custom interest labels, or select Explore Everything. At least one catalog/custom interest or Explore Everything is required to complete the profile. Preferred opportunity types are an independent preference. Leaving that section empty means all types. Neither preference model is used as proof of academic eligibility or verification.
 
 ## Profile photographs
 
@@ -32,13 +34,18 @@ The current upload and deletion endpoints return 404 outside local development. 
 - `skills` is the curated active skill catalogue.
 - `student_profile_skills` links catalogue entries or a user-owned custom skill to a student. Custom names are not promoted into the shared catalogue.
 - `student_social_profiles` stores the validated social and optional portfolio URLs plus achievements. RLS permits owner and administrator reads. Writes go through `public.save_student_profile_details`.
+- `interest_categories` groups the active interest catalog, and `interests.category_id` keeps existing interest UUIDs while assigning groups and display ordering.
+- `student_custom_interests` stores private, owner-scoped labels. They are not written into the shared `interests` taxonomy.
+- `student_discovery_preferences` stores the explicit Explore Everything choice and whether opportunity types default to all.
+- `opportunity_types` maps student-facing opportunity preferences to the existing `categories` taxonomy. `student_opportunity_preferences` stores the selected per-student types.
+- `public.save_student_discovery_preferences` derives the owner from `auth.uid()`, validates active catalog records and enforces selection limits. It cannot modify reviewer-approved academic snapshots.
 - `public.save_student_profile_photo_path` records the server-validated storage key only after a matching JPEG object exists.
 
 `public.my_student_profile_details` returns only the current student's biography and a photo-available boolean. Administrative profile data is exposed only by `public.admin_student_profile`, which checks the current role, returns an explicit allowlist, and records a redacted audit event. The history shown to administrators excludes document paths and identity numbers.
 
 ## Editing and access
 
-Students may edit their name, biography, skills, interests, social links, portfolio and achievements through the server action. Explicitly clearing a required value is allowed, but the database immediately recalculates completion and removes protected dashboard and opportunity access until the value is restored. Partial database saves that omit a nullable field preserve its saved value. A student whose verification expires, is revoked or requires academic re-verification loses protected opportunity access even if the profile is complete. Email changes remain within Supabase Auth confirmation flows.
+Students may edit their name, biography, skills, interests, custom interests, Explore Everything preference, preferred opportunity types, social links, portfolio and achievements through server actions. Explicitly clearing a required value is allowed, but the database immediately recalculates completion and removes protected dashboard and opportunity access until the value is restored. Existing active interest IDs remain valid, so taxonomy growth does not make a previously complete profile incomplete. Partial database saves that omit a nullable field preserve its saved value. A student whose verification expires, is revoked or requires academic re-verification loses protected opportunity access even if the profile is complete. Email changes remain within Supabase Auth confirmation flows.
 
 ## Local test instructions
 

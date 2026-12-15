@@ -10,14 +10,18 @@ export type StudentProfileData = {
   hasPhoto: boolean;
   social: { linkedin: string; instagram: string; github: string; portfolio: string; achievements: string[] };
   skills: Array<{ id: string | null; name: string }>;
-  interests: Array<{ id: string; name: string; selected: boolean }>;
+  interestCategories: Array<{ id: string; name: string; sortOrder: number }>;
+  interests: Array<{ id: string; name: string; categoryId: string; sortOrder: number; selected: boolean }>;
+  customInterests: string[];
+  exploreEverything: boolean;
+  opportunityTypes: Array<{ id: string; name: string; categoryId: string; categoryName: string; sortOrder: number; selected: boolean }>;
   catalogSkills: Array<{ id: string; name: string }>;
   academic: { institution: string; location: string; course: string; branch: string; academicYear: string; graduationYear: string; reverification: boolean };
   email: string;
 };
 
 export async function loadStudentProfile(supabase: ServerSupabaseClient, userId: string): Promise<StudentProfileData> {
-  const [profileResult, profileDetailsResult, studentResult, socialResult, skillsResult, selectedInterestsResult, catalogSkillsResult, interestsResult, authResult] = await Promise.all([
+  const [profileResult, profileDetailsResult, studentResult, socialResult, skillsResult, selectedInterestsResult, catalogSkillsResult, interestCategoriesResult, interestsResult, customInterestsResult, discoveryResult, opportunityTypesResult, selectedOpportunityTypesResult, opportunityCategoriesResult, authResult] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("user_id", userId).maybeSingle(),
     supabase.rpc("my_student_profile_details"),
     supabase.from("student_profiles").select("college_id,branch_id,academic_year,graduation_year,verified_college_id,verified_branch_id,verified_academic_year,verified_graduation_year,education_level,verified_education_level,course_id,verified_course_id,custom_course_name,verified_custom_course_name,custom_specialisation_name,verified_custom_specialisation_name,academic_reverification_required_at").eq("user_id", userId).maybeSingle(),
@@ -25,7 +29,13 @@ export async function loadStudentProfile(supabase: ServerSupabaseClient, userId:
     supabase.from("student_profile_skills").select("skill_id,custom_skill_name").eq("user_id", userId),
     supabase.from("student_interests").select("interest_id").eq("user_id", userId),
     supabase.from("skills").select("id,name").eq("is_active", true).order("name"),
-    supabase.from("interests").select("id,name").eq("is_active", true).order("name"),
+    supabase.from("interest_categories").select("id,name,sort_order").eq("is_active", true).order("sort_order"),
+    supabase.from("interests").select("id,name,category_id,sort_order").eq("is_active", true).order("sort_order"),
+    supabase.from("student_custom_interests").select("name").eq("user_id", userId).order("created_at"),
+    supabase.from("student_discovery_preferences").select("explore_everything,all_opportunity_types").eq("user_id", userId).maybeSingle(),
+    supabase.from("opportunity_types").select("id,name,category_id,sort_order").eq("is_active", true).order("sort_order"),
+    supabase.from("student_opportunity_preferences").select("opportunity_type_id").eq("user_id", userId),
+    supabase.from("categories").select("id,name").eq("is_active", true),
     supabase.auth.getUser(),
   ]);
   const student = studentResult.data;
@@ -35,6 +45,8 @@ export async function loadStudentProfile(supabase: ServerSupabaseClient, userId:
     student?.verified_branch_id ? supabase.from("academic_branches").select("name").eq("id", student.verified_branch_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const interestIds = new Set((selectedInterestsResult.data ?? []).map(({ interest_id }) => interest_id));
+  const opportunityTypeIds = new Set((selectedOpportunityTypesResult.data ?? []).map(({ opportunity_type_id }) => opportunity_type_id));
+  const opportunityCategoryNames = new Map((opportunityCategoriesResult.data ?? []).map(({ id, name }) => [id, name]));
   const profileDetails = profileDetailsResult.data as { bio?: string | null; photo_available?: boolean } | null;
   const catalogSkills = (catalogSkillsResult.data ?? []).map(({ id, name }) => ({ id, name }));
   const skillNames = new Map(catalogSkills.map(({ id, name }) => [id, name]));
@@ -55,7 +67,13 @@ export async function loadStudentProfile(supabase: ServerSupabaseClient, userId:
       portfolio: socialResult.data?.portfolio_url ?? "", achievements: socialResult.data?.achievements ?? [],
     },
     skills,
-    interests: (interestsResult.data ?? []).map(({ id, name }) => ({ id, name, selected: interestIds.has(id) })),
+    interestCategories: (interestCategoriesResult.data ?? []).map(({ id, name, sort_order }) => ({ id, name, sortOrder: sort_order })),
+    interests: (interestsResult.data ?? []).map(({ id, name, category_id, sort_order }) => ({ id, name, categoryId: category_id, sortOrder: sort_order, selected: interestIds.has(id) })),
+    customInterests: (customInterestsResult.data ?? []).map(({ name }) => name),
+    exploreEverything: discoveryResult.data?.explore_everything ?? false,
+    opportunityTypes: (opportunityTypesResult.data ?? []).map(({ id, name, category_id, sort_order }) => ({
+      id, name, categoryId: category_id, categoryName: opportunityCategoryNames.get(category_id) ?? "Other opportunities", sortOrder: sort_order, selected: opportunityTypeIds.has(id),
+    })),
     catalogSkills,
     academic: {
       institution: collegeResult.data?.name ?? (student?.verified_college_id ? "Institution details unavailable" : "Awaiting verification"),

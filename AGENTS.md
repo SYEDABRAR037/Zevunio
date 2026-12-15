@@ -66,7 +66,7 @@ Zevunio helps verified college students in India discover events, competitions, 
 - Auth callback redirects must use the configured trusted app origin and copy Supabase cookie mutations onto the returned `NextResponse`.
 - Public registration creates only the baseline student role. Organiser intent, profile metadata and browser form values never grant elevated roles.
 - Local reviewer/admin test identities are provisioned only by `npm run db:bootstrap:test-users`, which refuses non-loopback Supabase URLs, uses the local Auth API and assigns roles through local Postgres. Passwords are written only to ignored, owner-only `.local-test-credentials.json`; never commit or share it.
-- Student profile claims and interests are saved through `public.save_student_onboarding`; the function derives the user from `auth.uid()`, validates live taxonomy, and cannot write reviewer snapshots. Changes to an approved student's academic claims set an internal reverification gate and are audited without recording the values.
+- Student profile claims are saved through the restricted onboarding RPCs; they derive the user from `auth.uid()`, validate live taxonomy, and cannot write reviewer snapshots. Expanded interests and opportunity preferences are saved through `public.save_student_discovery_preferences`. Changes to an approved student's academic claims set an internal reverification gate and are audited without recording the values.
 - `public.create_organisation_application` creates an organisation, assigns the caller owner membership for that organisation, and creates a `not_submitted` verification row. It does not add the global `organiser` role or enable publishing.
 - The adult-only pilot checkbox stores a versioned timestamp but no date of birth. This is a provisional local-pilot policy only and must receive privacy/legal review before launch.
 - `npm run test:e2e` uses local Mailpit and fictional `example.invalid` accounts only. The test helper refuses non-local Supabase URLs; keep its local Auth cleanup key out of browser bundles and logs.
@@ -106,6 +106,15 @@ Zevunio helps verified college students in India discover events, competitions, 
 - `/admin/students` and `/admin/students/[id]` are administrator-only. Their RPCs recheck current roles and log redacted profile-access events. Never include Auth credentials, raw identity numbers, document paths or identity images in the profile details response.
 - Generated types come from the disposable local database with `npm run db:types`. Validate schema changes with `npm run db:lint`, `npm run db:test`, and `npm run db:test:api`, then run retention and browser checks. Current Phase 3.3A validation outcomes are kept in `docs/TESTING.md`.
 - Preserve historical college requests and audit rows. Do not promote student-provided academic claims, custom skills or social profile links to trusted shared reference data.
+
+## Phase 3.3B interests and verification status
+
+- The expanded `interests` catalog is grouped by `interest_categories`. Student-authored custom interests stay in `student_custom_interests`; preferred opportunity types are a separate preference model tied to the existing `categories` taxonomy. Neither interest nor opportunity preferences change academic eligibility.
+- Use `public.save_student_discovery_preferences` for writes. It derives ownership from `auth.uid()`, validates active catalog IDs, enforces selection bounds, and requires a catalog/custom interest or explicit `Explore Everything` when completing a profile. `Explore Everything` never bypasses verification, eligibility or profile completion.
+- Unverified students may read the safe interest and opportunity preference catalogs to complete onboarding. They remain blocked from protected opportunities. Keep preference rows owner-scoped and custom labels out of shared taxonomies.
+- Verification decision notifications are created by trusted database status transitions with a unique event key. Ordinary users cannot insert them. Notification content excludes document details. The status API checks the current signed-in student, uses live RLS-backed records and returns private no-store data only.
+- Pending verification polling runs every 30 seconds only while the status page is visible. It stops when the server-rendered status is no longer pending. Manual refresh remains available. Do not move status or role authority into browser metadata.
+- The referral system is a Phase 7.1 roadmap item only. Do not create referral tables, UI, point transactions or rewards infrastructure in Phase 3.3B.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

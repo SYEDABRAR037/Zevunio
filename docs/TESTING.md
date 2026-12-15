@@ -158,6 +158,27 @@ Screenshots from the successful synthetic browser run are kept under ignored `te
 
 Early validation runs exposed and fixed a synthetic Storage seed conflict target, SQL variable/column typos, a profile-draft null insert, reviewer route precedence for accounts with baseline student and reviewer roles, and client-side LinkedIn path normalization. All final counts above are from successful runs after those corrections.
 
+## Phase 3.3B results
+
+Validated locally on 2026-12-16 against the running disposable Supabase stack at `127.0.0.1:54322`. The Phase 3.3B schema was applied with the forward migration `20261215080000_interests_preferences_and_status_updates.sql`. No database reset was run, preserving existing local accounts and data. Only generated synthetic test accounts and synthetic images were used.
+
+| Check | Result |
+| --- | --- |
+| `npm run db:lint` | Passed. No errors in `public` or restricted `private` schemas. |
+| `npm run db:test` | Passed. 188/188 pgTAP assertions. The directory importer suite also passed duplicate validation, source-key idempotency, duplicate reporting and alias-provenance checks. |
+| `npm run db:test:api` | Passed. 26 REST and Storage authorization checks, including feed gating, private profile data, direct object access denial, cross-account denial and synthetic object cleanup. |
+| `npm run db:test:retention` | Passed. Local expiry invocation, stale-reservation scheduling, three concurrent claims, confirmed Storage deletion, retry/backoff and orphan cleanup. |
+| `npm run db:types` | Passed. Types generated from the local database and normalized by the repository script. Supabase CLI printed its formatting advisory before normalization. |
+| `npm run test:e2e` | Passed. 11/11 Playwright tests, including interest selection/editing, pending/approved/rejected/expired/revoked states, manual refresh success and network failure, automatic pending-to-approved refresh without signing out, notification actions, and reviewer authorization. |
+| `npm run lint` | Passed with no lint errors or warnings. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed using the preserved `next build --webpack` configuration. |
+| `npm audit` | Passed. Zero known vulnerabilities reported on 2026-12-16. |
+
+An earlier full browser run exposed a hydration timing race when selecting the synthetic verification image immediately after navigation. The test now waits for the status page load before selecting the file. The complete 11-test suite then passed, including browser checks for expiry, revocation, network failure handling and protected-route blocking. This is test synchronization only and does not relax upload validation or access controls.
+
+The local `test-results/` directory contains ignored visual artifacts for the grouped interest selector, profile interest editing, pending status, approved status with incomplete and complete profiles, and rejected status. No screenshot or test fixture contains real student information or photographs.
+
 ## Local Auth test note
 
 The current local GoTrue version returns a database scan error from `auth.admin.listUsers` after confirmed test accounts have null `confirmation_token`. The E2E helper avoids list-users and reads the exact generated `example.invalid` test identity from the local `auth.users` table, then deletes it through the local Auth Admin API. It refuses non-loopback Supabase API URLs, runs only in the Node test process and never prints keys, auth tokens or email links. This local CLI/Auth interaction should be rechecked when the Supabase CLI is upgraded.

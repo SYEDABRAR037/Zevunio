@@ -173,19 +173,39 @@ isOneToOne: false
                   Relationships: [
 
                   ]
-                },"interests": {
+                },"interest_categories": {
                   Row: {
-                    "created_at": string,"id": string,"is_active": boolean,"name": string,"slug": string
+                    "created_at": string,"id": string,"is_active": boolean,"name": string,"slug": string,"sort_order": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"name": string,"slug": string
+                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"name": string,"slug": string,"sort_order"?: number
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"name"?: string,"slug"?: string
+                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"name"?: string,"slug"?: string,"sort_order"?: number
                   }
                   Relationships: [
 
+                  ]
+                },"interests": {
+                  Row: {
+                    "category_id": string,"created_at": string,"id": string,"is_active": boolean,"name": string,"slug": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category_id": string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name": string,"slug": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "category_id"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name"?: string,"slug"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "interests_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "interest_categories"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"notification_preferences": {
                   Row: {
@@ -209,14 +229,14 @@ isOneToOne: true
                   ]
                 },"notifications": {
                   Row: {
-                    "body": string,"created_at": string,"delivered_at": string | null,"id": string,"kind": string,"opportunity_id": string | null,"read_at": string | null,"scheduled_for": string | null,"title": string,"user_id": string
+                    "body": string,"created_at": string,"delivered_at": string | null,"id": string,"kind": string,"opportunity_id": string | null,"read_at": string | null,"scheduled_for": string | null,"source_event_key": string | null,"title": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"created_at"?: string,"delivered_at"?: string | null,"id"?: string,"kind": string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"title": string,"user_id": string
+                    "body": string,"created_at"?: string,"delivered_at"?: string | null,"id"?: string,"kind": string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"source_event_key"?: string | null,"title": string,"user_id": string
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"delivered_at"?: string | null,"id"?: string,"kind"?: string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"title"?: string,"user_id"?: string
+                    "body"?: string,"created_at"?: string,"delivered_at"?: string | null,"id"?: string,"kind"?: string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"source_event_key"?: string | null,"title"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -346,6 +366,26 @@ isOneToOne: true
       columns: ["opportunity_id"]
 isOneToOne: true
       referencedRelation: "opportunities"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"opportunity_types": {
+                  Row: {
+                    "category_id": string,"created_at": string,"id": string,"is_active": boolean,"name": string,"slug": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category_id": string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name": string,"slug": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "category_id"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name"?: string,"slug"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "opportunity_types_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "categories"
       referencedColumns: ["id"]
     }
                   ]
@@ -501,6 +541,46 @@ isOneToOne: false
                   Relationships: [
 
                   ]
+                },"student_custom_interests": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_custom_interests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "student_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"student_discovery_preferences": {
+                  Row: {
+                    "all_opportunity_types": boolean,"explore_everything": boolean,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "all_opportunity_types"?: boolean,"explore_everything"?: boolean,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "all_opportunity_types"?: boolean,"explore_everything"?: boolean,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_discovery_preferences_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "student_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"student_interests": {
                   Row: {
                     "created_at": string,"interest_id": string,"user_id": string
@@ -521,6 +601,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "student_interests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "student_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"student_opportunity_preferences": {
+                  Row: {
+                    "created_at": string,"opportunity_type_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"opportunity_type_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"opportunity_type_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_opportunity_preferences_opportunity_type_id_fkey"
+      columns: ["opportunity_type_id"]
+isOneToOne: false
+      referencedRelation: "opportunity_types"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_opportunity_preferences_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "student_profiles"
@@ -782,6 +888,9 @@ isOneToOne: false
                            },
 "revoke_student_verification":
 { Args: { "p_reason_code": string,"p_user_id": string }; Returns: undefined
+                           },
+"save_student_discovery_preferences":
+{ Args: { "p_custom_interests": (string)[],"p_explore_everything": boolean,"p_interest_ids": (string)[],"p_opportunity_type_ids": (string)[],"p_require_interest"?: boolean }; Returns: undefined
                            },
 "save_student_onboarding":
 { Args: { "p_academic_year": number,"p_adult_pilot_attested": boolean,"p_branch_id": string,"p_college_id": string,"p_display_name": string,"p_graduation_year": number,"p_interest_ids": (string)[] }; Returns: undefined

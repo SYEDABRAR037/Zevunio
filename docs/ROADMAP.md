@@ -80,7 +80,16 @@ Before accepting real verification documents or enabling public student access, 
 - Migration `20261215070000_student_profile_completion.sql` adds three RLS-enabled tables, restricted profile and admin RPCs, and a private photo bucket. It preserves existing account, institution, academic and verification records.
 - Mandatory social links may exclude students and should be reconsidered with accessibility and privacy review. Real profile photos and identity-document intake remain disabled outside local development.
 
-**Phase 3.3A validation:** Local reset and lint passed, 157 pgTAP and 26 REST/Storage checks passed, retention integration and 9 Playwright tests passed, and lint/typecheck/webpack build/audit passed. Detailed results are in [TESTING.md](TESTING.md). Phase 3.3B and Phase 4 have not started.
+**Phase 3.3A validation:** Local reset and lint passed, 157 pgTAP and 26 REST/Storage checks passed, retention integration and 9 Playwright tests passed, and lint/typecheck/webpack build/audit passed. Detailed results are in [TESTING.md](TESTING.md).
+
+### 3.3B — Interest expansion and verification experience (implemented locally)
+- Expanded the shared interest taxonomy to 65 active entries in grouped categories and created 20 opportunity-type preferences linked to existing opportunity categories. Custom interests are private user choices. Interests, skills, preferences and verified academic eligibility remain separate.
+- Reused the interest selector in onboarding and mandatory profile completion/editing, added Explore Everything, selection counts, search, selected-state chips and clear-all behavior. Database-derived profile completion accepts a valid interest, custom interest or Explore Everything without weakening any other requirement.
+- Updated the status page for pending, approved, rejected, expired and revoked states. Pending refresh uses live user-scoped no-store status data and visible-tab polling. Trusted verification decisions create redacted, deduplicated in-app notifications.
+- Migration `20261215080000_interests_preferences_and_status_updates.sql` adds five RLS-enabled application tables, safe reference data grants, owner-scoped preference RPC and notification transition trigger. Existing interest IDs and student selections remain stable. No referral schema or rewards code was added.
+- Phase 7.1 is reserved for a future referral system and Z Points. The proposed 100-point reward is provisional/configurable, subject to eligibility, fraud controls and a separately approved rewards policy.
+
+**Phase 3.3B exit validation:** See [TESTING.md](TESTING.md) for actual local migration, 188 pgTAP, REST/Storage, retention, Playwright, lint/typecheck/build and audit outcomes. No hosted database, production email, real identity document, paid service or public deployment was used.
 
 ## Phase 4 — Opportunity lifecycle
 - Implement organiser opportunity creation, editing and publication.
@@ -102,3 +111,11 @@ Before accepting real verification documents or enabling public student access, 
 ## Phase 7 — Mobile and community capabilities
 - Publish a stable, versioned API contract and Flutter clients for Android and iOS.
 - Explore communities, networking and teammate discovery with explicit privacy and safety safeguards.
+
+### Phase 7.1 — Referral system and Z Points (planned only)
+- Generate unique student referral codes and shareable referral links.
+- Make referred accounts reward-eligible only after email confirmation, student ID verification and mandatory profile completion.
+- Provide referral history, pending/successful counts and point transaction history.
+- Prevent self-referrals and duplicate awards. Add fraud review, reversals and an audit trail before rewards are activated. Consider milestone rewards only after a separate policy review.
+- Proposed initial award is 100 Z Points for a successful referral. Keep the amount configurable and provisional. Points have no cash value unless an approved future rewards policy explicitly changes this.
+- This is roadmap documentation only. No schema, links, UI, reward ledger or redemption system is part of Phase 3.3B.

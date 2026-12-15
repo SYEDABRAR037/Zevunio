@@ -8,7 +8,7 @@ import type { Database } from "@/types/database.types";
 const mailpitUrl = "http://127.0.0.1:54324";
 
 type LocalTestCredential = { email: string; password: string };
-type LocalTestCredentialLabel = "student_verified" | "student_unverified" | "organiser_verified" | "organiser_unverified" | "moderator" | "administrator";
+type LocalTestCredentialLabel = "student_verified" | "student_unverified" | "student_expired" | "student_revoked" | "organiser_verified" | "organiser_unverified" | "moderator" | "administrator";
 
 export function getLocalTestCredential(label: LocalTestCredentialLabel): LocalTestCredential {
   const credentialsPath = resolve(process.cwd(), ".local-test-credentials.json");
@@ -44,7 +44,8 @@ function createLocalAdminClient() {
 }
 
 function getSyntheticUserId(email: string, required = true) {
-  if (!/^zevunio-\d+-\d+@example\.invalid$/.test(email)) {
+  if (!/^zevunio-\d+-\d+@example\.invalid$/.test(email)
+    && email !== "zevunio.local.student-pending@example.invalid") {
     throw new Error("Database-backed test helpers accept synthetic example.invalid addresses only.");
   }
 

@@ -74,7 +74,7 @@ test("invalid sign-up input stays on the form and shows an error", async ({ page
 });
 
 test("student confirms email, logs in, gets protected access, and recovers a password", async ({ page, request }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(180_000);
   const email = syntheticEmail();
   const password = syntheticPassword();
   const recoveredPassword = syntheticPassword();
@@ -104,13 +104,19 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await expect(page.getByLabel("Expected completion year (required)")).toHaveValue(String(new Date().getFullYear()));
     await page.screenshot({ path: "test-results/phase3.2-stream-selection.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByLabel("Software", { exact: true }).check();
+    await page.getByLabel("Search interests").fill("Software Development");
+    await page.getByRole("button", { name: "Software Development", exact: true }).click();
+    await page.getByLabel("Other interest · Add one not listed").fill("Community Gardening");
+    await page.getByRole("button", { name: "Add interest" }).click();
+    await expect(page.getByRole("button", { name: "Remove custom interest Community Gardening" })).toBeVisible();
+    await page.getByRole("checkbox", { name: /Explore Everything/ }).check();
+    await page.screenshot({ path: "test-results/phase3.3b-interest-selection.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel(/I confirm that I am 18 or older/).check();
     await page.getByRole("button", { name: "Save profile" }).click();
     await expect(page).toHaveURL(/\/verification\/status\?onboarding=complete$/);
-    await expect(page.getByRole("heading", { name: "Verification status" })).toBeVisible();
-    await expect(page.getByText("Not submitted", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Verify your student affiliation." })).toBeVisible();
+    await expect(page.getByText("Not submitted", { exact: true }).first()).toBeVisible();
     const oversizedUpload = await page.request.post("/api/verification/student", {
       multipart: { document: { name: "oversized.png", mimeType: "image/png", buffer: Buffer.alloc(5 * 1024 * 1024 + 1) } },
     });
@@ -123,12 +129,20 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await expect(page.getByAltText("Local preview of the selected verification image")).toBeVisible();
     await page.getByRole("button", { name: "Send for manual review" }).click();
     await expect(page.getByText("Your verification request is awaiting review.", { exact: true })).toBeVisible();
-    await expect(page.getByText("Under review", { exact: true })).toBeVisible();
+    await expect(page.getByText("Under review", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "You’re almost there!" })).toBeVisible();
+    await page.screenshot({ path: "test-results/phase3.3b-pending-verification.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    await page.route("**/api/verification/status", (route) => route.abort());
+    await page.getByRole("button", { name: "Check verification status" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "We couldn’t refresh your status." })).toBeVisible();
+    await page.unroute("**/api/verification/status");
+    await page.getByRole("button", { name: "Check verification status" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Your verification status is up to date." })).toBeVisible();
     const previousDocumentPath = await getSyntheticStudentDocumentPath(email);
     if (!previousDocumentPath) throw new Error("The synthetic student upload was not recorded.");
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/verification\/status$/);
-    await expect(page.getByText("Under review", { exact: true })).toBeVisible();
+    await expect(page.getByText("Under review", { exact: true }).first()).toBeVisible();
     await expect.poll(() => getSyntheticAccountRoles(email)).toEqual(["student"]);
     await expect.poll(() => getSyntheticProfileName(email)).toBe("Synthetic Zevunio Tester");
 
@@ -159,7 +173,12 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await expect(page).toHaveURL(/\/verification\/status$/);
     await expect(page.getByText(`Signed in as ${email}`)).toHaveCount(0);
     await page.goto("/verification/status");
-    await expect(page.getByText("Needs an update", { exact: true })).toBeVisible();
+    await expect(page.getByText("Needs an update", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your verification needs attention." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Verification updates" })).toBeVisible();
+    await page.screenshot({ path: "test-results/phase3.3b-rejected-verification.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    await page.getByRole("button", { name: "Mark all as read" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Your verification notifications are marked as read." })).toBeVisible();
     await page.getByLabel("Choose an image").setInputFiles({ name: "fictional-resubmission.png", mimeType: "image/png", buffer: syntheticPng });
     await page.getByRole("button", { name: "Send for manual review" }).click();
     await expect(page.getByText("Your verification request is awaiting review.", { exact: true })).toBeVisible();
@@ -195,6 +214,12 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await page.getByRole("button", { name: "Log in" }).click();
     await expect(page).toHaveURL(/\/profile\/complete$/);
     await expect(page.getByRole("heading", { name: "Complete your profile" })).toBeVisible();
+    await page.goto("/verification/status");
+    await expect(page.getByRole("heading", { name: "You’re verified!", level: 1 })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Complete your profile" })).toHaveAttribute("href", "/profile/complete");
+    await page.screenshot({ path: "test-results/phase3.3b-approved-incomplete-profile-live.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    await page.goto("/profile/complete");
+    await expect(page.getByRole("heading", { name: "Complete your profile" })).toBeVisible();
     await page.screenshot({ path: "test-results/phase3.3a-profile-personal.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
     await page.getByLabel("Upload a JPEG, PNG or WebP profile photo").setInputFiles({ name: "malformed.png", mimeType: "image/png", buffer: Buffer.from("not a decoded image") });
     await expect(page.getByText("This file is not a readable image.")).toBeVisible();
@@ -206,6 +231,10 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await expect(page.getByRole("heading", { name: "Academics and skills" })).toBeVisible();
     await page.getByLabel("Search skills").fill("Python");
     await page.getByRole("button", { name: "Python", exact: true }).click();
+    await page.getByLabel("Other interest · Add one not listed").fill("Student Research Collaboration");
+    await page.getByRole("button", { name: "Add interest" }).click();
+    await expect(page.getByRole("button", { name: "Remove custom interest Student Research Collaboration" })).toBeVisible();
+    await page.screenshot({ path: "test-results/phase3.3b-profile-interest-editing.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
     await page.screenshot({ path: "test-results/phase3.3a-profile-academics-skills.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("heading", { name: "Social profiles" })).toBeVisible();
@@ -227,9 +256,12 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await page.goto("/profile");
     await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
     await expect(page.getByText("Synthetic Zevunio Tester")).toBeVisible();
+    await expect(page.getByText("Student Research Collaboration", { exact: true })).toBeVisible();
     await page.screenshot({ path: "test-results/phase3.3a-completed-profile.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
     await page.goto("/verification/status");
-    await expect(page.getByText("Verified", { exact: true })).toBeVisible();
+    await expect(page.getByText("Verified", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "You’re ready to explore!", level: 1 })).toBeVisible();
+    await page.screenshot({ path: "test-results/phase3.3b-approved-complete-profile.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
     if (!resubmittedDocumentUrl) throw new Error("Reviewer image route was not rendered.");
     expect((await page.request.get(resubmittedDocumentUrl)).status()).toBe(404);
 
@@ -372,6 +404,8 @@ test("administrator can search approved students and open the audited private pr
 
 test("programme request API rejects cross-origin and anonymous submissions", async ({ request }) => {
   const appOrigin = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://127.0.0.1:3000").origin;
+  const anonymousStatus = await request.get(`${appOrigin}/api/verification/status`);
+  expect(anonymousStatus.status()).toBe(401);
   const url = `${appOrigin}/api/onboarding/programme-requests`;
   const data = {
     collegeId: "10000000-0000-4000-8000-000000000001",
@@ -391,15 +425,13 @@ test("programme request API rejects cross-origin and anonymous submissions", asy
   expect(anonymous.status()).toBe(401);
 });
 
-test("unverified students can search the directory and resume a saved onboarding draft", async ({ page }) => {
+test("unverified students can search the directory and resume a saved onboarding draft", async ({ page, request }) => {
   test.setTimeout(60_000);
-  const student = getLocalTestCredential("student_unverified");
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(student.email);
-  await page.getByLabel("Password", { exact: true }).fill(student.password);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page).toHaveURL(/\/verification\/status$/);
-  await page.goto("/onboarding/student");
+  const email = syntheticEmail();
+  const password = syntheticPassword();
+  try {
+    await registerAndConfirm(page, request, email, password, "/signup/student", "/onboarding/student");
+    await page.goto("/onboarding/student");
 
   const collegeSearch = page.getByLabel("Search schools, colleges and institutions");
   for (const [query, result] of [
@@ -451,7 +483,7 @@ test("unverified students can search the directory and resume a saved onboarding
   await page.getByLabel("Full name").fill("Fictional Directory Student");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Progress saved" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Choose what you want to explore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What interests you?" })).toBeVisible();
 
   await page.reload();
   await expect(page.getByLabel("Search schools, colleges and institutions")).toHaveValue("Army Institute of Technology");
@@ -465,6 +497,9 @@ test("unverified students can search the directory and resume a saved onboarding
   await page.getByLabel("Password", { exact: true }).fill(reviewer.password);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/admin\/verifications$/);
+  } finally {
+    await deleteSyntheticAccount(email);
+  }
 });
 
 test("resend confirmation uses a generic response", async ({ page, request }) => {
@@ -492,5 +527,74 @@ test("resend confirmation uses a generic response", async ({ page, request }) =>
     await expect(page).toHaveURL(/\/onboarding\/student$/);
   } finally {
     await deleteSyntheticAccount(email);
+  }
+});
+
+test("a pending student sees an administrator decision without signing out", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const student = getLocalTestCredential("student_unverified");
+  const reviewer = getLocalTestCredential("moderator");
+  const studentName = await getSyntheticProfileName(student.email);
+  const reviewerContext = await browser.newContext();
+  const reviewerPage = await reviewerContext.newPage();
+
+  try {
+    await page.goto("/login");
+    await page.getByLabel("Email address").fill(student.email);
+    await page.getByLabel("Password", { exact: true }).fill(student.password);
+    await page.getByRole("button", { name: "Log in" }).click();
+    await expect(page).toHaveURL(/\/verification\/status$/);
+    await page.goto("/verification/status");
+    await page.waitForLoadState("networkidle");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "synthetic-live-review.png",
+      mimeType: "image/png",
+      buffer: await createSyntheticEvidence("FICTIONAL STUDENT EVIDENCE"),
+    });
+    await expect(page.getByAltText("Local preview of the selected verification image")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send for manual review" })).toBeEnabled();
+    await page.getByRole("button", { name: "Send for manual review" }).click();
+    await expect(page.getByRole("heading", { name: "You’re almost there!" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Organiser applications" })).toHaveCount(0);
+
+    await reviewerPage.goto("/login");
+    await reviewerPage.getByLabel("Email address").fill(reviewer.email);
+    await reviewerPage.getByLabel("Password", { exact: true }).fill(reviewer.password);
+    await reviewerPage.getByRole("button", { name: "Log in" }).click();
+    await expect(reviewerPage).toHaveURL(/\/admin\/verifications$/);
+    await reviewerPage.goto("/admin/verifications");
+    const application = reviewerPage.locator("li").filter({ hasText: studentName }).first();
+    await expect(application.getByRole("heading", { name: studentName })).toBeVisible();
+    await application.getByLabel(/I compared the submitted image/).check();
+    await application.getByRole("button", { name: "Approve for one year" }).click();
+    await expect(reviewerPage.getByText("The verification decision was saved.", { exact: true })).toBeVisible();
+
+    await expect(page.getByRole("heading", { name: "You’re verified!", level: 1 }), "pending-page polling should refresh the server-rendered status").toBeVisible({ timeout: 40_000 });
+    await expect(page.getByRole("link", { name: "Complete your profile" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Verification updates" })).toBeVisible();
+    await page.screenshot({ path: "test-results/phase3.3b-approved-incomplete-profile.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+  } finally {
+    await reviewerContext.close();
+  }
+});
+
+test("expired and revoked students see the correct status and remain blocked from the dashboard", async ({ page }) => {
+  for (const scenario of [
+    { account: "student_expired" as const, heading: "Your verification has expired.", label: "Expired", screenshot: "phase3.3b-expired-verification.png" },
+    { account: "student_revoked" as const, heading: "Your verification access is revoked.", label: "Access restricted", screenshot: "phase3.3b-revoked-verification.png" },
+  ]) {
+    const student = getLocalTestCredential(scenario.account);
+    await page.goto("/login");
+    await page.getByLabel("Email address").fill(student.email);
+    await page.getByLabel("Password", { exact: true }).fill(student.password);
+    await page.getByRole("button", { name: "Log in" }).click();
+    await expect(page).toHaveURL(/\/verification\/status$/);
+    await expect(page.getByRole("heading", { name: scenario.heading, level: 1 })).toBeVisible();
+    await expect(page.getByText(scenario.label, { exact: true }).first()).toBeVisible();
+    await page.screenshot({ path: `test-results/${scenario.screenshot}`, fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/verification\/status$/);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL("/");
   }
 });

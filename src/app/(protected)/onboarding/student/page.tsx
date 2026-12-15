@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { requireAuthenticatedUser } from "@/features/auth/server/access";
+import type { InterestCategoryOption, InterestOption, OpportunityTypeOption } from "@/features/interests/interest-preference-selector";
 import { StudentOnboardingForm } from "@/features/onboarding/student-onboarding-form";
 
 export const metadata = { title: "Student profile setup" };
@@ -9,13 +10,26 @@ export const dynamic = "force-dynamic";
 
 export default async function StudentOnboardingPage() {
   const { supabase, userId } = await requireAuthenticatedUser("/onboarding/student");
-  const [profileResult, studentResult, interestsResult, selectedInterestsResult, statesResult] = await Promise.all([
+  const [profileResult, studentResult, categoriesResult, interestsResult, selectedInterestsResult, customInterestsResult, discoveryResult, opportunityTypesResult, selectedOpportunityTypesResult, opportunityCategoriesResult, statesResult] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("user_id", userId).maybeSingle(),
     supabase.from("student_profiles").select("college_id, branch_id, course_id, education_level, academic_year, graduation_year, programme_duration_years, custom_institution_name, custom_institution_type, custom_institution_state, custom_institution_city, custom_institution_website, custom_course_name, custom_specialisation_name").eq("user_id", userId).maybeSingle(),
-    supabase.from("interests").select("id, name").eq("is_active", true).order("name"),
+    supabase.from("interest_categories").select("id,name,sort_order").eq("is_active", true).order("sort_order"),
+    supabase.from("interests").select("id,name,category_id,sort_order").eq("is_active", true).order("sort_order"),
     supabase.from("student_interests").select("interest_id").eq("user_id", userId),
+    supabase.from("student_custom_interests").select("name").eq("user_id", userId).order("created_at"),
+    supabase.from("student_discovery_preferences").select("explore_everything,all_opportunity_types").eq("user_id", userId).maybeSingle(),
+    supabase.from("opportunity_types").select("id,name,category_id,sort_order").eq("is_active", true).order("sort_order"),
+    supabase.from("student_opportunity_preferences").select("opportunity_type_id").eq("user_id", userId),
+    supabase.from("categories").select("id,name").eq("is_active", true),
     supabase.from("indian_states").select("name, region_kind").order("name"),
   ]);
+
+  const opportunityCategoryNames = new Map((opportunityCategoriesResult.data ?? []).map(({ id, name }) => [id, name]));
+  const interestCategories: InterestCategoryOption[] = (categoriesResult.data ?? []).map(({ id, name, sort_order }) => ({ id, name, sortOrder: sort_order }));
+  const interests: InterestOption[] = (interestsResult.data ?? []).map(({ id, name, category_id, sort_order }) => ({ id, name, categoryId: category_id, sortOrder: sort_order }));
+  const opportunityTypes: OpportunityTypeOption[] = (opportunityTypesResult.data ?? []).map(({ id, name, category_id, sort_order }) => ({
+    id, name, categoryId: category_id, categoryName: opportunityCategoryNames.get(category_id) ?? "Other opportunities", sortOrder: sort_order,
+  }));
 
   const initial = studentResult.data;
   const [collegeResult, courseResult, branchResult] = await Promise.all([
@@ -59,9 +73,16 @@ export default async function StudentOnboardingPage() {
           initialEducationLevel={initial?.education_level ?? "undergraduate"}
           initialProgrammeDuration={initial?.programme_duration_years ?? initialCourse?.typical_duration_years ?? null}
           initialGraduationYear={initial?.graduation_year ?? null}
-          initialInterestIds={(selectedInterestsResult.data ?? []).map(({ interest_id }) => interest_id)}
+          initialDiscoveryPreferences={{
+            interestIds: (selectedInterestsResult.data ?? []).map(({ interest_id }) => interest_id),
+            customInterests: (customInterestsResult.data ?? []).map(({ name }) => name),
+            exploreEverything: discoveryResult.data?.explore_everything ?? false,
+            opportunityTypeIds: (selectedOpportunityTypesResult.data ?? []).map(({ opportunity_type_id }) => opportunity_type_id),
+          }}
           initialName={profileResult.data?.display_name ?? ""}
-          interests={interestsResult.data ?? []}
+          interestCategories={interestCategories}
+          interests={interests}
+          opportunityTypes={opportunityTypes}
           states={statesResult.data ?? []}
         />
       </Card>

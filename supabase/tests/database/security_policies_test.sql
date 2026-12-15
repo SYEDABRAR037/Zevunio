@@ -1,5 +1,5 @@
 begin;
-select plan(157);
+select plan(188);
 
 -- Synthetic metadata only. No object bytes or real identity document are used.
 update public.student_verifications
@@ -12,12 +12,15 @@ set submission_token = '70000000-0000-4000-8000-000000000009',
     submission_object_path = '10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000006.jpg'
 where user_id = '10000000-0000-4000-8000-000000000002';
 insert into storage.objects(bucket_id, name, owner, owner_id, metadata)
-values (
-  'student-verification',
+select 'student-verification',
   '10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg',
   '10000000-0000-4000-8000-000000000002',
   '10000000-0000-4000-8000-000000000002',
   '{"mimetype":"image/jpeg","size":42}'::jsonb
+where not exists (
+  select 1 from storage.objects
+  where bucket_id='student-verification'
+    and name='10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg'
 );
 
 set local role anon;
@@ -34,12 +37,14 @@ select is(
 reset role;
 select is(
   (select count(*)::integer from pg_tables where schemaname='public' and tablename = any(array[
-    'profiles','user_roles','colleges','academic_branches','student_profiles','student_verifications','organisations',
+    'profiles','user_roles','colleges','academic_branches','academic_courses','indian_states','student_profiles','student_verifications','organisations',
     'organisation_members','organiser_verifications','categories','interests','student_interests','opportunities',
     'opportunity_eligibility_groups','opportunity_eligibility','opportunity_submissions','saved_opportunities',
-  'notifications','notification_preferences','reports','audit_logs','college_requests','college_aliases','academic_programme_requests'
+    'notifications','notification_preferences','reports','audit_logs','college_requests','college_aliases','academic_programme_requests',
+    'interest_categories','opportunity_types','student_custom_interests','student_discovery_preferences','student_opportunity_preferences',
+    'skills','student_profile_skills','student_social_profiles'
   ]::name[]) and rowsecurity),
-  24,
+  34,
   'Row Level Security is enabled on every application table'
 );
 select is(
@@ -86,6 +91,11 @@ select ok(
   and not has_function_privilege('authenticated','public.claim_verification_document_cleanup(integer)','execute')
   and not has_function_privilege('anon','public.claim_verification_document_cleanup(integer)','execute'),
   'only the trusted maintenance service can claim and complete cleanup work'
+);
+select ok(
+  exists(select 1 from public.student_interests where user_id='10000000-0000-4000-8000-000000000001' and interest_id='41000000-0000-4000-8000-000000000001')
+  and exists(select 1 from public.student_interests where user_id='10000000-0000-4000-8000-000000000001' and interest_id='41000000-0000-4000-8000-000000000003'),
+  'existing students keep their selected interest IDs through the catalog migration'
 );
 set local request.jwt.claim.role = 'service_role';
 select is(public.schedule_stale_verification_upload_cleanup(), 1, 'the maintenance scheduler queues expired upload reservations');
@@ -339,7 +349,7 @@ select is((select reviewed_by from public.student_verifications where user_id='1
 set local role authenticated;
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
 select lives_ok(
-  $$select public.submit_college_request('Fictional Northstar College','Karnataka','Mysuru','https://northstar.example.invalid')$$,
+  $$select public.submit_college_request('Zevunio Synthetic College Request Test','Karnataka','Mysuru','https://college-request-test.example.invalid')$$,
   'a student can request a missing college for moderation'
 );
 select is(
@@ -557,11 +567,11 @@ select is(
 set local role authenticated;
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000006';
 select lives_ok(
-  $$select public.review_college_request((select id from public.college_requests where proposed_name='Fictional Northstar College'),'rejected',null,null,'college','synthetic rejection fixture')$$,
+  $$select public.review_college_request((select id from public.college_requests where proposed_name='Zevunio Synthetic College Request Test'),'rejected',null,null,'college','synthetic rejection fixture')$$,
   'an authorised reviewer can reject a pending institution request'
 );
 reset role;
-select is((select status from public.college_requests where proposed_name='Fictional Northstar College'),'rejected','the rejection decision is persisted');
+select is((select status from public.college_requests where proposed_name='Zevunio Synthetic College Request Test'),'rejected','the rejection decision is persisted');
 
 set local role authenticated;
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
@@ -787,6 +797,133 @@ select ok(
   'administrator profile reads emit a redacted audit event'
 );
 reset role;
+
+select is((select count(*)::integer from public.interest_categories),6,'the expanded catalog has six interest categories');
+select is((select count(*)::integer from public.interests where is_active),65,'the catalog includes 65 interests across the expanded taxonomy');
+select is((select count(*)::integer from public.opportunity_types where is_active),20,'the discovery catalog includes twenty opportunity preferences');
+select ok(
+  exists(select 1 from public.interests where id='41000000-0000-4000-8000-000000000001' and slug='software-development')
+  and exists(select 1 from public.interests where id='41000000-0000-4000-8000-000000000002' and slug='design-and-visual-creativity'),
+  'existing interest IDs remain stable while legacy labels map to expanded entries'
+);
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
+select is((select count(*)::integer from public.interest_categories),6,'unverified students may browse interest grouping');
+select is((select count(*)::integer from public.interests where is_active),65,'unverified students may browse the interest catalog');
+select is((select count(*)::integer from public.opportunity_types where is_active),20,'unverified students may browse preference choices');
+select lives_ok(
+  $$select public.save_student_discovery_preferences(
+    array['41000000-0000-4000-8000-000000000001']::uuid[],array['Quantum ecology']::text[],true,
+    array[(select id from public.opportunity_types where slug='hackathons'),(select id from public.opportunity_types where slug='internships')]::uuid[],true
+  )$$,
+  'a student can save custom interests, Explore Everything and selected types through the owner-scoped RPC'
+);
+select ok(
+  exists(select 1 from public.student_custom_interests where user_id='10000000-0000-4000-8000-000000000002' and name='Quantum ecology')
+  and not exists(select 1 from public.interests where lower(name)=lower('Quantum ecology')),
+  'custom interests remain private and do not enter the shared catalog'
+);
+select ok(
+  (select explore_everything and not all_opportunity_types from public.student_discovery_preferences where user_id='10000000-0000-4000-8000-000000000002')
+  and (select count(*) from public.student_opportunity_preferences where user_id='10000000-0000-4000-8000-000000000002')=2,
+  'Explore Everything and preferred opportunity types persist independently'
+);
+select is((select count(*)::integer from public.student_custom_interests where user_id='10000000-0000-4000-8000-000000000001'),0,
+  'students cannot read another account’s custom interests');
+select throws_ok(
+  $$insert into public.student_custom_interests(user_id,name) values ('10000000-0000-4000-8000-000000000001','Cross-account interest')$$,
+  '42501',null,'ordinary students cannot write custom interest records directly'
+);
+select throws_ok(
+  $$select public.save_student_discovery_preferences(array[]::uuid[],array[]::text[],false,array[]::uuid[],true)$$,
+  'P0001','choose at least one interest or explore everything','the final interest selection requires an interest or explicit Explore Everything'
+);
+select throws_ok(
+  $$select public.save_student_discovery_preferences(array[]::uuid[],array['Quantum ecology',' quantum ecology ']::text[],false,array[]::uuid[],false)$$,
+  'P0001','duplicate custom interests are not allowed','custom interest names are normalized before duplicate validation'
+);
+select throws_ok(
+  $$select public.save_student_discovery_preferences(array[]::uuid[],array['Software Development']::text[],false,array[]::uuid[],false)$$,
+  'P0001','use the listed interest instead of adding a duplicate','custom interests cannot duplicate the shared catalog'
+);
+select throws_ok(
+  $$select public.save_student_discovery_preferences(array[]::uuid[],array[]::text[],false,array['11111111-1111-4111-8111-111111111111']::uuid[],false)$$,
+  'P0001','one or more opportunity types are unavailable','students cannot save unknown opportunity preference IDs'
+);
+reset role;
+
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000010';
+select lives_ok(
+  $$select public.save_student_discovery_preferences(array[]::uuid[],array[]::text[],true,array[]::uuid[],true)$$,
+  'Explore Everything can satisfy the interest-preference requirement without changing academic data'
+);
+select ok(not (public.student_profile_completion()->>'complete')::boolean,
+  'Explore Everything cannot bypass other mandatory profile requirements');
+select is((select count(*)::integer from public.active_opportunities),0,
+  'Explore Everything does not bypass verification, eligibility or completion access gates');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select ok(
+  (public.admin_student_profile('10000000-0000-4000-8000-000000000002')->'personal' ? 'custom_interests')
+  and (public.admin_student_profile('10000000-0000-4000-8000-000000000002')->'personal' ? 'opportunity_types')
+  and (public.admin_student_profile('10000000-0000-4000-8000-000000000002')->'personal'->'discovery'->>'explore_everything')::boolean,
+  'administrator profile details include self-reported interests and opportunity preferences'
+);
+reset role;
+
+select ok(not has_table_privilege('authenticated','public.notifications','insert'),
+  'ordinary users cannot insert verification notifications');
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select is((select count(*)::integer from public.notifications where user_id='10000000-0000-4000-8000-000000000002'),0,
+  'notification reads remain isolated to the signed-in account');
+reset role;
+
+-- Exercise every decision transition through trusted review/maintenance paths.
+set local request.jwt.claim.sub='';
+update public.student_verifications set status='pending_review',document_path='10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg',
+  retention_delete_at=now()+interval '1 day',reviewed_at=null,reviewed_by=null,expires_at=null,rejection_reason_code=null
+  where user_id='10000000-0000-4000-8000-000000000002';
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000006';
+select lives_ok($$select public.review_student_verification('10000000-0000-4000-8000-000000000002','rejected',null,'details_mismatch')$$,
+  'trusted reviewer rejection creates a persistent notification');
+reset role;
+select ok(exists(select 1 from public.notifications where user_id='10000000-0000-4000-8000-000000000002' and kind='verification_update' and title='Student verification needs attention' and source_event_key is not null),
+  'rejection notification contains a redacted status message and a dedupe key');
+
+set local request.jwt.claim.sub='';
+update public.student_verifications set status='pending_review',document_path='10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg',
+  retention_delete_at=now()+interval '1 day',reviewed_at=null,reviewed_by=null,expires_at=null,rejection_reason_code=null
+  where user_id='10000000-0000-4000-8000-000000000002';
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000006';
+select lives_ok($$select public.review_student_verification('10000000-0000-4000-8000-000000000002','approved',now()+interval '1 year',null)$$,
+  'trusted reviewer approval creates an in-app notification');
+select lives_ok($$select public.revoke_student_verification('10000000-0000-4000-8000-000000000002','reviewer_revoked')$$,
+  'trusted revocation creates an in-app notification');
+reset role;
+select ok(exists(select 1 from public.notifications where user_id='10000000-0000-4000-8000-000000000002' and title='Student verification approved')
+  and exists(select 1 from public.notifications where user_id='10000000-0000-4000-8000-000000000002' and title='Student verification revoked'),
+  'approval and revocation each produce private notifications');
+
+set local request.jwt.claim.sub='';
+update public.student_verifications set status='approved',expires_at=now()-interval '1 day',updated_at=now()-interval '1 second'
+  where user_id='10000000-0000-4000-8000-000000000002';
+set local request.jwt.claim.role='service_role';
+select is(public.expire_verifications(),1,'the local expiry job transitions the expired student verification');
+reset role;
+select ok(exists(select 1 from public.notifications where user_id='10000000-0000-4000-8000-000000000002' and title='Student verification expired'),
+  'scheduled verification expiry creates a persistent in-app notification');
+create temporary table verification_notification_count_before as
+  select count(*)::integer as count from public.notifications where user_id='10000000-0000-4000-8000-000000000002' and kind='verification_update';
+set local request.jwt.claim.sub='';
+update public.student_verifications set updated_at=statement_timestamp() where user_id='10000000-0000-4000-8000-000000000002';
+select is((select count(*)::integer from public.notifications where user_id='10000000-0000-4000-8000-000000000002' and kind='verification_update'),
+  (select count from verification_notification_count_before),'unchanged verification status updates do not duplicate notifications');
 
 select * from finish();
 rollback;
