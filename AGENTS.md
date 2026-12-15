@@ -1,46 +1,85 @@
 # Zevunio project instructions
 
 ## Product context
-Zevunio helps verified college students in India discover events, competitions, internships, scholarships, workshops and other opportunities. Its tagline is “Discover beyond your campus.” Students require college ID verification before platform access. Verified organisers publish opportunities, while verified students may submit opportunities for moderation. Registration is completed through official external links.
+
+Zevunio helps verified college students in India discover events, competitions, internships, scholarships, workshops and other opportunities. Students must complete college affiliation verification before protected platform access. Verified organisations and authorised members may publish opportunities. Verified students can submit opportunities for moderation.
 
 ## Engineering principles
-- Use Next.js App Router, TypeScript with strict mode, Tailwind CSS and accessible shadcn/ui-compatible primitives.
-- Keep domain logic modular. Prefer feature-oriented modules and small, explicit server-side boundaries.
-- Enforce authentication, role authorization and ownership on the server. Never treat client-side checks as authorization.
-- Use Supabase Auth and PostgreSQL with Row Level Security as defense in depth. Keep privileged service credentials server-only.
-- Store student ID documents in a private bucket with narrow access, short retention and documented deletion. Do not log or expose document contents.
-- Collect the minimum personal information needed. Do not use real student ID documents in development or tests.
-- Validate external URLs and user-submitted data at trust boundaries. Escape/render user content safely.
-- Keep secrets out of source control. Use `.env.example` for variable names and safe placeholders only.
-- Write automated tests for authorization, validation and important domain behavior. Prefer deterministic test data.
-- Preserve responsive behavior, semantic HTML, keyboard access and adequate color contrast.
+
+- Use Next.js App Router, strict TypeScript, Tailwind CSS and accessible shadcn-compatible primitives.
+- Keep domain logic in feature modules and server services. Keep route components focused.
+- Validate authentication with `supabase.auth.getClaims()` on the server. Never use `getSession()` or client state as server authorization.
+- Query current database rows for roles, organisation membership and verification. Never trust user metadata for privileges.
+- Enforce ownership and role permissions in server actions/routes and PostgreSQL RLS.
+- Keep `SUPABASE_SECRET_KEY` in server-only modules. Use the user-scoped SSR client for ordinary account operations.
+- Keep the `storage` schema and `storage.objects` ownership/RLS under Supabase control. Migrations may add reviewed policies and scoped grants.
+- Keep local student ID files private. Validate decoded file bytes, dimensions and size before storage. Never log document bytes, signed URLs or unnecessary identity data.
+- Collect only fields needed for onboarding. Do not collect real student documents in local development or tests.
+- Use local Mailpit for auth email tests. Do not add production SMTP credentials.
+- Use semantic labels, keyboard access, contrast, clear errors and reduced-motion support.
+- Keep `.env.local`, Docker/Supabase state, build output, student documents and database dumps out of Git.
 
 ## Repository conventions
-- `src/app` contains route segments, layouts and route handlers.
-- `src/features` contains domain-specific UI and application logic.
-- `src/components` contains shared UI components.
-- `src/lib` contains cross-cutting integrations and utilities.
-- `supabase` contains ordered SQL migrations, Row Level Security policies, pgTAP tests, local configuration and synthetic seed data.
-- Keep exposed API schemas deliberate. Authorization helpers belong in a non-exposed schema with restricted execution. Keep client grants narrower than RLS where protected columns exist.
-- `docs` contains product, architecture and delivery documentation.
-- Use strict TypeScript, descriptive names and focused modules. Avoid `any` and hidden authorization assumptions.
-- Before completing a change, run the relevant lint, type-check, test and build scripts when dependencies are available. Document checks that could not run.
 
-## Database and Supabase rules
-- `supabase/migrations` is the source of truth. Keep changes forward-only after a migration is shared.
-- Supabase owns its `storage` schema, including `storage.objects` RLS. Add storage policies without changing ownership or toggling managed-table RLS.
-- Keep authorization helpers in the non-exposed `private` schema. Every `SECURITY DEFINER` function must set an empty safe search path, qualify object names, and have the narrowest necessary execute grant.
-- Treat claimed student academic attributes as untrusted. Opportunity eligibility must use the reviewer-approved snapshot fields in `student_profiles`.
-- Generate `src/types/database.types.ts` from the local database with `npm run db:types` after schema changes. Do not generate from or connect to a hosted project during local validation.
-- `npm run db:reset` is destructive to the disposable local database only. Check the CLI target before any reset and never run a remote/production reset.
-- Run both `npm run db:test` (pgTAP) and `npm run db:test:api` (local REST authorization) when changing database security. The REST test must refuse non-local API URLs and use synthetic identities only.
-- Keep local Docker/Supabase state under ignored paths. Seed data and database tests must remain synthetic.
+- `src/app` contains route segments, layouts, server actions and route handlers.
+- `src/features` contains domain UI, validation and application logic.
+- `src/components` contains shared UI and design primitives.
+- `src/lib` contains server/browser integrations and cross-cutting utilities.
+- `src/proxy.ts` refreshes Supabase SSR cookies. Protected layouts and handlers must still verify identity themselves.
+- `supabase/migrations` is the forward-only source of database changes. `supabase/tests` contains pgTAP security tests.
+- `scripts` contains local-only maintenance and test utilities. Any script using local service credentials must reject non-loopback URLs.
+- `docs` contains product, architecture, security, operations and test instructions.
+- Generate `src/types/database.types.ts` only from the local database using `npm run db:types`.
 
-## Git and privacy
-- The private GitHub remote is `origin` on branch `main`. Preserve existing remote history and never force-push.
-- Inspect the staged diff for credentials, `.env.local`, identity documents, personal student data, database dumps, dependency folders and build output before committing.
-- `.env.example` may contain placeholders only. Never expose `SUPABASE_SECRET_KEY` to browser code or variables prefixed with `NEXT_PUBLIC_`.
-- Do not collect real student documents until privacy review, upload validation, short-lived reviewer access, retention cleanup and deletion retry handling are ready.
+## Database and verification rules
 
-## Scope guardrails
-The current foundation does not implement production authentication screens, real ID-document collection, opportunity dashboards, messaging, paid services or deployment. Never deploy or provision paid infrastructure without an explicit task. Keep mobile clients in mind by designing a versioned, documented shared backend contract. Under-18 eligibility, consent and safety policy require privacy/legal review before launch.
+- Keep authorization helpers in the non-exposed `private` schema. `SECURITY DEFINER` routines require an empty `search_path`, qualified names, explicit role checks and narrow grants.
+- Student-entered college data is untrusted. Eligibility uses reviewer-approved `verified_*` snapshots.
+- Verification decisions and expiry are reviewer-controlled. Students cannot approve themselves, change roles or alter trusted academic snapshots.
+- Student and organisation verification uploads must pass server-side byte and decode validation before private storage. Direct Storage calls must not bypass the validation route.
+- Reviewer document access must be rechecked at request time and use a short-lived signed link or authenticated download.
+- Retention cleanup must delete the Storage object first, retry failures, clear database references only after confirmed deletion, and emit redacted audit events.
+- Keep the provisional seven-day reviewed-document and 30-day unreviewed-document periods documented as awaiting privacy review.
+- Do not settle under-18 eligibility, consent or safety requirements without privacy/legal review. Do not collect date of birth by default.
+
+## Local development and validation
+
+- `npm run db:reset` destroys only the disposable local database. Check the CLI target before running it and never use a remote reset.
+- Run `npm run db:lint`, `npm run db:test` and `npm run db:test:api` for database security changes.
+- Run lint, typecheck, build, focused unit tests and browser tests after application changes.
+- Use synthetic accounts, synthetic documents and local Mailpit. Do not use production credentials or paid infrastructure.
+- Preserve the webpack build command unless an actual technical issue requires a change.
+
+## Git and delivery
+
+- The existing private GitHub repository uses `origin` and `main`. Phase work uses a dedicated branch.
+- Inspect staged files for secrets, private environment files, identity documents, personal student data, database dumps, dependencies and build output.
+- Preserve remote history. Never force-push or merge unvalidated Phase work into `main`.
+- Document unexecuted tests and unresolved privacy or production requirements accurately.
+
+## Phase 3 delivery status
+
+- Phase 3A is implemented locally: public landing page, shared visual primitives, Supabase email/password auth, confirmation and recovery callbacks, server session refresh and a protected student dashboard shell.
+- Phase 3B onboarding, Phase 3C document review, and Phase 3D retention automation remain separate sub-phases. Do not mark them complete or expose real-document intake before their own tests and privacy review.
+- Auth callback redirects must use the configured trusted app origin and copy Supabase cookie mutations onto the returned `NextResponse`.
+- Public registration creates only the baseline student role. Organiser intent, profile metadata and browser form values never grant elevated roles.
+- `npm run test:e2e` uses local Mailpit and fictional `example.invalid` accounts only. The test helper refuses non-local Supabase URLs; keep its local Auth cleanup key out of browser bundles and logs.
+- Local UI screenshots are written under ignored `test-results/`. Never commit test screenshots or browser artifacts unless documentation specifically needs a reviewed asset.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

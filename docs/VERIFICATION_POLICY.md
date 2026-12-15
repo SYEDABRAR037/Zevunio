@@ -41,3 +41,7 @@ The current foundation does not store date of birth and cannot reliably determin
 ## Validation status
 
 Manual-review state transitions and trusted academic snapshots are enforced in the local migration. The disposable local database reset passed and the pgTAP suite passed 45/45 assertions. The document cleanup worker, deletion retries, scheduled expiry invocation and reviewer signed-link service remain unimplemented. The proposed seven-day and 30-day retention defaults need privacy review before production.
+
+## Phase 3 status
+
+Phase 3A implements account registration, email confirmation, login, recovery, logout and a protected status shell. It does not collect ID documents, submit onboarding records, expose a review queue or issue reviewer links. Real document intake remains disabled until the upload gate, reviewer process, retention worker, deletion retries, privacy review and under-18 policy are ready.

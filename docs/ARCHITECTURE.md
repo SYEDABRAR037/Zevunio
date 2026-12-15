@@ -1,6 +1,6 @@
 # Zevunio architecture
 
-**Status:** Phase 2 foundation
+**Status:** Phase 3A application and authentication foundation complete. Onboarding, document review and retention automation remain pending.
 
 ## System outline
 
@@ -16,6 +16,18 @@ Next.js server boundary ─── Supabase Auth
 
 The web application is the first client. Flutter apps should use the same documented backend API and authorization rules. Keep business rules independent of React components so that they can be reused by route handlers and tested directly.
 
+## Implemented web boundary
+
+- Public routes render the landing page and account entry points. Protected routes use a server layout that validates the Supabase identity with `auth.getClaims()` before rendering.
+- `src/proxy.ts` refreshes the cookie-backed Supabase SSR session for incoming requests. Proxy refresh is a convenience and is not the final route authorization check.
+- Server actions use the publishable key with the current user's cookie context and return generic authentication feedback. The app does not use a service key for user-facing reads.
+- The `/auth/callback` Route Handler exchanges a one-time PKCE code, validates claims, copies Supabase cookie changes to its redirect response, and redirects only to an allowlisted path on `NEXT_PUBLIC_APP_URL`.
+- Public signup stores a user-controlled display name in Auth metadata. A database trigger copies the bounded text into `profiles`; it does not read that metadata for roles, permissions or verification.
+- `src/components/ui` contains reusable button, input, field, card, dialog and status primitives. Tailwind tokens define the brand palette. The small-screen header uses semantic disclosure navigation.
+- Authenticated responses are marked `private, no-store`. Opportunity reads remain unavailable until the RLS-protected discovery flow is implemented.
+
+The first protected `/dashboard` route is a shell, not an opportunity feed. Student and organiser onboarding, admin routes and document uploads are not yet implemented.
+
 ## Proposed repository structure
 
 ```text
@@ -28,6 +40,8 @@ The web application is the first client. Flutter apps should use the same docume
 │   ├── SECURITY.md
 │   ├── VERIFICATION_POLICY.md
 │   ├── SUPABASE_SETUP.md
+│   ├── AUTHENTICATION.md
+│   ├── TESTING.md
 │   └── ROADMAP.md
 ├── public/
 ├── src/
@@ -95,6 +109,10 @@ Use separate Supabase projects for local/development, preview and production. Ke
 - Integration tests for verification gates, submission moderation and external-link workflows.
 - Accessibility and responsive checks for key routes.
 - CI checks for linting, strict type checking, tests and production build.
+
+## Phase 3A validation
+
+The local auth browser suite exercises mobile navigation, student signup and email confirmation, password login and recovery, protected-route redirection, safe return paths, generic resend feedback, and verifies that organiser signup does not assign an organiser role. Supabase confirmation messages are consumed from local Mailpit. Phase-specific command results are recorded in [TESTING.md](TESTING.md).
 
 
 ## Phase 2 implementation decisions

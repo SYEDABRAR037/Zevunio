@@ -8,6 +8,8 @@ const config: Config = {
         brand: {
           primary: "#7165E8",
           ink: "#111322",
+          background: "#F7F8FC",
+          success: "#21B889",
         },
       },
     },

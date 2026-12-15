@@ -22,12 +22,26 @@ This roadmap is a proposed sequence. Each phase should have acceptance criteria 
 **Implementation and validation:** normalized schema, local Supabase configuration, generated-type browser/server clients, migration, RLS and private storage policies, synthetic fixtures, pgTAP tests and local REST/Storage authorization tests are in place. The managed `storage.objects` RLS ownership error was fixed by removing the redundant `ALTER TABLE` while preserving Storage policies. Local reset applied migration and seed successfully. Schema lint passed. All 45 pgTAP assertions and ten direct REST/Storage security checks passed, including private binary download denial and cleanup of a synthetic PDF fixture. Application lint, typecheck and webpack build passed. `npm audit` reported zero vulnerabilities.
 
 ## Phase 3 — Identity and verification
-- Implement student onboarding and college ID submission using synthetic test fixtures.
-- Add private storage controls, size/type validation, access audit, review flow and deletion behavior.
-- Implement organiser verification and administrator review tools.
-- Gate platform access on verified student status.
 
-Before enabling real verification or public access, complete privacy/legal review of retention, deletion and backup limits, under-18 eligibility/consent/safety, reviewer access, upload validation/scanning and scheduled expiry/cleanup workers. Phase 3 has not started.
+### 3A — Authentication and design system (complete locally)
+- Responsive public landing page, brand tokens and reusable accessible UI primitives.
+- Student and organiser entry points, email/password signup and login, confirmation, resend, recovery, password update and logout.
+- Supabase SSR session refresh, claims-based server identity, safe callback redirects and protected dashboard/settings shell.
+- Local Mailpit browser coverage and a forward-only signup-profile trigger migration.
+
+**Validation:** Fresh local reset and seed, database lint, 45 pgTAP assertions, ten REST/Storage checks, four browser tests, lint, strict typecheck, webpack build and dependency audit. See `docs/TESTING.md` for exact results.
+
+### 3B — Student and organiser onboarding (pending)
+- Database-driven college, branch and interest selection, safe missing-college requests, claimed academic profile and organiser request workflows.
+- No public role escalation; organiser membership remains database-authorized.
+
+### 3C — Verification uploads and reviewer workflows (pending)
+- Validated private image uploads, direct-upload bypass prevention, reviewer queue, secure document retrieval and reviewer-controlled decisions.
+
+### 3D — Retention and security validation (pending)
+- Storage deletion worker, retries, orphan cleanup, expiry scheduling and expanded browser/API/security tests.
+
+Before accepting real verification documents or enabling public student access, complete privacy/legal review of retention, deletion and backup limits, under-18 eligibility/consent/safety, reviewer access, upload validation/scanning and scheduled expiry/cleanup workers.
 
 ## Phase 4 — Opportunity lifecycle
 - Implement organiser opportunity creation, editing and publication.

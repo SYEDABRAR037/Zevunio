@@ -1,8 +1,8 @@
 # Zevunio database schema
 
-**Status:** Phase 2 foundation. The first migration is the source of truth.
+**Status:** Phase 2 schema foundation with a Phase 3A Auth-trigger migration. Ordered migrations are the source of truth.
 
-**Migration:** `supabase/migrations/20261215000000_security_foundation.sql`
+**Foundation migration:** `supabase/migrations/20261215000000_security_foundation.sql`
 
 ## Entity relationship diagram
 
@@ -91,3 +91,7 @@ Supabase owns the `storage` schema and enables RLS on `storage.objects`. The app
 ## Migrations
 
 Create ordered files in `supabase/migrations/` with `npx supabase migration new <name>`. Do not edit an already-applied migration. Apply locally with `npm run db:reset`, review with `npm run db:lint`, run pgTAP with `npm run db:test`, exercise REST and Storage authorization with `npm run db:test:api`, and regenerate `src/types/database.types.ts` with `npm run db:types` after schema changes. Type generation targets the local `public` schema. The migration was applied successfully to the disposable local stack. Validation passed 45/45 pgTAP assertions, ten direct API checks and schema lint with no application-schema errors. Local catalog inspection found 21 application tables with RLS, 38 public foreign keys, 62 public indexes, 31 public/private functions, 15 non-internal public triggers and one public view. No hosted database was linked or modified.
+
+## Phase 3A migration
+
+`20261215010000_auth_profile_display_name.sql` replaces the Auth user-created trigger body so signup copies the bounded `display_name` value into `profiles`. The value remains user-controlled presentation text and does not assign roles or verification. This migration adds no tables, columns, grants or public RPCs, so the generated `public` TypeScript database types remain unchanged. A fresh local reset applied both migrations and the synthetic seed successfully.

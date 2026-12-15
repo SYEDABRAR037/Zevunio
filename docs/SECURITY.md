@@ -1,5 +1,7 @@
 # Zevunio security architecture
 
+**Status:** Phase 2 database controls remain in force. Phase 3A authentication and protected-route controls are implemented; file uploads and reviewer operations remain pending.
+
 ## Identity and trust
 
 - Supabase Auth owns credentials. The application uses `auth.uid()` plus live database state for authorization.
@@ -53,3 +55,14 @@ No production authentication screens, uploads, rate-limiting service, scanning, 
 The migration initially failed because it attempted `ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY` on a Supabase-managed relation. That redundant statement was removed while keeping all bucket settings and nine Storage policies. The local stack confirmed Supabase's RLS remains enabled. A malformed synthetic seed tuple was corrected. Additional tests exposed and fixed reviewer-managed verification status/expiry enforcement, stale JWT context in the expiry test, and student-editable academic values influencing eligibility. Reviewer-approved snapshots now drive college/branch/year checks.
 
 The local database reset, database lint and all 45 pgTAP assertions passed. Coverage includes anonymous feed denial, direct Storage metadata reads, owner/cross-account isolation, student self-approval and privilege-escalation denial, snapshot protection, cross-organisation writes, student submission moderation, expiry/revocation, view security-invoker behavior, restricted expiry-job grants, and persisted state after denied operations. `npm run db:test:api` also passed ten live local REST/Storage checks. It uses short-lived signed tokens for synthetic fixtures, reads credentials from local Supabase status in memory, refuses non-local URLs and does not print credentials. The test uploads an in-memory synthetic PDF to the private student bucket, confirms owner download succeeds and anonymous/cross-account downloads fail, then removes the object. It does not exercise every organisation-document or opportunity-banner Storage workflow.
+
+## Phase 3A authentication controls
+
+- Email and password actions validate input on the server. Signup and recovery feedback is intentionally generic, and signup never derives privileged roles from the submitted account type or Auth metadata.
+- Server access checks use `auth.getClaims()` and the live Auth session. Role and verification checks remain database/RLS responsibilities. Protected layouts are not treated as a replacement for RLS.
+- The PKCE callback accepts a constrained internal destination, uses `NEXT_PUBLIC_APP_URL` as its trusted origin, checks the exchanged claims, and carries cookie mutations onto the redirect response. Authenticated routes are not cacheable.
+- A browser test caught a redirect-origin/cookie mismatch that discarded the new session after email confirmation. Callback redirects now target the configured origin, and signup/confirmation/login/password-recovery browser flows pass locally.
+- The local `SUPABASE_SECRET_KEY` is not used by browser or application clients. The synthetic E2E Node helper uses it only for cleanup of fictional test identities, after refusing non-loopback API URLs. No key values are written to logs or test reports.
+- Production rate limiting, CAPTCHA policy, email delivery configuration, MFA, account lifecycle controls and identity upload protections require separate security and operational review. Local Auth limits are for development only.
+
+No actual student or organiser identity document was used. Phase 3C must remove direct client write paths before enabling uploads, validate decoded image bytes server-side, check reviewer permissions at document retrieval time, and use short-lived access. Phase 3D must delete Storage objects through the Storage API and retry failures before clearing metadata.
