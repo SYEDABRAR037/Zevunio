@@ -1,0 +1,93 @@
+# Zevunio database schema
+
+**Status:** Phase 2 foundation. The first migration is the source of truth.
+
+**Migration:** `supabase/migrations/20261215000000_security_foundation.sql`
+
+## Entity relationship diagram
+
+```mermaid
+erDiagram
+  AUTH_USERS ||--|| PROFILES : has
+  AUTH_USERS ||--o{ USER_ROLES : assigned
+  PROFILES ||--o| STUDENT_PROFILES : extends
+  COLLEGES ||--o{ ACADEMIC_BRANCHES : offers
+  COLLEGES ||--o{ STUDENT_PROFILES : attends
+  ACADEMIC_BRANCHES ||--o{ STUDENT_PROFILES : studies
+  PROFILES ||--o| STUDENT_VERIFICATIONS : verifies
+  ORGANISATIONS ||--o{ ORGANISATION_MEMBERS : includes
+  AUTH_USERS ||--o{ ORGANISATION_MEMBERS : joins
+  ORGANISATIONS ||--o| ORGANISER_VERIFICATIONS : verifies
+  CATEGORIES ||--o{ OPPORTUNITIES : classifies
+  ORGANISATIONS ||--o{ OPPORTUNITIES : publishes
+  AUTH_USERS ||--o{ OPPORTUNITIES : creates
+  OPPORTUNITIES ||--o{ OPPORTUNITY_ELIGIBILITY_GROUPS : constrains
+  OPPORTUNITY_ELIGIBILITY_GROUPS ||--o{ OPPORTUNITY_ELIGIBILITY : alternatives
+  OPPORTUNITIES ||--o| OPPORTUNITY_SUBMISSIONS : submitted_for_review
+  PROFILES ||--o{ STUDENT_INTERESTS : chooses
+  INTERESTS ||--o{ STUDENT_INTERESTS : selected
+  STUDENT_PROFILES ||--o{ SAVED_OPPORTUNITIES : saves
+  OPPORTUNITIES ||--o{ SAVED_OPPORTUNITIES : saved
+  PROFILES ||--o{ NOTIFICATIONS : receives
+  PROFILES ||--o| NOTIFICATION_PREFERENCES : configures
+  PROFILES ||--o{ REPORTS : files
+  OPPORTUNITIES ||--o{ REPORTS : concerns
+  ORGANISATIONS ||--o{ REPORTS : concerns
+  AUTH_USERS ||--o{ AUDIT_LOGS : acts
+```
+
+Auth identities are owned by Supabase Auth in `auth.users`. Zevunio rows reference those UUIDs and do not duplicate credentials or raw identity numbers.
+
+## Tables
+
+| Table | Purpose and access notes |
+| --- | --- |
+| `profiles` | Minimal public-facing profile attributes. A user can read and edit only their own profile. |
+| `user_roles` | Global role assignments. A signup trigger creates only `student`. No client insert, update or delete grants. |
+| `colleges` | Institution catalog with country and location metadata. Readable to authenticated students to support onboarding and discovery. |
+| `academic_branches` | Branches scoped to a college. A composite foreign key prevents selecting a branch from a different college. |
+| `student_profiles` | Student-editable claimed college, branch, academic year and graduation year, plus reviewer-approved `verified_*` snapshots. Eligibility reads only the snapshots. A student cannot write the verified columns. |
+| `student_verifications` | Current verification state, reviewer decision metadata, expiry and an object key. No ID number is stored. The object key is not granted to client SELECT. |
+| `organisations` | Organiser identity and website. Creation assigns the creator the `owner` permission in a trigger. |
+| `organisation_members` | Organisation-scoped owner, admin, publisher, editor and viewer permissions. Membership changes have no client write grant. |
+| `organiser_verifications` | Current organisation verification decision, reviewer metadata, expiry and private object key. |
+| `categories` | Opportunity taxonomy such as hackathon, fest, internship, workshop, scholarship, fellowship, conference, competition and other. |
+| `interests` | Student discovery preference taxonomy. |
+| `student_interests` | Many-to-many student interest relation, editable only by its verified owner. |
+| `opportunities` | Opportunity content, location, format, schedule, HTTPS registration/source URLs, fee/currency, prizes, team bounds, state and owner. Draft and review transitions are guarded by a trigger and restricted RPCs. |
+| `opportunity_eligibility_groups` | One group per criterion and include/exclude operator. Groups are combined with AND. |
+| `opportunity_eligibility` | Alternative values inside a group. Values in one group are combined with OR and validated against that group's typed criterion. |
+| `opportunity_submissions` | One moderation record for each student-submitted opportunity. Students can create only their own pending record. Reviewer decisions are protected. |
+| `saved_opportunities` | Student bookmarks. Requires a currently approved, unexpired student verification. |
+| `notifications` | User-specific reminder or status messages. Delivery writes are reserved for trusted server processes. |
+| `notification_preferences` | Per-user channel, deadline reminder and lead-time settings. |
+| `reports` | User-submitted reports for exactly one opportunity or organisation. Moderation workflow operations are reserved for a future trusted admin surface. |
+| `audit_logs` | Restricted append-only security and moderation event record. Users cannot insert, update or delete rows. Metadata is intentionally small and excludes documents/secrets. |
+
+A supporting `private` schema contains authorization helpers and security-sensitive triggers. It is omitted from the PostgREST exposed schema list.
+
+## Opportunity state, eligibility and discovery
+
+- States are `draft`, `pending_review`, `published`, `rejected`, `cancelled` and `archived`.
+- An organisation member with editor permission may create a draft. Publication requires an approved, unexpired organisation and owner/admin/publisher permission.
+- A verified student may submit a pending opportunity with a source URL. It cannot be published without reviewer moderation through `moderate_opportunity_submission`.
+- Direct deletion is denied. Published entries can be cancelled or archived by authorised publishers. Rejected and cancelled records are retained for audit/history.
+- `eligibility_mode = unrestricted` explicitly means no restrictions and no criterion groups. `restricted` means at least one complete group is required before publication. Each group is an ANDed condition. Rows inside one group are OR alternatives. Exclude groups remove matching candidates. A custom group is descriptive and requires human review because it is not machine-evaluable.
+- `active_opportunities` is a `security_invoker` view. The view/base-table policies evaluate publication status, registration deadline, event end time and current student/organiser verification on each query. Eligibility authorization uses reviewer-approved college, branch and academic-year snapshots, not claimed profile columns. Structured groups are ANDed, alternatives inside one group are ORed, and matching exclusions reject a candidate. Custom descriptions require human self-assessment. Expired and cancelled opportunities are excluded directly by query predicates, without waiting for a cleanup job.
+- `timestamptz` stores absolute instants. Store and compare in UTC. Convert to `Asia/Kolkata` for Indian display using the client locale/time-zone layer. Deadlines are exclusive at `now()`.
+
+## Keys, indexes and deletion behavior
+
+Every application table uses UUID primary keys, with composite keys for pure relation tables. Foreign keys are explicit. Important list, lookup, status, deadline and owner paths have indexes. Email addresses and document numbers are not copied from Auth or ID images.
+
+- Deleting an Auth user cascades their profile, student profile, student verification row, preferences, interests, bookmarks, notifications and role rows. Historical reports and submissions restrict deletion where attribution is needed. Organisation opportunities restrict deletion of an organisation, preventing silent loss of published records.
+- College deletion nulls student affiliation and cascades branches only where permitted. Referenced opportunity categories and eligibility targets use `RESTRICT` to avoid changing published criteria invisibly.
+- Opportunity deletion cascades eligibility and moderation records, but application roles cannot delete opportunities. Privileged maintenance should prefer archive/cancel transitions.
+- Storage object deletion is separate from relational deletion. A retention worker must remove the blob through Storage, retry failures, and only then clear its reference. Backups and provider retention may outlive online deletion and require separate production policy.
+- Audit actor foreign keys become null on account deletion while the event remains. Audit rows are not user-editable.
+
+Supabase owns the `storage` schema and enables RLS on `storage.objects`. The application migration creates private buckets and operation-specific policies but does not attempt to alter the managed table or its ownership. Local validation confirmed `storage.objects.relrowsecurity = true` and all three configured buckets have `public = false`.
+
+## Migrations
+
+Create ordered files in `supabase/migrations/` with `npx supabase migration new <name>`. Do not edit an already-applied migration. Apply locally with `npm run db:reset`, review with `npm run db:lint`, run pgTAP with `npm run db:test`, exercise REST authorization with `npm run db:test:api`, and regenerate `src/types/database.types.ts` with `npm run db:types` after schema changes. Type generation targets the local `public` schema. The migration was applied successfully to the disposable local stack. Validation passed 45/45 pgTAP assertions, five direct REST checks and schema lint with no application-schema errors. Local catalog inspection found 21 application tables with RLS, 38 public foreign keys, 62 public indexes, 31 public/private functions, 15 non-internal public triggers and one public view. No hosted database was linked or modified.

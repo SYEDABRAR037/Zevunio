@@ -1,0 +1,59 @@
+# Zevunio product requirements
+
+**Product:** Zevunio
+**Tagline:** Discover beyond your campus.
+**Status:** Phase 1 product baseline
+
+## Vision
+Build a scalable, secure, pan-India student opportunity discovery and networking platform. Help college students find relevant opportunities and act before registration deadlines pass.
+
+## Audiences and roles
+- **Student:** A college student who must complete college ID verification before receiving platform access. Students can build a profile, discover eligible opportunities, save opportunities, receive deadline reminders, register using official links, and submit opportunities for moderation.
+- **Organiser:** A verified individual or organisation allowed to create and manage opportunities. Organisers define eligibility criteria and provide an official registration link.
+- **Administrator/moderator:** Reviews student submissions and handles verification, moderation, abuse reports and platform operations with least-privilege access.
+
+## Opportunity types
+Hackathons, college fests, internships, scholarships, workshops, competitions, seminars and other student-relevant opportunities.
+
+## Confirmed functional requirements
+1. Require college ID verification before enabling student platform access.
+2. Allow verified organisers to publish and manage opportunities.
+3. Allow verified students to submit opportunities for moderation before publication.
+4. Let organisers specify eligibility criteria, including applicable institution, course, year, location and other relevant conditions.
+5. Personalise discovery using student profile data, interests and opportunity eligibility.
+6. Direct students to official external registration links. Zevunio does not collect registration credentials for third-party sites.
+7. Support search, filters, bookmarks and deadline reminders.
+8. Provide distinct student, organiser and administrator dashboards with role-appropriate capabilities.
+9. Plan for future communities, student networking and teammate discovery.
+10. Support web, Android and iOS clients through a shared backend. Flutter is the intended mobile client technology.
+
+## Non-functional and engineering requirements
+- Responsive, accessible experience for mobile and desktop.
+- TypeScript strict mode and modular architecture.
+- Server-side authentication and role-based authorization, backed by Supabase Row Level Security.
+- Secure private storage for student ID images, narrowly restricted access and minimal retention. Define review, deletion and audit procedures before launch.
+- No hardcoded secrets. Separate development, preview and production configuration.
+- Automated checks for authorization, validation and critical user journeys.
+- Clear product, architecture, operations and API documentation.
+- Use the brand palette with primary `#7165E8` and secondary `#111322`.
+
+## Initial success signals
+Instrument these only after privacy review and consent requirements are defined.
+- Verified students who complete onboarding.
+- Relevant opportunity views, saves and official-link clicks.
+- Reminder opt-in and on-time engagement.
+- Student-submitted opportunities approved and published.
+- Organiser publication and repeat usage.
+- Discovery quality across institution, location and opportunity categories.
+
+## Out of scope for Phase 1 setup
+Production authentication and verification, actual ID-document collection, opportunity CRUD, notification delivery, messaging, communities, mobile clients, paid integrations and public deployment. Phase 1 establishes documentation and a runnable application foundation only.
+
+## Open product decisions
+- Which college ID verification methods and institution data sources are acceptable?
+- What is the verification review and appeal process, and what is the maximum document retention period?
+- Which reminder channels and user controls should be supported?
+- Which eligibility fields are required versus optional, and how are exceptions expressed?
+- What organiser verification evidence and review cadence are required?
+- What moderation service levels and escalation paths are expected?
+- What privacy, consent and data residency requirements apply to launch regions?

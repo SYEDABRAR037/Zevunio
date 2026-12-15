@@ -1,0 +1,656 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+
+  "public": {
+          Tables: {
+            "academic_branches": {
+                  Row: {
+                    "college_id": string,"created_at": string,"id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "college_id": string,"created_at"?: string,"id"?: string,"name": string
+                  }
+                  Update: {
+                    "college_id"?: string,"created_at"?: string,"id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "academic_branches_college_id_fkey"
+      columns: ["college_id"]
+isOneToOne: false
+      referencedRelation: "colleges"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"audit_logs": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"created_at": string,"entity_id": string | null,"entity_type": string,"id": string,"metadata": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"created_at"?: string,"entity_id"?: string | null,"entity_type": string,"id"?: string,"metadata"?: NonNullable<Json>
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"created_at"?: string,"entity_id"?: string | null,"entity_type"?: string,"id"?: string,"metadata"?: NonNullable<Json>
+                  }
+                  Relationships: [
+
+                  ]
+                },"categories": {
+                  Row: {
+                    "created_at": string,"id": string,"is_active": boolean,"name": string,"slug": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"name": string,"slug": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"name"?: string,"slug"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+
+                  ]
+                },"colleges": {
+                  Row: {
+                    "city": string | null,"country_code": string,"created_at": string,"id": string,"is_active": boolean,"name": string,"state": string | null,"updated_at": string,"website_url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "city"?: string | null,"country_code"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name": string,"state"?: string | null,"updated_at"?: string,"website_url"?: string | null
+                  }
+                  Update: {
+                    "city"?: string | null,"country_code"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name"?: string,"state"?: string | null,"updated_at"?: string,"website_url"?: string | null
+                  }
+                  Relationships: [
+
+                  ]
+                },"interests": {
+                  Row: {
+                    "created_at": string,"id": string,"is_active": boolean,"name": string,"slug": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"name": string,"slug": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"name"?: string,"slug"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"notification_preferences": {
+                  Row: {
+                    "deadline_reminders_enabled": boolean,"email_enabled": boolean,"push_enabled": boolean,"reminder_lead_hours": (number)[],"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "deadline_reminders_enabled"?: boolean,"email_enabled"?: boolean,"push_enabled"?: boolean,"reminder_lead_hours"?: (number)[],"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "deadline_reminders_enabled"?: boolean,"email_enabled"?: boolean,"push_enabled"?: boolean,"reminder_lead_hours"?: (number)[],"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notification_preferences_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"notifications": {
+                  Row: {
+                    "body": string,"created_at": string,"delivered_at": string | null,"id": string,"kind": string,"opportunity_id": string | null,"read_at": string | null,"scheduled_for": string | null,"title": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"delivered_at"?: string | null,"id"?: string,"kind": string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"title": string,"user_id": string
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"delivered_at"?: string | null,"id"?: string,"kind"?: string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"title"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "active_opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"opportunities": {
+                  Row: {
+                    "banner_path": string | null,"category_id": string,"city": string | null,"country_code": string,"created_at": string,"created_by": string,"currency_code": string,"description": string,"eligibility_mode": string,"ends_at": string | null,"id": string,"maximum_team_size": number | null,"minimum_team_size": number | null,"organisation_id": string | null,"participation_format": Database["public"]['Enums']["participation_format"],"participation_mode": Database["public"]['Enums']["participation_mode"],"prize_information": string | null,"published_at": string | null,"registration_deadline": string,"registration_fee": number,"registration_url": string,"source_url": string | null,"starts_at": string | null,"state": string | null,"status": Database["public"]['Enums']["opportunity_status"],"title": string,"updated_at": string,"venue": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "banner_path"?: string | null,"category_id": string,"city"?: string | null,"country_code": string,"created_at"?: string,"created_by": string,"currency_code"?: string,"description": string,"eligibility_mode"?: string,"ends_at"?: string | null,"id"?: string,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"organisation_id"?: string | null,"participation_format": Database["public"]['Enums']["participation_format"],"participation_mode"?: Database["public"]['Enums']["participation_mode"],"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline": string,"registration_fee"?: number,"registration_url": string,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"],"title": string,"updated_at"?: string,"venue"?: string | null
+                  }
+                  Update: {
+                    "banner_path"?: string | null,"category_id"?: string,"city"?: string | null,"country_code"?: string,"created_at"?: string,"created_by"?: string,"currency_code"?: string,"description"?: string,"eligibility_mode"?: string,"ends_at"?: string | null,"id"?: string,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"organisation_id"?: string | null,"participation_format"?: Database["public"]['Enums']["participation_format"],"participation_mode"?: Database["public"]['Enums']["participation_mode"],"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline"?: string,"registration_fee"?: number,"registration_url"?: string,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"],"title"?: string,"updated_at"?: string,"venue"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "opportunities_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "opportunities_organisation_id_fkey"
+      columns: ["organisation_id"]
+isOneToOne: false
+      referencedRelation: "organisations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"opportunity_eligibility": {
+                  Row: {
+                    "academic_year": number | null,"branch_id": string | null,"college_id": string | null,"country_code": string | null,"created_at": string,"group_id": string,"id": string,"opportunity_id": string,"state": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "academic_year"?: number | null,"branch_id"?: string | null,"college_id"?: string | null,"country_code"?: string | null,"created_at"?: string,"group_id": string,"id"?: string,"opportunity_id": string,"state"?: string | null
+                  }
+                  Update: {
+                    "academic_year"?: number | null,"branch_id"?: string | null,"college_id"?: string | null,"country_code"?: string | null,"created_at"?: string,"group_id"?: string,"id"?: string,"opportunity_id"?: string,"state"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "opportunity_eligibility_branch_id_fkey"
+      columns: ["branch_id"]
+isOneToOne: false
+      referencedRelation: "academic_branches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "opportunity_eligibility_college_id_fkey"
+      columns: ["college_id"]
+isOneToOne: false
+      referencedRelation: "colleges"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "opportunity_eligibility_group_id_opportunity_id_fkey"
+      columns: ["group_id","opportunity_id"]
+isOneToOne: false
+      referencedRelation: "opportunity_eligibility_groups"
+      referencedColumns: ["id","opportunity_id"]
+    }
+                  ]
+                },"opportunity_eligibility_groups": {
+                  Row: {
+                    "created_at": string,"criterion": Database["public"]['Enums']["eligibility_criterion"],"description": string | null,"id": string,"operator": Database["public"]['Enums']["eligibility_operator"],"opportunity_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"criterion": Database["public"]['Enums']["eligibility_criterion"],"description"?: string | null,"id"?: string,"operator"?: Database["public"]['Enums']["eligibility_operator"],"opportunity_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"criterion"?: Database["public"]['Enums']["eligibility_criterion"],"description"?: string | null,"id"?: string,"operator"?: Database["public"]['Enums']["eligibility_operator"],"opportunity_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "opportunity_eligibility_groups_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "active_opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "opportunity_eligibility_groups_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "opportunities"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"opportunity_submissions": {
+                  Row: {
+                    "created_at": string,"id": string,"moderation_note": string | null,"opportunity_id": string,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["opportunity_status"],"submitter_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"moderation_note"?: string | null,"opportunity_id": string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"],"submitter_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"moderation_note"?: string | null,"opportunity_id"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"],"submitter_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "opportunity_submissions_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: true
+      referencedRelation: "active_opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "opportunity_submissions_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: true
+      referencedRelation: "opportunities"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organisation_members": {
+                  Row: {
+                    "created_at": string,"id": string,"organisation_id": string,"permission": Database["public"]['Enums']["organisation_permission"],"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"organisation_id": string,"permission": Database["public"]['Enums']["organisation_permission"],"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"organisation_id"?: string,"permission"?: Database["public"]['Enums']["organisation_permission"],"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organisation_members_organisation_id_fkey"
+      columns: ["organisation_id"]
+isOneToOne: false
+      referencedRelation: "organisations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organisations": {
+                  Row: {
+                    "country_code": string,"created_at": string,"created_by": string,"id": string,"name": string,"updated_at": string,"website_url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "country_code"?: string,"created_at"?: string,"created_by": string,"id"?: string,"name": string,"updated_at"?: string,"website_url"?: string | null
+                  }
+                  Update: {
+                    "country_code"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string,"updated_at"?: string,"website_url"?: string | null
+                  }
+                  Relationships: [
+
+                  ]
+                },"organiser_verifications": {
+                  Row: {
+                    "created_at": string,"document_path": string | null,"expires_at": string | null,"organisation_id": string,"rejection_reason_code": string | null,"retention_delete_at": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["verification_status"],"submitted_at": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"organisation_id": string,"rejection_reason_code"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submitted_at"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"organisation_id"?: string,"rejection_reason_code"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submitted_at"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organiser_verifications_organisation_id_fkey"
+      columns: ["organisation_id"]
+isOneToOne: true
+      referencedRelation: "organisations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profiles": {
+                  Row: {
+                    "avatar_path": string | null,"bio": string,"created_at": string,"display_name": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "avatar_path"?: string | null,"bio"?: string,"created_at"?: string,"display_name"?: string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "avatar_path"?: string | null,"bio"?: string,"created_at"?: string,"display_name"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"reports": {
+                  Row: {
+                    "created_at": string,"description": string,"id": string,"opportunity_id": string | null,"reason_code": string,"reported_organisation_id": string | null,"reporter_id": string,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["report_status"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description"?: string,"id"?: string,"opportunity_id"?: string | null,"reason_code": string,"reported_organisation_id"?: string | null,"reporter_id": string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"]
+                  }
+                  Update: {
+                    "created_at"?: string,"description"?: string,"id"?: string,"opportunity_id"?: string | null,"reason_code"?: string,"reported_organisation_id"?: string | null,"reporter_id"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reports_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "active_opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_reported_organisation_id_fkey"
+      columns: ["reported_organisation_id"]
+isOneToOne: false
+      referencedRelation: "organisations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"saved_opportunities": {
+                  Row: {
+                    "created_at": string,"opportunity_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"opportunity_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"opportunity_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "saved_opportunities_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "active_opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "saved_opportunities_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "saved_opportunities_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "student_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"student_interests": {
+                  Row: {
+                    "created_at": string,"interest_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"interest_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"interest_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_interests_interest_id_fkey"
+      columns: ["interest_id"]
+isOneToOne: false
+      referencedRelation: "interests"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_interests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "student_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"student_profiles": {
+                  Row: {
+                    "academic_year": number | null,"branch_id": string | null,"college_id": string | null,"created_at": string,"graduation_year": number | null,"updated_at": string,"user_id": string,"verified_academic_year": number | null,"verified_branch_id": string | null,"verified_college_id": string | null,"verified_graduation_year": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "academic_year"?: number | null,"branch_id"?: string | null,"college_id"?: string | null,"created_at"?: string,"graduation_year"?: number | null,"updated_at"?: string,"user_id": string,"verified_academic_year"?: number | null,"verified_branch_id"?: string | null,"verified_college_id"?: string | null,"verified_graduation_year"?: number | null
+                  }
+                  Update: {
+                    "academic_year"?: number | null,"branch_id"?: string | null,"college_id"?: string | null,"created_at"?: string,"graduation_year"?: number | null,"updated_at"?: string,"user_id"?: string,"verified_academic_year"?: number | null,"verified_branch_id"?: string | null,"verified_college_id"?: string | null,"verified_graduation_year"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_profiles_branch_id_college_id_fkey"
+      columns: ["branch_id","college_id"]
+isOneToOne: false
+      referencedRelation: "academic_branches"
+      referencedColumns: ["id","college_id"]
+    },{
+      foreignKeyName: "student_profiles_college_id_fkey"
+      columns: ["college_id"]
+isOneToOne: false
+      referencedRelation: "colleges"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_profiles_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "student_profiles_verified_branch_id_verified_college_id_fkey"
+      columns: ["verified_branch_id","verified_college_id"]
+isOneToOne: false
+      referencedRelation: "academic_branches"
+      referencedColumns: ["id","college_id"]
+    },{
+      foreignKeyName: "student_profiles_verified_college_id_fkey"
+      columns: ["verified_college_id"]
+isOneToOne: false
+      referencedRelation: "colleges"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"student_verifications": {
+                  Row: {
+                    "created_at": string,"document_path": string | null,"expires_at": string | null,"rejection_reason_code": string | null,"retention_delete_at": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["verification_status"],"submitted_at": string | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"rejection_reason_code"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submitted_at"?: string | null,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"rejection_reason_code"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submitted_at"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_verifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"user_roles": {
+                  Row: {
+                    "assigned_by": string | null,"created_at": string,"id": string,"role": Database["public"]['Enums']["app_role"],"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assigned_by"?: string | null,"created_at"?: string,"id"?: string,"role": Database["public"]['Enums']["app_role"],"user_id": string
+                  }
+                  Update: {
+                    "assigned_by"?: string | null,"created_at"?: string,"id"?: string,"role"?: Database["public"]['Enums']["app_role"],"user_id"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                }
+          }
+          Views: {
+            "active_opportunities": {
+                  Row: {
+                    "banner_path": string | null,"category_id": string,"city": string | null,"country_code": string,"created_at": string,"created_by": string,"currency_code": string,"description": string,"eligibility_mode": string,"ends_at": string | null,"id": string,"maximum_team_size": number | null,"minimum_team_size": number | null,"organisation_id": string | null,"participation_format": Database["public"]['Enums']["participation_format"],"participation_mode": Database["public"]['Enums']["participation_mode"],"prize_information": string | null,"published_at": string | null,"registration_deadline": string,"registration_fee": number,"registration_url": string,"source_url": string | null,"starts_at": string | null,"state": string | null,"status": Database["public"]['Enums']["opportunity_status"],"title": string,"updated_at": string,"venue": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "banner_path"?: string | null,"category_id"?: string | null,"city"?: string | null,"country_code"?: string | null,"created_at"?: string | null,"created_by"?: string | null,"currency_code"?: string | null,"description"?: string | null,"eligibility_mode"?: string | null,"ends_at"?: string | null,"id"?: string | null,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"organisation_id"?: string | null,"participation_format"?: Database["public"]['Enums']["participation_format"] | null,"participation_mode"?: Database["public"]['Enums']["participation_mode"] | null,"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline"?: string | null,"registration_fee"?: number | null,"registration_url"?: string | null,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"] | null,"title"?: string | null,"updated_at"?: string | null,"venue"?: string | null
+                         }
+                        Update: {
+                           "banner_path"?: string | null,"category_id"?: string | null,"city"?: string | null,"country_code"?: string | null,"created_at"?: string | null,"created_by"?: string | null,"currency_code"?: string | null,"description"?: string | null,"eligibility_mode"?: string | null,"ends_at"?: string | null,"id"?: string | null,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"organisation_id"?: string | null,"participation_format"?: Database["public"]['Enums']["participation_format"] | null,"participation_mode"?: Database["public"]['Enums']["participation_mode"] | null,"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline"?: string | null,"registration_fee"?: number | null,"registration_url"?: string | null,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"] | null,"title"?: string | null,"updated_at"?: string | null,"venue"?: string | null
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "opportunities_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "opportunities_organisation_id_fkey"
+      columns: ["organisation_id"]
+isOneToOne: false
+      referencedRelation: "organisations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Functions: {
+            "expire_verifications":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"moderate_opportunity_submission":
+{ Args: { "p_approve": boolean,"p_note"?: string,"p_submission_id": string }; Returns: undefined
+                           },
+"publish_organisation_opportunity":
+{ Args: { "p_opportunity_id": string }; Returns: undefined
+                           },
+"review_organisation_verification":
+{ Args: { "p_decision": Database["public"]['Enums']["verification_status"],"p_expires_at"?: string,"p_organisation_id": string,"p_reason_code"?: string }; Returns: undefined
+                           },
+"review_student_verification":
+{ Args: { "p_decision": Database["public"]['Enums']["verification_status"],"p_expires_at"?: string,"p_reason_code"?: string,"p_user_id": string }; Returns: undefined
+                           },
+"revoke_organisation_verification":
+{ Args: { "p_organisation_id": string,"p_reason_code": string }; Returns: undefined
+                           },
+"revoke_student_verification":
+{ Args: { "p_reason_code": string,"p_user_id": string }; Returns: undefined
+                           }
+          }
+          Enums: {
+            "app_role": "student"|"organiser"|"moderator"|"administrator","eligibility_criterion": "college"|"branch"|"academic_year"|"country"|"state"|"custom","eligibility_operator": "include"|"exclude","opportunity_status": "draft"|"pending_review"|"published"|"rejected"|"cancelled"|"archived","organisation_permission": "owner"|"admin"|"publisher"|"editor"|"viewer","participation_format": "online"|"offline"|"hybrid","participation_mode": "individual"|"team"|"either","report_status": "open"|"reviewing"|"resolved"|"dismissed","verification_status": "not_submitted"|"pending_review"|"approved"|"rejected"|"expired"|"revoked"
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            "app_role": ["student", "organiser", "moderator", "administrator"],"eligibility_criterion": ["college", "branch", "academic_year", "country", "state", "custom"],"eligibility_operator": ["include", "exclude"],"opportunity_status": ["draft", "pending_review", "published", "rejected", "cancelled", "archived"],"organisation_permission": ["owner", "admin", "publisher", "editor", "viewer"],"participation_format": ["online", "offline", "hybrid"],"participation_mode": ["individual", "team", "either"],"report_status": ["open", "reviewing", "resolved", "dismissed"],"verification_status": ["not_submitted", "pending_review", "approved", "rejected", "expired", "revoked"]
+          }
+        }
+} as const
