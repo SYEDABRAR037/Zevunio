@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowRight, Building2, CircleHelp, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { verificationUploadsEnabled } from "@/features/verification/local-only";
+import { VerificationUploadForm } from "@/features/verification/verification-upload-form";
 import { requireAuthenticatedUser } from "@/features/auth/server/access";
 
 export const metadata = { title: "Organiser workspace" };
@@ -27,8 +29,9 @@ function hasExpired(expiresAt: string | null) {
   return Boolean(expiresAt && Date.parse(expiresAt) <= Date.now());
 }
 
-export default async function OrganiserDashboardPage() {
+export default async function OrganiserDashboardPage({ searchParams }: { searchParams: Promise<{ evidenceSubmitted?: string }> }) {
   const { supabase, userId } = await requireAuthenticatedUser("/organiser/dashboard");
+  const { evidenceSubmitted } = await searchParams;
   const { data: memberships } = await supabase.from("organisation_members").select("organisation_id, permission").eq("user_id", userId);
   const organisationIds = (memberships ?? []).map(({ organisation_id }) => organisation_id);
   const [organisationsResult, verificationsResult] = organisationIds.length > 0
@@ -40,8 +43,9 @@ export default async function OrganiserDashboardPage() {
   const organisations = organisationsResult.data ?? [];
   const verificationByOrganisation = new Map((verificationsResult.data ?? []).map((verification) => [verification.organisation_id, verification]));
   const organisationById = new Map(organisations.map((organisation) => [organisation.id, organisation]));
-  const ownApplications = organisationIds.map((id) => ({
+  const ownApplications = (memberships ?? []).map(({ organisation_id: id, permission }) => ({
     organisationId: id,
+    permission,
     organisation: organisationById.get(id),
     verification: verificationByOrganisation.get(id),
   })).filter(({ organisation, verification }) => organisation && verification);
@@ -56,6 +60,7 @@ export default async function OrganiserDashboardPage() {
         </div>
         <Link className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 sm:self-auto" href="/onboarding/organiser">New application <ArrowRight aria-hidden="true" className="size-4" /></Link>
       </div>
+      {evidenceSubmitted === "1" && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">Organisation evidence is awaiting review.</p>}
 
       {ownApplications.length === 0 ? (
         <Card className="mt-8 rounded-[28px] border-dashed p-7 sm:p-10">
@@ -66,7 +71,7 @@ export default async function OrganiserDashboardPage() {
         </Card>
       ) : (
         <ul className="mt-8 grid gap-4">
-          {ownApplications.map(({ organisationId, organisation, verification }) => {
+          {ownApplications.map(({ organisationId, organisation, verification, permission }) => {
             if (!organisation || !verification) return null;
             const expired = verification.status === "approved" && hasExpired(verification.expires_at);
             const status = expired ? "expired" : verification.status;
@@ -83,6 +88,15 @@ export default async function OrganiserDashboardPage() {
                   <div className="mt-5 border-t border-slate-100 pt-4">
                     <p className="text-sm leading-6 text-slate-600">{status === "approved" ? "This organisation is verified. Publishing tools will be added in a later phase." : "Your application is not approved for publishing yet. Verification evidence and reviewer decisions remain part of the secure review flow."}</p>
                     {status === "rejected" && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Review the organisation application details before requesting another review.</p>}
+                    {verificationUploadsEnabled() && ["owner", "admin"].includes(permission)
+                      && ["not_submitted", "rejected", "expired"].includes(status)
+                      && <VerificationUploadForm
+                        endpoint={`/api/verification/organisations/${organisationId}`}
+                        title="Submit organisation evidence"
+                        description="Upload a clear image that supports the organisation application, such as an official club or institution record. Only authorised organisation owners and admins may submit it."
+                        submitLabel="Send evidence for review"
+                        successPath="/organiser/dashboard?evidenceSubmitted=1"
+                      />}
                   </div>
                 </Card>
               </li>

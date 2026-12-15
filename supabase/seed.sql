@@ -49,7 +49,7 @@ on conflict (user_id) do update set college_id=excluded.college_id, branch_id=ex
 update public.student_verifications set status='approved', submitted_at=now()-interval '2 days', reviewed_at=now()-interval '1 day',
   reviewed_by='10000000-0000-4000-8000-000000000006', expires_at=now()+interval '1 year', retention_delete_at=now()-interval '12 hours'
 where user_id='10000000-0000-4000-8000-000000000001';
-update public.student_verifications set status='pending_review', document_path='10000000-0000-4000-8000-000000000002/synthetic-test-document.pdf',
+update public.student_verifications set status='pending_review', document_path='10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg',
   submitted_at=now()-interval '1 day', retention_delete_at=now()+interval '29 days'
 where user_id='10000000-0000-4000-8000-000000000002';
 update public.student_verifications set status='revoked', submitted_at=now()-interval '90 days', reviewed_at=now()-interval '1 day',

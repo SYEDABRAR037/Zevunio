@@ -1,5 +1,6 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import sharp from "sharp";
 
 function readLocalSupabaseStatus() {
   let status;
@@ -30,8 +31,11 @@ if (
 ) {
   throw new Error("Refusing to run API security tests against a non-local Supabase URL.");
 }
+if (localStatus.linked_project !== null) {
+  throw new Error("Refusing to run local REST authorization tests while a hosted Supabase project is linked.");
+}
 
-if (!localStatus.ANON_KEY || !localStatus.JWT_SECRET) {
+if (!localStatus.ANON_KEY || !localStatus.JWT_SECRET || !localStatus.SECRET_KEY) {
   throw new Error("Local Supabase status is missing synthetic test credentials.");
 }
 
@@ -63,6 +67,13 @@ async function apiRequest(path, userId, options = {}) {
     headers.set("authorization", `Bearer ${createSyntheticToken(userId)}`);
   }
 
+  return fetch(new URL(path, apiUrl), { ...options, headers });
+}
+
+async function trustedStorageRequest(path, options = {}) {
+  const headers = new Headers(options.headers);
+  headers.set("apikey", localStatus.SECRET_KEY);
+  headers.set("authorization", `Bearer ${localStatus.SECRET_KEY}`);
   return fetch(new URL(path, apiUrl), { ...options, headers });
 }
 
@@ -159,32 +170,29 @@ async function main() {
 
   console.log("PASS cross-account REST update leaves the other profile unchanged");
 
-  const documentPath = `${unverifiedId}/synthetic-test-document.pdf`;
+  const documentPath = `${unverifiedId}/synthetic-${randomUUID()}.png`;
   const storagePath = `/storage/v1/object/student-verification/${documentPath}`;
-  const syntheticPdf = Buffer.from(
-    "%PDF-1.4\n% Zevunio synthetic security fixture. Not an identity document.\n%%EOF\n",
-  );
-  const uploadResponse = await apiRequest(storagePath, unverifiedId, {
+  const syntheticPng = await sharp({ create: { width: 16, height: 16, channels: 3, background: "#7165e8" } }).png().toBuffer();
+  const trustedUpload = await trustedStorageRequest(storagePath, {
     method: "POST",
-    headers: { "content-type": "application/pdf" },
-    body: syntheticPdf,
+    headers: { "content-type": "image/png" },
+    body: syntheticPng,
   });
-
-  if (!uploadResponse.ok) {
-    throw new Error(`Synthetic private Storage upload failed with HTTP ${uploadResponse.status}.`);
-  }
-
-  console.log("PASS pending student uploads only the synthetic fixture tied to their verification row");
+  if (!trustedUpload.ok) throw new Error("Could not create a synthetic private Storage fixture through the local trusted test client.");
 
   try {
+    const directUploadPath = `/storage/v1/object/student-verification/${unverifiedId}/direct-bypass-${randomUUID()}.png`;
+    const directUpload = await apiRequest(directUploadPath, unverifiedId, {
+      method: "POST",
+      headers: { "content-type": "image/png" },
+      body: syntheticPng,
+    });
+    if (directUpload.ok) throw new Error("An unverified student bypassed server-side upload validation through direct Storage API.");
+    console.log("PASS direct authenticated Storage uploads are denied");
+
     const ownerDownload = await apiRequest(storagePath, unverifiedId);
-    const ownerBytes = Buffer.from(await ownerDownload.arrayBuffer());
-
-    if (!ownerDownload.ok || !ownerBytes.equals(syntheticPdf)) {
-      throw new Error("Document owner could not retrieve the exact synthetic Storage fixture.");
-    }
-
-    console.log("PASS document owner can retrieve their own private Storage object");
+    if (ownerDownload.ok) throw new Error("The document owner bypassed authenticated reviewer retrieval through direct Storage API.");
+    console.log("PASS student cannot retrieve verification files through direct Storage API");
 
     const crossAccountDownload = await apiRequest(storagePath, verifiedId);
 
@@ -192,7 +200,7 @@ async function main() {
       throw new Error("Another verified student retrieved the private Storage fixture.");
     }
 
-    console.log("PASS another student cannot download the private Storage object");
+    console.log("PASS another student cannot retrieve a private verification image");
 
     const anonymousDownload = await apiRequest(storagePath);
 
@@ -200,13 +208,22 @@ async function main() {
       throw new Error("Anonymous request retrieved the private Storage fixture.");
     }
 
-    console.log("PASS anonymous request cannot download the private Storage object");
-  } finally {
-    const deleteResponse = await apiRequest(storagePath, unverifiedId, { method: "DELETE" });
+    console.log("PASS anonymous direct Storage download is denied");
 
-    if (!deleteResponse.ok) {
-      throw new Error(`Could not remove the synthetic Storage fixture, HTTP ${deleteResponse.status}.`);
-    }
+    const signedUrlResponse = await apiRequest(`/storage/v1/object/sign/student-verification/${documentPath}`, unverifiedId, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ expiresIn: 60 }),
+    });
+    if (signedUrlResponse.ok) throw new Error("A student created a private reviewer document signed URL.");
+    console.log("PASS students cannot mint verification document signed URLs");
+
+    const deleteResponse = await apiRequest(storagePath, unverifiedId, { method: "DELETE" });
+    if (deleteResponse.ok) throw new Error("A student deleted a verification document through the direct Storage API.");
+    console.log("PASS students cannot delete verification files through direct Storage API");
+  } finally {
+    const cleanupResponse = await trustedStorageRequest(storagePath, { method: "DELETE" });
+    if (!cleanupResponse.ok) throw new Error("Could not remove the synthetic private Storage fixture after the test.");
   }
 
   const removedObjectResponse = await apiRequest(storagePath, unverifiedId);
@@ -215,7 +232,7 @@ async function main() {
     throw new Error("Synthetic Storage fixture remained available after cleanup.");
   }
 
-  console.log("PASS synthetic Storage object is removed after the test");
+  console.log("PASS synthetic private image is removed after the test");
 }
 
 main().catch((error) => {

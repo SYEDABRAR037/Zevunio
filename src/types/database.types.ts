@@ -293,14 +293,14 @@ isOneToOne: false
                   ]
                 },"organiser_verifications": {
                   Row: {
-                    "affiliated_college_id": string | null,"created_at": string,"document_path": string | null,"expires_at": string | null,"official_email": string | null,"organisation_id": string,"organisation_type": string | null,"rejection_reason_code": string | null,"representative_name": string | null,"retention_delete_at": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["verification_status"],"submitted_at": string | null,"updated_at": string
+                    "affiliated_college_id": string | null,"created_at": string,"document_path": string | null,"expires_at": string | null,"official_email": string | null,"organisation_id": string,"organisation_type": string | null,"rejection_reason_code": string | null,"representative_name": string | null,"retention_delete_at": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["verification_status"],"submission_object_path": string | null,"submission_started_at": string | null,"submission_token": string | null,"submitted_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "affiliated_college_id"?: string | null,"created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"official_email"?: string | null,"organisation_id": string,"organisation_type"?: string | null,"rejection_reason_code"?: string | null,"representative_name"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submitted_at"?: string | null,"updated_at"?: string
+                    "affiliated_college_id"?: string | null,"created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"official_email"?: string | null,"organisation_id": string,"organisation_type"?: string | null,"rejection_reason_code"?: string | null,"representative_name"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submission_object_path"?: string | null,"submission_started_at"?: string | null,"submission_token"?: string | null,"submitted_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "affiliated_college_id"?: string | null,"created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"official_email"?: string | null,"organisation_id"?: string,"organisation_type"?: string | null,"rejection_reason_code"?: string | null,"representative_name"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submitted_at"?: string | null,"updated_at"?: string
+                    "affiliated_college_id"?: string | null,"created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"official_email"?: string | null,"organisation_id"?: string,"organisation_type"?: string | null,"rejection_reason_code"?: string | null,"representative_name"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submission_object_path"?: string | null,"submission_started_at"?: string | null,"submission_token"?: string | null,"submitted_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -467,14 +467,14 @@ isOneToOne: false
                   ]
                 },"student_verifications": {
                   Row: {
-                    "created_at": string,"document_path": string | null,"expires_at": string | null,"rejection_reason_code": string | null,"retention_delete_at": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["verification_status"],"submitted_at": string | null,"updated_at": string,"user_id": string
+                    "created_at": string,"document_path": string | null,"expires_at": string | null,"rejection_reason_code": string | null,"retention_delete_at": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["verification_status"],"submission_object_path": string | null,"submission_started_at": string | null,"submission_token": string | null,"submitted_at": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"rejection_reason_code"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submitted_at"?: string | null,"updated_at"?: string,"user_id": string
+                    "created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"rejection_reason_code"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submission_object_path"?: string | null,"submission_started_at"?: string | null,"submission_token"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"rejection_reason_code"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submitted_at"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"rejection_reason_code"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submission_object_path"?: string | null,"submission_started_at"?: string | null,"submission_token"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -531,17 +531,46 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "create_organisation_application":
+            "claim_verification_document_cleanup":
+{ Args: { "p_limit"?: number }; Returns: {
+              "attempt_count": number,"bucket_id": string,"claim_token": string,"job_id": string,"object_path": string,"subject_id": string,"verification_kind": string
+            }[]
+                           },
+"complete_verification_document_cleanup":
+{ Args: { "p_claim_token": string,"p_job_id": string }; Returns: undefined
+                           },
+"create_organisation_application":
 { Args: { "p_affiliated_college_id"?: string,"p_name": string,"p_official_email": string,"p_organisation_type": string,"p_representative_name": string,"p_website_url": string }; Returns: string
                            },
 "expire_verifications":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"fail_verification_document_cleanup":
+{ Args: { "p_claim_token": string,"p_error_code": string,"p_job_id": string }; Returns: number
                            },
 "moderate_opportunity_submission":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_submission_id": string }; Returns: undefined
                            },
 "publish_organisation_opportunity":
 { Args: { "p_opportunity_id": string }; Returns: undefined
+                           },
+"record_organisation_verification_upload":
+{ Args: { "p_actor_user_id": string,"p_document_path": string,"p_organisation_id": string,"p_upload_token": string }; Returns: undefined
+                           },
+"record_student_verification_upload":
+{ Args: { "p_document_path": string,"p_upload_token": string,"p_user_id": string }; Returns: undefined
+                           },
+"release_organisation_verification_upload":
+{ Args: { "p_clear_document"?: boolean,"p_organisation_id": string,"p_upload_token": string }; Returns: undefined
+                           },
+"release_student_verification_upload":
+{ Args: { "p_clear_document"?: boolean,"p_upload_token": string,"p_user_id": string }; Returns: undefined
+                           },
+"reserve_organisation_verification_upload":
+{ Args: { "p_actor_user_id": string,"p_object_path": string,"p_organisation_id": string,"p_upload_token": string }; Returns: string
+                           },
+"reserve_student_verification_upload":
+{ Args: { "p_object_path": string,"p_upload_token": string,"p_user_id": string }; Returns: string
                            },
 "review_organisation_verification":
 { Args: { "p_decision": Database["public"]['Enums']["verification_status"],"p_expires_at"?: string,"p_organisation_id": string,"p_reason_code"?: string }; Returns: undefined
@@ -557,6 +586,12 @@ isOneToOne: false
                            },
 "save_student_onboarding":
 { Args: { "p_academic_year": number,"p_adult_pilot_attested": boolean,"p_branch_id": string,"p_college_id": string,"p_display_name": string,"p_graduation_year": number,"p_interest_ids": (string)[] }; Returns: undefined
+                           },
+"schedule_stale_verification_upload_cleanup":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"set_verification_retention_policy":
+{ Args: { "p_reviewed_days": number,"p_unreviewed_days": number }; Returns: undefined
                            },
 "submit_college_request":
 { Args: { "p_city": string,"p_name": string,"p_state": string,"p_website_url"?: string }; Returns: string

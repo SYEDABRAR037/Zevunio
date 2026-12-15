@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowRight, Building2, CircleHelp, GraduationCap } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { verificationUploadsEnabled } from "@/features/verification/local-only";
+import { VerificationUploadForm } from "@/features/verification/verification-upload-form";
 import { requireAuthenticatedUser } from "@/features/auth/server/access";
 
 export const metadata = { title: "Verification status" };
@@ -14,10 +16,11 @@ const statusLabel: Record<string, string> = {
   rejected: "Needs an update",
   expired: "Expired",
   revoked: "Access restricted",
+  reverification_required: "Reverification required",
 };
 
 function effectiveStatus(status: string, expiresAt: string | null, reverificationRequired = false) {
-  if (reverificationRequired) return "expired";
+  if (reverificationRequired) return "reverification_required";
   if (status === "approved" && expiresAt && Date.parse(expiresAt) <= Date.now()) return "expired";
   return status;
 }
@@ -45,12 +48,14 @@ function rejectionCopy(code: string | null) {
   return reasons[code] ?? "A reviewer could not confirm these details. Review your information before resubmitting.";
 }
 
-export default async function VerificationStatusPage() {
+export default async function VerificationStatusPage({ searchParams }: { searchParams: Promise<{ submitted?: string }> }) {
   const { supabase, userId } = await requireAuthenticatedUser("/verification/status");
-  const [verificationResult, studentResult, membershipsResult] = await Promise.all([
+  const { submitted } = await searchParams;
+  const [verificationResult, studentResult, membershipsResult, rolesResult] = await Promise.all([
     supabase.from("student_verifications").select("status, submitted_at, reviewed_at, expires_at, rejection_reason_code").eq("user_id", userId).maybeSingle(),
-    supabase.from("student_profiles").select("academic_reverification_required_at").eq("user_id", userId).maybeSingle(),
+    supabase.from("student_profiles").select("college_id, branch_id, academic_year, graduation_year, adult_pilot_attested_at, adult_pilot_policy_version, academic_reverification_required_at").eq("user_id", userId).maybeSingle(),
     supabase.from("organisation_members").select("organisation_id, permission").eq("user_id", userId),
+    supabase.from("user_roles").select("role").eq("user_id", userId),
   ]);
   const memberships = membershipsResult.data ?? [];
   const organisationIds = memberships.map(({ organisation_id }) => organisation_id);
@@ -67,12 +72,19 @@ export default async function VerificationStatusPage() {
     verificationResult.data?.expires_at ?? null,
     Boolean(studentResult.data?.academic_reverification_required_at),
   );
+  const canSubmitStudentEvidence = verificationUploadsEnabled()
+    && Boolean(studentResult.data?.college_id && studentResult.data.branch_id && studentResult.data.academic_year
+      && studentResult.data.graduation_year && studentResult.data.adult_pilot_attested_at
+      && studentResult.data.adult_pilot_policy_version === "adult-only-pilot-v1")
+    && ["not_submitted", "rejected", "expired", "reverification_required"].includes(studentStatus);
+  const isReviewer = (rolesResult.data ?? []).some(({ role }) => role === "moderator" || role === "administrator");
 
   return (
     <div className="mx-auto max-w-4xl">
       <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Trust and safety</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">Verification status</h1>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Your verification is reviewed by a person. Only the status and necessary review dates appear here; private document paths are never sent to the browser.</p>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">A person reviews each request. Private evidence stays in restricted storage and document paths are never sent to your browser.</p>
+      {submitted === "1" && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">Your verification request is awaiting review.</p>}
 
       <div className="mt-8 grid gap-5">
         <Card className="rounded-[28px] p-5 sm:p-7">
@@ -91,9 +103,17 @@ export default async function VerificationStatusPage() {
             <div><dt className="text-xs font-medium text-slate-500">Reviewed</dt><dd className="mt-1 text-brand-ink">{formatDate(verificationResult.data?.reviewed_at ?? null) ?? "Not yet reviewed"}</dd></div>
           </dl>
           {studentResult.data?.academic_reverification_required_at && <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950" role="status">Your academic profile changed after its last review. Opportunity access is paused until the updated affiliation is reviewed.</p>}
-          {studentStatus === "rejected" && <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">{rejectionCopy(verificationResult.data?.rejection_reason_code ?? null)}</p>}
+          {verificationResult.data?.status === "rejected" && <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">{rejectionCopy(verificationResult.data.rejection_reason_code)}</p>}
           {studentStatus === "approved" && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-950">Your college affiliation is verified through {formatDate(verificationResult.data?.expires_at ?? null) ?? "the recorded expiry date"}.</p>}
-          {studentStatus === "not_submitted" && <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">Your profile is saved. Secure document submission will be available in the next verification step.</p>}
+          {studentStatus === "not_submitted" && !canSubmitStudentEvidence && <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">Complete your student profile before submitting evidence.</p>}
+          {canSubmitStudentEvidence && <VerificationUploadForm
+            endpoint="/api/verification/student"
+            title={studentStatus === "not_submitted" ? "Submit college evidence" : "Submit updated evidence"}
+            description="Upload a clear image of your current college ID. We use it only to confirm your student affiliation. It is private and scheduled for deletion under the provisional retention window."
+            submitLabel="Send for manual review"
+            successPath="/verification/status?submitted=1"
+          />}
+          {studentStatus === "pending_review" && <p className="mt-5 rounded-xl border border-violet-100 bg-violet-50 px-4 py-3 text-sm leading-6 text-violet-950" role="status">Your request is in the manual review queue. You will see an updated status here after a decision.</p>}
           <div className="mt-5"><Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:text-violet-800" href="/onboarding/student">Review student profile <ArrowRight aria-hidden="true" className="size-4" /></Link></div>
         </Card>
 
@@ -126,7 +146,8 @@ export default async function VerificationStatusPage() {
         </Card>
       </div>
 
-      <p className="mt-6 flex items-start gap-2 text-xs leading-5 text-slate-500"><CircleHelp aria-hidden="true" className="mt-0.5 size-4 shrink-0" />This pilot’s adult-only acknowledgement and document retention defaults are provisional and require privacy review before production.</p>
+      {isReviewer && <div className="mt-6"><Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:text-violet-800" href="/admin/verifications">Open verification review queue <ArrowRight aria-hidden="true" className="size-4" /></Link></div>}
+      <p className="mt-6 flex items-start gap-2 text-xs leading-5 text-slate-500"><CircleHelp aria-hidden="true" className="mt-0.5 size-4 shrink-0" />This pilot’s adult-only acknowledgement and document-retention defaults are provisional and require privacy review before production. Local development accepts synthetic test images only; production uploads remain disabled.</p>
     </div>
   );
 }

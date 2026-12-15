@@ -1,9 +1,25 @@
 import { createClient } from "@supabase/supabase-js";
 import { execFileSync } from "node:child_process";
+import { readFileSync, statSync } from "node:fs";
+import { resolve } from "node:path";
 import type { APIRequestContext } from "@playwright/test";
 import type { Database } from "@/types/database.types";
 
 const mailpitUrl = "http://127.0.0.1:54324";
+
+type LocalTestCredential = { email: string; password: string };
+type LocalTestCredentialLabel = "student_verified" | "student_unverified" | "organiser_verified" | "organiser_unverified" | "moderator" | "administrator";
+
+export function getLocalTestCredential(label: LocalTestCredentialLabel): LocalTestCredential {
+  const credentialsPath = resolve(process.cwd(), ".local-test-credentials.json");
+  if ((statSync(credentialsPath).mode & 0o777) !== 0o600) throw new Error("Local role-test credentials must have owner-only file permissions.");
+  const credentials = JSON.parse(readFileSync(credentialsPath, "utf8")) as Record<string, Partial<LocalTestCredential>>;
+  const credential = credentials[label];
+  if (typeof credential?.email !== "string" || typeof credential.password !== "string") {
+    throw new Error("The local synthetic reviewer account is unavailable.");
+  }
+  return { email: credential.email, password: credential.password };
+}
 
 function getLocalSupabaseUrl() {
   const configured = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -96,6 +112,27 @@ export async function deleteSyntheticAccount(email: string) {
   const userId = getSyntheticUserId(email, false);
   if (!userId) return;
   const supabase = createLocalAdminClient();
+  const { data: studentVerification, error: studentVerificationError } = await supabase.from("student_verifications")
+    .select("document_path").eq("user_id", userId).maybeSingle();
+  if (studentVerificationError) throw new Error("Could not inspect the synthetic student verification fixture.");
+  if (studentVerification?.document_path) {
+    const { error } = await supabase.storage.from("student-verification").remove([studentVerification.document_path]);
+    if (error) throw new Error("Could not clean up the synthetic student evidence image.");
+  }
+  const { data: memberships, error: membershipsError } = await supabase.from("organisation_members")
+    .select("organisation_id").eq("user_id", userId);
+  if (membershipsError) throw new Error("Could not inspect synthetic organisation memberships.");
+  const organisationIds = (memberships ?? []).map(({ organisation_id }) => organisation_id);
+  if (organisationIds.length) {
+    const { data: verifications, error: organisationVerificationError } = await supabase.from("organiser_verifications")
+      .select("document_path, organisation_id").in("organisation_id", organisationIds);
+    if (organisationVerificationError) throw new Error("Could not inspect synthetic organisation verification fixtures.");
+    for (const verification of verifications ?? []) {
+      if (!verification.document_path) continue;
+      const { error } = await supabase.storage.from("organisation-verification").remove([verification.document_path]);
+      if (error) throw new Error("Could not clean up the synthetic organisation evidence image.");
+    }
+  }
   const { error: organisationDeleteError } = await supabase.from("organisations").delete().eq("created_by", userId);
   if (organisationDeleteError) throw new Error("Could not remove the synthetic local organisation application.");
   const { error: deleteError } = await supabase.auth.admin.deleteUser(userId);
@@ -119,4 +156,19 @@ export async function getSyntheticProfileName(email: string) {
   const { data, error } = await supabase.from("profiles").select("display_name").eq("user_id", userId).single();
   if (error) throw new Error("Could not inspect the synthetic local profile.");
   return data.display_name;
+}
+
+export async function getSyntheticStudentDocumentPath(email: string) {
+  const userId = getSyntheticUserId(email);
+  if (!userId) throw new Error("Synthetic student account was not created.");
+  const supabase = createLocalAdminClient();
+  const { data, error } = await supabase.from("student_verifications").select("document_path").eq("user_id", userId).single();
+  if (error) throw new Error("Could not inspect the synthetic verification fixture.");
+  return data.document_path;
+}
+
+export async function syntheticStorageObjectExists(bucket: "student-verification" | "organisation-verification", path: string) {
+  const supabase = createLocalAdminClient();
+  const { data, error } = await supabase.storage.from(bucket).download(path);
+  return data !== null && error === null;
 }

@@ -7,7 +7,9 @@ import { requireAuthenticatedUser } from "@/features/auth/server/access";
 export const dynamic = "force-dynamic";
 
 export default async function ProtectedLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  await requireAuthenticatedUser();
+  const { supabase, userId } = await requireAuthenticatedUser();
+  const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", userId);
+  const isReviewer = (roles ?? []).some(({ role }) => role === "moderator" || role === "administrator");
 
   return (
     <div className="min-h-screen bg-brand-background">
@@ -27,6 +29,9 @@ export default async function ProtectedLayout({ children }: Readonly<{ children:
             <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-brand-ink sm:px-3" href="/organiser/dashboard">
               <Building2 aria-hidden="true" className="size-4" /><span className="sr-only sm:not-sr-only">Organiser</span>
             </Link>
+            {isReviewer && <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-brand-ink sm:px-3" href="/admin/verifications">
+              <ShieldCheck aria-hidden="true" className="size-4" /><span className="sr-only sm:not-sr-only">Review</span>
+            </Link>}
             <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-brand-ink sm:px-3" href="/settings">
               <Settings2 aria-hidden="true" className="size-4" /><span className="sr-only sm:not-sr-only">Settings</span>
             </Link>
