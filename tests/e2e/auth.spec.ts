@@ -139,6 +139,13 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await studentApplication.getByRole("button", { name: "Reject request" }).click();
     await expect(page.getByText("The verification decision was saved.", { exact: true })).toBeVisible();
 
+    await page.goto("/admin/college-requests");
+    const institutionRequest = page.locator("li").filter({ hasText: "Fictional Northstar College" }).first();
+    await expect(institutionRequest.getByRole("heading", { name: "Fictional Northstar College" })).toBeVisible();
+    await institutionRequest.getByRole("button", { name: "Reject request" }).click();
+    await expect(page.getByText("The institution request decision was saved.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Fictional Northstar College" })).toHaveCount(0);
+
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL("/");
     await page.goto("/login");
