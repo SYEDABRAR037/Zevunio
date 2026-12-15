@@ -158,6 +158,64 @@ async function main() {
   }
 
   console.log("PASS cross-account REST update leaves the other profile unchanged");
+
+  const documentPath = `${unverifiedId}/synthetic-test-document.pdf`;
+  const storagePath = `/storage/v1/object/student-verification/${documentPath}`;
+  const syntheticPdf = Buffer.from(
+    "%PDF-1.4\n% Zevunio synthetic security fixture. Not an identity document.\n%%EOF\n",
+  );
+  const uploadResponse = await apiRequest(storagePath, unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/pdf" },
+    body: syntheticPdf,
+  });
+
+  if (!uploadResponse.ok) {
+    throw new Error(`Synthetic private Storage upload failed with HTTP ${uploadResponse.status}.`);
+  }
+
+  console.log("PASS pending student uploads only the synthetic fixture tied to their verification row");
+
+  try {
+    const ownerDownload = await apiRequest(storagePath, unverifiedId);
+    const ownerBytes = Buffer.from(await ownerDownload.arrayBuffer());
+
+    if (!ownerDownload.ok || !ownerBytes.equals(syntheticPdf)) {
+      throw new Error("Document owner could not retrieve the exact synthetic Storage fixture.");
+    }
+
+    console.log("PASS document owner can retrieve their own private Storage object");
+
+    const crossAccountDownload = await apiRequest(storagePath, verifiedId);
+
+    if (crossAccountDownload.ok) {
+      throw new Error("Another verified student retrieved the private Storage fixture.");
+    }
+
+    console.log("PASS another student cannot download the private Storage object");
+
+    const anonymousDownload = await apiRequest(storagePath);
+
+    if (anonymousDownload.ok) {
+      throw new Error("Anonymous request retrieved the private Storage fixture.");
+    }
+
+    console.log("PASS anonymous request cannot download the private Storage object");
+  } finally {
+    const deleteResponse = await apiRequest(storagePath, unverifiedId, { method: "DELETE" });
+
+    if (!deleteResponse.ok) {
+      throw new Error(`Could not remove the synthetic Storage fixture, HTTP ${deleteResponse.status}.`);
+    }
+  }
+
+  const removedObjectResponse = await apiRequest(storagePath, unverifiedId);
+
+  if (removedObjectResponse.ok) {
+    throw new Error("Synthetic Storage fixture remained available after cleanup.");
+  }
+
+  console.log("PASS synthetic Storage object is removed after the test");
 }
 
 main().catch((error) => {

@@ -35,7 +35,7 @@ npm run typecheck
 npm run build
 ```
 
-Database tests use pgTAP and the local Supabase CLI. `db:lint`, `db:test` and `db:test:api` require the local database stack. Lint targets `public,private` application schemas, leaving third-party extension internals out of the app-schema lint. pgTAP uses deterministic synthetic identities and metadata-only storage fixtures and rolls back its changes. The REST check signs short-lived tokens for the synthetic local identities, refuses non-local URLs and checks persisted state after denied updates. The current local validation passed reset, lint, 45/45 pgTAP assertions and all five REST checks. Type generation targets the current local `public` schema using Supabase CLI v3 defaults. It does not connect to a hosted project.
+Database tests use pgTAP and the local Supabase CLI. `db:lint`, `db:test` and `db:test:api` require the local database stack. Lint targets `public,private` application schemas, leaving third-party extension internals out of the app-schema lint. pgTAP uses deterministic synthetic identities and metadata-only storage fixtures and rolls back its changes. The REST check signs short-lived tokens for synthetic local identities, refuses non-local URLs and checks persisted state after denied updates. It uploads an in-memory synthetic PDF, verifies owner access and anonymous/cross-account denial, then deletes the object. The current local validation passed reset, lint, 45/45 pgTAP assertions and all ten REST/Storage checks. Type generation targets the current local `public` schema using Supabase CLI v3 defaults. It does not connect to a hosted project.
 
 ## Migration workflow
 

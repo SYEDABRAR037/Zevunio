@@ -19,7 +19,7 @@ This roadmap is a proposed sequence. Each phase should have acceptance criteria 
 - Add server-side Supabase clients, session handling, authorization helpers and policy tests.
 - Establish pgTAP test tooling and local database lint/test commands.
 
-**Implementation and validation:** normalized schema, local Supabase configuration, generated-type browser/server clients, migration, RLS and private storage policies, synthetic fixtures, pgTAP tests and local REST authorization tests are in place. The managed `storage.objects` RLS ownership error was fixed by removing the redundant `ALTER TABLE` while preserving Storage policies. Local reset applied migration and seed successfully. Schema lint passed. All 45 pgTAP assertions and five direct REST security checks passed. Application lint, typecheck and webpack build passed. `npm audit` reported zero vulnerabilities.
+**Implementation and validation:** normalized schema, local Supabase configuration, generated-type browser/server clients, migration, RLS and private storage policies, synthetic fixtures, pgTAP tests and local REST/Storage authorization tests are in place. The managed `storage.objects` RLS ownership error was fixed by removing the redundant `ALTER TABLE` while preserving Storage policies. Local reset applied migration and seed successfully. Schema lint passed. All 45 pgTAP assertions and ten direct REST/Storage security checks passed, including private binary download denial and cleanup of a synthetic PDF fixture. Application lint, typecheck and webpack build passed. `npm audit` reported zero vulnerabilities.
 
 ## Phase 3 — Identity and verification
 - Implement student onboarding and college ID submission using synthetic test fixtures.
