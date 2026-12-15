@@ -49,7 +49,7 @@ on conflict (user_id) do update set college_id=excluded.college_id, branch_id=ex
 update public.student_verifications set status='approved', submitted_at=now()-interval '2 days', reviewed_at=now()-interval '1 day',
   reviewed_by='10000000-0000-4000-8000-000000000006', expires_at=now()+interval '1 year', retention_delete_at=now()-interval '12 hours'
 where user_id='10000000-0000-4000-8000-000000000001';
-update public.student_verifications set status='pending_review', document_path='10000000-0000-4000-8000-000000000002/synthetic-test-document.pdf',
+update public.student_verifications set status='pending_review', document_path='10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg',
   submitted_at=now()-interval '1 day', retention_delete_at=now()+interval '29 days'
 where user_id='10000000-0000-4000-8000-000000000002';
 update public.student_verifications set status='revoked', submitted_at=now()-interval '90 days', reviewed_at=now()-interval '1 day',
@@ -62,8 +62,11 @@ update public.student_verifications set status='approved', submitted_at=now()-in
   reviewed_by='10000000-0000-4000-8000-000000000006', expires_at=now()+interval '1 year', retention_delete_at=now()-interval '12 hours'
 where user_id='10000000-0000-4000-8000-000000000010';
 update public.student_profiles set verified_college_id=college_id, verified_branch_id=branch_id,
-  verified_academic_year=academic_year, verified_graduation_year=graduation_year
+  verified_academic_year=academic_year, verified_graduation_year=graduation_year,
+  adult_pilot_attested_at=now()-interval '1 day', adult_pilot_policy_version='adult-only-pilot-v1'
 where user_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000010');
+update public.student_profiles set adult_pilot_attested_at=now()-interval '1 day', adult_pilot_policy_version='adult-only-pilot-v1'
+where user_id in ('10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003');
 
 insert into public.organisations(id,name,website_url,country_code,created_by) values
  ('30000000-0000-4000-8000-000000000001','Fictional Student Events Collective','https://events.example.invalid','IN','10000000-0000-4000-8000-000000000004'),
@@ -87,14 +90,36 @@ insert into public.categories(id,slug,name,sort_order) values
  ('40000000-0000-4000-8000-000000000008','competition','Competition',8),
  ('40000000-0000-4000-8000-000000000009','other','Other',9)
 on conflict (id) do nothing;
-insert into public.interests(id,slug,name) values
- ('41000000-0000-4000-8000-000000000001','software','Software'),
- ('41000000-0000-4000-8000-000000000002','design','Design'),
- ('41000000-0000-4000-8000-000000000003','entrepreneurship','Entrepreneurship')
+insert into public.interests(id,slug,name,category_id,sort_order) values
+ ('41000000-0000-4000-8000-000000000001','software-development','Software Development','42000000-0000-4000-8000-000000000001',1),
+ ('41000000-0000-4000-8000-000000000002','design-and-visual-creativity','Design and visual creativity','42000000-0000-4000-8000-000000000003',1),
+ ('41000000-0000-4000-8000-000000000003','entrepreneurship','Entrepreneurship','42000000-0000-4000-8000-000000000002',1)
 on conflict (id) do nothing;
 insert into public.student_interests(user_id,interest_id) values
  ('10000000-0000-4000-8000-000000000001','41000000-0000-4000-8000-000000000001'),
  ('10000000-0000-4000-8000-000000000001','41000000-0000-4000-8000-000000000003')
+on conflict do nothing;
+
+-- Fully synthetic completion fixture keeps the existing eligibility test account
+-- valid under the new profile-completion discovery gate. The Storage row is
+-- metadata-only and exists solely inside disposable pgTAP transactions.
+update public.student_profiles sp set course_id=(select id from public.academic_courses where code='btech' limit 1),
+  verified_course_id=(select id from public.academic_courses where code='btech' limit 1),
+  verified_education_level=education_level, custom_course_name=null, verified_custom_course_name=null
+where sp.user_id='10000000-0000-4000-8000-000000000001';
+update public.profiles set bio='Synthetic student profile used only for local database security tests.',
+  avatar_path='10000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000001.jpg'
+where user_id='10000000-0000-4000-8000-000000000001';
+insert into public.student_profile_skills(user_id,skill_id)
+select '10000000-0000-4000-8000-000000000001',id from public.skills where name='Python' on conflict do nothing;
+insert into public.student_social_profiles(user_id,linkedin_url,instagram_url,github_url)
+values('10000000-0000-4000-8000-000000000001','https://linkedin.com/in/fictional-student-one',
+  'https://instagram.com/fictional_student_one/','https://github.com/fictional-student-one')
+on conflict(user_id) do update set linkedin_url=excluded.linkedin_url,instagram_url=excluded.instagram_url,github_url=excluded.github_url;
+insert into storage.objects(bucket_id,name,owner,owner_id,metadata)
+values('student-profile-photos','10000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000001.jpg',
+  '10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',
+  '{"mimetype":"image/jpeg","size":42}'::jsonb)
 on conflict do nothing;
 
 insert into public.opportunities(id,title,description,organisation_id,category_id,created_by,status,participation_format,country_code,state,city,venue,starts_at,ends_at,registration_deadline,registration_url,source_url,registration_fee,currency_code,prize_information,participation_mode,minimum_team_size,maximum_team_size,banner_path,published_at) values

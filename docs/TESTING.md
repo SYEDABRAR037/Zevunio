@@ -1,0 +1,188 @@
+# Testing and validation
+
+## Commands
+
+```sh
+npm run db:start
+npm run db:reset       # destructive to the disposable local database only
+npm run db:lint
+npm run db:test
+npm run db:test:api
+npm run db:types
+npm run lint
+npm run typecheck
+npm run build
+npm run test:e2e
+npm audit
+```
+
+Before `db:reset`, confirm `npx supabase status` reports the local target at `127.0.0.1:54322`. The project has no linked hosted Supabase project. Browser tests require Docker, local Supabase, local Mailpit and Playwright Chromium (`npx playwright install chromium`).
+
+## Phase 3A results
+
+Validated locally on 2026-12-15:
+
+| Check | Result |
+| --- | --- |
+| Fresh `npm run db:reset` | Passed. Applied the foundation and auth display-name migrations and fictional seed to local Postgres. |
+| `npm run db:lint` | Passed. No `public` or `private` schema errors. |
+| `npm run db:test` | Passed. 45 pgTAP assertions. |
+| `npm run db:test:api` | Passed. 10 REST and Storage access checks. |
+| `npm run db:types` | Passed against local `public`; no generated type diff because Phase 3A added no public table, column or RPC. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed using the preserved `next build --webpack` command. |
+| `npm run test:e2e` | Passed. Four Playwright browser tests, including confirmation/recovery through local Mailpit. |
+| `npm audit` | Passed. Zero known vulnerabilities at audit time. |
+
+The browser tests verify the responsive public navigation, illustrative-only public preview, signup and confirmation, user profile display name, baseline role assignment, login, protected-route redirect, open-redirect rejection, password recovery, generic resend feedback, and the absence of organiser-role escalation. Synthetic user rows are cleaned from the local Auth API. The landing capture is an ignored artifact under `test-results/phase3a-*.png`.
+
+## Phase 3B results
+
+Validated locally on 2026-12-15 after a fresh reset of the disposable database at `127.0.0.1:54322`:
+
+| Check | Result |
+| --- | --- |
+| `npm run db:reset` | Passed. Applied the foundation, Auth display-name and onboarding migrations; loaded fictional seed data on the local stack. |
+| `npm run db:lint` | Passed. No schema errors in `public` or `private`. |
+| `npm run db:test` | Passed. 64 pgTAP assertions, including all original Phase 2.1 checks plus onboarding, request privacy/rate limits, organiser ownership, no role escalation, audit redaction and re-verification feed gating. |
+| `npm run db:test:api` | Passed. 10 local REST/Storage authorization checks; synthetic PDF is deleted after the test. |
+| `npm run db:types` | Passed. Types generated from the local `public` schema and used by both typed Supabase clients and onboarding routes/actions. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed with the existing `next build --webpack` configuration. |
+| `npm run test:e2e` | Passed. Four Playwright tests: responsive public navigation; signup, email confirmation, student onboarding, college request, status, login and recovery; organiser onboarding without role escalation; generic resend response. |
+| `npm audit` | Passed. Zero known vulnerabilities in the audited lockfile. |
+| `npm run db:bootstrap:test-users` | Passed locally. Verified synthetic account sign-in and wrote generated credentials to the ignored mode-0600 file. |
+
+The E2E suite writes ignored screenshots to `test-results/phase3b-student-onboarding.png`, `test-results/phase3b-student-dashboard.png` and `test-results/phase3b-organiser-dashboard.png`. No identity documents or non-synthetic personal data were used.
+
+## Phase 3C–3D results
+
+Validated against the disposable local Supabase stack on 2026-12-15. The current outcomes below supersede the historical Phase 3A/3B assertion totals above.
+
+| Check | Result |
+| --- | --- |
+| `npm run db:reset` | Passed. Ordered migrations and fictional fixtures applied to local Postgres only. |
+| `npm run db:lint` | Passed. No errors in the application `public` or restricted `private` schema. |
+| `npm run db:test` | Passed. 84 pgTAP assertions, including verification lifecycle, server-only upload reservations, reviewer authorization, private cleanup queue, cleanup leases and lifecycle coordination. |
+| `npm run db:test:api` | Passed. 12 direct local REST and Storage checks, including direct identity-document write/read/sign/delete denial, cross-account denial, anonymous denial and synthetic object cleanup. |
+| `npm run db:test:retention` | Passed. Synthetic Storage removal, post-delete absence confirmation, stale reservation cleanup, retry/backoff, idempotency and concurrent worker claims were exercised. The test now drains due work from earlier local runs before creating its isolated synthetic jobs, so repeat runs do not accidentally claim stale jobs. |
+| `npm run db:types` | Passed against the local database; generated types include Phase 3C/3D columns and restricted maintenance RPC signatures. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed with the existing `next build --webpack` configuration. |
+| `npm run test:e2e` | Passed. Five Playwright tests covering responsive public navigation, student auth/onboarding/upload/review/access gating, organiser onboarding/evidence/review, unauthorized reviewer-queue access and resend confirmation. |
+| `npm audit` | Passed. Zero known vulnerabilities in the audited dependency tree at run time. |
+
+The screenshot `test-results/phase3c-review-queue.png` is a local ignored artifact from the synthetic reviewer workflow. The local worker and evidence endpoints are disabled outside local development. No real identity documents or personal student data were used.
+
+## Phase 3.1 results
+
+Validated locally on 2026-12-15. The reset target was the disposable Supabase database at `127.0.0.1:54322`. All reference data and account fixtures were synthetic or source-linked public institution metadata. No hosted project or production credentials were used.
+
+| Check | Result |
+| --- | --- |
+| `npm run db:reset` | Passed. Applied all six ordered migrations and loaded synthetic seed data on the local database. |
+| `npm run db:lint` | Passed. No public/private schema lint errors. |
+| `npm run db:test` | Passed. 109/109 pgTAP assertions, plus importer tests for duplicate rejection and repeat-import idempotency. |
+| `npm run db:test:api` | Passed. 16 REST/Storage authorization checks, including unverified name, alias and location search and direct private-document access denials. |
+| `npm run db:test:retention` | Passed. Expiry scheduling, stale-reservation handling, three concurrent claims, confirmed Storage deletion, retry backoff and orphan cleanup. |
+| `npm run db:types` | Passed against local `127.0.0.1:54322`. The Supabase CLI printed a generated-format notice; the repository normalization script completed and types compile. |
+| `npm run test:e2e` | Passed. Eight Playwright tests, including student and organiser confirmation links through Mailpit, onboarding progress, Army Institute of Technology search by name/alias/location, programme request moderation and anonymous/cross-origin API denial. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed with the preserved `next build --webpack` configuration. |
+| `npm audit` | Passed. Zero known vulnerabilities at audit time. |
+
+The first pgTAP attempt after browser runs found a duplicate fixed synthetic Storage object from prior local test state and ran no assertions. No policy or test was removed. A reset of only `127.0.0.1:54322` cleared that local fixture, after which the complete database suite passed. The eight-test browser run passed after that reset.
+
+Ignored screenshot artifacts are available under `test-results/phase3.1-student-check-email.png`, `phase3.1-organiser-check-email.png`, `phase3.1-college-search-army-institute.png` and `phase3.1-programme-request.png`. The institution importer reported two source records in Maharashtra, not nationwide coverage. Redistribution is still flagged for permission review.
+
+## Phase 3.2 results
+
+Validated locally on 2026-12-15. Supabase reset targeted only the disposable database at `127.0.0.1:54322`. The synthetic seed, two curated reference records and 26,281-row CC0 Wikidata snapshot were loaded. No hosted project, paid service, real student account or identity document was used.
+
+| Check | Result |
+| --- | --- |
+| `npm run db:reset` | Passed. Applied the ordered migrations through `20261215060000_academic_levels_and_student_claims.sql` and loaded the fictional seed locally. |
+| Institution imports | Passed. Two curated records and 26,281 Wikidata records imported. Re-import updated the same source IDs without duplicate rows. |
+| `npm run db:lint` | Passed. No errors in the `public` or restricted `private` schema. |
+| `npm run db:test` | Passed. 127/127 pgTAP assertions. The directory importer tests also passed duplicate rejection, idempotency, CC0 metadata, 35-region reporting and alias provenance checks. |
+| `npm run db:test:api` | Passed. 16/16 local REST/Storage checks, including unverified directory search, cross-account denials, direct identity-object access denials and cleanup of the synthetic object. |
+| `npm run db:test:retention` | Passed. Expiry invocation, stale reservation scheduling, concurrent claims, confirmed Storage deletion, retry/backoff and idempotent orphan cleanup. |
+| `npm run db:types` | Passed from the local database. The Supabase CLI emitted its existing format advisory; the repository normalization step completed. |
+| `npm run test:e2e` | Passed. Eight Playwright tests, including registration confirmation, custom higher-secondary onboarding, directory search, saved draft recovery, programme selection, reviewer access and organiser registration. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed using the preserved `next build --webpack` configuration. |
+| `npm audit` | Passed. Zero known vulnerabilities at audit time. |
+
+The local catalog contains 89 selectable course-catalog records, including 14 higher-secondary streams, and 293 course-linked specialisations. Immediately after the clean import, the local institution table contained 26,285 rows: 26,281 supplementary Wikidata records, two curated source-linked records and two fictional seed records. The final browser run added one synthetic reviewer-created institution, so the current local table contains 26,286 rows. The snapshot has direct state/UT labels for 35 of 36 regions. It is not an official or complete national directory.
+
+An initial pgTAP retry encountered a pre-existing synthetic Storage metadata row and executed zero assertions. The target was confirmed as loopback-only, the disposable local database was reset, source data reimported, and the full 127-assertion suite then passed. No assertions or security policies were removed or weakened.
+
+Ignored screenshot artifacts from the browser run are `test-results/phase3.2-class-12-and-other-institution.png`, `phase3.2-academic-year-options.png`, `phase3.2-class-11-custom-stream.png`, `phase3.2-course-and-branch-selection.png`, `phase3.2-institution-search.png` and `phase3.2-stream-selection.png`.
+
+## Phase 3.3A results
+
+Validated locally on 2026-12-15 against the disposable Supabase stack at `127.0.0.1:54322`. The database had no linked hosted project. Synthetic student, moderator and administrator identities were used. Profile and verification images were generated in memory. No real personal images, identity documents, production credentials or paid services were used.
+
+| Check | Result |
+| --- | --- |
+| `npx supabase db reset --local` | Passed. Applied the full migration chain, including `20261215070000_student_profile_completion.sql`, and synthetic seed data. |
+| `npm run db:lint` | Passed. No errors in `public` or restricted `private` schemas. |
+| `npm run db:test` | Passed. 157/157 pgTAP assertions. Directory import tests also passed duplicate rejection, idempotency and provenance checks. |
+| `npm run db:test:api` | Passed. 26 local REST and Storage assertions, including administrator RPC access, private social/photo data, direct upload denial and cross-account denials. |
+| `npm run db:test:retention` | Passed. Expiry, concurrent claims, confirmed Storage deletion, retry backoff and idempotent orphan cleanup. |
+| `npm run db:types` | Passed. TypeScript database types generated from local Supabase. Supabase CLI printed its existing formatting advisory, then repository normalization completed. |
+| `npm run test:e2e` | Passed. 9/9 Playwright tests, including verified profile completion, social URL validation, administrator directory/profile, and photo deletion followed by dashboard re-gating. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed using the existing `next build --webpack` configuration. |
+| `npm audit` | Passed. Zero known vulnerabilities reported. |
+
+The local profile migration added three RLS-enabled public tables, for 29 application tables with RLS. Tests confirm explicitly clearing required profile fields recalculates completion, immediately blocks the opportunity feed, and restores access only after valid data is restored. Profile deletion uses Storage API confirmation before clearing the database reference. Profile-photo scheduled retention and full Auth-account erasure cleanup remain outstanding production requirements.
+
+Screenshots from the successful synthetic browser run are kept under ignored `test-results/` paths:
+
+- `phase3.3a-profile-personal.png`
+- `phase3.3a-profile-photo-upload.png`
+- `phase3.3a-profile-academics-skills.png`
+- `phase3.3a-profile-social-links.png`
+- `phase3.3a-profile-review.png`
+- `phase3.3a-student-dashboard.png`
+- `phase3.3a-completed-profile.png`
+- `phase3.3a-admin-student-directory.png`
+- `phase3.3a-admin-student-profile.png`
+
+Early validation runs exposed and fixed a synthetic Storage seed conflict target, SQL variable/column typos, a profile-draft null insert, reviewer route precedence for accounts with baseline student and reviewer roles, and client-side LinkedIn path normalization. All final counts above are from successful runs after those corrections.
+
+## Phase 3.3B results
+
+Validated locally on 2026-12-16 against the running disposable Supabase stack at `127.0.0.1:54322`. The Phase 3.3B schema was applied with the forward migration `20261215080000_interests_preferences_and_status_updates.sql`. No database reset was run, preserving existing local accounts and data. Only generated synthetic test accounts and synthetic images were used.
+
+| Check | Result |
+| --- | --- |
+| `npm run db:lint` | Passed. No errors in `public` or restricted `private` schemas. |
+| `npm run db:test` | Passed. 188/188 pgTAP assertions. The directory importer suite also passed duplicate validation, source-key idempotency, duplicate reporting and alias-provenance checks. |
+| `npm run db:test:api` | Passed. 26 REST and Storage authorization checks, including feed gating, private profile data, direct object access denial, cross-account denial and synthetic object cleanup. |
+| `npm run db:test:retention` | Passed. Local expiry invocation, stale-reservation scheduling, three concurrent claims, confirmed Storage deletion, retry/backoff and orphan cleanup. |
+| `npm run db:types` | Passed. Types generated from the local database and normalized by the repository script. Supabase CLI printed its formatting advisory before normalization. |
+| `npm run test:e2e` | Passed. 11/11 Playwright tests, including interest selection/editing, pending/approved/rejected/expired/revoked states, manual refresh success and network failure, automatic pending-to-approved refresh without signing out, notification actions, and reviewer authorization. |
+| `npm run lint` | Passed with no lint errors or warnings. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed using the preserved `next build --webpack` configuration. |
+| `npm audit` | Passed. Zero known vulnerabilities reported on 2026-12-16. |
+
+An earlier full browser run exposed a hydration timing race when selecting the synthetic verification image immediately after navigation. The test now waits for the status page load before selecting the file. The complete 11-test suite then passed, including browser checks for expiry, revocation, network failure handling and protected-route blocking. This is test synchronization only and does not relax upload validation or access controls.
+
+The local `test-results/` directory contains ignored visual artifacts for the grouped interest selector, profile interest editing, pending status, approved status with incomplete and complete profiles, and rejected status. No screenshot or test fixture contains real student information or photographs.
+
+## Local Auth test note
+
+The current local GoTrue version returns a database scan error from `auth.admin.listUsers` after confirmed test accounts have null `confirmation_token`. The E2E helper avoids list-users and reads the exact generated `example.invalid` test identity from the local `auth.users` table, then deletes it through the local Auth Admin API. It refuses non-loopback Supabase API URLs, runs only in the Node test process and never prints keys, auth tokens or email links. This local CLI/Auth interaction should be rechecked when the Supabase CLI is upgraded.
+
+## Remaining production coverage
+
+Phase 3C/3D local flows are implemented and tested with synthetic accounts and images. Production still needs approved privacy/legal policy (including under-18 access), production email, distributed abuse controls, a malware-scanning decision, supervised expiry/cleanup scheduling and alerting, backup/versioning deletion procedures, reviewer operations and an external security review. The local-only evidence upload and retrieval routes intentionally return not found outside local development. No real student information or identity document was used.

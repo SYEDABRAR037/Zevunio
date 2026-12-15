@@ -1,5 +1,6 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import sharp from "sharp";
 
 function readLocalSupabaseStatus() {
   let status;
@@ -30,8 +31,11 @@ if (
 ) {
   throw new Error("Refusing to run API security tests against a non-local Supabase URL.");
 }
+if (localStatus.linked_project !== null) {
+  throw new Error("Refusing to run local REST authorization tests while a hosted Supabase project is linked.");
+}
 
-if (!localStatus.ANON_KEY || !localStatus.JWT_SECRET) {
+if (!localStatus.ANON_KEY || !localStatus.JWT_SECRET || !localStatus.SECRET_KEY) {
   throw new Error("Local Supabase status is missing synthetic test credentials.");
 }
 
@@ -63,6 +67,13 @@ async function apiRequest(path, userId, options = {}) {
     headers.set("authorization", `Bearer ${createSyntheticToken(userId)}`);
   }
 
+  return fetch(new URL(path, apiUrl), { ...options, headers });
+}
+
+async function trustedStorageRequest(path, options = {}) {
+  const headers = new Headers(options.headers);
+  headers.set("apikey", localStatus.SECRET_KEY);
+  headers.set("authorization", `Bearer ${localStatus.SECRET_KEY}`);
   return fetch(new URL(path, apiUrl), { ...options, headers });
 }
 
@@ -103,6 +114,83 @@ async function main() {
 
   console.log("PASS verified student REST feed returns two active rows");
 
+  const unverifiedCompletion = await apiRequest("/rest/v1/rpc/student_profile_completion", unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  const completionData = await readRows(unverifiedCompletion);
+  if (completionData.complete !== false) throw new Error("An unverified student's completion response was not incomplete.");
+  console.log("PASS unverified student can inspect only their own incomplete profile status");
+
+  const studentAdminStats = await apiRequest("/rest/v1/rpc/admin_student_stats", unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  if (studentAdminStats.ok) throw new Error("An ordinary student invoked the administrator statistics RPC.");
+  console.log("PASS administrator statistics RPC rejects ordinary students");
+
+  const studentSocial = await readRows(await apiRequest(
+    "/rest/v1/student_social_profiles?select=user_id,linkedin_url,instagram_url,github_url&user_id=eq.10000000-0000-4000-8000-000000000001",
+    unverifiedId,
+  ));
+  if (studentSocial.length !== 0) throw new Error("A student retrieved another account's private social URLs.");
+  console.log("PASS another student's social links remain private through REST");
+
+  const crossAccountPhotoPath = await apiRequest("/rest/v1/rpc/authorized_student_photo_path", unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_user_id: "10000000-0000-4000-8000-000000000001" }),
+  });
+  if (crossAccountPhotoPath.ok) throw new Error("A student requested another account's private photo path.");
+  console.log("PASS cross-account private photo path request is denied");
+
+  const protectedColumnResponse = await apiRequest(
+    "/rest/v1/profiles?select=avatar_path,bio&user_id=eq.10000000-0000-4000-8000-000000000002",
+    unverifiedId,
+  );
+  if (protectedColumnResponse.ok) throw new Error("A student read a protected avatar path through the profiles table.");
+  console.log("PASS protected profile columns are unavailable through the direct REST table");
+
+  const anonymousDirectorySearch = await apiRequest("/rest/v1/rpc/search_colleges", null, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_query: "Army Institute of Technology", p_limit: 12, p_offset: 0 }),
+  });
+  if (anonymousDirectorySearch.ok) throw new Error("Anonymous REST call executed authenticated institution search.");
+  console.log("PASS anonymous REST directory search is denied");
+
+  const nameSearch = await readRows(await apiRequest("/rest/v1/rpc/search_colleges", unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_query: "Army Institute of Technology", p_limit: 12, p_offset: 0 }),
+  }));
+  if (!nameSearch.some((row) => row.name === "Army Institute of Technology" && row.aishe_code === "C-42054")) {
+    throw new Error("Unverified student could not find the sourced Army Institute of Technology record by name.");
+  }
+  console.log("PASS unverified student REST directory search matches the institution name");
+
+  const aliasSearch = await readRows(await apiRequest("/rest/v1/rpc/search_colleges", unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_query: "AIT", p_limit: 12, p_offset: 0 }),
+  }));
+  if (!aliasSearch.some((row) => row.name === "Army Institute of Technology")) {
+    throw new Error("Unverified student could not find the institute through its verified alias.");
+  }
+  console.log("PASS unverified student REST directory search matches the verified alias");
+
+  const locationSearch = await readRows(await apiRequest("/rest/v1/rpc/search_colleges", unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_query: "Pune", p_limit: 20, p_offset: 0 }),
+  }));
+  if (!locationSearch.some((row) => row.name === "Army Institute of Technology" && row.state === "Maharashtra")) {
+    throw new Error("Institution directory location search did not match Army Institute of Technology in Pune.");
+  }
+  console.log("PASS unverified student REST directory search matches the city and state");
+
   await apiRequest(
     "/rest/v1/student_verifications?user_id=eq.10000000-0000-4000-8000-000000000002",
     unverifiedId,
@@ -142,9 +230,7 @@ async function main() {
     },
   );
 
-  if (!crossAccountPatch.ok) {
-    throw new Error(`Cross-account REST update failed with HTTP ${crossAccountPatch.status}.`);
-  }
+  if (crossAccountPatch.ok) throw new Error("A cross-account profile update was accepted by direct REST.");
 
   const profileRows = await readRows(
     await apiRequest(
@@ -159,32 +245,76 @@ async function main() {
 
   console.log("PASS cross-account REST update leaves the other profile unchanged");
 
-  const documentPath = `${unverifiedId}/synthetic-test-document.pdf`;
-  const storagePath = `/storage/v1/object/student-verification/${documentPath}`;
-  const syntheticPdf = Buffer.from(
-    "%PDF-1.4\n% Zevunio synthetic security fixture. Not an identity document.\n%%EOF\n",
-  );
-  const uploadResponse = await apiRequest(storagePath, unverifiedId, {
+  const adminId = "10000000-0000-4000-8000-000000000007";
+  const adminStats = await readRows(await apiRequest("/rest/v1/rpc/admin_student_stats", adminId, {
     method: "POST",
-    headers: { "content-type": "application/pdf" },
-    body: syntheticPdf,
-  });
-
-  if (!uploadResponse.ok) {
-    throw new Error(`Synthetic private Storage upload failed with HTTP ${uploadResponse.status}.`);
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  }));
+  if (typeof adminStats.total_students !== "number" || adminStats.total_students < 5) {
+    throw new Error("Administrator statistics did not return actual local student counts.");
   }
+  console.log("PASS administrator statistics return actual local account counts");
 
-  console.log("PASS pending student uploads only the synthetic fixture tied to their verification row");
+  const adminDirectory = await readRows(await apiRequest("/rest/v1/rpc/admin_student_directory", adminId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_search: "Fictional Student One", p_status: "approved", p_completion: "all", p_limit: 25, p_offset: 0 }),
+  }));
+  if (!adminDirectory.some((row) => row.user_id === verifiedId && row.verification_status === "approved")) {
+    throw new Error("Administrator directory did not include the approved synthetic student.");
+  }
+  console.log("PASS administrator directory returns approved students and filters");
+
+  const adminProfile = await readRows(await apiRequest("/rest/v1/rpc/admin_student_profile", adminId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_user_id: verifiedId }),
+  }));
+  if (adminProfile.account?.email !== "student.one@example.invalid"
+    || "password" in adminProfile || "document_path" in adminProfile
+    || JSON.stringify(adminProfile).includes("avatar_path")) {
+    throw new Error("Administrator profile did not return the authorised redacted profile shape.");
+  }
+  console.log("PASS administrator profile RPC returns authorised details without secrets or object paths");
+
+  const documentPath = `${unverifiedId}/synthetic-${randomUUID()}.png`;
+  const storagePath = `/storage/v1/object/student-verification/${documentPath}`;
+  const syntheticPng = await sharp({ create: { width: 16, height: 16, channels: 3, background: "#7165e8" } }).png().toBuffer();
+
+  const profilePhotoPath = `10000000-0000-4000-8000-000000000001/${randomUUID()}.jpg`;
+  const profileDirectUpload = await apiRequest(`/storage/v1/object/student-profile-photos/${profilePhotoPath}`, verifiedId, {
+    method: "POST",
+    headers: { "content-type": "image/jpeg" },
+    body: await sharp({ create: { width: 16, height: 16, channels: 3, background: "#7165e8" } }).jpeg().toBuffer(),
+  });
+  if (profileDirectUpload.ok) throw new Error("Direct profile photo upload bypassed server image validation.");
+  console.log("PASS direct Storage upload to the private profile-photo bucket is denied");
+
+  const profileDirectRead = await apiRequest(`/storage/v1/object/student-profile-photos/${profilePhotoPath}`, unverifiedId);
+  if (profileDirectRead.ok) throw new Error("An unverified student retrieved a private profile photo through Storage.");
+  console.log("PASS direct Storage read of private profile photos is denied");
+
+  const trustedUpload = await trustedStorageRequest(storagePath, {
+    method: "POST",
+    headers: { "content-type": "image/png" },
+    body: syntheticPng,
+  });
+  if (!trustedUpload.ok) throw new Error("Could not create a synthetic private Storage fixture through the local trusted test client.");
 
   try {
+    const directUploadPath = `/storage/v1/object/student-verification/${unverifiedId}/direct-bypass-${randomUUID()}.png`;
+    const directUpload = await apiRequest(directUploadPath, unverifiedId, {
+      method: "POST",
+      headers: { "content-type": "image/png" },
+      body: syntheticPng,
+    });
+    if (directUpload.ok) throw new Error("An unverified student bypassed server-side upload validation through direct Storage API.");
+    console.log("PASS direct authenticated Storage uploads are denied");
+
     const ownerDownload = await apiRequest(storagePath, unverifiedId);
-    const ownerBytes = Buffer.from(await ownerDownload.arrayBuffer());
-
-    if (!ownerDownload.ok || !ownerBytes.equals(syntheticPdf)) {
-      throw new Error("Document owner could not retrieve the exact synthetic Storage fixture.");
-    }
-
-    console.log("PASS document owner can retrieve their own private Storage object");
+    if (ownerDownload.ok) throw new Error("The document owner bypassed authenticated reviewer retrieval through direct Storage API.");
+    console.log("PASS student cannot retrieve verification files through direct Storage API");
 
     const crossAccountDownload = await apiRequest(storagePath, verifiedId);
 
@@ -192,7 +322,7 @@ async function main() {
       throw new Error("Another verified student retrieved the private Storage fixture.");
     }
 
-    console.log("PASS another student cannot download the private Storage object");
+    console.log("PASS another student cannot retrieve a private verification image");
 
     const anonymousDownload = await apiRequest(storagePath);
 
@@ -200,13 +330,22 @@ async function main() {
       throw new Error("Anonymous request retrieved the private Storage fixture.");
     }
 
-    console.log("PASS anonymous request cannot download the private Storage object");
-  } finally {
-    const deleteResponse = await apiRequest(storagePath, unverifiedId, { method: "DELETE" });
+    console.log("PASS anonymous direct Storage download is denied");
 
-    if (!deleteResponse.ok) {
-      throw new Error(`Could not remove the synthetic Storage fixture, HTTP ${deleteResponse.status}.`);
-    }
+    const signedUrlResponse = await apiRequest(`/storage/v1/object/sign/student-verification/${documentPath}`, unverifiedId, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ expiresIn: 60 }),
+    });
+    if (signedUrlResponse.ok) throw new Error("A student created a private reviewer document signed URL.");
+    console.log("PASS students cannot mint verification document signed URLs");
+
+    const deleteResponse = await apiRequest(storagePath, unverifiedId, { method: "DELETE" });
+    if (deleteResponse.ok) throw new Error("A student deleted a verification document through the direct Storage API.");
+    console.log("PASS students cannot delete verification files through direct Storage API");
+  } finally {
+    const cleanupResponse = await trustedStorageRequest(storagePath, { method: "DELETE" });
+    if (!cleanupResponse.ok) throw new Error("Could not remove the synthetic private Storage fixture after the test.");
   }
 
   const removedObjectResponse = await apiRequest(storagePath, unverifiedId);
@@ -215,7 +354,7 @@ async function main() {
     throw new Error("Synthetic Storage fixture remained available after cleanup.");
   }
 
-  console.log("PASS synthetic Storage object is removed after the test");
+  console.log("PASS synthetic private image is removed after the test");
 }
 
 main().catch((error) => {

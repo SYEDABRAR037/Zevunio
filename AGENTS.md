@@ -1,46 +1,135 @@
 # Zevunio project instructions
 
 ## Product context
-Zevunio helps verified college students in India discover events, competitions, internships, scholarships, workshops and other opportunities. Its tagline is “Discover beyond your campus.” Students require college ID verification before platform access. Verified organisers publish opportunities, while verified students may submit opportunities for moderation. Registration is completed through official external links.
+
+Zevunio helps verified college students in India discover events, competitions, internships, scholarships, workshops and other opportunities. Students must complete college affiliation verification before protected platform access. Verified organisations and authorised members may publish opportunities. Verified students can submit opportunities for moderation.
 
 ## Engineering principles
-- Use Next.js App Router, TypeScript with strict mode, Tailwind CSS and accessible shadcn/ui-compatible primitives.
-- Keep domain logic modular. Prefer feature-oriented modules and small, explicit server-side boundaries.
-- Enforce authentication, role authorization and ownership on the server. Never treat client-side checks as authorization.
-- Use Supabase Auth and PostgreSQL with Row Level Security as defense in depth. Keep privileged service credentials server-only.
-- Store student ID documents in a private bucket with narrow access, short retention and documented deletion. Do not log or expose document contents.
-- Collect the minimum personal information needed. Do not use real student ID documents in development or tests.
-- Validate external URLs and user-submitted data at trust boundaries. Escape/render user content safely.
-- Keep secrets out of source control. Use `.env.example` for variable names and safe placeholders only.
-- Write automated tests for authorization, validation and important domain behavior. Prefer deterministic test data.
-- Preserve responsive behavior, semantic HTML, keyboard access and adequate color contrast.
+
+- Use Next.js App Router, strict TypeScript, Tailwind CSS and accessible shadcn-compatible primitives.
+- Keep domain logic in feature modules and server services. Keep route components focused.
+- Validate authentication with `supabase.auth.getClaims()` on the server. Never use `getSession()` or client state as server authorization.
+- Query current database rows for roles, organisation membership and verification. Never trust user metadata for privileges.
+- Enforce ownership and role permissions in server actions/routes and PostgreSQL RLS.
+- Keep `SUPABASE_SECRET_KEY` in server-only modules. Use the user-scoped SSR client for ordinary account operations.
+- Keep the `storage` schema and `storage.objects` ownership/RLS under Supabase control. Migrations may add reviewed policies and scoped grants.
+- Keep local student ID files private. Validate decoded file bytes, dimensions and size before storage. Never log document bytes, signed URLs or unnecessary identity data.
+- Collect only fields needed for onboarding. Do not collect real student documents in local development or tests.
+- Use local Mailpit for auth email tests. Do not add production SMTP credentials.
+- Use semantic labels, keyboard access, contrast, clear errors and reduced-motion support.
+- Keep `.env.local`, Docker/Supabase state, build output, student documents and database dumps out of Git.
 
 ## Repository conventions
-- `src/app` contains route segments, layouts and route handlers.
-- `src/features` contains domain-specific UI and application logic.
-- `src/components` contains shared UI components.
-- `src/lib` contains cross-cutting integrations and utilities.
-- `supabase` contains ordered SQL migrations, Row Level Security policies, pgTAP tests, local configuration and synthetic seed data.
-- Keep exposed API schemas deliberate. Authorization helpers belong in a non-exposed schema with restricted execution. Keep client grants narrower than RLS where protected columns exist.
-- `docs` contains product, architecture and delivery documentation.
-- Use strict TypeScript, descriptive names and focused modules. Avoid `any` and hidden authorization assumptions.
-- Before completing a change, run the relevant lint, type-check, test and build scripts when dependencies are available. Document checks that could not run.
 
-## Database and Supabase rules
-- `supabase/migrations` is the source of truth. Keep changes forward-only after a migration is shared.
-- Supabase owns its `storage` schema, including `storage.objects` RLS. Add storage policies without changing ownership or toggling managed-table RLS.
-- Keep authorization helpers in the non-exposed `private` schema. Every `SECURITY DEFINER` function must set an empty safe search path, qualify object names, and have the narrowest necessary execute grant.
-- Treat claimed student academic attributes as untrusted. Opportunity eligibility must use the reviewer-approved snapshot fields in `student_profiles`.
-- Generate `src/types/database.types.ts` from the local database with `npm run db:types` after schema changes. Do not generate from or connect to a hosted project during local validation.
-- `npm run db:reset` is destructive to the disposable local database only. Check the CLI target before any reset and never run a remote/production reset.
-- Run both `npm run db:test` (pgTAP) and `npm run db:test:api` (local REST authorization) when changing database security. The REST test must refuse non-local API URLs and use synthetic identities only.
-- Keep local Docker/Supabase state under ignored paths. Seed data and database tests must remain synthetic.
+- `src/app` contains route segments, layouts, server actions and route handlers.
+- `src/features` contains domain UI, validation and application logic.
+- `src/components` contains shared UI and design primitives.
+- `src/lib` contains server/browser integrations and cross-cutting utilities.
+- `src/proxy.ts` refreshes Supabase SSR cookies. Protected layouts and handlers must still verify identity themselves.
+- `supabase/migrations` is the forward-only source of database changes. `supabase/tests` contains pgTAP security tests.
+- `scripts` contains local-only maintenance and test utilities. Any script using local service credentials must reject non-loopback URLs.
+- `docs` contains product, architecture, security, operations and test instructions.
+- Generate `src/types/database.types.ts` only from the local database using `npm run db:types`.
 
-## Git and privacy
-- The private GitHub remote is `origin` on branch `main`. Preserve existing remote history and never force-push.
-- Inspect the staged diff for credentials, `.env.local`, identity documents, personal student data, database dumps, dependency folders and build output before committing.
-- `.env.example` may contain placeholders only. Never expose `SUPABASE_SECRET_KEY` to browser code or variables prefixed with `NEXT_PUBLIC_`.
-- Do not collect real student documents until privacy review, upload validation, short-lived reviewer access, retention cleanup and deletion retry handling are ready.
+## Database and verification rules
 
-## Scope guardrails
-The current foundation does not implement production authentication screens, real ID-document collection, opportunity dashboards, messaging, paid services or deployment. Never deploy or provision paid infrastructure without an explicit task. Keep mobile clients in mind by designing a versioned, documented shared backend contract. Under-18 eligibility, consent and safety policy require privacy/legal review before launch.
+- Keep authorization helpers in the non-exposed `private` schema. `SECURITY DEFINER` routines require an empty `search_path`, qualified names, explicit role checks and narrow grants.
+- Student-entered college data is untrusted. Eligibility uses reviewer-approved `verified_*` snapshots.
+- Verification decisions and expiry are reviewer-controlled. Students cannot approve themselves, change roles or alter trusted academic snapshots.
+- Student and organisation verification uploads must pass server-side byte and decode validation before private storage. Direct Storage calls must not bypass the validation route. The route is local-only until privacy review and operational controls approve production intake.
+- Reviewer document access must be rechecked at request time and use a short-lived signed link or authenticated download.
+- Retention cleanup must use the private lease queue, delete the Storage object through the Storage API, confirm it is absent, retry failures with backoff, clear database references only after confirmed deletion, and emit redacted audit events. The local worker must reject non-loopback Supabase URLs.
+- Keep the provisional seven-day reviewed-document and 30-day unreviewed-document periods documented as awaiting privacy review.
+- Do not settle under-18 eligibility, consent or safety requirements without privacy/legal review. Do not collect date of birth by default.
+
+## Local development and validation
+
+- `npm run db:reset` destroys only the disposable local database. Check the CLI target before running it and never use a remote reset.
+- Run `npm run db:lint`, `npm run db:test` and `npm run db:test:api` for database security changes.
+- Run `npm run db:test:retention` for synthetic Storage deletion, retry, concurrency and metadata cleanup integration coverage. `npm run db:maintenance` runs one local expiry/cleanup cycle; `npm run db:maintenance:watch` runs the local scheduler loop.
+- Run lint, typecheck, build, focused unit tests and browser tests after application changes.
+- Use synthetic accounts, synthetic documents and local Mailpit. Do not use production credentials or paid infrastructure.
+- Preserve the webpack build command unless an actual technical issue requires a change.
+
+## Git and delivery
+
+- The existing private GitHub repository uses `origin` and `main`. Phase work uses a dedicated branch.
+- Inspect staged files for secrets, private environment files, identity documents, personal student data, database dumps, dependencies and build output.
+- Preserve remote history. Never force-push or merge unvalidated Phase work into `main`.
+- Document unexecuted tests and unresolved privacy or production requirements accurately.
+
+## Phase 3 delivery status
+
+- Phase 3A is implemented locally: public landing page, shared visual primitives, Supabase email/password auth, confirmation and recovery callbacks, server session refresh and a protected student dashboard shell.
+- Phase 3B adds database-backed student and organiser onboarding, missing-college requests, status routes and an organiser workspace. It keeps the baseline student role and gates active discovery on current approval, the provisional adult-pilot acknowledgement and no pending academic reverification.
+- Phase 3C local-only document review and Phase 3D local retention worker are implemented. Upload routes return 404 outside a local, non-production environment. Do not enable real-document intake until privacy/legal review, malware scanning decision, abuse controls, backup/deletion operations and production scheduling are complete.
+- Auth callback redirects must use the configured trusted app origin and copy Supabase cookie mutations onto the returned `NextResponse`.
+- Public registration creates only the baseline student role. Organiser intent, profile metadata and browser form values never grant elevated roles.
+- Local reviewer/admin test identities are provisioned only by `npm run db:bootstrap:test-users`, which refuses non-loopback Supabase URLs, uses the local Auth API and assigns roles through local Postgres. Passwords are written only to ignored, owner-only `.local-test-credentials.json`; never commit or share it.
+- Student profile claims are saved through the restricted onboarding RPCs; they derive the user from `auth.uid()`, validate live taxonomy, and cannot write reviewer snapshots. Expanded interests and opportunity preferences are saved through `public.save_student_discovery_preferences`. Changes to an approved student's academic claims set an internal reverification gate and are audited without recording the values.
+- `public.create_organisation_application` creates an organisation, assigns the caller owner membership for that organisation, and creates a `not_submitted` verification row. It does not add the global `organiser` role or enable publishing.
+- The adult-only pilot checkbox stores a versioned timestamp but no date of birth. This is a provisional local-pilot policy only and must receive privacy/legal review before launch.
+- `npm run test:e2e` uses local Mailpit and fictional `example.invalid` accounts only. The test helper refuses non-local Supabase URLs; keep its local Auth cleanup key out of browser bundles and logs.
+- Verification image tests generate tiny images in memory with `sharp`; no real student/organisation evidence is allowed in development, fixtures or test reports. The cleanup queue stores only UUIDs and generated object keys in the non-exposed `private` schema.
+- Local UI screenshots are written under ignored `test-results/`. Never commit test screenshots or browser artifacts unless documentation specifically needs a reviewed asset.
+
+## Phase 3.1 directory and confirmation work
+
+- Signup confirmation uses a dedicated page and short-lived HttpOnly signup cookies. Keep the email out of URLs, return an error on failed signup requests, use generic resend responses, and enforce server and visible resend cooldowns. Mailpit shortcuts must remain development-only.
+- The institution directory is reference data, not proof of student identity or organiser authority. Preserve RLS for unverified student search. Do not infer institution coverage from the importer's accepted state list.
+- `supabase/reference-data/institutions.csv` records provenance, official source links, optional upstream update dates, local source-check dates and license-review status. Keep public source data separate from synthetic fixtures. Never invent codes, aliases or affiliation facts.
+- The original curated CSV is a two-institution Maharashtra subset. Its records remain flagged for redistribution permission review. Phase 3.2 additionally imports a dated CC0 Wikidata snapshot as supplementary, unverified reference data. Neither source establishes nationwide official coverage.
+- Run `npm run db:import:institutions -- --dry-run` to validate the CSV. The importer accepts writes only through the named Zevunio local Supabase Docker container. It is idempotent, reports counts and never removes institutions missing from a later source file.
+- Directory API routes use the signed-in user-scoped Supabase client, live role checks, no-store responses, paginated RPC queries and RLS. Never load the national institution directory into client memory or use the service key for student search.
+- Programme-request HTTP submissions require a same-origin request and live authenticated role check, then call the restricted student-role RPC. Keep server and database checks even when the UI hides the request form.
+- General academic programmes are explicitly labelled as general options. Do not imply that a specific institution offers a programme unless it has institution-specific verified catalog data.
+- Missing institution-specific programmes can be requested through the pending academic-programme request workflow. Only reviewers can decide a request, and approval needs an HTTPS source plus typical duration. Preserve RLS and do not insert options from student claims.
+- Historical college request records remain intact. The student-facing request form is retired. A student may enter an institution claim in the private unverified profile; only a reviewer may associate it with an existing record or create a sourced directory record during verification. Directory presence does not satisfy identity verification.
+
+## Phase 3.2 education claims and directory
+
+- Student onboarding offers exactly six standard visible academic choices: Class 11, Class 12, 1st Year, 2nd Year, 3rd Year and 4th Year. Preserve existing year-five-to-eight records without coercing them into a lower year. Class 11/12 map to `higher_secondary`, separate from undergraduate/postgraduate academic years.
+- Custom institution, stream, course and specialization values are claims only. Save them on the unverified student profile. Never insert them into shared reference tables or use them for eligibility. Reviewer-approved `verified_*` snapshots remain authoritative.
+- The general academic course directory and dependent specialization options are database managed. They describe common programme choices and do not assert that a specific institution offers them. Professional qualifications are separately classified.
+- `supabase/reference-data/wikidata-institutions-2026-12-15.csv` is a dated CC0 snapshot. Rows stay `supplementary_unverified`, and source location/website candidate labels are not promoted into trusted campus facts. Current import size and known coverage are recorded in `docs/INSTITUTION_DIRECTORY.md`.
+- Run `npm run db:import:institutions:national -- --dry-run` to validate and report the national snapshot, then `npm run db:import:institutions:national` to import through the local-only importer. Import is idempotent, retains UUIDs, reports possible duplicates without merging, and never deletes records.
+- The AIKosh AISHE dataset was not importable without login during the Phase 3.2 source review. Do not bypass that restriction. Seek an authorized machine-readable government export and verify its license before claiming official national coverage.
+- The provisional adult-only pilot acknowledgement remains required for protected student access. Supporting Class 11/12 academic categories does not enable real minor accounts and is not evidence of age.
+
+## Phase 3.3A mandatory profiles and administration
+
+- Student dashboard and opportunity access require both current reviewer-approved verification and `public.student_profile_completion()` reporting complete from stored values. Do not add a client-owned completion flag or rely on a route-only check. Opportunity RLS and the active opportunity view use the same live gate.
+- The student profile completion route is available only after current approval. It collects a photo, name, biography, skill, interest and the three currently required self-reported social URLs. The social-link requirement is a product decision with potential access and accessibility impacts. Keep it private and document that it is not identity or ownership proof.
+- `20261215070000_student_profile_completion.sql` adds the private skills and social-profile tables, completion RPCs, profile-save RPC, admin directory/profile RPCs, and a dedicated private `student-profile-photos` bucket. Ordinary API roles cannot select avatar object keys or directly write profile fields. SQL-null draft parameters preserve omitted fields. Explicitly clearing a required field is allowed but makes the stored profile incomplete and immediately blocks protected dashboard/feed access. Keep verification evidence in its own bucket.
+- Photo replacement and deletion must remain server-mediated. Deletion is confirmed through the Storage API before the service-only database RPC clears the path. It causes profile completion to fail until a replacement is uploaded. Profile-photo retention scheduling and account-erasure cleanup remain production requirements.
+- Profile-photo intake is local-development-only. The server route validates decoded image bytes, enforces limits, strips metadata through re-encoding, writes a random per-user key with the server-only secret, and streams authorized images with no-store headers. Do not enable real photo or identity-document collection without privacy review and operational controls.
+- `/admin/students` and `/admin/students/[id]` are administrator-only. Their RPCs recheck current roles and log redacted profile-access events. Never include Auth credentials, raw identity numbers, document paths or identity images in the profile details response.
+- Generated types come from the disposable local database with `npm run db:types`. Validate schema changes with `npm run db:lint`, `npm run db:test`, and `npm run db:test:api`, then run retention and browser checks. Current Phase 3.3A validation outcomes are kept in `docs/TESTING.md`.
+- Preserve historical college requests and audit rows. Do not promote student-provided academic claims, custom skills or social profile links to trusted shared reference data.
+
+## Phase 3.3B interests and verification status
+
+- The expanded `interests` catalog is grouped by `interest_categories`. Student-authored custom interests stay in `student_custom_interests`; preferred opportunity types are a separate preference model tied to the existing `categories` taxonomy. Neither interest nor opportunity preferences change academic eligibility.
+- Use `public.save_student_discovery_preferences` for writes. It derives ownership from `auth.uid()`, validates active catalog IDs, enforces selection bounds, and requires a catalog/custom interest or explicit `Explore Everything` when completing a profile. `Explore Everything` never bypasses verification, eligibility or profile completion.
+- Unverified students may read the safe interest and opportunity preference catalogs to complete onboarding. They remain blocked from protected opportunities. Keep preference rows owner-scoped and custom labels out of shared taxonomies.
+- Verification decision notifications are created by trusted database status transitions with a unique event key. Ordinary users cannot insert them. Notification content excludes document details. The status API checks the current signed-in student, uses live RLS-backed records and returns private no-store data only.
+- Pending verification polling runs every 30 seconds only while the status page is visible. It stops when the server-rendered status is no longer pending. Manual refresh remains available. Do not move status or role authority into browser metadata.
+- The referral system is a Phase 7.1 roadmap item only. Do not create referral tables, UI, point transactions or rewards infrastructure in Phase 3.3B.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
