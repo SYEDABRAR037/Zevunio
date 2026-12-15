@@ -118,7 +118,7 @@ Validated locally on 2026-12-15. Supabase reset targeted only the disposable dat
 | `npm run build` | Passed using the preserved `next build --webpack` configuration. |
 | `npm audit` | Passed. Zero known vulnerabilities at audit time. |
 
-The local catalog contains 89 selectable course-catalog records, including 14 higher-secondary streams, and 293 course-linked specialisations. The imported local institution table contains 26,285 rows: 26,281 supplementary Wikidata records, two curated source-linked records and two fictional seed records. The snapshot has direct state/UT labels for 35 of 36 regions. It is not an official or complete national directory.
+The local catalog contains 89 selectable course-catalog records, including 14 higher-secondary streams, and 293 course-linked specialisations. Immediately after the clean import, the local institution table contained 26,285 rows: 26,281 supplementary Wikidata records, two curated source-linked records and two fictional seed records. The final browser run added one synthetic reviewer-created institution, so the current local table contains 26,286 rows. The snapshot has direct state/UT labels for 35 of 36 regions. It is not an official or complete national directory.
 
 An initial pgTAP retry encountered a pre-existing synthetic Storage metadata row and executed zero assertions. The target was confirmed as loopback-only, the disposable local database was reset, source data reimported, and the full 127-assertion suite then passed. No assertions or security policies were removed or weakened.
 
