@@ -62,8 +62,11 @@ update public.student_verifications set status='approved', submitted_at=now()-in
   reviewed_by='10000000-0000-4000-8000-000000000006', expires_at=now()+interval '1 year', retention_delete_at=now()-interval '12 hours'
 where user_id='10000000-0000-4000-8000-000000000010';
 update public.student_profiles set verified_college_id=college_id, verified_branch_id=branch_id,
-  verified_academic_year=academic_year, verified_graduation_year=graduation_year
+  verified_academic_year=academic_year, verified_graduation_year=graduation_year,
+  adult_pilot_attested_at=now()-interval '1 day', adult_pilot_policy_version='adult-only-pilot-v1'
 where user_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000010');
+update public.student_profiles set adult_pilot_attested_at=now()-interval '1 day', adult_pilot_policy_version='adult-only-pilot-v1'
+where user_id in ('10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003');
 
 insert into public.organisations(id,name,website_url,country_code,created_by) values
  ('30000000-0000-4000-8000-000000000001','Fictional Student Events Collective','https://events.example.invalid','IN','10000000-0000-4000-8000-000000000004'),

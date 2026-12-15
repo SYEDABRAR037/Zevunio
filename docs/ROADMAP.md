@@ -31,9 +31,14 @@ This roadmap is a proposed sequence. Each phase should have acceptance criteria 
 
 **Validation:** Fresh local reset and seed, database lint, 45 pgTAP assertions, ten REST/Storage checks, four browser tests, lint, strict typecheck, webpack build and dependency audit. See `docs/TESTING.md` for exact results.
 
-### 3B — Student and organiser onboarding (pending)
-- Database-driven college, branch and interest selection, safe missing-college requests, claimed academic profile and organiser request workflows.
-- No public role escalation; organiser membership remains database-authorized.
+### 3B — Student and organiser onboarding (complete locally)
+- Database-driven multi-step student profile setup with active college/branch/interest options, searchable selection, expected graduation year and provisional adult-only pilot acknowledgement without DOB collection.
+- Missing-college request flow; proposals stay pending and are rate-limited per account.
+- Organiser application and dashboard shell; metadata is private to members/reviewers, owner membership is scoped to the application, and no global organiser role or publishing permission is granted.
+- Verification status page, protected navigation, responsive shells and loading skeletons.
+- Academic changes after approval preserve the prior verified snapshot and immediately gate active discovery until re-review. The discovery view enforces that gate independently of owner-row RLS.
+
+**Validation:** Local reset and lint passed; all 64 pgTAP assertions and 10 direct REST/Storage checks passed; generated local DB types, lint, strict typecheck, webpack build, four Playwright tests and `npm audit` (zero known vulnerabilities) passed. The local-only bootstrap created synthetic student, organiser, moderator and admin test accounts with passwords kept in an ignored owner-only file. See `docs/TESTING.md`.
 
 ### 3C — Verification uploads and reviewer workflows (pending)
 - Validated private image uploads, direct-upload bypass prevention, reviewer queue, secure document retrieval and reviewer-controlled decisions.

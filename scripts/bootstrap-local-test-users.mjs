@@ -1,0 +1,128 @@
+import { randomBytes } from "node:crypto";
+import { chmodSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import nextEnv from "@next/env";
+import { createClient } from "@supabase/supabase-js";
+
+const { loadEnvConfig } = nextEnv;
+loadEnvConfig(process.cwd());
+
+const apiUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const secretKey = process.env.SUPABASE_SECRET_KEY;
+if (!apiUrl || !secretKey) {
+  throw new Error("Set the local Supabase URL and secret key in the ignored .env.local file first.");
+}
+
+const parsedApiUrl = new URL(apiUrl);
+if (
+  parsedApiUrl.protocol !== "http:"
+  || !["127.0.0.1", "localhost"].includes(parsedApiUrl.hostname)
+  || parsedApiUrl.port !== "54321"
+  || !secretKey.startsWith("sb_secret_")
+) {
+  throw new Error("Refusing to modify accounts unless the Supabase API URL and key are local-development values.");
+}
+
+const accountFixtures = [
+  { label: "student_verified", email: "zevunio.local.student@example.invalid", name: "Synthetic Verified Student" },
+  { label: "student_unverified", email: "zevunio.local.student-pending@example.invalid", name: "Synthetic Unverified Student" },
+  { label: "organiser_verified", email: "zevunio.local.organiser@example.invalid", name: "Synthetic Verified Organiser" },
+  { label: "organiser_unverified", email: "zevunio.local.organiser-pending@example.invalid", name: "Synthetic Unverified Organiser" },
+  { label: "moderator", email: "zevunio.local.moderator@example.invalid", name: "Synthetic Moderator" },
+  { label: "administrator", email: "zevunio.local.admin@example.invalid", name: "Synthetic Administrator" },
+];
+
+const supabase = createClient(apiUrl, secretKey, {
+  auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+});
+
+function runLocalSql(sql) {
+  return execFileSync("docker", [
+    "exec", "-i", "supabase_db_Zevunio", "psql", "-U", "postgres", "-d", "postgres",
+    "-v", "ON_ERROR_STOP=1", "-Atq", "-f", "-",
+  ], { input: sql, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] }).trim();
+}
+
+const fixtureEmails = accountFixtures.map(({ email }) => `'${email}'`).join(", ");
+runLocalSql(`delete from public.organisations where created_by in (select id from auth.users where email in (${fixtureEmails}));`);
+const oldIds = runLocalSql(`select id from auth.users where email in (${fixtureEmails});`).split("\n").filter(Boolean);
+for (const id of oldIds) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Local fixture account lookup returned an invalid identifier.");
+  const { error } = await supabase.auth.admin.deleteUser(id);
+  if (error) throw new Error("Could not rotate a previous local synthetic account.");
+}
+
+const credentials = {};
+const accountIds = {};
+for (const fixture of accountFixtures) {
+  const password = `Z${randomBytes(30).toString("base64url")}9a`;
+  const { data, error } = await supabase.auth.admin.createUser({
+    email: fixture.email,
+    password,
+    email_confirm: true,
+    user_metadata: { display_name: fixture.name },
+  });
+  if (error || !data.user?.id) throw new Error(`Could not create the local synthetic ${fixture.label} account (HTTP ${error?.status ?? "unknown"}, ${error?.code ?? "auth_error"}).`);
+  credentials[fixture.label] = { email: fixture.email, password };
+  accountIds[fixture.label] = data.user.id;
+}
+
+const studentId = accountIds.student_verified;
+const unverifiedStudentId = accountIds.student_unverified;
+const organiserId = accountIds.organiser_verified;
+const unverifiedOrganiserId = accountIds.organiser_unverified;
+const moderatorId = accountIds.moderator;
+const administratorId = accountIds.administrator;
+const ids = [studentId, unverifiedStudentId, organiserId, unverifiedOrganiserId, moderatorId, administratorId];
+if (ids.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) throw new Error("Local Auth did not return valid synthetic account IDs.");
+
+runLocalSql(`
+insert into public.user_roles(user_id, role) values
+  ('${moderatorId}', 'moderator'),
+  ('${administratorId}', 'administrator');
+
+insert into public.student_profiles(
+  user_id, college_id, branch_id, academic_year, graduation_year,
+  adult_pilot_attested_at, adult_pilot_policy_version,
+  verified_college_id, verified_branch_id, verified_academic_year, verified_graduation_year
+) values
+  ('${studentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, now(), 'adult-only-pilot-v1', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028),
+  ('${unverifiedStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000002', 2, 2029, now(), 'adult-only-pilot-v1', null, null, null, null);
+
+update public.student_verifications set
+  status='approved', submitted_at=now()-interval '2 days', reviewed_at=now()-interval '1 day',
+  reviewed_by='${moderatorId}', expires_at=now()+interval '1 year', retention_delete_at=now()-interval '1 day'
+where user_id='${studentId}';
+
+insert into public.student_interests(user_id, interest_id) values
+  ('${studentId}', '41000000-0000-4000-8000-000000000001'),
+  ('${unverifiedStudentId}', '41000000-0000-4000-8000-000000000002');
+
+insert into public.organisations(name, website_url, country_code, created_by) values
+  ('Synthetic Local Verified Organisation', 'https://verified-org.example.invalid', 'IN', '${organiserId}'),
+  ('Synthetic Local Pending Organisation', 'https://pending-org.example.invalid', 'IN', '${unverifiedOrganiserId}');
+
+insert into public.organiser_verifications(organisation_id, status, submitted_at, reviewed_at, reviewed_by, expires_at, retention_delete_at, organisation_type, official_email, affiliated_college_id, representative_name)
+select o.id, case when o.created_by='${organiserId}' then 'approved'::public.verification_status else 'not_submitted'::public.verification_status end,
+  case when o.created_by='${organiserId}' then now()-interval '2 days' else null end,
+  case when o.created_by='${organiserId}' then now()-interval '1 day' else null end,
+  case when o.created_by='${organiserId}' then '${moderatorId}'::uuid else null end,
+  case when o.created_by='${organiserId}' then now()+interval '1 year' else null end,
+  case when o.created_by='${organiserId}' then now()-interval '1 day' else null end,
+  'student_club', case when o.created_by='${organiserId}' then 'verified@example.invalid' else 'pending@example.invalid' end,
+  '20000000-0000-4000-8000-000000000001',
+  case when o.created_by='${organiserId}' then 'Synthetic Verified Representative' else 'Synthetic Pending Representative' end
+from public.organisations o where o.created_by in ('${organiserId}', '${unverifiedOrganiserId}');
+`);
+
+for (const fixture of accountFixtures) {
+  const { error } = await supabase.auth.signInWithPassword(credentials[fixture.label]);
+  if (error) throw new Error(`Could not verify local sign-in for the synthetic ${fixture.label} account.`);
+  await supabase.auth.signOut();
+}
+
+const outputPath = resolve(process.cwd(), ".local-test-credentials.json");
+writeFileSync(outputPath, `${JSON.stringify(credentials, null, 2)}\n`, { mode: 0o600 });
+chmodSync(outputPath, 0o600);
+console.log(`Synthetic local test credentials were written with owner-only permissions to ${outputPath}`);

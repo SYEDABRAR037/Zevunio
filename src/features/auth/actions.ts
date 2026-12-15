@@ -44,6 +44,7 @@ export async function signInAction(_previousState: AuthActionState, formData: Fo
 
 export async function signUpAction(_previousState: AuthActionState, formData: FormData): Promise<AuthActionState> {
   const fullName = readString(formData, "fullName");
+  const accountType = readString(formData, "accountType");
   const email = readString(formData, "email").toLowerCase();
   const password = formData.get("password");
   const confirmPassword = formData.get("confirmPassword");
@@ -65,12 +66,15 @@ export async function signUpAction(_previousState: AuthActionState, formData: Fo
   }
 
   const supabase = await createSupabaseServerClient();
+  const firstStep = accountType === "organiser" ? "/onboarding/organiser" : "/onboarding/student";
   const { error } = await supabase.auth.signUp({
     email,
     password,
     options: {
       data: { display_name: fullName },
-      emailRedirectTo: createAuthCallbackUrl("/dashboard"),
+      // Account type is used only as a post-confirmation route preference. The
+      // database always provisions the baseline student role and never trusts it.
+      emailRedirectTo: createAuthCallbackUrl(firstStep),
     },
   });
 

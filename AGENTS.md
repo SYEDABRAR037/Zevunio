@@ -60,9 +60,14 @@ Zevunio helps verified college students in India discover events, competitions, 
 ## Phase 3 delivery status
 
 - Phase 3A is implemented locally: public landing page, shared visual primitives, Supabase email/password auth, confirmation and recovery callbacks, server session refresh and a protected student dashboard shell.
-- Phase 3B onboarding, Phase 3C document review, and Phase 3D retention automation remain separate sub-phases. Do not mark them complete or expose real-document intake before their own tests and privacy review.
+- Phase 3B adds database-backed student and organiser onboarding, missing-college requests, status routes and an organiser workspace. It keeps the baseline student role and gates active discovery on current approval, the provisional adult-pilot acknowledgement and no pending academic reverification.
+- Phase 3C document review and Phase 3D retention automation remain separate sub-phases. Do not enable real-document intake before server-side byte validation, reviewer authorization, cleanup, retry handling and privacy review are complete.
 - Auth callback redirects must use the configured trusted app origin and copy Supabase cookie mutations onto the returned `NextResponse`.
 - Public registration creates only the baseline student role. Organiser intent, profile metadata and browser form values never grant elevated roles.
+- Local reviewer/admin test identities are provisioned only by `npm run db:bootstrap:test-users`, which refuses non-loopback Supabase URLs, uses the local Auth API and assigns roles through local Postgres. Passwords are written only to ignored, owner-only `.local-test-credentials.json`; never commit or share it.
+- Student profile claims and interests are saved through `public.save_student_onboarding`; the function derives the user from `auth.uid()`, validates live taxonomy, and cannot write reviewer snapshots. Changes to an approved student's academic claims set an internal reverification gate and are audited without recording the values.
+- `public.create_organisation_application` creates an organisation, assigns the caller owner membership for that organisation, and creates a `not_submitted` verification row. It does not add the global `organiser` role or enable publishing.
+- The adult-only pilot checkbox stores a versioned timestamp but no date of birth. This is a provisional local-pilot policy only and must receive privacy/legal review before launch.
 - `npm run test:e2e` uses local Mailpit and fictional `example.invalid` accounts only. The test helper refuses non-local Supabase URLs; keep its local Auth cleanup key out of browser bundles and logs.
 - Local UI screenshots are written under ignored `test-results/`. Never commit test screenshots or browser artifacts unless documentation specifically needs a reviewed asset.
 

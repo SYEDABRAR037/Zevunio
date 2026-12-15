@@ -1,13 +1,14 @@
 # Authentication and route access
 
-**Status:** Phase 3A local implementation. Production email, account lifecycle and abuse controls still need review.
+**Status:** Phase 3A/3B local implementation. Production email, account lifecycle and abuse controls still need review.
 
 ## Implemented flows
 
-- Student and organiser signup entry points collect a display name, email and password. Both create the same baseline `student` role through the database Auth trigger. The organiser selector is not a role assignment and does not create an organisation.
+- Student and organiser signup entry points collect a display name, email and password. Both create the same baseline `student` role through the database Auth trigger. The selected account type only chooses the safe internal first-onboarding route after confirmation; it is not a role assignment. Organiser signup does not create an organisation until the authenticated organiser application is submitted.
 - Email/password login, email confirmation, confirmation resend, forgot password, recovery link handling, password update and logout use Supabase Auth.
 - Signup requires a 12-character password with lowercase, uppercase and numeric characters. Inputs are validated in server actions; account errors use generic user-facing responses.
 - The callback exchanges a one-time PKCE code, checks the resulting claims, and redirects to an allowlisted internal path on the configured application origin.
+- Student accounts enter `/onboarding/student` after confirmation; organiser-intent accounts enter `/onboarding/organiser`. Both remain baseline student accounts until an authorised organisation review process grants scoped capabilities.
 - Authenticated pages use a cookie-backed Supabase SSR client. `getClaims()` verifies the current session on the server; `getSession()` and browser state are not used as server authorization.
 
 ## Routes and current access
@@ -24,9 +25,13 @@
 | `/forgot-password` | Public | Generic recovery email request. |
 | `/reset-password` | Recovery session | Set a new password. |
 | `/auth/callback` | Supabase PKCE code required | Exchange and validate a one-time callback code. |
-| `/dashboard`, `/settings` | Authenticated | Initial protected student shell and settings placeholder. |
+| `/dashboard`, `/settings` | Authenticated | Protected student shell and settings. |
+| `/onboarding/student` | Authenticated | Student profile, college, branch, year and interest setup. |
+| `/onboarding/organiser` | Authenticated | Organisation application details; no document upload or publishing. |
+| `/verification/status` | Authenticated | Own student and organisation verification metadata, without document paths. |
+| `/organiser/dashboard` | Authenticated | Own organisation membership and application status shell. |
 
-New accounts are unverified. Phase 3A does not implement college onboarding, organiser onboarding, an opportunity feed, verification uploads, reviewer routes or an admin bootstrap workflow. The RLS-protected opportunity tables remain the final data boundary.
+New accounts are unverified. Phase 3B implements claimed student onboarding and organiser applications but not an opportunity feed, verification uploads, reviewer routes or admin bootstrap workflow. The database validates onboarding writes and the RLS-protected opportunity tables remain the final data boundary.
 
 ## Session and redirect architecture
 
@@ -37,6 +42,10 @@ New accounts are unverified. Phase 3A does not implement college onboarding, org
 - Protected responses and callback redirects use private no-store cache headers.
 
 The signup trigger copies the bounded `display_name` Auth metadata into `profiles`. That field is user-controlled text only. Neither user metadata nor the submitted account-type selector can assign a role, verification state or organisation membership.
+
+Student profile changes call `save_student_onboarding`, which derives the caller from `auth.uid()` and validates the college/branch relationship, year bounds and interest taxonomy. A missing institution goes through `submit_college_request`; it never becomes an accepted college without moderation. Organisation details go through `create_organisation_application`; the database creates an owner membership only for that organisation and a `not_submitted` verification row, while preserving the baseline global role. Academic claim changes after approval immediately set a reverification gate and remove protected discovery access until reviewer approval.
+
+The student onboarding form includes a versioned adult-only local-pilot acknowledgement. It records only a timestamp and policy version, not date of birth. This is provisional and needs privacy/legal review before launch.
 
 ## Environment and email
 

@@ -1,6 +1,6 @@
 # Zevunio architecture
 
-**Status:** Phase 3A application and authentication foundation complete. Onboarding, document review and retention automation remain pending.
+**Status:** Phase 3A authentication and Phase 3B onboarding are implemented locally. Document upload/review and retention automation remain pending in Phase 3C/3D.
 
 ## System outline
 
@@ -26,7 +26,9 @@ The web application is the first client. Flutter apps should use the same docume
 - `src/components/ui` contains reusable button, input, field, card, dialog and status primitives. Tailwind tokens define the brand palette. The small-screen header uses semantic disclosure navigation.
 - Authenticated responses are marked `private, no-store`. Opportunity reads remain unavailable until the RLS-protected discovery flow is implemented.
 
-The first protected `/dashboard` route is a shell, not an opportunity feed. Student and organiser onboarding, admin routes and document uploads are not yet implemented.
+The protected `/dashboard` route is a student shell, not an opportunity feed. Phase 3B adds `/onboarding/student`, `/onboarding/organiser`, `/verification/status` and `/organiser/dashboard`. Admin routes and document uploads are not yet implemented.
+
+Server actions validate form shape and call narrowly granted database RPCs. `save_student_onboarding` derives the account from `auth.uid()`, checks active college/branch and interest rows, stores only a versioned adult-pilot acknowledgement (no date of birth), and cannot modify reviewer-approved snapshots. An academic change to an approved profile sets `academic_reverification_required_at`; the authorization helper and `active_opportunities` independently block feed access until a reviewer approves updated evidence. `create_organisation_application` creates one organisation-scoped owner membership and a `not_submitted` verification row without assigning the global `organiser` role or enabling publishing.
 
 ## Proposed repository structure
 
@@ -87,15 +89,22 @@ This is the current foundation structure. Add feature folders as workflows are i
 
 ## Data domains to establish in later phases
 - Institutions and institution domains or verification rules.
-- Profiles, student verification state and roles.
 - Private verification-document metadata and review audit events.
-- Organiser accounts and verification.
+- Organiser reviewer workflows.
 - Opportunities, eligibility rules, categories, status and external registration URL.
 - Student opportunity submissions and moderation decisions.
 - Bookmarks, reminder preferences and scheduled reminder deliveries.
 - Future communities, networking and teammate discovery, subject to separate privacy and safety design.
 
 Use UUID identifiers, UTC timestamps and explicit status enums or constrained values. Add indexes based on real query patterns. Prefer soft-deletion only where there is a clear audit or recovery need, with a corresponding retention policy.
+
+### Phase 3B data decisions
+
+- `college_requests` is separate from the approved college catalog. Students can submit and read their own request; only reviewers can see other requests. A request never inserts a college or becomes accepted automatically.
+- Organisation type, official email, college affiliation and representative name live on `organiser_verifications`, which has member/reviewer RLS. They are not placed on organisation rows visible to verified students.
+- Student academic claims and interests are writable through a validation RPC only. If an active approved student's claims change, the function sets an internal reverification gate and records a minimal audit event without academic values.
+- The versioned adult-only pilot acknowledgement is a provisional product decision. It stores no birth date and requires legal/privacy review before public launch.
+- The discovery view checks current student verification itself. This prevents a user's own previously published submission from appearing through the feed when row-level policies allow the user to manage that submission.
 
 ## API and mobile compatibility
 Define API schemas independently of UI components. Version externally consumed routes, return stable error shapes, paginate list endpoints and document authentication and rate limits. Avoid coupling Flutter clients to Next.js server action formats. Shared validation schemas may be reused where platform-neutral.
@@ -113,6 +122,10 @@ Use separate Supabase projects for local/development, preview and production. Ke
 ## Phase 3A validation
 
 The local auth browser suite exercises mobile navigation, student signup and email confirmation, password login and recovery, protected-route redirection, safe return paths, generic resend feedback, and verifies that organiser signup does not assign an organiser role. Supabase confirmation messages are consumed from local Mailpit. Phase-specific command results are recorded in [TESTING.md](TESTING.md).
+
+## Phase 3B validation
+
+The local database adds `college_requests`, onboarding metadata on `organiser_verifications`, student adult-pilot and academic-reverification fields, and three authenticated onboarding RPCs. Its `active_opportunities` view now checks student access explicitly. The 64-assertion pgTAP suite, 10 REST/Storage checks and four Playwright tests cover these flows; exact current results and any remaining failures are recorded in [TESTING.md](TESTING.md).
 
 
 ## Phase 2 implementation decisions

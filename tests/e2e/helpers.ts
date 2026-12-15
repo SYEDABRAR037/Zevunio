@@ -96,6 +96,8 @@ export async function deleteSyntheticAccount(email: string) {
   const userId = getSyntheticUserId(email, false);
   if (!userId) return;
   const supabase = createLocalAdminClient();
+  const { error: organisationDeleteError } = await supabase.from("organisations").delete().eq("created_by", userId);
+  if (organisationDeleteError) throw new Error("Could not remove the synthetic local organisation application.");
   const { error: deleteError } = await supabase.auth.admin.deleteUser(userId);
   if (deleteError) throw new Error("Could not remove the synthetic local test account.");
 }

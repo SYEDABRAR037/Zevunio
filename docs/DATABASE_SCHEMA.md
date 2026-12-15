@@ -1,6 +1,6 @@
 # Zevunio database schema
 
-**Status:** Phase 2 schema foundation with a Phase 3A Auth-trigger migration. Ordered migrations are the source of truth.
+**Status:** Phase 2 foundation plus Phase 3A auth and Phase 3B onboarding migrations. Ordered migrations are the source of truth.
 
 **Foundation migration:** `supabase/migrations/20261215000000_security_foundation.sql`
 
@@ -10,6 +10,7 @@
 erDiagram
   AUTH_USERS ||--|| PROFILES : has
   AUTH_USERS ||--o{ USER_ROLES : assigned
+  AUTH_USERS ||--o{ COLLEGE_REQUESTS : requests
   PROFILES ||--o| STUDENT_PROFILES : extends
   COLLEGES ||--o{ ACADEMIC_BRANCHES : offers
   COLLEGES ||--o{ STUDENT_PROFILES : attends
@@ -18,6 +19,7 @@ erDiagram
   ORGANISATIONS ||--o{ ORGANISATION_MEMBERS : includes
   AUTH_USERS ||--o{ ORGANISATION_MEMBERS : joins
   ORGANISATIONS ||--o| ORGANISER_VERIFICATIONS : verifies
+  COLLEGES o|--o{ ORGANISER_VERIFICATIONS : affiliation
   CATEGORIES ||--o{ OPPORTUNITIES : classifies
   ORGANISATIONS ||--o{ OPPORTUNITIES : publishes
   AUTH_USERS ||--o{ OPPORTUNITIES : creates
@@ -46,11 +48,12 @@ Auth identities are owned by Supabase Auth in `auth.users`. Zevunio rows referen
 | `user_roles` | Global role assignments. A signup trigger creates only `student`. No client insert, update or delete grants. |
 | `colleges` | Institution catalog with country and location metadata. Readable to authenticated students to support onboarding and discovery. |
 | `academic_branches` | Branches scoped to a college. A composite foreign key prevents selecting a branch from a different college. |
-| `student_profiles` | Student-editable claimed college, branch, academic year and graduation year, plus reviewer-approved `verified_*` snapshots. Eligibility reads only the snapshots. A student cannot write the verified columns. |
+| `student_profiles` | Student-claimed college, branch, academic year and graduation year, plus reviewer-approved `verified_*` snapshots. Claims and interests are writable only through `save_student_onboarding`. It stores a versioned adult-pilot acknowledgement timestamp, no birth date, and an internal `academic_reverification_required_at` gate. Eligibility reads approved snapshots only. |
 | `student_verifications` | Current verification state, reviewer decision metadata, expiry and an object key. No ID number is stored. The object key is not granted to client SELECT. |
 | `organisations` | Organiser identity and website. Creation assigns the creator the `owner` permission in a trigger. |
 | `organisation_members` | Organisation-scoped owner, admin, publisher, editor and viewer permissions. Membership changes have no client write grant. |
-| `organiser_verifications` | Current organisation verification decision, reviewer metadata, expiry and private object key. |
+| `organiser_verifications` | Current organisation verification decision, reviewer metadata, expiry, private object key and member/reviewer-only onboarding metadata (type, official email, optional college affiliation and representative). |
+| `college_requests` | Student-proposed college name, state, city and optional HTTPS website. Students can read only their own request. Acceptance is reviewer-only; a request never creates a college automatically. |
 | `categories` | Opportunity taxonomy such as hackathon, fest, internship, workshop, scholarship, fellowship, conference, competition and other. |
 | `interests` | Student discovery preference taxonomy. |
 | `student_interests` | Many-to-many student interest relation, editable only by its verified owner. |
@@ -73,7 +76,7 @@ A supporting `private` schema contains authorization helpers and security-sensit
 - A verified student may submit a pending opportunity with a source URL. It cannot be published without reviewer moderation through `moderate_opportunity_submission`.
 - Direct deletion is denied. Published entries can be cancelled or archived by authorised publishers. Rejected and cancelled records are retained for audit/history.
 - `eligibility_mode = unrestricted` explicitly means no restrictions and no criterion groups. `restricted` means at least one complete group is required before publication. Each group is an ANDed condition. Rows inside one group are OR alternatives. Exclude groups remove matching candidates. A custom group is descriptive and requires human review because it is not machine-evaluable.
-- `active_opportunities` is a `security_invoker` view. The view/base-table policies evaluate publication status, registration deadline, event end time and current student/organiser verification on each query. Eligibility authorization uses reviewer-approved college, branch and academic-year snapshots, not claimed profile columns. Structured groups are ANDed, alternatives inside one group are ORed, and matching exclusions reject a candidate. Custom descriptions require human self-assessment. Expired and cancelled opportunities are excluded directly by query predicates, without waiting for a cleanup job.
+- `active_opportunities` is a `security_invoker` view. It requires current student verification (including the provisional adult-pilot acknowledgement and no pending academic reverification), then evaluates publication status, registration deadline, event end time and organiser verification. This explicit student gate prevents an RLS owner-management exception from exposing the submitter's own published row in the feed. Eligibility authorization uses reviewer-approved college, branch and academic-year snapshots, not claimed profile columns. Structured groups are ANDed, alternatives inside one group are ORed, and matching exclusions reject a candidate. Custom descriptions require human self-assessment. Expired and cancelled opportunities are excluded directly by query predicates, without waiting for a cleanup job.
 - `timestamptz` stores absolute instants. Store and compare in UTC. Convert to `Asia/Kolkata` for Indian display using the client locale/time-zone layer. Deadlines are exclusive at `now()`.
 
 ## Keys, indexes and deletion behavior
@@ -95,3 +98,11 @@ Create ordered files in `supabase/migrations/` with `npx supabase migration new 
 ## Phase 3A migration
 
 `20261215010000_auth_profile_display_name.sql` replaces the Auth user-created trigger body so signup copies the bounded `display_name` value into `profiles`. The value remains user-controlled presentation text and does not assign roles or verification. This migration adds no tables, columns, grants or public RPCs, so the generated `public` TypeScript database types remain unchanged. A fresh local reset applied both migrations and the synthetic seed successfully.
+
+## Phase 3B migration
+
+`20261215020000_onboarding_foundation.sql` adds `college_requests`; adds private organisation onboarding fields to `organiser_verifications`; and adds the adult-pilot acknowledgement and academic reverification gate to `student_profiles`. Student academic and interest writes now go through `save_student_onboarding`; missing-college requests use `submit_college_request`; and organisation applications use `create_organisation_application`. These functions derive the actor from `auth.uid()`, validate active catalog IDs and inputs, set restricted grants, serialize per-account 24-hour request limits with transaction advisory locks and write minimal audit events. Direct client writes to student academic fields, interests, organisation creation and organiser verification request metadata are revoked. The student review function approves the current claims into verified snapshots and clears the internal reverification gate.
+
+The active view also explicitly calls `private.is_verified_student()`. During testing, a verified user's own published submission remained visible through the view after academic details changed, because base-table RLS intentionally permits owner management. The view-level gate fixed that discovery bypass without removing owner access to the underlying management row.
+
+The migration adds one RLS-enabled application table, bringing the count to 22. Regenerate `src/types/database.types.ts` from the local database after applying schema changes. The adult-only pilot acknowledgement is provisional and stores no DOB.

@@ -53,6 +53,20 @@ isOneToOne: false
                   Relationships: [
 
                   ]
+                },"college_requests": {
+                  Row: {
+                    "city": string,"created_at": string,"id": string,"proposed_name": string,"requester_id": string,"reviewed_at": string | null,"reviewed_by": string | null,"state": string,"status": string,"website_url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "city": string,"created_at"?: string,"id"?: string,"proposed_name": string,"requester_id": string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"state": string,"status"?: string,"website_url"?: string | null
+                  }
+                  Update: {
+                    "city"?: string,"created_at"?: string,"id"?: string,"proposed_name"?: string,"requester_id"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"state"?: string,"status"?: string,"website_url"?: string | null
+                  }
+                  Relationships: [
+
+                  ]
                 },"colleges": {
                   Row: {
                     "city": string | null,"country_code": string,"created_at": string,"id": string,"is_active": boolean,"name": string,"state": string | null,"updated_at": string,"website_url": string | null
@@ -279,17 +293,23 @@ isOneToOne: false
                   ]
                 },"organiser_verifications": {
                   Row: {
-                    "created_at": string,"document_path": string | null,"expires_at": string | null,"organisation_id": string,"rejection_reason_code": string | null,"retention_delete_at": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["verification_status"],"submitted_at": string | null,"updated_at": string
+                    "affiliated_college_id": string | null,"created_at": string,"document_path": string | null,"expires_at": string | null,"official_email": string | null,"organisation_id": string,"organisation_type": string | null,"rejection_reason_code": string | null,"representative_name": string | null,"retention_delete_at": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["verification_status"],"submitted_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"organisation_id": string,"rejection_reason_code"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submitted_at"?: string | null,"updated_at"?: string
+                    "affiliated_college_id"?: string | null,"created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"official_email"?: string | null,"organisation_id": string,"organisation_type"?: string | null,"rejection_reason_code"?: string | null,"representative_name"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submitted_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"organisation_id"?: string,"rejection_reason_code"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submitted_at"?: string | null,"updated_at"?: string
+                    "affiliated_college_id"?: string | null,"created_at"?: string,"document_path"?: string | null,"expires_at"?: string | null,"official_email"?: string | null,"organisation_id"?: string,"organisation_type"?: string | null,"rejection_reason_code"?: string | null,"representative_name"?: string | null,"retention_delete_at"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"submitted_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "organiser_verifications_affiliated_college_id_fkey"
+      columns: ["affiliated_college_id"]
+isOneToOne: false
+      referencedRelation: "colleges"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "organiser_verifications_organisation_id_fkey"
       columns: ["organisation_id"]
 isOneToOne: true
@@ -403,14 +423,14 @@ isOneToOne: false
                   ]
                 },"student_profiles": {
                   Row: {
-                    "academic_year": number | null,"branch_id": string | null,"college_id": string | null,"created_at": string,"graduation_year": number | null,"updated_at": string,"user_id": string,"verified_academic_year": number | null,"verified_branch_id": string | null,"verified_college_id": string | null,"verified_graduation_year": number | null
+                    "academic_reverification_required_at": string | null,"academic_year": number | null,"adult_pilot_attested_at": string | null,"adult_pilot_policy_version": string | null,"branch_id": string | null,"college_id": string | null,"created_at": string,"graduation_year": number | null,"updated_at": string,"user_id": string,"verified_academic_year": number | null,"verified_branch_id": string | null,"verified_college_id": string | null,"verified_graduation_year": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "academic_year"?: number | null,"branch_id"?: string | null,"college_id"?: string | null,"created_at"?: string,"graduation_year"?: number | null,"updated_at"?: string,"user_id": string,"verified_academic_year"?: number | null,"verified_branch_id"?: string | null,"verified_college_id"?: string | null,"verified_graduation_year"?: number | null
+                    "academic_reverification_required_at"?: string | null,"academic_year"?: number | null,"adult_pilot_attested_at"?: string | null,"adult_pilot_policy_version"?: string | null,"branch_id"?: string | null,"college_id"?: string | null,"created_at"?: string,"graduation_year"?: number | null,"updated_at"?: string,"user_id": string,"verified_academic_year"?: number | null,"verified_branch_id"?: string | null,"verified_college_id"?: string | null,"verified_graduation_year"?: number | null
                   }
                   Update: {
-                    "academic_year"?: number | null,"branch_id"?: string | null,"college_id"?: string | null,"created_at"?: string,"graduation_year"?: number | null,"updated_at"?: string,"user_id"?: string,"verified_academic_year"?: number | null,"verified_branch_id"?: string | null,"verified_college_id"?: string | null,"verified_graduation_year"?: number | null
+                    "academic_reverification_required_at"?: string | null,"academic_year"?: number | null,"adult_pilot_attested_at"?: string | null,"adult_pilot_policy_version"?: string | null,"branch_id"?: string | null,"college_id"?: string | null,"created_at"?: string,"graduation_year"?: number | null,"updated_at"?: string,"user_id"?: string,"verified_academic_year"?: number | null,"verified_branch_id"?: string | null,"verified_college_id"?: string | null,"verified_graduation_year"?: number | null
                   }
                   Relationships: [
                     {
@@ -511,7 +531,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "expire_verifications":
+            "create_organisation_application":
+{ Args: { "p_affiliated_college_id"?: string,"p_name": string,"p_official_email": string,"p_organisation_type": string,"p_representative_name": string,"p_website_url": string }; Returns: string
+                           },
+"expire_verifications":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "moderate_opportunity_submission":
@@ -531,6 +554,12 @@ isOneToOne: false
                            },
 "revoke_student_verification":
 { Args: { "p_reason_code": string,"p_user_id": string }; Returns: undefined
+                           },
+"save_student_onboarding":
+{ Args: { "p_academic_year": number,"p_adult_pilot_attested": boolean,"p_branch_id": string,"p_college_id": string,"p_display_name": string,"p_graduation_year": number,"p_interest_ids": (string)[] }; Returns: undefined
+                           },
+"submit_college_request":
+{ Args: { "p_city": string,"p_name": string,"p_state": string,"p_website_url"?: string }; Returns: string
                            }
           }
           Enums: {

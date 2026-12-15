@@ -2,7 +2,7 @@
 
 **Product:** Zevunio
 **Tagline:** Discover beyond your campus.
-**Status:** Product baseline with Phase 3A authentication and public introduction implemented locally. Onboarding and verification workflows remain pending.
+**Status:** Phase 3A authentication and public introduction plus Phase 3B student and organiser onboarding are implemented locally. Secure document submission, reviewer UI and retention automation remain pending.
 
 ## Vision
 Build a scalable, secure, pan-India student opportunity discovery and networking platform. Help college students find relevant opportunities and act before registration deadlines pass.
@@ -14,7 +14,7 @@ Build a scalable, secure, pan-India student opportunity discovery and networking
 
 ## Current implementation status
 
-Phase 3A provides the public Zevunio introduction, student and organiser account entry points, email/password authentication, email confirmation and recovery, and a protected account shell. Organiser signup does not grant an organiser role. College onboarding, ID uploads, review actions and opportunity discovery are still pending later Phase 3 sub-phases.
+Phase 3A provides the public Zevunio introduction, student and organiser account entry points, email/password authentication, email confirmation and recovery, and a protected account shell. Phase 3B adds database-driven student profile setup, a moderated missing-college request, organiser applications, verification status and an organiser workspace. Organiser signup remains a route preference only: it does not grant an organiser role or publishing access. Secure ID uploads and review actions remain pending Phase 3C; opportunity discovery is still protected and not implemented.
 
 ## Opportunity types
 Hackathons, college fests, internships, scholarships, workshops, competitions, seminars and other student-relevant opportunities.

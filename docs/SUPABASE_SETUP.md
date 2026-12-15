@@ -35,7 +35,7 @@ npm run typecheck
 npm run build
 ```
 
-Database tests use pgTAP and the local Supabase CLI. `db:lint`, `db:test` and `db:test:api` require the local database stack. Lint targets `public,private` application schemas, leaving third-party extension internals out of the app-schema lint. pgTAP uses deterministic synthetic identities and metadata-only storage fixtures and rolls back its changes. The REST check signs short-lived tokens for synthetic local identities, refuses non-local URLs and checks persisted state after denied updates. It uploads an in-memory synthetic PDF, verifies owner access and anonymous/cross-account denial, then deletes the object. The current local validation passed reset, lint, 45/45 pgTAP assertions and all ten REST/Storage checks. Type generation targets the current local `public` schema using Supabase CLI v3 defaults. It does not connect to a hosted project.
+Database tests use pgTAP and the local Supabase CLI. `db:lint`, `db:test` and `db:test:api` require the local database stack. Lint targets `public,private` application schemas, leaving third-party extension internals out of the app-schema lint. pgTAP uses deterministic synthetic identities and metadata-only storage fixtures and rolls back its changes. The REST check signs short-lived tokens for synthetic local identities, refuses non-local URLs and checks persisted state after denied updates. It uploads an in-memory synthetic PDF, verifies owner access and anonymous/cross-account denial, then deletes the object. Phase 2.1 passed 45 assertions; Phase 3B extends the suite to 64. Type generation targets the current local `public` schema using Supabase CLI v3 defaults. It does not connect to a hosted project.
 
 ## Migration workflow
 
@@ -52,7 +52,7 @@ Treat committed migrations as immutable once applied in shared environments. Mak
 
 ## GitHub source control
 
-The project uses the existing private repository `SYEDABRAR037/Zevunio`, remote `origin`, branch `main`. Check `git status`, `git remote -v` and `git branch --show-current` before staging. Keep `.env.local`, Docker/Supabase temporary state, database dumps, student documents, dependency folders and build output out of Git. Preserve remote history and do not force-push. The initial validated commit is pushed only after local database and application checks succeed.
+The project uses the existing private repository `SYEDABRAR037/Zevunio` and remote `origin`. The Phase 3 work is isolated on `feature/phase-3-auth-onboarding-verification`; `main` is preserved. Check `git status`, `git remote -v` and `git branch --show-current` before staging. Keep `.env.local`, `.local-test-credentials.json`, Docker/Supabase temporary state, database dumps, student documents, dependency folders and build output out of Git. Preserve remote history and do not force-push. Push the feature branch only after local database and application checks succeed.
 
 ## Phase 2.1 local result
 
@@ -82,6 +82,18 @@ npm run test:e2e
 
 The web app runs at `http://127.0.0.1:3000`. Supabase Studio is at `http://127.0.0.1:54323`. Test accounts use fictional `example.invalid` addresses and are deleted through the local Auth API. The test helper checks that the Supabase API is loopback and queries only the matching synthetic identity from the local Auth database because the current local GoTrue `listUsers` response fails on confirmed rows with null `confirmation_token`. It never prints keys, tokens, message links or identity content.
 
+## Synthetic test accounts
+
+The SQL seed creates fictional accounts with no usable password. To sign in as a verified student, pending student, verified-organisation owner, unverified-organisation owner, moderator or administrator, run:
+
+```sh
+npm run db:bootstrap:test-users
+```
+
+The script refuses non-loopback API URLs and requires the local secret key from the ignored `.env.local`. It creates six separate `zevunio.local.*@example.invalid` accounts through local Supabase Auth, then adds synthetic profile/verification fixtures. Student and organiser accounts receive only the baseline student role; moderator and administrator roles are assigned through a local-only Postgres bootstrap, never public signup. A verified student and verified organisation are synthetic and have no ID documents. Each run deletes only its own exact test accounts and their organisation rows, rotates fresh random passwords, and writes email/password pairs to `.local-test-credentials.json` with owner-only permissions (`0600`). The file is gitignored. Read it only in your local terminal, do not paste it into chat or commit it, and rerun the bootstrap to rotate the passwords. `npm run db:reset` recreates the local schema and removes these bootstrap accounts.
+
+Student and organiser onboarding are available at `/onboarding/student` and `/onboarding/organiser`; status appears at `/verification/status` and `/organiser/dashboard`. The adult-only acknowledgement is a provisional local pilot rule and stores no date of birth. No document upload or real identity document is accepted by these routes.
+
 ## Phase 3A validation
 
-On 2026-12-15, a fresh local reset applied the foundation and display-name migrations and loaded the fictional seed. Database lint passed; all 45 pgTAP assertions and all 10 local REST/Storage checks passed. The application lint, strict typecheck, webpack build and dependency audit passed. Phase 3A browser results and limitations are listed in [TESTING.md](TESTING.md).
+On 2026-12-15, a fresh local reset applied the foundation, display-name and onboarding migrations and loaded fictional seed data. Current Phase 3B validation results, routes and browser tests are listed in [TESTING.md](TESTING.md). Local services only; no hosted project was linked or modified.

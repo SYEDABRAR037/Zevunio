@@ -35,7 +35,27 @@ Validated locally on 2026-12-15:
 | `npm run test:e2e` | Passed. Four Playwright browser tests, including confirmation/recovery through local Mailpit. |
 | `npm audit` | Passed. Zero known vulnerabilities at audit time. |
 
-The browser tests verify the responsive public navigation, illustrative-only public preview, signup and confirmation, user profile display name, baseline role assignment, login, protected-route redirect, open-redirect rejection, password recovery, generic resend feedback, and the absence of organiser-role escalation. Synthetic user rows are cleaned from the local Auth API. The UI captures are ignored artifacts under `test-results/phase3a-*.png`.
+The browser tests verify the responsive public navigation, illustrative-only public preview, signup and confirmation, user profile display name, baseline role assignment, login, protected-route redirect, open-redirect rejection, password recovery, generic resend feedback, and the absence of organiser-role escalation. Synthetic user rows are cleaned from the local Auth API. The landing capture is an ignored artifact under `test-results/phase3a-*.png`.
+
+## Phase 3B results
+
+Validated locally on 2026-12-15 after a fresh reset of the disposable database at `127.0.0.1:54322`:
+
+| Check | Result |
+| --- | --- |
+| `npm run db:reset` | Passed. Applied the foundation, Auth display-name and onboarding migrations; loaded fictional seed data on the local stack. |
+| `npm run db:lint` | Passed. No schema errors in `public` or `private`. |
+| `npm run db:test` | Passed. 64 pgTAP assertions, including all original Phase 2.1 checks plus onboarding, request privacy/rate limits, organiser ownership, no role escalation, audit redaction and re-verification feed gating. |
+| `npm run db:test:api` | Passed. 10 local REST/Storage authorization checks; synthetic PDF is deleted after the test. |
+| `npm run db:types` | Passed. Types generated from the local `public` schema and used by both typed Supabase clients and onboarding routes/actions. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed with the existing `next build --webpack` configuration. |
+| `npm run test:e2e` | Passed. Four Playwright tests: responsive public navigation; signup, email confirmation, student onboarding, college request, status, login and recovery; organiser onboarding without role escalation; generic resend response. |
+| `npm audit` | Passed. Zero known vulnerabilities in the audited lockfile. |
+| `npm run db:bootstrap:test-users` | Passed locally. Verified synthetic account sign-in and wrote generated credentials to the ignored mode-0600 file. |
+
+The E2E suite writes ignored screenshots to `test-results/phase3b-student-onboarding.png`, `test-results/phase3b-student-dashboard.png` and `test-results/phase3b-organiser-dashboard.png`. No identity documents or non-synthetic personal data were used.
 
 ## Local Auth test note
 
@@ -43,4 +63,4 @@ The current local GoTrue version returns a database scan error from `auth.admin.
 
 ## Coverage not yet implemented
 
-Phase 3A does not test onboarding forms, uploads, reviewer authorization, deletion workers, expiry scheduling, admin account provisioning or production email. These belong to later sub-phases. No real student information or identity document was used.
+Phase 3B does not yet include document validation/upload, reviewer queue/actions, short-lived reviewer document access, admin UI, retention deletion workers/retries, orphan cleanup or expiry scheduling. Production email, rate limiting beyond local Auth and onboarding-function limits, adult/minor policy and actual student documents are also out of scope. These remain Phase 3C/3D and launch-readiness work. No real student information or identity document was used.

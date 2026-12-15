@@ -1,0 +1,132 @@
+import Link from "next/link";
+import { ArrowRight, Building2, CircleHelp, GraduationCap } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { requireAuthenticatedUser } from "@/features/auth/server/access";
+
+export const metadata = { title: "Verification status" };
+export const dynamic = "force-dynamic";
+
+const statusLabel: Record<string, string> = {
+  not_submitted: "Not submitted",
+  pending_review: "Under review",
+  approved: "Verified",
+  rejected: "Needs an update",
+  expired: "Expired",
+  revoked: "Access restricted",
+};
+
+function effectiveStatus(status: string, expiresAt: string | null, reverificationRequired = false) {
+  if (reverificationRequired) return "expired";
+  if (status === "approved" && expiresAt && Date.parse(expiresAt) <= Date.now()) return "expired";
+  return status;
+}
+
+function toneFor(status: string): "neutral" | "success" | "warning" | "danger" {
+  if (status === "approved") return "success";
+  if (status === "revoked") return "danger";
+  if (status === "not_submitted") return "neutral";
+  return "warning";
+}
+
+function formatDate(value: string | null) {
+  if (!value) return null;
+  return new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(value));
+}
+
+function rejectionCopy(code: string | null) {
+  if (!code) return "A reviewer left a note for this application. Contact support if you need more context.";
+  const reasons: Record<string, string> = {
+    unreadable_document: "The submitted evidence could not be read. A clear, current college ID is required.",
+    details_mismatch: "The submitted details did not match the application. Review your profile before resubmitting.",
+    affiliation_unclear: "The college affiliation could not be confirmed. Add accurate institution details before resubmitting.",
+    duplicate_application: "This appears to duplicate another application. Review the existing application before continuing.",
+  };
+  return reasons[code] ?? "A reviewer could not confirm these details. Review your information before resubmitting.";
+}
+
+export default async function VerificationStatusPage() {
+  const { supabase, userId } = await requireAuthenticatedUser("/verification/status");
+  const [verificationResult, studentResult, membershipsResult] = await Promise.all([
+    supabase.from("student_verifications").select("status, submitted_at, reviewed_at, expires_at, rejection_reason_code").eq("user_id", userId).maybeSingle(),
+    supabase.from("student_profiles").select("academic_reverification_required_at").eq("user_id", userId).maybeSingle(),
+    supabase.from("organisation_members").select("organisation_id, permission").eq("user_id", userId),
+  ]);
+  const memberships = membershipsResult.data ?? [];
+  const organisationIds = memberships.map(({ organisation_id }) => organisation_id);
+  const [organisationsResult, organiserVerificationResult] = organisationIds.length > 0
+    ? await Promise.all([
+      supabase.from("organisations").select("id, name, website_url").in("id", organisationIds),
+      supabase.from("organiser_verifications").select("organisation_id, status, submitted_at, reviewed_at, expires_at, rejection_reason_code").in("organisation_id", organisationIds),
+    ])
+    : [{ data: [] }, { data: [] }];
+  const organisationNames = new Map((organisationsResult.data ?? []).map(({ id, name }) => [id, name]));
+  const organiserStatuses = organiserVerificationResult.data ?? [];
+  const studentStatus = effectiveStatus(
+    verificationResult.data?.status ?? "not_submitted",
+    verificationResult.data?.expires_at ?? null,
+    Boolean(studentResult.data?.academic_reverification_required_at),
+  );
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Trust and safety</p>
+      <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">Verification status</h1>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Your verification is reviewed by a person. Only the status and necessary review dates appear here; private document paths are never sent to the browser.</p>
+
+      <div className="mt-8 grid gap-5">
+        <Card className="rounded-[28px] p-5 sm:p-7">
+          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
+            <div className="flex items-start gap-4">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-brand-primary"><GraduationCap aria-hidden="true" className="size-5" /></span>
+              <div>
+                <h2 className="font-semibold text-brand-ink">Student affiliation</h2>
+                <p className="mt-1 text-sm leading-6 text-slate-600">College verification unlocks protected opportunity discovery when your profile is complete and current.</p>
+              </div>
+            </div>
+            <StatusBadge label={statusLabel[studentStatus] ?? "Not submitted"} tone={toneFor(studentStatus)} />
+          </div>
+          <dl className="mt-6 grid gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-2">
+            <div><dt className="text-xs font-medium text-slate-500">Submitted</dt><dd className="mt-1 text-brand-ink">{formatDate(verificationResult.data?.submitted_at ?? null) ?? "Not yet submitted"}</dd></div>
+            <div><dt className="text-xs font-medium text-slate-500">Reviewed</dt><dd className="mt-1 text-brand-ink">{formatDate(verificationResult.data?.reviewed_at ?? null) ?? "Not yet reviewed"}</dd></div>
+          </dl>
+          {studentResult.data?.academic_reverification_required_at && <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950" role="status">Your academic profile changed after its last review. Opportunity access is paused until the updated affiliation is reviewed.</p>}
+          {studentStatus === "rejected" && <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">{rejectionCopy(verificationResult.data?.rejection_reason_code ?? null)}</p>}
+          {studentStatus === "approved" && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-950">Your college affiliation is verified through {formatDate(verificationResult.data?.expires_at ?? null) ?? "the recorded expiry date"}.</p>}
+          {studentStatus === "not_submitted" && <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">Your profile is saved. Secure document submission will be available in the next verification step.</p>}
+          <div className="mt-5"><Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:text-violet-800" href="/onboarding/student">Review student profile <ArrowRight aria-hidden="true" className="size-4" /></Link></div>
+        </Card>
+
+        <Card className="rounded-[28px] p-5 sm:p-7">
+          <div className="flex items-start gap-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-slate-100 text-brand-ink"><Building2 aria-hidden="true" className="size-5" /></span>
+            <div>
+              <h2 className="font-semibold text-brand-ink">Organiser applications</h2>
+              <p className="mt-1 text-sm leading-6 text-slate-600">Approved organisations can use publishing capabilities in a later workflow.</p>
+            </div>
+          </div>
+          {organiserStatuses.length === 0 ? (
+            <div className="mt-5 rounded-2xl border border-dashed border-slate-300 px-4 py-5 text-sm text-slate-600">
+              <p>No organisation application yet.</p>
+              <Link className="mt-3 inline-flex min-h-10 items-center gap-2 font-semibold text-brand-primary hover:text-violet-800" href="/onboarding/organiser">Start organiser setup <ArrowRight aria-hidden="true" className="size-4" /></Link>
+            </div>
+          ) : (
+            <ul className="mt-5 divide-y divide-slate-100 border-t border-slate-100">
+              {organiserStatuses.map((verification) => {
+                const status = effectiveStatus(verification.status, verification.expires_at);
+                return <li className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center" key={verification.organisation_id}>
+                  <div><p className="font-medium text-brand-ink">{organisationNames.get(verification.organisation_id) ?? "Organisation application"}</p><p className="mt-1 text-xs text-slate-500">Submitted {formatDate(verification.submitted_at) ?? "not yet submitted"}</p>
+                    {status === "rejected" && <p className="mt-2 max-w-xl text-sm leading-5 text-amber-900">{rejectionCopy(verification.rejection_reason_code)}</p>}
+                  </div>
+                  <StatusBadge label={statusLabel[status] ?? "Not submitted"} tone={toneFor(status)} />
+                </li>;
+              })}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <p className="mt-6 flex items-start gap-2 text-xs leading-5 text-slate-500"><CircleHelp aria-hidden="true" className="mt-0.5 size-4 shrink-0" />This pilot’s adult-only acknowledgement and document retention defaults are provisional and require privacy review before production.</p>
+    </div>
+  );
+}

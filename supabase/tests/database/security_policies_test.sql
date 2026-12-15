@@ -1,5 +1,5 @@
 begin;
-select plan(45);
+select plan(64);
 
 -- Synthetic metadata only. No object bytes or real identity document are used.
 update public.student_verifications
@@ -32,9 +32,9 @@ select is(
     'profiles','user_roles','colleges','academic_branches','student_profiles','student_verifications','organisations',
     'organisation_members','organiser_verifications','categories','interests','student_interests','opportunities',
     'opportunity_eligibility_groups','opportunity_eligibility','opportunity_submissions','saved_opportunities',
-    'notifications','notification_preferences','reports','audit_logs'
+  'notifications','notification_preferences','reports','audit_logs','college_requests'
   ]::name[]) and rowsecurity),
-  21,
+  22,
   'Row Level Security is enabled on every application table'
 );
 select is(
@@ -112,11 +112,17 @@ select throws_ok(
   '42501', null,
   'students cannot update reviewer-approved academic attributes'
 );
-select lives_ok(
+select throws_ok(
   $$update public.student_profiles set college_id='20000000-0000-4000-8000-000000000002', branch_id='21000000-0000-4000-8000-000000000003' where user_id='10000000-0000-4000-8000-000000000001'$$,
-  'changing claimed profile values cannot change trusted verification snapshots'
+  '42501', null,
+  'student academic claims can only change through the validated onboarding function'
 );
-select is((select count(*)::integer from public.active_opportunities where id='50000000-0000-4000-8000-000000000001'),1,'eligibility uses reviewer-approved attributes after a claimed affiliation change');
+select is(
+  (select count(*)::integer from public.active_opportunities where id='50000000-0000-4000-8000-000000000001'),
+  1,
+  'denied direct academic edits preserve verified eligibility'
+);
+select is((select count(*)::integer from public.active_opportunities where id='50000000-0000-4000-8000-000000000001'),1,'eligibility remains based on reviewer-approved attributes after a denied edit');
 select is((select count(*)::integer from public.active_opportunities where id='50000000-0000-4000-8000-000000000003'),0,'cancelled opportunities are excluded');
 select lives_ok(
   $$update public.profiles set display_name='Attempted Cross-Account Edit' where user_id='10000000-0000-4000-8000-000000000002'$$,
@@ -200,6 +206,114 @@ select lives_ok(
 reset role;
 select is((select status::text from public.student_verifications where user_id='10000000-0000-4000-8000-000000000002'),'approved','moderation persists the decision');
 select is((select reviewed_by from public.student_verifications where user_id='10000000-0000-4000-8000-000000000002'),'10000000-0000-4000-8000-000000000006'::uuid,'moderation records its reviewer');
+
+
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
+select lives_ok(
+  $$select public.submit_college_request('Fictional Northstar College','Karnataka','Mysuru','https://northstar.example.invalid')$$,
+  'a student can request a missing college for moderation'
+);
+select is(
+  (select count(*)::integer from public.college_requests where requester_id='10000000-0000-4000-8000-000000000001' and status='pending_review'),
+  1,
+  'college requests remain pending until an authorised review'
+);
+select throws_ok(
+  $$select public.submit_college_request('Another Fictional College','Karnataka','Mysuru',null)$$,
+  'P0001', 'a college request was already submitted recently',
+  'concurrent and repeated college requests are throttled per account'
+);
+select throws_ok(
+  $$update public.college_requests set status='accepted' where requester_id='10000000-0000-4000-8000-000000000001'$$,
+  '42501', null,
+  'students cannot accept their own college request'
+);
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
+select is((select count(*)::integer from public.college_requests),0,'another student cannot read a college request');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
+select lives_ok(
+  $$select public.save_student_onboarding('Fictional Student One','20000000-0000-4000-8000-000000000002','21000000-0000-4000-8000-000000000003',2::smallint,2028::smallint,array['41000000-0000-4000-8000-000000000001']::uuid[],true)$$,
+  'verified students can submit changed academic claims through onboarding'
+);
+reset role;
+select is(
+  (select count(*)::integer from public.student_profiles where user_id='10000000-0000-4000-8000-000000000001'
+    and verified_college_id='20000000-0000-4000-8000-000000000001' and academic_reverification_required_at is not null),
+  1,
+  'changed claims preserve the approved snapshot and require reverification'
+);
+select is(
+  (select count(*)::integer from public.audit_logs where actor_id='10000000-0000-4000-8000-000000000001'
+    and action='student.academic_reverification_required' and metadata='{"source":"student_onboarding"}'::jsonb),
+  1,
+  'academic reverification audit event contains no student academic values'
+);
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
+select is((select count(*)::integer from public.active_opportunities),0,'academic changes immediately gate the protected opportunity feed');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
+select lives_ok(
+  $$select public.save_student_onboarding('Fictional Student Two Onboarded','20000000-0000-4000-8000-000000000001','21000000-0000-4000-8000-000000000002',2::smallint,2029::smallint,array['41000000-0000-4000-8000-000000000001','41000000-0000-4000-8000-000000000002']::uuid[],true)$$,
+  'an unverified student can save onboarding without receiving feed access'
+);
+select is(
+  (select count(*)::integer from public.profiles p join public.student_profiles sp on sp.user_id=p.user_id
+    where p.user_id='10000000-0000-4000-8000-000000000002' and p.display_name='Fictional Student Two Onboarded'
+      and sp.adult_pilot_attested_at is not null
+      and (select count(*) from public.student_interests si where si.user_id=sp.user_id)=2),
+  1,
+  'student profile and selected interests persist without collecting a date of birth'
+);
+select lives_ok(
+  $$select public.create_organisation_application('Synthetic Onboarding Club','student_club','contact@club.example.invalid','https://club.example.invalid','Synthetic Representative','20000000-0000-4000-8000-000000000001')$$,
+  'a student can create a moderation-pending organisation application'
+);
+select throws_ok(
+  $$select public.create_organisation_application('Another Synthetic Club','student_club','contact@club.example.invalid','https://club.example.invalid','Synthetic Representative','20000000-0000-4000-8000-000000000001')$$,
+  'P0001', 'an organisation application was already submitted recently',
+  'repeat organisation applications are throttled per account'
+);
+reset role;
+select is(
+  (select count(*)::integer from public.organisations o join public.organisation_members m on m.organisation_id=o.id
+    where o.name='Synthetic Onboarding Club' and m.user_id='10000000-0000-4000-8000-000000000002' and m.permission='owner'),
+  1,
+  'the applicant receives owner membership only for the new organisation'
+);
+select is(
+  (select count(*)::integer from public.organisations o join public.organiser_verifications v on v.organisation_id=o.id
+    where o.name='Synthetic Onboarding Club' and v.status='not_submitted'
+      and v.official_email='contact@club.example.invalid' and v.organisation_type='student_club'),
+  1,
+  'organiser verification metadata is retained privately in a not-submitted state'
+);
+select is(
+  (select count(*)::integer from public.audit_logs a join public.organisations o on o.id=a.entity_id
+    where o.name='Synthetic Onboarding Club' and a.action='organisation.application_created'
+      and a.actor_id='10000000-0000-4000-8000-000000000002' and a.metadata='{}'::jsonb),
+  1,
+  'organisation application audit event records only the actor and organisation id'
+);
+select is(
+  (select count(*)::integer from public.user_roles where user_id='10000000-0000-4000-8000-000000000002' and role='organiser'),
+  0,
+  'organiser onboarding does not escalate the applicant role'
+);
+set local role anon;
+set local request.jwt.claim.sub = '';
+select throws_ok(
+  $$select public.create_organisation_application('Foreign Organisation','company','contact@foreign.example.invalid','https://foreign.example.invalid','Foreign Representative',null)$$,
+  '42501', null,
+  'anonymous visitors cannot create organiser applications'
+);
+reset role;
 
 select * from finish();
 rollback;
