@@ -1,6 +1,6 @@
 # Authentication and route access
 
-**Status:** Phase 3A/3B local implementation. Production email, account lifecycle and abuse controls still need review.
+**Status:** Phase 3A–3D local implementation. Production email, account lifecycle and abuse controls still need review. Verification uploads and reviewer image retrieval are local-only.
 
 ## Implemented flows
 
@@ -10,6 +10,7 @@
 - The callback exchanges a one-time PKCE code, checks the resulting claims, and redirects to an allowlisted internal path on the configured application origin.
 - Student accounts enter `/onboarding/student` after confirmation; organiser-intent accounts enter `/onboarding/organiser`. Both remain baseline student accounts until an authorised organisation review process grants scoped capabilities.
 - Authenticated pages use a cookie-backed Supabase SSR client. `getClaims()` verifies the current session on the server; `getSession()` and browser state are not used as server authorization.
+- Sensitive upload and reviewer document endpoints call `auth.getUser()` for a live Auth identity, then recheck current database role or organisation membership. Reviewer routes also rely on RLS and reviewer-only RPC checks.
 
 ## Routes and current access
 
@@ -29,9 +30,13 @@
 | `/onboarding/student` | Authenticated | Student profile, college, branch, year and interest setup. |
 | `/onboarding/organiser` | Authenticated | Organisation application details; no document upload or publishing. |
 | `/verification/status` | Authenticated | Own student and organisation verification metadata, without document paths. |
-| `/organiser/dashboard` | Authenticated | Own organisation membership and application status shell. |
+| `/organiser/dashboard` | Authenticated | Own organisation membership, application status and local evidence upload. |
+| `/admin/verifications` | Current moderator or administrator | Pending student and organisation queues, reviewer-only document display, decisions, revocation and redacted audit history. |
+| `/api/verification/student` | Current authenticated student, local Supabase only | Server-validated private image intake. |
+| `/api/verification/organisations/{id}` | Current owner/admin member, local Supabase only | Server-validated organisation evidence intake. |
+| `/api/admin/verifications/{kind}/{id}/document` | Current moderator or administrator, local Supabase only | Authenticated, no-store image response; no signed URL or Storage path is returned. |
 
-New accounts are unverified. Phase 3B implements claimed student onboarding and organiser applications but not an opportunity feed, verification uploads, reviewer routes or admin bootstrap workflow. The database validates onboarding writes and the RLS-protected opportunity tables remain the final data boundary.
+New accounts are unverified. Phase 3B implements claimed student onboarding and organiser applications. Phase 3C supports synthetic local images and manual reviewer decisions; production document intake is blocked by a server-side local-environment guard. The database validates lifecycle writes, and protected opportunity tables remain gated by current verification and RLS.
 
 ## Session and redirect architecture
 
@@ -40,6 +45,7 @@ New accounts are unverified. Phase 3B implements claimed student onboarding and 
 - `src/lib/supabase/proxy.ts` refreshes the session with `getClaims()` and carries changed cookies and response headers forward. `src/app/(protected)/layout.tsx` independently checks the claims before rendering protected pages.
 - `/auth/callback` uses an explicit Route Handler cookie adapter so PKCE session cookies are attached to its redirect response. It derives its origin from validated `NEXT_PUBLIC_APP_URL` and limits `next` to known internal routes.
 - Protected responses and callback redirects use private no-store cache headers.
+- The privileged Storage client is imported only from `server-only` code. It is used after live user/role/membership checks; it is never passed to a Client Component. Direct browser Storage calls for student/organisation verification buckets have no applicable policy.
 
 The signup trigger copies the bounded `display_name` Auth metadata into `profiles`. That field is user-controlled text only. Neither user metadata nor the submitted account-type selector can assign a role, verification state or organisation membership.
 

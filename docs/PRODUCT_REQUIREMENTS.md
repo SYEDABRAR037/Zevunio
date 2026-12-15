@@ -2,7 +2,7 @@
 
 **Product:** Zevunio
 **Tagline:** Discover beyond your campus.
-**Status:** Phase 3A authentication and public introduction plus Phase 3B student and organiser onboarding are implemented locally. Secure document submission, reviewer UI and retention automation remain pending.
+**Status:** Phases 3A–3D are implemented and validated against the local development stack. Identity upload and review endpoints remain local-only; no real documents, production services or production credentials are used.
 
 ## Vision
 Build a scalable, secure, pan-India student opportunity discovery and networking platform. Help college students find relevant opportunities and act before registration deadlines pass.
@@ -14,7 +14,7 @@ Build a scalable, secure, pan-India student opportunity discovery and networking
 
 ## Current implementation status
 
-Phase 3A provides the public Zevunio introduction, student and organiser account entry points, email/password authentication, email confirmation and recovery, and a protected account shell. Phase 3B adds database-driven student profile setup, a moderated missing-college request, organiser applications, verification status and an organiser workspace. Organiser signup remains a route preference only: it does not grant an organiser role or publishing access. Secure ID uploads and review actions remain pending Phase 3C; opportunity discovery is still protected and not implemented.
+Phase 3A provides the public Zevunio introduction, student and organiser account entry points, email/password authentication, email confirmation and recovery, and a protected account shell. Phase 3B adds database-driven student profile setup, a moderated missing-college request, organiser applications, verification status and an organiser workspace. Phase 3C adds validated local synthetic image intake and moderator review. Phase 3D adds a service-only retention queue, expiry scheduler and retryable Storage deletion worker. Organiser signup remains a route preference only: it does not grant an organiser role or publishing access. Production identity-document intake remains disabled, and opportunity discovery is not implemented.
 
 ## Opportunity types
 Hackathons, college fests, internships, scholarships, workshops, competitions, seminars and other student-relevant opportunities.

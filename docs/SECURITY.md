@@ -1,14 +1,14 @@
 # Zevunio security architecture
 
-**Status:** Phase 2 database controls plus Phase 3A authentication and Phase 3B onboarding are implemented locally. Validated uploads, reviewer UI and retention automation remain pending.
+**Status:** Phases 2 and 3A–3D are implemented locally. Verification image intake and reviewer decisions, plus the retryable Storage cleanup worker, are local-only. Production identity-document collection remains disabled.
 
 ## Identity and trust
 
 - Supabase Auth owns credentials. The application uses `auth.uid()` plus live database state for authorization.
 - Role/verification claims in user-editable metadata are never used. Signup creates only the baseline student role. Elevated roles and organisation memberships have no public client write grants.
-- RLS is enabled on every public application base table. Data API grants are revoked first and narrowly re-granted. Anonymous users cannot query the opportunity view. Supabase grants table-level access to `storage.objects` for API roles, while Storage RLS policies deny anonymous object rows and allow only the defined authenticated owner/reviewer paths. Tests exercise direct table queries under the `anon` and `authenticated` roles.
+- RLS is enabled on every public application base table. Data API grants are revoked first and narrowly re-granted. Anonymous users cannot query the opportunity view. For student and organisation identity buckets, all direct end-user Storage policies are removed; only trusted server routes use a server-only key after live authorization checks. Tests exercise direct table and REST/Storage access under anonymous and authenticated identities.
 - The `private` Postgres schema is not in the Supabase API exposed-schema list. Its authorization helpers are `SECURITY DEFINER` with `search_path = ''`, schema-qualified objects and execution grants limited to authenticated callers where required.
-- Public-schema security-definer routines are limited to the constrained onboarding and college-request RPCs, verification review/revocation, and opportunity publishing/moderation. Each checks current identity/role or organisation permissions as applicable, validates state, pins an empty search path and is not executable by `anon` or `public`.
+- Public-schema security-definer routines cover constrained onboarding, verification review, server-only upload reservation and retention jobs, and opportunity publishing/moderation. Each pins an empty search path, qualifies object names and has narrow grants. Maintenance/upload RPCs require the service role and are not executable by anonymous or authenticated clients.
 - Verification status and expiry are checked against live rows on every protected query. Approved student access also requires the versioned adult-pilot acknowledgement and no academic reverification gate. Revocation immediately blocks discovery even if the status-cleanup job has not run.
 - Claimed college and academic details are separated from `verified_*` snapshots. `save_student_onboarding` is the only authenticated write path for academic claims and interests; it derives the caller, validates active college/branch/interest rows and cannot change approved snapshots. A change to an actively approved academic profile sets an internal gate, records a redacted audit event and removes protected feed access until a reviewer approves updated evidence.
 - `create_organisation_application` derives the applicant from the current session, creates a scoped owner membership and a `not_submitted` verification row. It does not assign the global `organiser` role. Organisation evidence is required before the existing verified-publisher rules can permit publication.
@@ -20,7 +20,8 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | Read active opportunity feed | Denied | Denied | Published, active and approved-org opportunities | Denied | Own organisation records plus active published feed when student-verified | Review access; discovery still relies on active view for user-facing feed |
 | Read own profile / verification status | Denied | Own profile/status metadata | Own profile/status metadata | Own profile/status metadata | Own profile/status metadata | Reviewer metadata access |
-| Read verification document | Denied | Own document within object retention | Own document within object retention | Own organisation document | Own organisation document | Reviewer role can read private review documents |
+| Read verification document | Denied | Denied through direct Storage; own status only | Denied through direct Storage; own status only | Denied through direct Storage | Denied through direct Storage | Current moderator/admin may use authenticated local-only reviewer route |
+| Submit verification evidence | Denied | Local-only server route after onboarding check | Local-only server route when re-verification is allowed | Local-only server route for own organisation as owner/admin | Local-only server route for own organisation as owner/admin | No general user upload privilege |
 | Submit a student opportunity | Denied | Denied | Pending review only | Denied | Only if also a verified student | Can review submissions |
 | Publish an opportunity | Denied | Denied | Denied | Denied | Own approved organisation, with publisher-level permission | Can approve moderated student submissions |
 | Change another user's or organisation's records | Denied | Denied | Denied | Denied | Denied | Only reviewed operations permitted by RPCs/RLS |
@@ -33,19 +34,23 @@ A role may overlap (for example, a student who is also an organisation member). 
 
 ## Storage
 
-- `student-verification` and `organisation-verification` are private buckets, limited by Storage configuration to JPEG, PNG and PDF up to 10 MiB. User/organisation folder prefixes and matching pending verification metadata are required for the existing direct Storage policies.
-- Verification objects do not have public URLs. Reviewer access must be through an authenticated, short-lived signed link or authenticated download. Do not store signed URLs in Postgres or logs.
+- `student-verification` and `organisation-verification` are private buckets, limited to JPEG, PNG and WebP up to 5 MiB. No direct user policies exist for these buckets; application routes validate current user, onboarding state and organisation-specific membership before using the service-only Storage client.
+- Verification objects have no public URLs. Reviewers use an authenticated, no-store image response with a live role/row check on every request. No signed URLs are issued. Students and organisation members can see their status but not retrieve raw documents.
 - `opportunity-banners` is also private, limited to JPEG, PNG and WebP up to 5 MiB. Verified students can read objects only when their linked opportunity is active and its organisation remains approved.
 - Storage policies on `storage.objects` govern object operations. Do not create a public bucket or enable public listing. Bucket configuration alone is not authorization.
 - Supabase owns `storage.objects` and manages its RLS setting. The Zevunio migration intentionally does not `ALTER TABLE storage.objects`, while applying the narrow policies to its already-enabled RLS boundary. Local validation confirmed RLS remains enabled after reset.
-- Client-provided MIME types are not sufficient validation. Add server-side magic-byte checks, malware scanning where feasible, rate/size limits and a short-lived upload workflow before collecting real files.
-- Phase 3B adds no document upload UI. Existing direct Storage and verification-row policies from the Phase 2 foundation have not yet been replaced with server-mediated validation; Phase 3C must revoke the client write path and test direct REST/Storage bypass before any document collection is enabled.
+- The local upload route checks byte limits and asks `sharp` to decode actual image data, validates dimensions/frames, orients and re-encodes to JPEG. Source metadata is removed. No antivirus or malware scanner is integrated, and the route returns 404 outside local non-production environments.
+- Upload reservations persist an opaque destination key and expire after ten minutes. Stale reservation cleanup preserves crashed-upload paths for the worker. Resubmission deletes the previous Storage object and verifies its absence.
 
 ## Privilege and function review
 
 Every `SECURITY DEFINER` routine sets an empty search path and fully qualifies object names. The private helpers read from database tables as their owner so RLS checks do not recurse. Public RPCs repeat explicit authorization before using elevated table access. Expiration maintenance is executable only by `service_role`. Do not add owner/bypass-RLS functions to the exposed schema without review. Avoid views that bypass RLS. `active_opportunities` is declared `security_invoker = true`, confirmed from catalog metadata and pgTAP.
 
-The service secret bypasses RLS and must remain server-only. Normal application work should use the cookie-backed, user-scoped client and RLS. Do not use a secret client to render user-facing queries.
+The service secret bypasses RLS and remains server-only. Ordinary UI reads use the cookie-backed user-scoped client and RLS. The secret client is limited to local upload reservation and Storage, reviewer file streaming after live checks, and maintenance operations. It is never passed to a Client Component.
+
+## Retention worker
+
+`private.verification_document_cleanup` and `private.verification_retention_policy` are in a non-exposed schema with no Data API grants. Metadata triggers schedule document paths. The local worker validates each opaque path, uses Storage `remove()` and a follow-up `list()` check, then calls a service-only completion RPC to clear matching SQL metadata. Failures use fixed error categories and capped exponential retry; queue leases recover interrupted workers. The scheduler expires approvals and queues reservations older than ten minutes. The worker never stores or logs document bytes, error messages, or document paths. See [VERIFICATION_POLICY.md](VERIFICATION_POLICY.md) for local commands and provisional periods.
 
 ## Audit, monitoring and incident readiness
 
@@ -53,13 +58,13 @@ Audit records capture role assignment, organisation membership changes, verifica
 
 ## Remaining production security decisions
 
-Local authentication and onboarding screens are implemented. Production email delivery, abuse rate limiting, MFA, validated uploads, scanning, the retention worker, reviewer UI and deployment are not yet complete. `public.expire_verifications()` is callable only by `service_role`; scheduling it and the separate Storage blob cleanup worker remains an operations task. Before launch, threat-model account recovery, document upload/deletion, reviewer privilege and signed-link issuance. Review privacy notice/consent, lawful basis, retention by region, data residency, breach response and applicable India privacy obligations with qualified counsel. Under-18 access is unresolved. The schema stores no date of birth and does not determine age; decide eligibility, age-appropriate notices, consent/guardian requirements and child-safety controls before enabling access for minors.
+Production email delivery, distributed abuse rate limiting, CAPTCHA policy, MFA, malware scanning, a supervised hosted scheduler, backup/version cleanup, privacy approval and deployment remain incomplete. Local Auth limits and the maintenance watcher are development tools only. Before launch, threat-model account recovery, document upload/deletion, reviewer privilege and key compromise. Review privacy notice/consent, lawful basis, retention by region, data residency, breach response and applicable India privacy obligations with qualified counsel. Under-18 access is unresolved. The schema stores no date of birth and does not determine age; decide eligibility, age-appropriate notices, consent/guardian requirements and child-safety controls before enabling access for minors.
 
 ## Phase 2.1 validation and corrections
 
 The migration initially failed because it attempted `ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY` on a Supabase-managed relation. That redundant statement was removed while keeping all bucket settings and nine Storage policies. The local stack confirmed Supabase's RLS remains enabled. A malformed synthetic seed tuple was corrected. Additional tests exposed and fixed reviewer-managed verification status/expiry enforcement, stale JWT context in the expiry test, and student-editable academic values influencing eligibility. Reviewer-approved snapshots now drive college/branch/year checks.
 
-The Phase 2.1 baseline passed 45 pgTAP assertions. Phase 3B extends this to 64, including onboarding RPCs, college request privacy and rate limits, organiser role boundaries, academic reverification and minimal audit events. The existing local REST/Storage check remains ten checks, including an in-memory synthetic PDF owner/cross-account/anonymous exercise; Phase 3C must change it to prove the direct user upload path is denied after server-mediated validation is introduced. Exact current validation is listed in `TESTING.md`.
+The Phase 2.1 baseline passed 45 pgTAP assertions. Phase 3B and 3C added onboarding, ownership, upload bypass and reviewer checks; Phase 3D adds retention grants, policy, queue scheduling and private-queue access checks. The REST suite uses a synthetic in-memory PNG and verifies direct user write/read/sign/delete denial and cross-account/anonymous denial. Exact current results and assertion totals are in [TESTING.md](TESTING.md).
 
 ## Phase 3A authentication controls
 
@@ -78,4 +83,4 @@ The Phase 2.1 baseline passed 45 pgTAP assertions. Phase 3B extends this to 64, 
 - A Phase 3B test exposed that base-table owner access could otherwise make a user's own published submission visible through `active_opportunities` while academic reverification was pending. The view now requires current student verification directly, with a pgTAP regression assertion.
 - The adult-only local pilot stores an acknowledgement timestamp and policy version, never a birth date. It is provisional and requires legal/privacy review; it is not a finalized minor eligibility or consent policy.
 
-No actual student or organiser identity document was used. Phase 3C must remove direct client write paths before enabling uploads, validate decoded image bytes server-side, check reviewer permissions at document retrieval time, and use short-lived access. Phase 3D must delete Storage objects through the Storage API and retry failures before clearing metadata.
+No actual student or organiser identity document was used. Phase 3C removes direct client Storage paths, validates decoded image bytes, and checks current reviewer permission at retrieval time. Phase 3D deletes Storage objects through the Storage API, confirms absence, retries failures and clears metadata only after confirmation. These flows remain local-only; no malware scanner or hosted scheduler is integrated.

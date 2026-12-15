@@ -1,18 +1,23 @@
 begin;
-select plan(64);
+select plan(84);
 
 -- Synthetic metadata only. No object bytes or real identity document are used.
 update public.student_verifications
-set document_path = '10000000-0000-4000-8000-000000000002/synthetic-test-document.pdf',
+set document_path = '10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg',
     retention_delete_at = now() + interval '1 day'
+where user_id = '10000000-0000-4000-8000-000000000002';
+update public.student_verifications
+set submission_token = '70000000-0000-4000-8000-000000000009',
+    submission_started_at = now() - interval '11 minutes',
+    submission_object_path = '10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000006.jpg'
 where user_id = '10000000-0000-4000-8000-000000000002';
 insert into storage.objects(bucket_id, name, owner, owner_id, metadata)
 values (
   'student-verification',
-  '10000000-0000-4000-8000-000000000002/synthetic-test-document.pdf',
+  '10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg',
   '10000000-0000-4000-8000-000000000002',
   '10000000-0000-4000-8000-000000000002',
-  '{"mimetype":"application/pdf","size":42}'::jsonb
+  '{"mimetype":"image/jpeg","size":42}'::jsonb
 );
 
 set local role anon;
@@ -49,9 +54,81 @@ select is(
   'all configured buckets are private'
 );
 select is(
-  (select count(*)::integer from pg_policies where schemaname='storage' and tablename='objects' and policyname='student_verification_read_own_or_reviewer' and roles=array['authenticated']::name[]),
+  (select count(*)::integer from storage.buckets where id in ('student-verification','organisation-verification')
+    and file_size_limit=5242880 and allowed_mime_types=array['image/jpeg','image/png','image/webp']),
+  2,
+  'verification buckets accept only bounded JPEG, PNG and WebP images'
+);
+select is(
+  (select reviewed_document_days::integer * 100 + unreviewed_document_days::integer
+   from private.verification_retention_policy where singleton),
+  730,
+  'the provisional reviewed and unreviewed retention defaults are 7 and 30 days'
+);
+select ok(
+  (select count(*)::integer = 1 from private.verification_document_cleanup
+   where bucket_id='student-verification'
+     and object_path='10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg'
+     and status='queued' and run_after > statement_timestamp()),
+  'verification metadata schedules the private object for retention cleanup'
+);
+select ok(
+  not has_table_privilege('authenticated','private.verification_document_cleanup','select')
+  and not has_table_privilege('authenticated','private.verification_retention_policy','update')
+  and not has_table_privilege('anon','private.verification_document_cleanup','select'),
+  'ordinary API roles cannot read or change cleanup queue and policy data'
+);
+select ok(
+  has_function_privilege('service_role','public.claim_verification_document_cleanup(integer)','execute')
+  and has_function_privilege('service_role','public.complete_verification_document_cleanup(uuid,uuid)','execute')
+  and has_function_privilege('service_role','public.fail_verification_document_cleanup(uuid,uuid,text)','execute')
+  and has_function_privilege('service_role','public.schedule_stale_verification_upload_cleanup()','execute')
+  and not has_function_privilege('authenticated','public.claim_verification_document_cleanup(integer)','execute')
+  and not has_function_privilege('anon','public.claim_verification_document_cleanup(integer)','execute'),
+  'only the trusted maintenance service can claim and complete cleanup work'
+);
+set local request.jwt.claim.role = 'service_role';
+select is(public.schedule_stale_verification_upload_cleanup(), 1, 'the maintenance scheduler queues expired upload reservations');
+set local request.jwt.claim.role = 'authenticated';
+select ok(
+  (select count(*)::integer = 1 from private.verification_document_cleanup
+   where object_path='10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000006.jpg'
+     and bucket_id='student-verification' and status='queued'),
+  'an abandoned object path remains in the retryable private cleanup queue'
+);
+select ok(
+  (select submission_token is null and submission_started_at is null and submission_object_path is null
+   from public.student_verifications where user_id='10000000-0000-4000-8000-000000000002'),
+  'stale upload reservations are released after their object is queued'
+);
+select is(
+  (select count(*)::integer from pg_policies where schemaname='storage' and tablename='objects'
+    and (coalesce(qual,'') || coalesce(with_check,'')) ~ '(student-verification|organisation-verification)'),
+  0,
+  'verification objects have no direct user Storage policies'
+);
+select ok(
+  not has_table_privilege('authenticated','public.student_verifications','insert')
+  and not has_table_privilege('authenticated','public.student_verifications','update')
+  and not has_table_privilege('authenticated','public.organiser_verifications','insert')
+  and not has_table_privilege('authenticated','public.organiser_verifications','update'),
+  'authenticated users have no direct verification submission or decision grants'
+);
+select ok(
+  has_function_privilege('service_role','public.reserve_student_verification_upload(uuid,uuid,text)','execute')
+  and has_function_privilege('service_role','public.record_student_verification_upload(uuid,uuid,text)','execute')
+  and has_function_privilege('service_role','public.release_student_verification_upload(uuid,uuid,boolean)','execute')
+  and has_function_privilege('service_role','public.reserve_organisation_verification_upload(uuid,uuid,uuid,text)','execute')
+  and has_function_privilege('service_role','public.record_organisation_verification_upload(uuid,uuid,uuid,text)','execute')
+  and has_function_privilege('service_role','public.release_organisation_verification_upload(uuid,uuid,boolean)','execute')
+  and not has_function_privilege('authenticated','public.reserve_student_verification_upload(uuid,uuid,text)','execute')
+  and not has_function_privilege('anon','public.reserve_student_verification_upload(uuid,uuid,text)','execute'),
+  'only the trusted server role can reserve or persist verification uploads'
+);
+select is(
+  (select count(*)::integer from pg_policies where schemaname='public' and tablename='profiles' and policyname='profile_reviewer_read'),
   1,
-  'verification document reads are limited to authenticated owner/reviewer policies'
+  'reviewer access to student display names is explicitly scoped by a reviewer RLS policy'
 );
 select is(
   (select reloptions from pg_class where oid='public.active_opportunities'::regclass),
@@ -69,8 +146,8 @@ set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
 select is((select count(*)::integer from public.active_opportunities),0,'unverified students cannot access the feed');
 select is(
   (select count(*)::integer from storage.objects where bucket_id='student-verification'),
-  1,
-  'a student can read only their own retained verification object metadata'
+  0,
+  'a student cannot retrieve verification files through direct Storage access'
 );
 select throws_ok(
   $$select document_path from public.student_verifications where user_id='10000000-0000-4000-8000-000000000002'$$,
@@ -79,8 +156,18 @@ select throws_ok(
 );
 select throws_ok(
   $$update public.student_verifications set status = 'approved' where user_id = '10000000-0000-4000-8000-000000000002'$$,
-  'P0001', 'verification decisions and expiry are reviewer-managed',
+  '42501', null,
   'a student cannot approve their own verification'
+);
+select throws_ok(
+  $$select public.review_student_verification('10000000-0000-4000-8000-000000000002','approved',now()+interval '1 year',null)$$,
+  '42501', 'reviewer permission required',
+  'a student cannot invoke the reviewer approval RPC'
+);
+select throws_ok(
+  $$select * from public.claim_verification_document_cleanup(1)$$,
+  '42501', null,
+  'ordinary students cannot claim privileged document cleanup jobs'
 );
 select throws_ok(
   $$update public.student_verifications set expires_at = now() + interval '10 years' where user_id = '10000000-0000-4000-8000-000000000002'$$,
@@ -91,6 +178,11 @@ select throws_ok(
   $$insert into public.user_roles(user_id,role) values ('10000000-0000-4000-8000-000000000002','administrator')$$,
   '42501', null,
   'students cannot escalate privileged roles'
+);
+select throws_ok(
+  $$select public.reserve_student_verification_upload('10000000-0000-4000-8000-000000000002','70000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000005.jpg')$$,
+  '42501', null,
+  'students cannot call the trusted upload persistence function directly'
 );
 reset role;
 select is((select status::text from public.student_verifications where user_id='10000000-0000-4000-8000-000000000002'),'pending_review','denied self-approval leaves the verification pending');
@@ -180,6 +272,16 @@ select throws_ok(
   $$select public.publish_organisation_opportunity('50000000-0000-4000-8000-000000000004')$$,
   '42501', 'verified publisher permission required for this draft',
   'unverified organisers cannot publish'
+);
+select throws_ok(
+  $$update public.organiser_verifications set status='pending_review' where organisation_id='30000000-0000-4000-8000-000000000002'$$,
+  '42501', null,
+  'unverified organisation members cannot submit verification rows directly'
+);
+select throws_ok(
+  $$select public.review_organisation_verification('30000000-0000-4000-8000-000000000002','approved',now()+interval '1 year',null)$$,
+  '42501', 'reviewer permission required',
+  'an unverified organiser cannot invoke the reviewer approval RPC'
 );
 reset role;
 
@@ -314,6 +416,39 @@ select throws_ok(
   'anonymous visitors cannot create organiser applications'
 );
 reset role;
+
+-- The worker's completion RPC is called only after its Storage API check succeeds.
+-- This transaction tests row/queue coordination and is rolled back below.
+set local request.jwt.claim.sub = '';
+update public.student_verifications set status='pending_review', reviewed_at=null, reviewed_by=null,
+  expires_at=null, rejection_reason_code=null where user_id='10000000-0000-4000-8000-000000000002';
+update public.student_verifications set retention_delete_at = now() - interval '1 minute'
+where user_id='10000000-0000-4000-8000-000000000002';
+set local request.jwt.claim.role = 'service_role';
+create temporary table claimed_retention_jobs as
+select * from public.claim_verification_document_cleanup(100);
+set local request.jwt.claim.role = 'authenticated';
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000006';
+select throws_ok(
+  $$select public.review_student_verification(
+    '10000000-0000-4000-8000-000000000002','approved',now()+interval '1 year',null
+  )$$,
+  '55P03', 'verification document cleanup is in progress',
+  'review cannot race an active document deletion lease'
+);
+set local request.jwt.claim.role = 'service_role';
+set local request.jwt.claim.sub = '';
+select lives_ok(
+  $$select public.complete_verification_document_cleanup(
+    (select job_id from claimed_retention_jobs where object_path='10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg'),
+    (select claim_token from claimed_retention_jobs where object_path='10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg')
+  )$$,
+  'a confirmed cleanup clears only the matching verification reference'
+);
+select is((select status::text from public.student_verifications where user_id='10000000-0000-4000-8000-000000000002'),
+  'expired','an unreviewed verification expires after its document is removed');
+select is((select document_path from public.student_verifications where user_id='10000000-0000-4000-8000-000000000002'),
+  null::text,'completed cleanup clears the stored object reference');
 
 select * from finish();
 rollback;

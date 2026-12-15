@@ -57,10 +57,30 @@ Validated locally on 2026-12-15 after a fresh reset of the disposable database a
 
 The E2E suite writes ignored screenshots to `test-results/phase3b-student-onboarding.png`, `test-results/phase3b-student-dashboard.png` and `test-results/phase3b-organiser-dashboard.png`. No identity documents or non-synthetic personal data were used.
 
+## Phase 3C–3D results
+
+Validated against the disposable local Supabase stack on 2026-12-15. The current outcomes below supersede the historical Phase 3A/3B assertion totals above.
+
+| Check | Result |
+| --- | --- |
+| `npm run db:reset` | Passed. Ordered migrations and fictional fixtures applied to local Postgres only. |
+| `npm run db:lint` | Passed. No errors in the application `public` or restricted `private` schema. |
+| `npm run db:test` | Passed. 84 pgTAP assertions, including verification lifecycle, server-only upload reservations, reviewer authorization, private cleanup queue, cleanup leases and lifecycle coordination. |
+| `npm run db:test:api` | Passed. 12 direct local REST and Storage checks, including direct identity-document write/read/sign/delete denial, cross-account denial, anonymous denial and synthetic object cleanup. |
+| `npm run db:test:retention` | Passed. Synthetic Storage removal, post-delete absence confirmation, stale reservation cleanup, retry/backoff, idempotency and concurrent worker claims were exercised. The test now drains due work from earlier local runs before creating its isolated synthetic jobs, so repeat runs do not accidentally claim stale jobs. |
+| `npm run db:types` | Passed against the local database; generated types include Phase 3C/3D columns and restricted maintenance RPC signatures. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed with the existing `next build --webpack` configuration. |
+| `npm run test:e2e` | Passed. Five Playwright tests covering responsive public navigation, student auth/onboarding/upload/review/access gating, organiser onboarding/evidence/review, unauthorized reviewer-queue access and resend confirmation. |
+| `npm audit` | Passed. Zero known vulnerabilities in the audited dependency tree at run time. |
+
+The screenshot `test-results/phase3c-review-queue.png` is a local ignored artifact from the synthetic reviewer workflow. The local worker and evidence endpoints are disabled outside local development. No real identity documents or personal student data were used.
+
 ## Local Auth test note
 
 The current local GoTrue version returns a database scan error from `auth.admin.listUsers` after confirmed test accounts have null `confirmation_token`. The E2E helper avoids list-users and reads the exact generated `example.invalid` test identity from the local `auth.users` table, then deletes it through the local Auth Admin API. It refuses non-loopback Supabase API URLs, runs only in the Node test process and never prints keys, auth tokens or email links. This local CLI/Auth interaction should be rechecked when the Supabase CLI is upgraded.
 
-## Coverage not yet implemented
+## Remaining production coverage
 
-Phase 3B does not yet include document validation/upload, reviewer queue/actions, short-lived reviewer document access, admin UI, retention deletion workers/retries, orphan cleanup or expiry scheduling. Production email, rate limiting beyond local Auth and onboarding-function limits, adult/minor policy and actual student documents are also out of scope. These remain Phase 3C/3D and launch-readiness work. No real student information or identity document was used.
+Phase 3C/3D local flows are implemented and tested with synthetic accounts and images. Production still needs approved privacy/legal policy (including under-18 access), production email, distributed abuse controls, a malware-scanning decision, supervised expiry/cleanup scheduling and alerting, backup/versioning deletion procedures, reviewer operations and an external security review. The local-only evidence upload and retrieval routes intentionally return not found outside local development. No real student information or identity document was used.

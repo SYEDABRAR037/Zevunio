@@ -36,9 +36,9 @@ Zevunio helps verified college students in India discover events, competitions, 
 - Keep authorization helpers in the non-exposed `private` schema. `SECURITY DEFINER` routines require an empty `search_path`, qualified names, explicit role checks and narrow grants.
 - Student-entered college data is untrusted. Eligibility uses reviewer-approved `verified_*` snapshots.
 - Verification decisions and expiry are reviewer-controlled. Students cannot approve themselves, change roles or alter trusted academic snapshots.
-- Student and organisation verification uploads must pass server-side byte and decode validation before private storage. Direct Storage calls must not bypass the validation route.
+- Student and organisation verification uploads must pass server-side byte and decode validation before private storage. Direct Storage calls must not bypass the validation route. The route is local-only until privacy review and operational controls approve production intake.
 - Reviewer document access must be rechecked at request time and use a short-lived signed link or authenticated download.
-- Retention cleanup must delete the Storage object first, retry failures, clear database references only after confirmed deletion, and emit redacted audit events.
+- Retention cleanup must use the private lease queue, delete the Storage object through the Storage API, confirm it is absent, retry failures with backoff, clear database references only after confirmed deletion, and emit redacted audit events. The local worker must reject non-loopback Supabase URLs.
 - Keep the provisional seven-day reviewed-document and 30-day unreviewed-document periods documented as awaiting privacy review.
 - Do not settle under-18 eligibility, consent or safety requirements without privacy/legal review. Do not collect date of birth by default.
 
@@ -46,6 +46,7 @@ Zevunio helps verified college students in India discover events, competitions, 
 
 - `npm run db:reset` destroys only the disposable local database. Check the CLI target before running it and never use a remote reset.
 - Run `npm run db:lint`, `npm run db:test` and `npm run db:test:api` for database security changes.
+- Run `npm run db:test:retention` for synthetic Storage deletion, retry, concurrency and metadata cleanup integration coverage. `npm run db:maintenance` runs one local expiry/cleanup cycle; `npm run db:maintenance:watch` runs the local scheduler loop.
 - Run lint, typecheck, build, focused unit tests and browser tests after application changes.
 - Use synthetic accounts, synthetic documents and local Mailpit. Do not use production credentials or paid infrastructure.
 - Preserve the webpack build command unless an actual technical issue requires a change.
@@ -61,7 +62,7 @@ Zevunio helps verified college students in India discover events, competitions, 
 
 - Phase 3A is implemented locally: public landing page, shared visual primitives, Supabase email/password auth, confirmation and recovery callbacks, server session refresh and a protected student dashboard shell.
 - Phase 3B adds database-backed student and organiser onboarding, missing-college requests, status routes and an organiser workspace. It keeps the baseline student role and gates active discovery on current approval, the provisional adult-pilot acknowledgement and no pending academic reverification.
-- Phase 3C document review and Phase 3D retention automation remain separate sub-phases. Do not enable real-document intake before server-side byte validation, reviewer authorization, cleanup, retry handling and privacy review are complete.
+- Phase 3C local-only document review and Phase 3D local retention worker are implemented. Upload routes return 404 outside a local, non-production environment. Do not enable real-document intake until privacy/legal review, malware scanning decision, abuse controls, backup/deletion operations and production scheduling are complete.
 - Auth callback redirects must use the configured trusted app origin and copy Supabase cookie mutations onto the returned `NextResponse`.
 - Public registration creates only the baseline student role. Organiser intent, profile metadata and browser form values never grant elevated roles.
 - Local reviewer/admin test identities are provisioned only by `npm run db:bootstrap:test-users`, which refuses non-loopback Supabase URLs, uses the local Auth API and assigns roles through local Postgres. Passwords are written only to ignored, owner-only `.local-test-credentials.json`; never commit or share it.
@@ -69,6 +70,7 @@ Zevunio helps verified college students in India discover events, competitions, 
 - `public.create_organisation_application` creates an organisation, assigns the caller owner membership for that organisation, and creates a `not_submitted` verification row. It does not add the global `organiser` role or enable publishing.
 - The adult-only pilot checkbox stores a versioned timestamp but no date of birth. This is a provisional local-pilot policy only and must receive privacy/legal review before launch.
 - `npm run test:e2e` uses local Mailpit and fictional `example.invalid` accounts only. The test helper refuses non-local Supabase URLs; keep its local Auth cleanup key out of browser bundles and logs.
+- Verification image tests generate tiny images in memory with `sharp`; no real student/organisation evidence is allowed in development, fixtures or test reports. The cleanup queue stores only UUIDs and generated object keys in the non-exposed `private` schema.
 - Local UI screenshots are written under ignored `test-results/`. Never commit test screenshots or browser artifacts unless documentation specifically needs a reviewed asset.
 
 <!-- BEGIN:nextjs-agent-rules -->

@@ -21,7 +21,9 @@ npx supabase config validate
 
 `db:reset` destroys and recreates the **local** database, applies ordered migrations, then loads fictional `supabase/seed.sql` data. Confirm that the CLI reports the local target. Do not add `--linked` or `--remote` to these development commands.
 
-The config validation command above is an optional no-remote config check. `supabase status` prints locally generated credentials. Keep them in your local environment and never paste them into chat, documentation or commits. The publishable key is for browser and user-scoped server clients. A secret key is restricted to trusted server-side maintenance and is not currently used by the application. Do not use hosted credentials here. `.env.local` is ignored by Git.
+Phase 3D local validation is recorded in [TESTING.md](TESTING.md): reset, schema lint, 84 pgTAP assertions, 12 direct REST/Storage checks, the synthetic retention worker integration, and generated TypeScript types all target only this local stack. The worker commands are `npm run db:maintenance` (one cycle) and `npm run db:maintenance:watch` (local polling); both reject non-loopback API URLs. No hosted schedule is configured.
+
+The config validation command above is an optional no-remote config check. `supabase status` prints locally generated credentials. Keep them in your local environment and never paste them into chat, documentation or commits. The publishable key is for browser and user-scoped server clients. `SUPABASE_SECRET_KEY` is server-only and is used only by local-only verification routes, reviewer evidence retrieval, maintenance and synthetic account setup. Do not use hosted credentials here. `.env.local` is ignored by Git.
 
 ## Validation
 
@@ -29,13 +31,16 @@ The config validation command above is an optional no-remote config check. `supa
 npm run db:lint
 npm run db:test
 npm run db:test:api
+npm run db:test:retention
 npm run db:types
 npm run lint
 npm run typecheck
 npm run build
+npm run test:e2e
+npm audit
 ```
 
-Database tests use pgTAP and the local Supabase CLI. `db:lint`, `db:test` and `db:test:api` require the local database stack. Lint targets `public,private` application schemas, leaving third-party extension internals out of the app-schema lint. pgTAP uses deterministic synthetic identities and metadata-only storage fixtures and rolls back its changes. The REST check signs short-lived tokens for synthetic local identities, refuses non-local URLs and checks persisted state after denied updates. It uploads an in-memory synthetic PDF, verifies owner access and anonymous/cross-account denial, then deletes the object. Phase 2.1 passed 45 assertions; Phase 3B extends the suite to 64. Type generation targets the current local `public` schema using Supabase CLI v3 defaults. It does not connect to a hosted project.
+Database tests use pgTAP and the local Supabase CLI. `db:lint`, `db:test`, `db:test:api`, `db:test:retention` and `db:types` require the local stack. Lint targets the `public,private` app schemas and excludes third-party internals. pgTAP uses fictional identities and metadata-only Storage rows, then rolls back. The REST suite refuses non-loopback URLs, uses short-lived synthetic JWTs, checks persisted state after denied requests and tests direct Storage upload/read/download/sign/delete denial. The retention integration test bootstraps only synthetic local accounts, creates in-memory JPEGs, confirms Storage deletion before metadata cleanup, tests a missing-object retry, exercises backoff and races two claims. Type generation reads the local `public` schema only.
 
 ## Migration workflow
 
@@ -52,7 +57,7 @@ Treat committed migrations as immutable once applied in shared environments. Mak
 
 ## GitHub source control
 
-The project uses the existing private repository `SYEDABRAR037/Zevunio` and remote `origin`. The Phase 3 work is isolated on `feature/phase-3-auth-onboarding-verification`; `main` is preserved. Check `git status`, `git remote -v` and `git branch --show-current` before staging. Keep `.env.local`, `.local-test-credentials.json`, Docker/Supabase temporary state, database dumps, student documents, dependency folders and build output out of Git. Preserve remote history and do not force-push. Push the feature branch only after local database and application checks succeed.
+The project uses the existing private repository `SYEDABRAR037/Zevunio` and remote `origin`. Phase 3 work stays on `feature/phase-3-auth-onboarding-verification`; `main` is preserved. Check `git status`, `git remote -v` and `git branch --show-current` before staging. Keep `.env.local`, `.local-test-credentials.json`, Docker/Supabase temporary state, database dumps, student documents, dependency folders and build output out of Git. Preserve remote history and do not force-push. Push the feature branch only after local database and application checks succeed.
 
 ## Phase 2.1 local result
 
@@ -70,7 +75,7 @@ The current project has no remote link. Before adding staging or production envi
 
 ## Phase 3A local authentication
 
-Copy `.env.example` to ignored `.env.local`, then fill it only with values generated by the local Supabase stack. The app uses `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NEXT_PUBLIC_APP_URL`. `SUPABASE_SECRET_KEY` is optional and must remain server-only; ordinary application clients use the publishable key and RLS. The local synthetic browser-test cleanup helper uses the secret only from its Node test process.
+Copy `.env.example` to ignored `.env.local`, then fill it only with values generated by the local Supabase stack. Browser and cookie-backed application clients use `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; redirects use `NEXT_PUBLIC_APP_URL`. `SUPABASE_SECRET_KEY` remains server-only and is used only by local-only verification routes, reviewer image retrieval, local maintenance and synthetic test setup. Never pass it to browser code or give it a `NEXT_PUBLIC_` prefix.
 
 Local Auth email confirmations are enabled. The configured callback allowlist covers `http://127.0.0.1:3000` and `http://localhost:3000`; the app uses its configured `NEXT_PUBLIC_APP_URL` as the callback origin. Local test email is available in Mailpit at `http://127.0.0.1:54324`. No production SMTP or hosted project is configured.
 
@@ -92,8 +97,17 @@ npm run db:bootstrap:test-users
 
 The script refuses non-loopback API URLs and requires the local secret key from the ignored `.env.local`. It creates six separate `zevunio.local.*@example.invalid` accounts through local Supabase Auth, then adds synthetic profile/verification fixtures. Student and organiser accounts receive only the baseline student role; moderator and administrator roles are assigned through a local-only Postgres bootstrap, never public signup. A verified student and verified organisation are synthetic and have no ID documents. Each run deletes only its own exact test accounts and their organisation rows, rotates fresh random passwords, and writes email/password pairs to `.local-test-credentials.json` with owner-only permissions (`0600`). The file is gitignored. Read it only in your local terminal, do not paste it into chat or commit it, and rerun the bootstrap to rotate the passwords. `npm run db:reset` recreates the local schema and removes these bootstrap accounts.
 
-Student and organiser onboarding are available at `/onboarding/student` and `/onboarding/organiser`; status appears at `/verification/status` and `/organiser/dashboard`. The adult-only acknowledgement is a provisional local pilot rule and stores no date of birth. No document upload or real identity document is accepted by these routes.
+Student and organiser onboarding are available at `/onboarding/student` and `/onboarding/organiser`; status appears at `/verification/status` and `/organiser/dashboard`. A local-only evidence UI accepts synthetic JPEG, PNG or WebP images through server validation. Do not select real identity documents. Reviewer routes stream images only after a current moderator/admin check. Production builds return 404 for upload and reviewer-image routes.
 
-## Phase 3A validation
+## Local verification maintenance
 
-On 2026-12-15, a fresh local reset applied the foundation, display-name and onboarding migrations and loaded fictional seed data. Current Phase 3B validation results, routes and browser tests are listed in [TESTING.md](TESTING.md). Local services only; no hosted project was linked or modified.
+```sh
+npm run db:maintenance
+npm run db:maintenance:watch
+```
+
+Both commands require the local API URL on `127.0.0.1` or `localhost` port `54321` and a local secret key. The watcher defaults to a 60-second interval and accepts `ZEVUNIO_MAINTENANCE_INTERVAL_SECONDS` between 15 and 3600. The worker expires approvals, schedules reservations older than ten minutes, deletes due objects through Supabase Storage, verifies absence, retries failures, and only then clears matching metadata. No hosted scheduler is configured.
+
+## Phase 3 local validation
+
+On 2026-12-15, a fresh local reset applied the foundation, authentication, onboarding, secure review and retention migrations and loaded fictional seed data on the local stack at `127.0.0.1:54322`. Actual results are listed in [TESTING.md](TESTING.md). Local services only; no hosted project was connected or modified.

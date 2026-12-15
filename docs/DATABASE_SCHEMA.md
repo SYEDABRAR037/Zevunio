@@ -1,6 +1,6 @@
 # Zevunio database schema
 
-**Status:** Phase 2 foundation plus Phase 3A auth and Phase 3B onboarding migrations. Ordered migrations are the source of truth.
+**Status:** Phases 2–3D local database foundation. Ordered migrations are the source of truth; production identity-document collection remains disabled.
 
 **Foundation migration:** `supabase/migrations/20261215000000_security_foundation.sql`
 
@@ -49,10 +49,10 @@ Auth identities are owned by Supabase Auth in `auth.users`. Zevunio rows referen
 | `colleges` | Institution catalog with country and location metadata. Readable to authenticated students to support onboarding and discovery. |
 | `academic_branches` | Branches scoped to a college. A composite foreign key prevents selecting a branch from a different college. |
 | `student_profiles` | Student-claimed college, branch, academic year and graduation year, plus reviewer-approved `verified_*` snapshots. Claims and interests are writable only through `save_student_onboarding`. It stores a versioned adult-pilot acknowledgement timestamp, no birth date, and an internal `academic_reverification_required_at` gate. Eligibility reads approved snapshots only. |
-| `student_verifications` | Current verification state, reviewer decision metadata, expiry and an object key. No ID number is stored. The object key is not granted to client SELECT. |
+| `student_verifications` | Current verification state, reviewer decision metadata, expiry and an opaque object key. Upload reservation token/start/path fields are trusted-server-only. No ID number is stored and the object key is not granted to client SELECT. |
 | `organisations` | Organiser identity and website. Creation assigns the creator the `owner` permission in a trigger. |
 | `organisation_members` | Organisation-scoped owner, admin, publisher, editor and viewer permissions. Membership changes have no client write grant. |
-| `organiser_verifications` | Current organisation verification decision, reviewer metadata, expiry, private object key and member/reviewer-only onboarding metadata (type, official email, optional college affiliation and representative). |
+| `organiser_verifications` | Current organisation verification decision, reviewer metadata, expiry, private object key, server-only upload reservation fields and member/reviewer-only onboarding metadata (type, official email, optional college affiliation and representative). |
 | `college_requests` | Student-proposed college name, state, city and optional HTTPS website. Students can read only their own request. Acceptance is reviewer-only; a request never creates a college automatically. |
 | `categories` | Opportunity taxonomy such as hackathon, fest, internship, workshop, scholarship, fellowship, conference, competition and other. |
 | `interests` | Student discovery preference taxonomy. |
@@ -86,7 +86,7 @@ Every application table uses UUID primary keys, with composite keys for pure rel
 - Deleting an Auth user cascades their profile, student profile, student verification row, preferences, interests, bookmarks, notifications and role rows. Historical reports and submissions restrict deletion where attribution is needed. Organisation opportunities restrict deletion of an organisation, preventing silent loss of published records.
 - College deletion nulls student affiliation and cascades branches only where permitted. Referenced opportunity categories and eligibility targets use `RESTRICT` to avoid changing published criteria invisibly.
 - Opportunity deletion cascades eligibility and moderation records, but application roles cannot delete opportunities. Privileged maintenance should prefer archive/cancel transitions.
-- Storage object deletion is separate from relational deletion. A retention worker must remove the blob through Storage, retry failures, and only then clear its reference. Backups and provider retention may outlive online deletion and require separate production policy.
+- Storage object deletion is separate from relational deletion. The Phase 3D worker removes the blob through the Storage API, confirms it is absent, retries failures, and only then clears the matching reference. Queue rows do not foreign-key Auth accounts so account deletion cannot erase pending object cleanup. Backups and provider retention may outlive online deletion and require separate production policy.
 - Audit actor foreign keys become null on account deletion while the event remains. Audit rows are not user-editable.
 
 Supabase owns the `storage` schema and enables RLS on `storage.objects`. The application migration creates private buckets and operation-specific policies but does not attempt to alter the managed table or its ownership. Local validation confirmed `storage.objects.relrowsecurity = true` and all three configured buckets have `public = false`.
@@ -106,3 +106,21 @@ Create ordered files in `supabase/migrations/` with `npx supabase migration new 
 The active view also explicitly calls `private.is_verified_student()`. During testing, a verified user's own published submission remained visible through the view after academic details changed, because base-table RLS intentionally permits owner management. The view-level gate fixed that discovery bypass without removing owner access to the underlying management row.
 
 The migration adds one RLS-enabled application table, bringing the count to 22. Regenerate `src/types/database.types.ts` from the local database after applying schema changes. The adult-only pilot acknowledgement is provisional and stores no DOB.
+
+## Phase 3C migration
+
+`20261215030000_secure_verification_review.sql` adds `submission_token` and `submission_started_at` to `student_verifications` and `organiser_verifications`. These internal reservation fields serialize server uploads and are not selectable or writable by normal API roles. The migration removes authenticated insert/update grants on the verification rows and removes all direct Storage policies for `student-verification` and `organisation-verification`; their private bucket settings now allow only JPEG, PNG and WebP with a 5 MiB cap. It adds an RLS policy allowing current moderators/admins to read the display name needed for review.
+
+The six `reserve_*`, `record_*` and `release_*_verification_upload` functions can execute only as `service_role`; each pins an empty search path and checks upload tokens, actor/membership, row state, validated opaque object key shape and current role where applicable. The functions do not accept image bytes or issue storage URLs. Application code performs image validation and Storage API calls in a server-only route. `review_student_verification` and `review_organisation_verification` remain current-role checked, row-locking functions; the student decision records reviewer-confirmed academic fields from the current claim row.
+
+The migration adds no tables. It retains 22 application tables; regenerate `src/types/database.types.ts` from the local Supabase schema after applying it. See [SECURITY.md](SECURITY.md) for client grants and direct API denial tests.
+
+## Phase 3D retention migration
+
+`20261215040000_verification_retention_worker.sql` adds the private `verification_document_cleanup` queue and `verification_retention_policy` singleton. They are in the non-exposed `private` schema, with all grants revoked from API roles, and hold only UUIDs, generated object keys, deadlines, lease/retry metadata and fixed error categories. The queue intentionally has no FK to Auth/profile rows so storage cleanup survives user deletion. This does not add an exposed application table; the public application table count remains 22.
+
+The migration adds `submission_object_path` to both verification rows and tightens reservation-field consistency. The service-only reserve RPCs now persist the intended path before writing to Storage; stale reservations are safely enqueued after ten minutes. A `BEFORE UPDATE` trigger applies the private configurable reviewed/unreviewed retention day settings. `AFTER INSERT/UPDATE/DELETE` triggers enqueue current or replaced object keys. The provisional defaults are seven days after review and 30 days for unreviewed evidence.
+
+`claim_verification_document_cleanup` uses row locks, `SKIP LOCKED` and ten-minute leases. The service-role-only worker calls Storage `remove()`, verifies absence with Storage `list()`, then invokes the completion RPC to clear only a matching metadata reference; otherwise it records a redacted orphan-deletion audit event. Pending applications are moved to `expired` after document deletion. Failures store a fixed error category and retry with capped exponential backoff. Review RPCs block while a current cleanup lease owns the document row, preventing concurrent review/deletion. The local worker invokes expiry and orphan-reservation scheduling; no hosted scheduler is configured.
+
+After this migration, regenerate types from local Supabase with `npm run db:types`. Use `npm run db:test:retention` for local synthetic object deletion, retry, idempotency and concurrent-claim coverage. See [VERIFICATION_POLICY.md](VERIFICATION_POLICY.md) for operational details and production privacy gaps.

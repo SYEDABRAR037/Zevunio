@@ -1,48 +1,49 @@
 # Zevunio verification policy
 
-**Status:** Provisional development policy. The local Phase 3B UI collects no identity documents. All retention and age rules require privacy/legal and operational review before production.
+**Status:** Provisional local-development policy. The web upload routes are explicitly local-only. Do not collect real student or organisation evidence until privacy/legal review and operational controls approve collection.
 
-## Student states and process
+## States and platform access
 
-| State | Meaning | Platform access |
+| State | Meaning | Student opportunity access |
 | --- | --- | --- |
-| `not_submitted` | No current request. | Onboarding and own profile/status only. No opportunity feed. |
-| `pending_review` | Document uploaded and awaiting manual review. | Onboarding and own status only. No opportunity feed. |
-| `approved` | A reviewer approved affiliation and set an expiry. | Opportunity discovery while `expires_at` is in the future. |
-| `rejected` | Reviewer declined the request with a coarse reason code. | No protected opportunity access. A corrected resubmission may be made. |
-| `expired` | Approval period ended. | No protected opportunity access until re-verification is approved. |
-| `revoked` | Approval was withdrawn by a reviewer. | Access stops immediately. |
+| `not_submitted` | No active application. | Denied; onboarding and own status remain available. |
+| `pending_review` | A synthetic local image was submitted for manual review. | Denied. |
+| `approved` | A current reviewer approved affiliation and set an expiry. | Allowed only while approval is unexpired, adult-pilot acknowledgement is current and no academic reverification is pending. |
+| `rejected` | A reviewer declined the application with a coarse reason code. | Denied; a corrected request may be resubmitted. |
+| `expired` | Approval or an unreviewed application expired. | Denied until re-review. A pending request whose evidence reaches its 30-day limit becomes `expired` when cleanup confirms deletion. |
+| `revoked` | A reviewer withdrew approval. | Denied immediately from live database state. |
 
-Initial review is manual. The database stores status, timestamps, reviewer ID, expiry, an object key and a short reason code. It does not store raw ID numbers. Browser-visible SELECT grants deliberately exclude document paths.
+Review is manual. The database stores status, timestamps, reviewer ID, expiry, an opaque object key and a fixed reason code. It does not store raw college ID numbers. Ordinary browser reads cannot select document paths.
 
-## Provisional retention defaults
+## Submission and review
 
-- Delete an ID document within seven days after final review.
-- Delete unreviewed documents after 30 days.
-- Require annual re-verification or re-verification when the reported college affiliation expires, whichever comes first.
-- An approval must have an explicit future expiry. The database calculates access from that timestamp immediately. A periodic job may update the displayed state to `expired`, but access does not depend on that job.
-- Approval copies claimed college, branch, academic year and graduation year into protected `verified_*` student-profile fields. Changes to claimed fields after review do not change opportunity eligibility until re-verification is reviewed.
-- Phase 3B sends academic claim updates through a server-validated database function. If an actively approved student changes college, branch, academic year or graduation year, the system preserves the existing reviewer-approved snapshot, sets `academic_reverification_required_at`, records a minimal audit event and blocks the opportunity feed immediately. A later reviewer approval copies the new claims and clears this gate.
-- After final review, the row holds `retention_delete_at` for the proposed seven-day deletion window. Pending rows use 30 days. An unimplemented worker must delete the object through the Storage API, retry failed deletions, then clear `document_path` and record completion without copying the document into logs.
+- In local development only, students may submit a generated/test JPEG, PNG or WebP image up to 5 MiB. The server decodes it with `sharp`, enforces a 20-million-pixel and 10,000-pixel-per-axis ceiling, rejects multi-frame files, applies orientation, and re-encodes to JPEG without source metadata.
+- Organisation evidence follows the same local-only boundary and file checks. Only current organisation owners/admins may submit evidence for their own application.
+- The UI previews the selected image locally. Server routes recheck the live Auth identity and current profile, role or organisation membership before accepting a file. The private Storage buckets have no end-user read/write policies; direct Storage REST calls cannot bypass validation.
+- A current moderator or administrator views evidence through an authenticated, no-store application response. Reviewer permission and current database visibility are checked on every request. No public or signed URL is issued. Decisions lock the application row, require reviewer confirmation of student academic details, record a fixed reason code and create redacted audit events.
+- Students may see their own status and safe rejection guidance. They cannot assign a reviewer, approve themselves, change expiry, or write reviewer-approved academic snapshots. Changes to approved academic claims immediately gate protected discovery until re-verification.
+- No Aadhaar cards or raw identity numbers are requested. Use only generated fixtures in local work and tests.
 
-These are provisional operational defaults, not legal conclusions. Confirm necessity, notice/consent, appeals, evidence alternatives, reviewer training, access audits, lawful basis, data-subject rights, retention by jurisdiction and deletion from backups before real student documents are collected.
+## Retention defaults and worker
 
-## Under-18 users
+The provisional defaults are configurable in the private `verification_retention_policy` table through a service-role-only RPC:
 
-The foundation does not store date of birth. The local Phase 3B pilot asks the user to attest that they are at least 18 and stores the timestamp plus `adult-only-pilot-v1` policy version. The live authorization helper requires that acknowledgement for protected student discovery. This is an explicitly provisional adult-only pilot gate, not a finalized age policy. Before launch, obtain qualified India-specific privacy/legal review and decide whether minors may register, age-appropriate notice and consent or guardian requirements, and moderation, contact, safety and escalation safeguards. Do not infer that college enrolment alone resolves age or consent requirements.
+- Delete a document within **7 days** after final review.
+- Expire and delete unreviewed evidence after **30 days**.
+- Re-verify annually or when affiliation expires, whichever comes first.
 
-## Review safeguards
+The new `private.verification_document_cleanup` queue contains only the verification kind, subject UUID, bucket, opaque object key, due time, retry state and short lease metadata. It is not exposed through the Data API and ordinary API roles have no table privileges. Triggers enqueue current documents at their deadline and old document paths immediately when replaced or removed. Upload reservations record the intended object path; the maintenance scheduler queues abandoned reservations after ten minutes.
 
-- Students can submit a request and read their own status metadata. They cannot set approval, reviewer, expiry or role fields.
-- Only a current `moderator` or `administrator` database role can call the review/revocation functions. Roles are never assigned from browser metadata or public signup.
-- The review functions lock the pending row, validate its state and record reviewer and decision timestamps. Decisions are logged without document contents.
-- Organisation verification follows the same manual-review and expiry model. Organiser permissions are scoped to an organisation and approval of one organisation does not approve another.
-- Use fictional fixtures only. No real student or organisation evidence belongs in development, tests or seed data.
+The local maintenance worker calls `public.expire_verifications()`, schedules stale upload reservations, claims due work with `FOR UPDATE SKIP LOCKED` and a ten-minute lease, calls the Supabase Storage `remove()` API, lists the object again, and only then completes the queue job and clears matching metadata. A confirmed deleted pending application is moved to `expired`. Failures store a fixed error category and use exponential retry backoff capped at 24 hours. Expired leases are reclaimable, making a crash after Storage deletion idempotent. Review/cleanup use the same row-lock ordering and a live queue check to avoid deleting evidence during a decision.
+
+Run `npm run db:maintenance` for one local cycle or `npm run db:maintenance:watch` for a local polling loop. These commands reject non-loopback Supabase URLs. No hosted schedule is configured. Production needs a supervised scheduler, alerting, deletion retries, operational access controls and a backup/versioning deletion plan.
+
+## Privacy, age and retention review
+
+These retention periods are provisional operational defaults, not legal conclusions. Before collecting real evidence, qualified India-specific counsel/privacy reviewers must approve necessity, notice and consent, lawful basis, appeals, alternative evidence, reviewer training, access audits, region/residency, data-subject rights, deletion deadlines, backups, incident response and vendor retention. Decide whether any backup or Storage versioning behavior preserves deleted content. Document deletion retries and support escalation.
+
+The schema stores no date of birth. The local adult-only pilot checkbox stores only a version and timestamp and gates protected student access. Under-18 eligibility, age assurance, age-appropriate notices, consent or guardian requirements, safety controls and escalation remain unresolved; the checkbox is not production policy.
 
 ## Validation status
 
-Manual-review state transitions and trusted academic snapshots are enforced in the local migration. Phase 3B adds the re-verification gate and versioned pilot acknowledgement. Database reset and current assertion counts/results are recorded in `TESTING.md`. The document cleanup worker, deletion retries, scheduled expiry invocation, validated upload boundary and reviewer signed-link service remain unimplemented. The proposed seven-day and 30-day retention defaults need privacy review before production.
-
-## Phase 3 status
-
-Phase 3A implements account registration, email confirmation, login, recovery, logout and a protected account shell. Phase 3B adds student and organiser onboarding, missing-college requests and status views. It does not collect ID documents, expose a review queue or issue reviewer links. Real document intake remains disabled until the upload gate, reviewer process, retention worker, deletion retries, privacy review and under-18 policy are ready.
+Local migration, pgTAP, REST/Storage and synthetic retention integration results are maintained in [TESTING.md](TESTING.md). Production intake, scanning, production email, rate limiting, hosted scheduling, backup deletion behavior and legal/privacy approval remain open.

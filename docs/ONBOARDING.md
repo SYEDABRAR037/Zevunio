@@ -1,6 +1,6 @@
 # Student and organiser onboarding
 
-**Status:** Phase 3B local implementation. This workflow collects profile and organisation details only; it does not collect identity documents or grant publishing access.
+**Status:** Phase 3B onboarding plus Phase 3C local-only evidence review. Production document intake is disabled and publishing is not implemented.
 
 ## Student profile
 
@@ -9,7 +9,7 @@
 3. The student adds a name, college, branch, current academic year, expected graduation year and at least one interest.
 4. For the provisional local adult-only pilot, the student confirms they are 18 or older. Zevunio stores the policy version and acknowledgement timestamp, not a date of birth.
 5. The server action calls `public.save_student_onboarding`. The function derives the user from `auth.uid()`, requires the baseline student role, validates the college/branch pair, year bounds and active interest IDs, and saves profile and interests atomically.
-6. The student sees `/verification/status`. The ID upload step is not enabled yet.
+6. The student sees `/verification/status` and may submit a generated/test image only when the local upload route is enabled. Upload endpoints are 404 in production.
 
 The browser cannot write academic columns directly. The database RPC never changes `verified_college_id`, `verified_branch_id`, `verified_academic_year` or `verified_graduation_year`. If a currently approved student changes claimed academic details, the RPC sets `academic_reverification_required_at` and writes a minimal audit event with no academic values. `private.is_verified_student()` and the `active_opportunities` view immediately deny protected discovery until a reviewer approves the updated profile.
 
@@ -25,7 +25,7 @@ The form on `/onboarding/student` can submit a college request with proposed nam
 4. A database trigger assigns the creator `owner` permission only within that organisation. The RPC creates an associated `not_submitted` verification row with private contact/affiliation metadata and records a redacted audit event.
 5. `/organiser/dashboard` and `/verification/status` show the applicant's own application state. They do not expose another organisation's contacts or documents. Organisation applications are limited to one per account per 24 hours, with a transaction advisory lock protecting concurrent requests.
 
-No global `organiser` role is created through registration, and an application does not enable opportunity creation or publication. Verification evidence submission and reviewer decisions are Phase 3C.
+No global `organiser` role is created through registration, and an application does not enable opportunity creation or publication. Local-only evidence can be submitted by the application owner/admin through the validated server route. Current moderators/admins review through `/admin/verifications`; decisions do not enable event publishing in this phase.
 
 ## Route permissions
 
@@ -38,6 +38,10 @@ All routes below use the protected layout, which validates the current Supabase 
 | `/verification/status` | Own student and organisation status metadata | Authenticated user; RLS scopes records |
 | `/organiser/dashboard` | Own organisation workspace and application shell | Authenticated user; membership RLS scopes rows |
 | `/dashboard` | Student account overview | Authenticated user |
+| `/admin/verifications` | Pending evidence queue, current approvals, revoke actions and redacted review history | Current moderator or administrator |
+| `/api/verification/student` | Validated student image intake | Current student with complete local onboarding; local Supabase only |
+| `/api/verification/organisations/{id}` | Validated organisation evidence intake | Current organisation owner/admin; local Supabase only |
+| `/api/admin/verifications/{kind}/{id}/document` | Reviewer evidence stream | Current moderator or administrator; local Supabase only |
 
 The status page receives no object path, signed URL, reviewer private note or raw ID data. A rejection code is translated to safe user-facing guidance.
 
@@ -60,6 +64,6 @@ npm run typecheck
 npm run test:e2e
 ```
 
-`db:reset` destroys only the disposable local database; verify Supabase reports `127.0.0.1:54322` first. E2E signup uses local Mailpit. Database tests cover denied direct student academic updates, the onboarding RPC, college request privacy, organisation ownership, no role escalation, reverification feed blocking and redacted audit events. No actual identity documents are used.
+`db:reset` destroys only the disposable local database; verify Supabase reports `127.0.0.1:54322` first. E2E signup uses local Mailpit. Database tests cover denied direct student academic updates, onboarding RPCs, college-request privacy, organisation ownership, no role escalation, reverification feed blocking, direct Storage denial, retention scheduling and private cleanup-job access. The retention integration test uses generated images and exercises confirmed deletion, retry backoff, missing objects and concurrent claims. No actual identity documents are used.
 
 For local seeded role accounts, see [SUPABASE_SETUP.md](SUPABASE_SETUP.md#synthetic-test-accounts). The bootstrap utility writes fresh random passwords to an ignored owner-only file and refuses non-loopback Supabase URLs.

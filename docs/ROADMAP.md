@@ -40,13 +40,19 @@ This roadmap is a proposed sequence. Each phase should have acceptance criteria 
 
 **Validation:** Local reset and lint passed; all 64 pgTAP assertions and 10 direct REST/Storage checks passed; generated local DB types, lint, strict typecheck, webpack build, four Playwright tests and `npm audit` (zero known vulnerabilities) passed. The local-only bootstrap created synthetic student, organiser, moderator and admin test accounts with passwords kept in an ignored owner-only file. See `docs/TESTING.md`.
 
-### 3C — Verification uploads and reviewer workflows (pending)
-- Validated private image uploads, direct-upload bypass prevention, reviewer queue, secure document retrieval and reviewer-controlled decisions.
+### 3C — Verification uploads and reviewer workflows (complete locally; production intake disabled)
+- Server-mediated image decoding and re-encoding with local-only upload gates; direct identity-bucket Storage writes are denied.
+- Reviewer-only queue, request-time role checks, authenticated no-store evidence retrieval, reviewer-confirmed academic attributes, approve/reject/revoke decisions and redacted audit history.
+- Student and organisation submission/resubmission paths serialize through service-only upload reservations.
 
-### 3D — Retention and security validation (pending)
-- Storage deletion worker, retries, orphan cleanup, expiry scheduling and expanded browser/API/security tests.
+### 3D — Retention and security validation (complete locally; production scheduler pending)
+- Private cleanup queue, configurable provisional retention defaults, object-path tracking for abandoned uploads, local approval expiry execution and a one-shot/polling maintenance worker.
+- Storage API deletion is confirmed before database references are cleared. Fixed-category error handling, exponential retry backoff, leases, idempotency and two-worker claim concurrency are tested locally.
+- Expanded pgTAP, REST/Storage and Playwright tests run only against disposable local services with synthetic identities/images.
 
-Before accepting real verification documents or enabling public student access, complete privacy/legal review of retention, deletion and backup limits, under-18 eligibility/consent/safety, reviewer access, upload validation/scanning and scheduled expiry/cleanup workers.
+**Latest local validation:** 84/84 pgTAP assertions, 12 REST/Storage checks, database lint, generated local types, strict typecheck, lint, webpack build, five Playwright tests and `npm audit` (zero known vulnerabilities) passed. The full synthetic retention integration run passed, including deletion confirmation, retries, idempotency and concurrent claims; a later repeat encountered sandbox Docker socket denial and was restarted with authorized local engine access. See [TESTING.md](TESTING.md) for the exact run status.
+
+Before accepting real verification documents or enabling public student access, complete privacy/legal review of retention, deletion and backup limits, under-18 eligibility/consent/safety, reviewer access, upload abuse controls/scanning, production email and supervised expiry/cleanup scheduling.
 
 ## Phase 4 — Opportunity lifecycle
 - Implement organiser opportunity creation, editing and publication.
