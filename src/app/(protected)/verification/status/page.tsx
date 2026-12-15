@@ -53,7 +53,7 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
   const { submitted } = await searchParams;
   const [verificationResult, studentResult, membershipsResult, rolesResult] = await Promise.all([
     supabase.from("student_verifications").select("status, submitted_at, reviewed_at, expires_at, rejection_reason_code").eq("user_id", userId).maybeSingle(),
-    supabase.from("student_profiles").select("college_id, branch_id, academic_year, graduation_year, adult_pilot_attested_at, adult_pilot_policy_version, academic_reverification_required_at").eq("user_id", userId).maybeSingle(),
+    supabase.from("student_profiles").select("college_id, branch_id, course_id, custom_institution_name, custom_institution_type, custom_institution_state, custom_institution_city, academic_year, graduation_year, adult_pilot_attested_at, adult_pilot_policy_version, academic_reverification_required_at").eq("user_id", userId).maybeSingle(),
     supabase.from("organisation_members").select("organisation_id, permission").eq("user_id", userId),
     supabase.from("user_roles").select("role").eq("user_id", userId),
   ]);
@@ -72,8 +72,10 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
     verificationResult.data?.expires_at ?? null,
     Boolean(studentResult.data?.academic_reverification_required_at),
   );
+  const hasInstitutionClaim = Boolean(studentResult.data?.college_id || (studentResult.data?.custom_institution_name
+    && studentResult.data.custom_institution_type && studentResult.data.custom_institution_state && studentResult.data.custom_institution_city));
   const canSubmitStudentEvidence = verificationUploadsEnabled()
-    && Boolean(studentResult.data?.college_id && studentResult.data.branch_id && studentResult.data.academic_year
+    && Boolean(hasInstitutionClaim && (studentResult.data?.course_id || studentResult.data?.branch_id)
       && studentResult.data.graduation_year && studentResult.data.adult_pilot_attested_at
       && studentResult.data.adult_pilot_policy_version === "adult-only-pilot-v1")
     && ["not_submitted", "rejected", "expired", "reverification_required"].includes(studentStatus);
@@ -93,7 +95,7 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
               <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-brand-primary"><GraduationCap aria-hidden="true" className="size-5" /></span>
               <div>
                 <h2 className="font-semibold text-brand-ink">Student affiliation</h2>
-                <p className="mt-1 text-sm leading-6 text-slate-600">College verification unlocks protected opportunity discovery when your profile is complete and current.</p>
+                <p className="mt-1 text-sm leading-6 text-slate-600">Institution verification unlocks protected opportunity discovery when your profile is complete and current.</p>
               </div>
             </div>
             <StatusBadge label={statusLabel[studentStatus] ?? "Not submitted"} tone={toneFor(studentStatus)} />
@@ -108,8 +110,8 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
           {studentStatus === "not_submitted" && !canSubmitStudentEvidence && <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">Complete your student profile before submitting evidence.</p>}
           {canSubmitStudentEvidence && <VerificationUploadForm
             endpoint="/api/verification/student"
-            title={studentStatus === "not_submitted" ? "Submit college evidence" : "Submit updated evidence"}
-            description="Upload a clear image of your current college ID. We use it only to confirm your student affiliation. It is private and scheduled for deletion under the provisional retention window."
+            title={studentStatus === "not_submitted" ? "Submit student evidence" : "Submit updated evidence"}
+            description="Upload a clear image of your current school, junior college or higher-education student ID. We use it only to confirm your affiliation. It is private and scheduled for deletion under the provisional retention window."
             submitLabel="Send for manual review"
             successPath="/verification/status?submitted=1"
           />}

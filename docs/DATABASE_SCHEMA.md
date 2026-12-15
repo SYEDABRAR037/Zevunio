@@ -1,6 +1,6 @@
 # Zevunio database schema
 
-**Status:** Phases 2–3D plus Phase 3.1 directory changes are local. Ordered migrations are the source of truth; production identity-document collection remains disabled.
+**Status:** Phases 2–3D plus Phase 3.1 and 3.2 onboarding/directory changes are local. Ordered migrations are the source of truth; production identity-document collection remains disabled.
 
 **Foundation migration:** `supabase/migrations/20261215000000_security_foundation.sql`
 
@@ -13,6 +13,8 @@ erDiagram
   AUTH_USERS ||--o{ COLLEGE_REQUESTS : requests
   AUTH_USERS ||--o{ ACADEMIC_PROGRAMME_REQUESTS : requests
   PROFILES ||--o| STUDENT_PROFILES : extends
+  ACADEMIC_COURSES ||--o{ ACADEMIC_BRANCHES : specialises
+  ACADEMIC_COURSES ||--o{ STUDENT_PROFILES : studies
   COLLEGES ||--o{ ACADEMIC_BRANCHES : offers
   COLLEGES ||--o{ COLLEGE_ALIASES : known_as
   COLLEGES ||--o{ ACADEMIC_PROGRAMME_REQUESTS : has_requests
@@ -51,15 +53,17 @@ Auth identities are owned by Supabase Auth in `auth.users`. Zevunio rows referen
 | --- | --- |
 | `profiles` | Minimal public-facing profile attributes. A user can read and edit only their own profile. |
 | `user_roles` | Global role assignments. A signup trigger creates only `student`. No client insert, update or delete grants. |
-| `colleges` | Existing institution records plus type, ownership, AISHE/source identifiers, state/district/city, official URL, source references, upstream update date, local source-check date and affiliation. RLS-visible to authenticated students, including students who have not yet verified. |
-| `college_aliases` | Source-attributed alternate names and abbreviations. Students and reviewers may select; only restricted import/reviewer workflows may write. |
-| `academic_branches` | Institution-specific programmes use a college FK. General programme-directory entries have a null college FK and are explicitly marked as general in search results. Discipline and typical duration support broad higher-education paths. |
-| `student_profiles` | Student-claimed college, branch, academic year and graduation year, plus reviewer-approved `verified_*` snapshots. Claims and interests are writable only through `save_student_onboarding`. It stores a versioned adult-pilot acknowledgement timestamp, no birth date, and an internal `academic_reverification_required_at` gate. Eligibility reads approved snapshots only. |
+| `colleges` | Canonical reference records with type, ownership, AISHE/source identifiers, location, official URL, source references, update/check dates, license state and affiliation. RLS-visible to authenticated students, including unverified students. Wikidata candidates keep source labels and candidate websites separate from verified city/district and official URL fields. |
+| `college_aliases` | Source-attributed alternate names and abbreviations. Alias provenance distinguishes official/reviewer-verified values from supplementary unverified labels. Students and reviewers may search; only restricted import/reviewer workflows may write. |
+| `academic_courses` | Database-managed course, degree, vocational, integrated, professional and higher-secondary stream catalog. `education_level` separates higher secondary from undergraduate, postgraduate and professional levels. The course kind and general duration are reference metadata, not institution availability claims. |
+| `academic_branches` | Course-linked general specialisations use `course_id` and a null college FK. Institution-specific legacy branches keep their existing IDs and college FK. Exact legacy name mappings use `is_course_legacy_alias` so existing student and eligibility references remain intact. |
+| `student_profiles` | Student-claimed institution, course, specialisation, academic level/year and completion year, plus reviewer-approved `verified_*` snapshots. Custom institution claims are stored here and never enter `colleges` automatically. Claims are writable only through the restricted onboarding RPCs. Year storage remains 1–8 for long and legacy programmes. It stores a versioned adult-pilot acknowledgement timestamp, no birth date, and an internal academic reverification gate. Eligibility reads approved snapshots only. |
+| `indian_states` | Reference list of 28 Indian states and eight union territories, used to validate custom institution claims and populate a searchable state selector. |
 | `student_verifications` | Current verification state, reviewer decision metadata, expiry and an opaque object key. Upload reservation token/start/path fields are trusted-server-only. No ID number is stored and the object key is not granted to client SELECT. |
 | `organisations` | Organiser identity and website. Creation assigns the creator the `owner` permission in a trigger. |
 | `organisation_members` | Organisation-scoped owner, admin, publisher, editor and viewer permissions. Membership changes have no client write grant. |
 | `organiser_verifications` | Current organisation verification decision, reviewer metadata, expiry, private object key, server-only upload reservation fields and member/reviewer-only onboarding metadata (type, official email, optional college affiliation and representative). |
-| `college_requests` | Student-proposed college name, state, city and optional HTTPS website. Students can read only their own request. Acceptance is reviewer-only; a request never creates a college automatically. |
+| `college_requests` | Historical student-proposed college records retained for audit and authorised reviewer history. The new onboarding UI does not create requests or rely on request approval. Existing decisions remain non-destructive. |
 | `academic_programme_requests` | Student request for an institution-specific option missing from both institution and general programme search. Students read their own requests; reviewers read and decide them. Approval requires an HTTPS source and stores a reviewer-selected duration. |
 | `categories` | Opportunity taxonomy such as hackathon, fest, internship, workshop, scholarship, fellowship, conference, competition and other. |
 | `interests` | Student discovery preference taxonomy. |
@@ -145,3 +149,13 @@ When institution-specific and general programme search both have no match, `subm
 The CSV importer is `scripts/import-institution-directory.mjs`; it validates state/territory, HTTPS provenance, source dates, codes and duplicates, supports `--dry-run`, and writes only to the named local Supabase Docker database. It upserts idempotently and never deletes missing entries. Current source/reuse limitations and actual coverage are documented in [INSTITUTION_DIRECTORY.md](INSTITUTION_DIRECTORY.md). Directory presence never grants identity or organisation verification.
 
 After this migration, regenerate types from local Supabase with `npm run db:types`. Use `npm run db:test:retention` for local synthetic object deletion, retry, idempotency and concurrent-claim coverage. See [VERIFICATION_POLICY.md](VERIFICATION_POLICY.md) for operational details and production privacy gaps.
+
+## Phase 3.2 academic levels, institution claims and national reference snapshot
+
+`20261215060000_academic_levels_and_student_claims.sql` adds `academic_education_level`, `academic_courses`, `indian_states`, course-linked general specialisations, student-entered institution fields and separate reviewer-approved course/level snapshots. It preserves existing college, branch and student profile UUIDs. Legacy course names are mapped only where an exact match is available; unmatched branch IDs remain usable and are not deleted. Existing academic year constraints through year 8 remain in place.
+
+The migration replaces `search_colleges` with bounded relevance-ranked search and adds `search_academic_courses`, `search_course_specialisations`, `save_student_onboarding_draft_v2`, `save_student_onboarding_v2` and `review_student_verification_v2`. The reviewer function can bind a claim to an active canonical institution or add a sourced record at the review decision. Public students cannot directly update custom institution or reviewer-approved academic columns. Higher-secondary course rows have `education_level = higher_secondary`; Class 11 and Class 12 use academic years 1 and 2 at that level. Academic eligibility values carry `education_level` so higher-secondary years cannot be confused with undergraduate year numbers.
+
+The active course catalog contains 89 choices in total, made up of 75 course/qualification records and 14 higher-secondary stream records. Course-linked general specialisations number 293. The national reference snapshot adds 26,281 Wikidata-QID rows and 14 supplementary aliases locally. The full exposed application schema has 26 RLS-enabled tables after this migration. Snapshot provenance, coverage, limitations and reuse conditions are recorded in [INSTITUTION_DIRECTORY.md](INSTITUTION_DIRECTORY.md).
+
+The current local validation applied this migration and synthetic seed, imported the two curated records and CC0 snapshot, passed 127 pgTAP assertions, passed 16 REST/Storage checks and passed database lint. Playwright and application checks are recorded in [TESTING.md](TESTING.md).

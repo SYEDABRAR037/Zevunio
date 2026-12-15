@@ -1,15 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { ArrowRight, Building2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { SearchableDirectoryCombobox, type DirectoryOption } from "@/features/onboarding/searchable-directory-combobox";
 import { createOrganisationApplicationAction, type OnboardingActionState } from "@/features/onboarding/actions";
-import type { Database } from "@/types/database.types";
-
-type College = Pick<Database["public"]["Tables"]["colleges"]["Row"], "id" | "name" | "city">;
 
 function Feedback({ state }: { state: OnboardingActionState }) {
   if (state.error) return <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{state.error}</p>;
@@ -17,8 +15,9 @@ function Feedback({ state }: { state: OnboardingActionState }) {
   return null;
 }
 
-export function OrganiserOnboardingForm({ colleges, initialName }: { colleges: College[]; initialName: string }) {
+export function OrganiserOnboardingForm({ initialName }: { initialName: string }) {
   const [state, formAction, pending] = useActionState(createOrganisationApplicationAction, {});
+  const [affiliatedCollege, setAffiliatedCollege] = useState<DirectoryOption | null>(null);
 
   return (
     <form action={formAction} className="space-y-6">
@@ -42,11 +41,17 @@ export function OrganiserOnboardingForm({ colleges, initialName }: { colleges: C
         <FormField htmlFor="website_url" label="Official website" hint="Optional. If provided, it must use HTTPS.">
           <Input autoComplete="url" id="website_url" name="website_url" placeholder="https://organisation.example" type="url" />
         </FormField>
-        <FormField htmlFor="affiliated_college_id" label="College affiliation" hint="Select a college if this organisation is campus-affiliated.">
-          <select className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-brand-ink outline-none focus:border-brand-primary focus:ring-4 focus:ring-violet-100" id="affiliated_college_id" name="affiliated_college_id" defaultValue="">
-            <option value="">No college affiliation</option>
-            {colleges.map((college) => <option key={college.id} value={college.id}>{college.name}{college.city ? ` · ${college.city}` : ""}</option>)}
-          </select>
+        <FormField htmlFor="affiliated_college_search" label="College affiliation" hint="Optional. Search if this organisation is campus-affiliated.">
+          <SearchableDirectoryCombobox
+            endpoint="/api/onboarding/colleges"
+            id="affiliated_college_search"
+            label="Search college affiliations"
+            onSelect={setAffiliatedCollege}
+            placeholder="Search colleges and institutions"
+            selected={affiliatedCollege}
+          />
+          <input name="affiliated_college_id" type="hidden" value={affiliatedCollege?.id ?? ""} />
+          {affiliatedCollege && <button className="min-h-10 text-sm font-semibold text-brand-primary underline-offset-4 hover:underline" onClick={() => setAffiliatedCollege(null)} type="button">Remove college affiliation</button>}
         </FormField>
         <FormField htmlFor="representative_name" label="Authorised representative">
           <Input autoComplete="name" defaultValue={initialName} id="representative_name" maxLength={100} minLength={2} name="representative_name" required />

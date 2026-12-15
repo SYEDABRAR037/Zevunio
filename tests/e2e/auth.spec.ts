@@ -76,13 +76,25 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await expect(page.getByRole("heading", { name: "Start with your campus." })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: "test-results/phase3b-student-onboarding.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
-    await page.getByLabel("Full name").fill("Synthetic Zevunio Tester");
-    await page.getByLabel("Search colleges and institutions").fill("Example Fictional");
-    await page.getByRole("option", { name: /Example Fictional Institute/ }).click();
-    await page.getByLabel("Search programmes and branches").fill("Computer");
-    await page.getByRole("option", { name: /Computer Science/ }).click();
-    await page.getByLabel("Current academic year").selectOption("3");
-    await page.getByLabel("Expected graduation year").selectOption("2028");
+    await expect(page.getByLabel("Full name")).toHaveValue("Synthetic Zevunio Tester");
+    const institutionSearch = page.getByLabel("Search schools, colleges and institutions");
+    await institutionSearch.fill("Fictional Northstar College");
+    await page.getByRole("option", { name: "Other — Add my institution" }).click();
+    await page.getByLabel("Institution name (required)").fill("Fictional Northstar College");
+    await page.getByLabel("Institution type (required)").selectOption("college");
+    const stateSearch = page.getByRole("combobox", { name: "State or union territory (required)" });
+    await stateSearch.fill("Karnataka");
+    await page.getByRole("option", { name: /Karnataka.*State/ }).click();
+    await page.getByLabel("City or town (required)").fill("Mysuru");
+    await page.getByLabel("Official website (optional)").fill("https://northstar.example.invalid");
+    await expect(page.getByText(/saved only on your unverified profile/)).toBeVisible();
+    await page.getByLabel("Current class or academic year (required)").selectOption("class_12");
+    await expect(page.getByLabel("Expected completion year (required)")).toHaveValue(String(new Date().getFullYear()));
+    await page.screenshot({ path: "test-results/phase3.2-class-12-and-other-institution.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    await page.getByLabel("Search higher-secondary streams").fill("PCM");
+    await page.getByRole("option", { name: /^PCM Science/ }).click();
+    await expect(page.getByLabel("Expected completion year (required)")).toHaveValue(String(new Date().getFullYear()));
+    await page.screenshot({ path: "test-results/phase3.2-stream-selection.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Software", { exact: true }).check();
     await page.getByRole("button", { name: "Continue" }).click();
@@ -106,15 +118,6 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await expect(page.getByText("Under review", { exact: true })).toBeVisible();
     const previousDocumentPath = await getSyntheticStudentDocumentPath(email);
     if (!previousDocumentPath) throw new Error("The synthetic student upload was not recorded.");
-    await page.goto("/onboarding/student");
-    await page.getByRole("button", { name: /Can’t find your college\?/ }).click();
-    await page.getByLabel("Institution name (required)").fill("Fictional Northstar College");
-    await page.getByLabel("Official website").fill("https://northstar.example.invalid");
-    await page.getByLabel("State or union territory (required)").fill("Karnataka");
-    await page.getByLabel("City (required)").fill("Mysuru");
-    await page.getByRole("button", { name: "Submit institution request" }).click();
-    await expect(page.getByText(/Status: pending review.*won’t be added automatically/)).toBeVisible();
-
     await page.goto("/dashboard");
     await expect(page.getByText("College verification · Under review")).toBeVisible();
     await page.screenshot({ path: "test-results/phase3b-student-dashboard.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
@@ -138,13 +141,6 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await studentApplication.getByLabel("Reason for rejection").selectOption("details_mismatch");
     await studentApplication.getByRole("button", { name: "Reject request" }).click();
     await expect(page.getByText("The verification decision was saved.", { exact: true })).toBeVisible();
-
-    await page.goto("/admin/college-requests");
-    const institutionRequest = page.locator("li").filter({ hasText: "Fictional Northstar College" }).first();
-    await expect(institutionRequest.getByRole("heading", { name: "Fictional Northstar College" })).toBeVisible();
-    await institutionRequest.getByRole("button", { name: "Reject request" }).click();
-    await expect(page.getByText("The institution request decision was saved.", { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Fictional Northstar College" })).toHaveCount(0);
 
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL("/");
@@ -173,8 +169,12 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await page.goto("/admin/verifications");
     const resubmittedApplication = page.locator("li").filter({ hasText: "Synthetic Zevunio Tester" }).first();
     await expect(resubmittedApplication.getByRole("heading", { name: "Synthetic Zevunio Tester" })).toBeVisible();
+    await expect(resubmittedApplication.getByText("Student-entered institution · unverified")).toBeVisible();
+    await expect(resubmittedApplication.getByText("Class 12", { exact: true })).toBeVisible();
     await expect.poll(() => resubmittedApplication.locator("img").evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBe(640);
     const resubmittedDocumentUrl = await resubmittedApplication.locator("img").getAttribute("src");
+    await resubmittedApplication.getByLabel("Create a sourced directory record from the reviewed details").check();
+    await resubmittedApplication.getByLabel("Official source URL (required)").fill("https://example.invalid/synthetic-northstar-source");
     await resubmittedApplication.getByLabel(/I compared the submitted image/).check();
     await resubmittedApplication.getByRole("button", { name: "Approve for one year" }).click();
     await expect(page.getByText("The verification decision was saved.", { exact: true })).toBeVisible();
@@ -234,7 +234,8 @@ test("organiser registration does not grant an organiser role from the account s
     await page.getByLabel("Organisation type").selectOption("student_club");
     await page.getByLabel("Official email").fill("society@example.invalid");
     await page.getByLabel("Official website").fill("https://society.example.invalid");
-    await page.getByLabel("College affiliation").selectOption("20000000-0000-4000-8000-000000000001");
+    await page.getByLabel("Search college affiliations").fill("Example Fictional Institute");
+    await page.getByRole("option", { name: /Example Fictional Institute/ }).click();
     await page.getByLabel("Authorised representative").fill("Synthetic Zevunio Tester");
     await page.getByRole("button", { name: "Create organisation application" }).click();
     await expect(page).toHaveURL(/\/organiser\/dashboard\?application=created$/);
@@ -323,18 +324,25 @@ test("unverified students can search the directory and resume a saved onboarding
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/onboarding/student");
 
-  const collegeSearch = page.getByLabel("Search colleges and institutions");
-  await collegeSearch.fill("Army Institute of Technology");
-  await expect(page.getByRole("option", { name: /Army Institute of Technology/ })).toBeVisible();
-  await collegeSearch.fill("AIT");
-  await expect(page.getByRole("option", { name: /Army Institute of Technology/ })).toBeVisible();
-  await collegeSearch.fill("Pune");
-  await expect(page.getByRole("option", { name: /Army Institute of Technology/ })).toBeVisible();
+  const collegeSearch = page.getByLabel("Search schools, colleges and institutions");
+  for (const [query, result] of [
+    ["Army Institute of Technology", /Army Institute of Technology/], ["AIT", /Army Institute of Technology/],
+    ["Pune", /Army Institute of Technology/], ["IIT Bombay", /Indian Institute of Technology Bombay/],
+    ["IIT Madras", /Indian Institute of Technology Madras/], ["IIT Hyderabad", /Indian Institute of Technology Hyderabad/],
+    ["Delhi University", /University of Delhi/], ["VIT", /Vellore Institute of Technology/],
+    ["Anna University", /Anna University/], ["Andhra University", /Andhra University/],
+    ["JNTU Hyderabad", /Jawaharlal Nehru Technological University,? Hyderabad/],
+    ["JNTU Anantapur", /Jawaharlal Nehru Technological University,? Anantapur/],
+  ] as const) {
+    await collegeSearch.fill(query);
+    await expect(page.getByRole("option", { name: result }).first()).toBeVisible();
+  }
   await collegeSearch.fill("Army Institute of Technology");
   await expect(page.getByRole("option", { name: /^Army Institute of Technology/ })).toBeVisible();
-  await page.screenshot({ path: "test-results/phase3.1-college-search-army-institute.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+  await page.screenshot({ path: "test-results/phase3.2-institution-search.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
   await collegeSearch.fill("No Institution With This Name 58431");
   await expect(page.getByText(/No matching results/)).toBeVisible();
+  await expect(page.getByRole("option", { name: "Other — Add my institution" })).toBeVisible();
 
   await page.route("**/api/onboarding/colleges**", (route) => route.abort());
   await collegeSearch.fill("Network Failure Search");
@@ -343,33 +351,35 @@ test("unverified students can search the directory and resume a saved onboarding
 
   await collegeSearch.fill("Army Institute of Technology");
   await page.getByRole("option", { name: /Army Institute of Technology/ }).click();
-  const programmeSearch = page.getByLabel("Search programmes and branches");
-  await programmeSearch.fill("Synthetic Physics and Astronomy Programme");
-  await expect(page.getByText(/No matching results/)).toBeVisible();
-  const programmeRequestToggle = page.getByRole("button", { name: "Can’t find your programme? Request it for review." });
-  await programmeRequestToggle.click();
-  await expect(page.locator("#programme-request-form")).toBeVisible();
-  await page.screenshot({ path: "test-results/phase3.1-programme-request.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
-  await page.locator("#programme_request_discipline").selectOption("science", { timeout: 3_000 });
-  const programmeRequestSubmit = page.getByRole("button", { name: "Submit programme request" });
-  await programmeRequestSubmit.scrollIntoViewIfNeeded();
-  await programmeRequestSubmit.click();
-  await expect(page.getByRole("status").filter({ hasText: "Programme request submitted for reviewer checks" })).toBeVisible();
-
-  await programmeSearch.fill("Bachelor of Commerce");
-  await page.getByRole("option", { name: /Bachelor of Commerce/ }).click();
-  await expect(page.getByText(/General programme directory\. Confirm your programme/)).toBeVisible();
+  const yearChoices = await page.locator("#academic_year option").allTextContents();
+  expect(yearChoices.slice(1)).toEqual(["Class 11", "Class 12", "1st Year", "2nd Year", "3rd Year", "4th Year"]);
+  const courseSearch = page.getByLabel("Search academic courses and degrees");
+  await courseSearch.fill("B.Tech");
+  await page.getByRole("option", { name: /^B\.Tech Engineering/ }).click();
+  await page.getByLabel("Search branches and specialisations").fill("Computer Science and Engineering");
+  await page.getByRole("option", { name: /^Computer Science and Engineering/ }).click();
+  await expect(page.getByText(/Confirm programme availability with your institution/)).toBeVisible();
+  await page.screenshot({ path: "test-results/phase3.2-course-and-branch-selection.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+  await page.getByLabel("Current class or academic year (required)").selectOption("class_11");
+  const yearOptions = await page.locator("#academic_year option").allTextContents();
+  expect(yearOptions.slice(1)).toEqual(["Class 11", "Class 12", "1st Year", "2nd Year", "3rd Year", "4th Year"]);
+  await page.screenshot({ path: "test-results/phase3.2-academic-year-options.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+  await page.getByLabel("Search higher-secondary streams").fill("Science");
+  await page.getByRole("option", { name: /^Science Science course/ }).click();
+  await page.getByLabel("Search higher-secondary streams").fill("Other stream");
+  await page.getByRole("option", { name: /Other stream/ }).click();
+  await page.getByLabel("Your stream (required)").fill("Synthetic environmental studies");
+  await expect(page.getByLabel("Expected completion year (required)")).toHaveValue(String(new Date().getFullYear() + 1));
+  await page.screenshot({ path: "test-results/phase3.2-class-11-custom-stream.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
   await page.getByLabel("Full name").fill("Fictional Directory Student");
-  await page.getByLabel("Current academic year (required)").selectOption("1");
-  await page.getByLabel("Expected graduation year (required)").selectOption(String(new Date().getFullYear() + 4));
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Progress saved" })).toBeVisible();
   await expect(page.getByRole("group", { name: "Choose what you want to explore" })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByLabel("Search colleges and institutions")).toHaveValue("Army Institute of Technology");
-  await expect(page.getByLabel("Search programmes and branches")).toHaveValue("Bachelor of Commerce");
-  await expect(page.getByLabel("Current academic year (required)")).toHaveValue("1");
+  await expect(page.getByLabel("Search schools, colleges and institutions")).toHaveValue("Army Institute of Technology");
+  await expect(page.getByLabel("Search higher-secondary streams")).toHaveValue("Other stream");
+  await expect(page.getByLabel("Current class or academic year (required)")).toHaveValue("class_11");
 
   await page.getByRole("button", { name: "Sign out" }).click();
   const reviewer = getLocalTestCredential("moderator");
@@ -378,11 +388,6 @@ test("unverified students can search the directory and resume a saved onboarding
   await page.getByLabel("Password", { exact: true }).fill(reviewer.password);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto("/admin/college-requests");
-  const programmeRequest = page.locator("section[aria-labelledby='programme-request-heading'] li").filter({ hasText: "Synthetic Physics and Astronomy Programme" });
-  await expect(programmeRequest.getByRole("heading", { name: "Synthetic Physics and Astronomy Programme" })).toBeVisible();
-  await programmeRequest.getByRole("button", { name: "Reject request" }).click();
-  await expect(page.getByText("The programme request decision was saved.", { exact: true })).toBeVisible();
 });
 
 test("resend confirmation uses a generic response", async ({ page, request }) => {

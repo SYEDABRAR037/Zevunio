@@ -99,6 +99,31 @@ The first pgTAP attempt after browser runs found a duplicate fixed synthetic Sto
 
 Ignored screenshot artifacts are available under `test-results/phase3.1-student-check-email.png`, `phase3.1-organiser-check-email.png`, `phase3.1-college-search-army-institute.png` and `phase3.1-programme-request.png`. The institution importer reported two source records in Maharashtra, not nationwide coverage. Redistribution is still flagged for permission review.
 
+## Phase 3.2 results
+
+Validated locally on 2026-12-15. Supabase reset targeted only the disposable database at `127.0.0.1:54322`. The synthetic seed, two curated reference records and 26,281-row CC0 Wikidata snapshot were loaded. No hosted project, paid service, real student account or identity document was used.
+
+| Check | Result |
+| --- | --- |
+| `npm run db:reset` | Passed. Applied the ordered migrations through `20261215060000_academic_levels_and_student_claims.sql` and loaded the fictional seed locally. |
+| Institution imports | Passed. Two curated records and 26,281 Wikidata records imported. Re-import updated the same source IDs without duplicate rows. |
+| `npm run db:lint` | Passed. No errors in the `public` or restricted `private` schema. |
+| `npm run db:test` | Passed. 127/127 pgTAP assertions. The directory importer tests also passed duplicate rejection, idempotency, CC0 metadata, 35-region reporting and alias provenance checks. |
+| `npm run db:test:api` | Passed. 16/16 local REST/Storage checks, including unverified directory search, cross-account denials, direct identity-object access denials and cleanup of the synthetic object. |
+| `npm run db:test:retention` | Passed. Expiry invocation, stale reservation scheduling, concurrent claims, confirmed Storage deletion, retry/backoff and idempotent orphan cleanup. |
+| `npm run db:types` | Passed from the local database. The Supabase CLI emitted its existing format advisory; the repository normalization step completed. |
+| `npm run test:e2e` | Passed. Eight Playwright tests, including registration confirmation, custom higher-secondary onboarding, directory search, saved draft recovery, programme selection, reviewer access and organiser registration. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed using the preserved `next build --webpack` configuration. |
+| `npm audit` | Passed. Zero known vulnerabilities at audit time. |
+
+The local catalog contains 89 selectable course-catalog records, including 14 higher-secondary streams, and 293 course-linked specialisations. The imported local institution table contains 26,285 rows: 26,281 supplementary Wikidata records, two curated source-linked records and two fictional seed records. The snapshot has direct state/UT labels for 35 of 36 regions. It is not an official or complete national directory.
+
+An initial pgTAP retry encountered a pre-existing synthetic Storage metadata row and executed zero assertions. The target was confirmed as loopback-only, the disposable local database was reset, source data reimported, and the full 127-assertion suite then passed. No assertions or security policies were removed or weakened.
+
+Ignored screenshot artifacts from the browser run are `test-results/phase3.2-class-12-and-other-institution.png`, `phase3.2-academic-year-options.png`, `phase3.2-class-11-custom-stream.png`, `phase3.2-course-and-branch-selection.png`, `phase3.2-institution-search.png` and `phase3.2-stream-selection.png`.
+
 ## Local Auth test note
 
 The current local GoTrue version returns a database scan error from `auth.admin.listUsers` after confirmed test accounts have null `confirmation_token`. The E2E helper avoids list-users and reads the exact generated `example.invalid` test identity from the local `auth.users` table, then deletes it through the local Auth Admin API. It refuses non-loopback Supabase API URLs, runs only in the Node test process and never prints keys, auth tokens or email links. This local CLI/Auth interaction should be rechecked when the Supabase CLI is upgraded.

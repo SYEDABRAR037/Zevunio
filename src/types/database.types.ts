@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "academic_branches": {
                   Row: {
-                    "college_id": string | null,"created_at": string,"discipline": string,"duration_years": number | null,"id": string,"is_active": boolean,"name": string,"source_checked_at": string | null,"source_url": string | null
+                    "college_id": string | null,"course_id": string | null,"created_at": string,"discipline": string,"duration_years": number | null,"id": string,"is_active": boolean,"is_course_legacy_alias": boolean,"name": string,"source_checked_at": string | null,"source_url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "college_id"?: string | null,"created_at"?: string,"discipline"?: string,"duration_years"?: number | null,"id"?: string,"is_active"?: boolean,"name": string,"source_checked_at"?: string | null,"source_url"?: string | null
+                    "college_id"?: string | null,"course_id"?: string | null,"created_at"?: string,"discipline"?: string,"duration_years"?: number | null,"id"?: string,"is_active"?: boolean,"is_course_legacy_alias"?: boolean,"name": string,"source_checked_at"?: string | null,"source_url"?: string | null
                   }
                   Update: {
-                    "college_id"?: string | null,"created_at"?: string,"discipline"?: string,"duration_years"?: number | null,"id"?: string,"is_active"?: boolean,"name"?: string,"source_checked_at"?: string | null,"source_url"?: string | null
+                    "college_id"?: string | null,"course_id"?: string | null,"created_at"?: string,"discipline"?: string,"duration_years"?: number | null,"id"?: string,"is_active"?: boolean,"is_course_legacy_alias"?: boolean,"name"?: string,"source_checked_at"?: string | null,"source_url"?: string | null
                   }
                   Relationships: [
                     {
@@ -23,7 +23,27 @@ export type Database = {
 isOneToOne: false
       referencedRelation: "colleges"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "academic_branches_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "academic_courses"
+      referencedColumns: ["id"]
     }
+                  ]
+                },"academic_courses": {
+                  Row: {
+                    "aliases": (string)[],"code": string,"course_kind": string,"created_at": string,"discipline": string,"education_level": Database["public"]['Enums']["academic_education_level"],"id": string,"is_active": boolean,"maximum_duration_years": number | null,"minimum_duration_years": number | null,"name": string,"requires_specialisation": boolean,"typical_duration_years": number | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "aliases"?: (string)[],"code": string,"course_kind": string,"created_at"?: string,"discipline": string,"education_level": Database["public"]['Enums']["academic_education_level"],"id"?: string,"is_active"?: boolean,"maximum_duration_years"?: number | null,"minimum_duration_years"?: number | null,"name": string,"requires_specialisation"?: boolean,"typical_duration_years"?: number | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "aliases"?: (string)[],"code"?: string,"course_kind"?: string,"created_at"?: string,"discipline"?: string,"education_level"?: Database["public"]['Enums']["academic_education_level"],"id"?: string,"is_active"?: boolean,"maximum_duration_years"?: number | null,"minimum_duration_years"?: number | null,"name"?: string,"requires_specialisation"?: boolean,"typical_duration_years"?: number | null,"updated_at"?: string
+                  }
+                  Relationships: [
+
                   ]
                 },"academic_programme_requests": {
                   Row: {
@@ -81,14 +101,14 @@ isOneToOne: false
                   ]
                 },"college_aliases": {
                   Row: {
-                    "alias": string,"college_id": string,"created_at": string,"id": string,"source_name": string,"source_url": string
+                    "alias": string,"college_id": string,"created_at": string,"id": string,"provenance_status": string,"source_name": string,"source_url": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "alias": string,"college_id": string,"created_at"?: string,"id"?: string,"source_name": string,"source_url": string
+                    "alias": string,"college_id": string,"created_at"?: string,"id"?: string,"provenance_status"?: string,"source_name": string,"source_url": string
                   }
                   Update: {
-                    "alias"?: string,"college_id"?: string,"created_at"?: string,"id"?: string,"source_name"?: string,"source_url"?: string
+                    "alias"?: string,"college_id"?: string,"created_at"?: string,"id"?: string,"provenance_status"?: string,"source_name"?: string,"source_url"?: string
                   }
                   Relationships: [
                     {
@@ -121,14 +141,14 @@ isOneToOne: false
                   ]
                 },"colleges": {
                   Row: {
-                    "affiliating_university_id": string | null,"aishe_code": string | null,"city": string | null,"country_code": string,"created_at": string,"district": string | null,"id": string,"institution_type": string | null,"is_active": boolean,"name": string,"ownership_type": string | null,"source_checked_at": string | null,"source_institution_id": string | null,"source_license_status": string,"source_name": string | null,"source_references": (string)[],"source_system": string | null,"source_updated_at": string | null,"state": string | null,"updated_at": string,"website_url": string | null
+                    "affiliating_university_id": string | null,"aishe_code": string | null,"city": string | null,"country_code": string,"created_at": string,"district": string | null,"id": string,"institution_type": string | null,"is_active": boolean,"name": string,"ownership_type": string | null,"provenance_status": string,"source_checked_at": string | null,"source_institution_id": string | null,"source_license_status": string,"source_location_label": string | null,"source_name": string | null,"source_parent_location_label": string | null,"source_references": (string)[],"source_system": string | null,"source_updated_at": string | null,"source_website_candidate": string | null,"state": string | null,"updated_at": string,"website_url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "affiliating_university_id"?: string | null,"aishe_code"?: string | null,"city"?: string | null,"country_code"?: string,"created_at"?: string,"district"?: string | null,"id"?: string,"institution_type"?: string | null,"is_active"?: boolean,"name": string,"ownership_type"?: string | null,"source_checked_at"?: string | null,"source_institution_id"?: string | null,"source_license_status"?: string,"source_name"?: string | null,"source_references"?: (string)[],"source_system"?: string | null,"source_updated_at"?: string | null,"state"?: string | null,"updated_at"?: string,"website_url"?: string | null
+                    "affiliating_university_id"?: string | null,"aishe_code"?: string | null,"city"?: string | null,"country_code"?: string,"created_at"?: string,"district"?: string | null,"id"?: string,"institution_type"?: string | null,"is_active"?: boolean,"name": string,"ownership_type"?: string | null,"provenance_status"?: string,"source_checked_at"?: string | null,"source_institution_id"?: string | null,"source_license_status"?: string,"source_location_label"?: string | null,"source_name"?: string | null,"source_parent_location_label"?: string | null,"source_references"?: (string)[],"source_system"?: string | null,"source_updated_at"?: string | null,"source_website_candidate"?: string | null,"state"?: string | null,"updated_at"?: string,"website_url"?: string | null
                   }
                   Update: {
-                    "affiliating_university_id"?: string | null,"aishe_code"?: string | null,"city"?: string | null,"country_code"?: string,"created_at"?: string,"district"?: string | null,"id"?: string,"institution_type"?: string | null,"is_active"?: boolean,"name"?: string,"ownership_type"?: string | null,"source_checked_at"?: string | null,"source_institution_id"?: string | null,"source_license_status"?: string,"source_name"?: string | null,"source_references"?: (string)[],"source_system"?: string | null,"source_updated_at"?: string | null,"state"?: string | null,"updated_at"?: string,"website_url"?: string | null
+                    "affiliating_university_id"?: string | null,"aishe_code"?: string | null,"city"?: string | null,"country_code"?: string,"created_at"?: string,"district"?: string | null,"id"?: string,"institution_type"?: string | null,"is_active"?: boolean,"name"?: string,"ownership_type"?: string | null,"provenance_status"?: string,"source_checked_at"?: string | null,"source_institution_id"?: string | null,"source_license_status"?: string,"source_location_label"?: string | null,"source_name"?: string | null,"source_parent_location_label"?: string | null,"source_references"?: (string)[],"source_system"?: string | null,"source_updated_at"?: string | null,"source_website_candidate"?: string | null,"state"?: string | null,"updated_at"?: string,"website_url"?: string | null
                   }
                   Relationships: [
                     {
@@ -138,6 +158,20 @@ isOneToOne: false
       referencedRelation: "colleges"
       referencedColumns: ["id"]
     }
+                  ]
+                },"indian_states": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"region_kind": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"region_kind": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"region_kind"?: string
+                  }
+                  Relationships: [
+
                   ]
                 },"interests": {
                   Row: {
@@ -233,14 +267,14 @@ isOneToOne: false
                   ]
                 },"opportunity_eligibility": {
                   Row: {
-                    "academic_year": number | null,"branch_id": string | null,"college_id": string | null,"country_code": string | null,"created_at": string,"group_id": string,"id": string,"opportunity_id": string,"state": string | null
+                    "academic_year": number | null,"branch_id": string | null,"college_id": string | null,"country_code": string | null,"created_at": string,"education_level": Database["public"]['Enums']["academic_education_level"] | null,"group_id": string,"id": string,"opportunity_id": string,"state": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "academic_year"?: number | null,"branch_id"?: string | null,"college_id"?: string | null,"country_code"?: string | null,"created_at"?: string,"group_id": string,"id"?: string,"opportunity_id": string,"state"?: string | null
+                    "academic_year"?: number | null,"branch_id"?: string | null,"college_id"?: string | null,"country_code"?: string | null,"created_at"?: string,"education_level"?: Database["public"]['Enums']["academic_education_level"] | null,"group_id": string,"id"?: string,"opportunity_id": string,"state"?: string | null
                   }
                   Update: {
-                    "academic_year"?: number | null,"branch_id"?: string | null,"college_id"?: string | null,"country_code"?: string | null,"created_at"?: string,"group_id"?: string,"id"?: string,"opportunity_id"?: string,"state"?: string | null
+                    "academic_year"?: number | null,"branch_id"?: string | null,"college_id"?: string | null,"country_code"?: string | null,"created_at"?: string,"education_level"?: Database["public"]['Enums']["academic_education_level"] | null,"group_id"?: string,"id"?: string,"opportunity_id"?: string,"state"?: string | null
                   }
                   Relationships: [
                     {
@@ -481,14 +515,14 @@ isOneToOne: false
                   ]
                 },"student_profiles": {
                   Row: {
-                    "academic_reverification_required_at": string | null,"academic_year": number | null,"adult_pilot_attested_at": string | null,"adult_pilot_policy_version": string | null,"branch_id": string | null,"college_id": string | null,"created_at": string,"graduation_year": number | null,"updated_at": string,"user_id": string,"verified_academic_year": number | null,"verified_branch_id": string | null,"verified_college_id": string | null,"verified_graduation_year": number | null
+                    "academic_reverification_required_at": string | null,"academic_year": number | null,"adult_pilot_attested_at": string | null,"adult_pilot_policy_version": string | null,"branch_id": string | null,"college_id": string | null,"course_id": string | null,"created_at": string,"custom_course_name": string | null,"custom_institution_city": string | null,"custom_institution_name": string | null,"custom_institution_state": string | null,"custom_institution_type": string | null,"custom_institution_website": string | null,"custom_specialisation_name": string | null,"education_level": Database["public"]['Enums']["academic_education_level"],"graduation_year": number | null,"programme_duration_years": number | null,"updated_at": string,"user_id": string,"verified_academic_year": number | null,"verified_branch_id": string | null,"verified_college_id": string | null,"verified_course_id": string | null,"verified_custom_course_name": string | null,"verified_custom_specialisation_name": string | null,"verified_education_level": Database["public"]['Enums']["academic_education_level"] | null,"verified_graduation_year": number | null,"verified_programme_duration_years": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "academic_reverification_required_at"?: string | null,"academic_year"?: number | null,"adult_pilot_attested_at"?: string | null,"adult_pilot_policy_version"?: string | null,"branch_id"?: string | null,"college_id"?: string | null,"created_at"?: string,"graduation_year"?: number | null,"updated_at"?: string,"user_id": string,"verified_academic_year"?: number | null,"verified_branch_id"?: string | null,"verified_college_id"?: string | null,"verified_graduation_year"?: number | null
+                    "academic_reverification_required_at"?: string | null,"academic_year"?: number | null,"adult_pilot_attested_at"?: string | null,"adult_pilot_policy_version"?: string | null,"branch_id"?: string | null,"college_id"?: string | null,"course_id"?: string | null,"created_at"?: string,"custom_course_name"?: string | null,"custom_institution_city"?: string | null,"custom_institution_name"?: string | null,"custom_institution_state"?: string | null,"custom_institution_type"?: string | null,"custom_institution_website"?: string | null,"custom_specialisation_name"?: string | null,"education_level"?: Database["public"]['Enums']["academic_education_level"],"graduation_year"?: number | null,"programme_duration_years"?: number | null,"updated_at"?: string,"user_id": string,"verified_academic_year"?: number | null,"verified_branch_id"?: string | null,"verified_college_id"?: string | null,"verified_course_id"?: string | null,"verified_custom_course_name"?: string | null,"verified_custom_specialisation_name"?: string | null,"verified_education_level"?: Database["public"]['Enums']["academic_education_level"] | null,"verified_graduation_year"?: number | null,"verified_programme_duration_years"?: number | null
                   }
                   Update: {
-                    "academic_reverification_required_at"?: string | null,"academic_year"?: number | null,"adult_pilot_attested_at"?: string | null,"adult_pilot_policy_version"?: string | null,"branch_id"?: string | null,"college_id"?: string | null,"created_at"?: string,"graduation_year"?: number | null,"updated_at"?: string,"user_id"?: string,"verified_academic_year"?: number | null,"verified_branch_id"?: string | null,"verified_college_id"?: string | null,"verified_graduation_year"?: number | null
+                    "academic_reverification_required_at"?: string | null,"academic_year"?: number | null,"adult_pilot_attested_at"?: string | null,"adult_pilot_policy_version"?: string | null,"branch_id"?: string | null,"college_id"?: string | null,"course_id"?: string | null,"created_at"?: string,"custom_course_name"?: string | null,"custom_institution_city"?: string | null,"custom_institution_name"?: string | null,"custom_institution_state"?: string | null,"custom_institution_type"?: string | null,"custom_institution_website"?: string | null,"custom_specialisation_name"?: string | null,"education_level"?: Database["public"]['Enums']["academic_education_level"],"graduation_year"?: number | null,"programme_duration_years"?: number | null,"updated_at"?: string,"user_id"?: string,"verified_academic_year"?: number | null,"verified_branch_id"?: string | null,"verified_college_id"?: string | null,"verified_course_id"?: string | null,"verified_custom_course_name"?: string | null,"verified_custom_specialisation_name"?: string | null,"verified_education_level"?: Database["public"]['Enums']["academic_education_level"] | null,"verified_graduation_year"?: number | null,"verified_programme_duration_years"?: number | null
                   }
                   Relationships: [
                     {
@@ -503,6 +537,18 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "colleges"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_profiles_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "academic_courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_profiles_custom_institution_state_fkey"
+      columns: ["custom_institution_state"]
+isOneToOne: false
+      referencedRelation: "indian_states"
+      referencedColumns: ["name"]
     },{
       foreignKeyName: "student_profiles_user_id_fkey"
       columns: ["user_id"]
@@ -520,6 +566,12 @@ isOneToOne: false
       columns: ["verified_college_id"]
 isOneToOne: false
       referencedRelation: "colleges"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_profiles_verified_course_id_fkey"
+      columns: ["verified_course_id"]
+isOneToOne: false
+      referencedRelation: "academic_courses"
       referencedColumns: ["id"]
     }
                   ]
@@ -642,6 +694,9 @@ isOneToOne: false
 "review_student_verification":
 { Args: { "p_decision": Database["public"]['Enums']["verification_status"],"p_expires_at"?: string,"p_reason_code"?: string,"p_user_id": string }; Returns: undefined
                            },
+"review_student_verification_v2":
+{ Args: { "p_canonical_college_id"?: string,"p_create_institution"?: boolean,"p_decision": Database["public"]['Enums']["verification_status"],"p_expires_at"?: string,"p_reason_code"?: string,"p_source_url"?: string,"p_user_id": string }; Returns: undefined
+                           },
 "revoke_organisation_verification":
 { Args: { "p_organisation_id": string,"p_reason_code": string }; Returns: undefined
                            },
@@ -654,6 +709,12 @@ isOneToOne: false
 "save_student_onboarding_draft":
 { Args: { "p_academic_year": number,"p_branch_id": string,"p_college_id": string,"p_display_name": string,"p_graduation_year": number,"p_interest_ids"?: (string)[] }; Returns: undefined
                            },
+"save_student_onboarding_draft_v2":
+{ Args: { "p_academic_year": number | null,"p_branch_id": string | null,"p_college_id": string | null,"p_course_id": string,"p_custom_course_name": string | null,"p_custom_institution_city": string | null,"p_custom_institution_name": string | null,"p_custom_institution_state": string | null,"p_custom_institution_type": string | null,"p_custom_institution_website": string | null,"p_custom_specialisation_name": string | null,"p_display_name": string,"p_graduation_year": number,"p_interest_ids"?: (string)[],"p_programme_duration_years": number | null }; Returns: undefined
+                           },
+"save_student_onboarding_v2":
+{ Args: { "p_academic_year": number | null,"p_adult_pilot_attested": boolean,"p_branch_id": string | null,"p_college_id": string | null,"p_course_id": string,"p_custom_course_name": string | null,"p_custom_institution_city": string | null,"p_custom_institution_name": string | null,"p_custom_institution_state": string | null,"p_custom_institution_type": string | null,"p_custom_institution_website": string | null,"p_custom_specialisation_name": string | null,"p_display_name": string,"p_graduation_year": number,"p_interest_ids": (string)[],"p_programme_duration_years": number | null }; Returns: undefined
+                           },
 "schedule_stale_verification_upload_cleanup":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -662,9 +723,19 @@ isOneToOne: false
               "college_id": string,"discipline": string,"duration_years": number,"id": string,"is_general": boolean,"name": string
             }[]
                            },
+"search_academic_courses":
+{ Args: { "p_query": string,"p_streams_only"?: boolean }; Returns: {
+              "code": string,"course_kind": string,"discipline": string,"education_level": Database["public"]['Enums']["academic_education_level"],"id": string,"maximum_duration_years": number,"minimum_duration_years": number,"name": string,"requires_specialisation": boolean,"typical_duration_years": number
+            }[]
+                           },
 "search_colleges":
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_query": string }; Returns: {
-              "aishe_code": string,"city": string,"district": string,"id": string,"institution_type": string,"name": string,"ownership_type": string,"relevance": number,"state": string
+              "aishe_code": string,"city": string,"district": string,"id": string,"institution_type": string,"name": string,"ownership_type": string,"provenance_status": string,"relevance": number,"source_location_label": string,"state": string
+            }[]
+                           },
+"search_course_specialisations":
+{ Args: { "p_course_id": string,"p_query": string }; Returns: {
+              "course_id": string,"discipline": string,"id": string,"is_general": boolean,"name": string
             }[]
                            },
 "set_verification_retention_policy":
@@ -678,7 +749,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "student"|"organiser"|"moderator"|"administrator","eligibility_criterion": "college"|"branch"|"academic_year"|"country"|"state"|"custom","eligibility_operator": "include"|"exclude","opportunity_status": "draft"|"pending_review"|"published"|"rejected"|"cancelled"|"archived","organisation_permission": "owner"|"admin"|"publisher"|"editor"|"viewer","participation_format": "online"|"offline"|"hybrid","participation_mode": "individual"|"team"|"either","report_status": "open"|"reviewing"|"resolved"|"dismissed","verification_status": "not_submitted"|"pending_review"|"approved"|"rejected"|"expired"|"revoked"
+            "academic_education_level": "higher_secondary"|"undergraduate"|"postgraduate"|"doctoral"|"professional"|"vocational"|"integrated"|"other","app_role": "student"|"organiser"|"moderator"|"administrator","eligibility_criterion": "college"|"branch"|"academic_year"|"country"|"state"|"custom","eligibility_operator": "include"|"exclude","opportunity_status": "draft"|"pending_review"|"published"|"rejected"|"cancelled"|"archived","organisation_permission": "owner"|"admin"|"publisher"|"editor"|"viewer","participation_format": "online"|"offline"|"hybrid","participation_mode": "individual"|"team"|"either","report_status": "open"|"reviewing"|"resolved"|"dismissed","verification_status": "not_submitted"|"pending_review"|"approved"|"rejected"|"expired"|"revoked"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -794,7 +865,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_role": ["student", "organiser", "moderator", "administrator"],"eligibility_criterion": ["college", "branch", "academic_year", "country", "state", "custom"],"eligibility_operator": ["include", "exclude"],"opportunity_status": ["draft", "pending_review", "published", "rejected", "cancelled", "archived"],"organisation_permission": ["owner", "admin", "publisher", "editor", "viewer"],"participation_format": ["online", "offline", "hybrid"],"participation_mode": ["individual", "team", "either"],"report_status": ["open", "reviewing", "resolved", "dismissed"],"verification_status": ["not_submitted", "pending_review", "approved", "rejected", "expired", "revoked"]
+            "academic_education_level": ["higher_secondary", "undergraduate", "postgraduate", "doctoral", "professional", "vocational", "integrated", "other"],"app_role": ["student", "organiser", "moderator", "administrator"],"eligibility_criterion": ["college", "branch", "academic_year", "country", "state", "custom"],"eligibility_operator": ["include", "exclude"],"opportunity_status": ["draft", "pending_review", "published", "rejected", "cancelled", "archived"],"organisation_permission": ["owner", "admin", "publisher", "editor", "viewer"],"participation_format": ["online", "offline", "hybrid"],"participation_mode": ["individual", "team", "either"],"report_status": ["open", "reviewing", "resolved", "dismissed"],"verification_status": ["not_submitted", "pending_review", "approved", "rejected", "expired", "revoked"]
           }
         }
 } as const

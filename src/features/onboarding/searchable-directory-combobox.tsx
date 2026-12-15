@@ -13,6 +13,15 @@ export type DirectoryOption = {
   discipline?: string;
   duration_years?: number | null;
   is_general?: boolean;
+  code?: string;
+  education_level?: string;
+  course_kind?: string;
+  minimum_duration_years?: number | null;
+  typical_duration_years?: number | null;
+  maximum_duration_years?: number | null;
+  requires_specialisation?: boolean;
+  provenance_status?: string;
+  source_location_label?: string | null;
 };
 
 type SearchPayload = {
@@ -33,6 +42,8 @@ type SearchableDirectoryComboboxProps = {
   onResultsCountChange?: (count: number) => void;
   onSelect: (option: DirectoryOption | null) => void;
   onInputRef?: (element: HTMLInputElement | null) => void;
+  otherOptionLabel?: string;
+  onOtherSelect?: (searchText: string) => void;
 };
 
 function locationLabel(option: DirectoryOption) {
@@ -53,6 +64,8 @@ export function SearchableDirectoryCombobox({
   onResultsCountChange,
   onSelect,
   onInputRef,
+  otherOptionLabel,
+  onOtherSelect,
 }: SearchableDirectoryComboboxProps) {
   const listId = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -123,13 +136,19 @@ export function SearchableDirectoryCombobox({
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setOpen(true);
-      setActiveIndex((index) => Math.min(results.length - 1, index + 1));
+      setActiveIndex((index) => Math.min(results.length + (otherOptionLabel ? 0 : -1), index + 1));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActiveIndex((index) => Math.max(0, index - 1));
-    } else if (event.key === "Enter" && open && activeIndex >= 0 && results[activeIndex]) {
-      event.preventDefault();
-      select(results[activeIndex]);
+    } else if (event.key === "Enter" && open && activeIndex >= 0) {
+      if (results[activeIndex]) {
+        event.preventDefault();
+        select(results[activeIndex]);
+      } else if (otherOptionLabel && activeIndex === results.length) {
+        event.preventDefault();
+        onOtherSelect?.(query.trim() || inputValue.trim());
+        setOpen(false);
+      }
     } else if (event.key === "Escape") {
       setOpen(false);
       setActiveIndex(-1);
@@ -210,7 +229,7 @@ export function SearchableDirectoryCombobox({
         <span className="sr-only" aria-live="polite">{loading ? "Searching" : `${results.length} results`}</span>
       </div>
 
-      {open && query.length >= minimumQueryLength && (
+      {open && (query.length >= minimumQueryLength || otherOptionLabel) && (
         <div className={`mt-2 max-h-80 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl ${results.length === 0 ? "relative" : "absolute z-30"}`} id={listId} role="listbox" aria-label="Directory search results">
           {error ? (
             <div className="p-3 text-sm text-rose-800" role="alert">
@@ -220,7 +239,7 @@ export function SearchableDirectoryCombobox({
           ) : loading && results.length === 0 ? (
             <p className="p-3 text-sm text-slate-500">Searching the directory…</p>
           ) : results.length === 0 ? (
-            <p className="p-3 text-sm text-slate-600">No matching results. Check the spelling or try a city, district, or state.</p>
+            <p className="p-3 text-sm text-slate-600">{query.length >= minimumQueryLength ? "No matching results. Check the spelling or try a city, district, or state." : "Type to search the directory."}</p>
           ) : (
             <>
               {results.map((option, index) => (
@@ -238,14 +257,29 @@ export function SearchableDirectoryCombobox({
                   <span className="min-w-0">
                     <span className="block font-medium text-brand-ink">{option.name}</span>
                     <span className="mt-0.5 block text-xs leading-5 text-slate-500">
-                      {option.is_general ? "General programme directory" : option.discipline ? `${option.discipline[0]?.toUpperCase()}${option.discipline.slice(1)} programme` : locationLabel(option)}
-                      {option.duration_years ? ` · Typical duration ${option.duration_years} years` : ""}
+                      {option.provenance_status === "supplementary_unverified"
+                        ? `Supplementary reference · ${locationLabel(option) || option.source_location_label || "location not listed"}`
+                        : option.is_general ? "General academic directory" : option.discipline ? `${option.discipline[0]?.toUpperCase()}${option.discipline.slice(1)} course` : locationLabel(option)}
+                      {option.typical_duration_years ? ` · Typical duration ${option.typical_duration_years} years` : option.duration_years ? ` · Typical duration ${option.duration_years} years` : ""}
                     </span>
                   </span>
                 </button>
               ))}
               {nextOffset !== null && <button className="min-h-11 w-full rounded-xl px-3 text-sm font-semibold text-brand-primary hover:bg-violet-50" onClick={loadMore} type="button">Load more institutions</button>}
             </>
+          )}
+          {otherOptionLabel && (
+            <button
+              aria-selected={activeIndex === results.length}
+              className={`flex min-h-12 w-full items-center rounded-xl px-3 text-left text-sm font-semibold text-brand-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary ${activeIndex === results.length ? "bg-violet-50" : "hover:bg-violet-50"}`}
+              id={`${listId}-option-${results.length}`}
+              onClick={() => { onOtherSelect?.(query.trim() || inputValue.trim()); setOpen(false); }}
+              onMouseEnter={() => setActiveIndex(results.length)}
+              role="option"
+              type="button"
+            >
+              {otherOptionLabel}
+            </button>
           )}
         </div>
       )}

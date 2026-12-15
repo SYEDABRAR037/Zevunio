@@ -9,23 +9,28 @@ export const dynamic = "force-dynamic";
 
 export default async function StudentOnboardingPage() {
   const { supabase, userId } = await requireAuthenticatedUser("/onboarding/student");
-  const [profileResult, studentResult, interestsResult, selectedInterestsResult] = await Promise.all([
+  const [profileResult, studentResult, interestsResult, selectedInterestsResult, statesResult] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("user_id", userId).maybeSingle(),
-    supabase.from("student_profiles").select("college_id, branch_id, academic_year, graduation_year").eq("user_id", userId).maybeSingle(),
+    supabase.from("student_profiles").select("college_id, branch_id, course_id, education_level, academic_year, graduation_year, programme_duration_years, custom_institution_name, custom_institution_type, custom_institution_state, custom_institution_city, custom_institution_website, custom_course_name, custom_specialisation_name").eq("user_id", userId).maybeSingle(),
     supabase.from("interests").select("id, name").eq("is_active", true).order("name"),
     supabase.from("student_interests").select("interest_id").eq("user_id", userId),
+    supabase.from("indian_states").select("name, region_kind").order("name"),
   ]);
 
   const initial = studentResult.data;
-  const [collegeResult, programmeResult] = await Promise.all([
+  const [collegeResult, courseResult, branchResult] = await Promise.all([
     initial?.college_id
       ? supabase.from("colleges").select("id, name, city, district, state").eq("id", initial.college_id).maybeSingle()
       : Promise.resolve({ data: null }),
+    initial?.course_id
+      ? supabase.from("academic_courses").select("id, code, name, education_level, course_kind, discipline, minimum_duration_years, typical_duration_years, maximum_duration_years, requires_specialisation").eq("id", initial.course_id).maybeSingle()
+      : Promise.resolve({ data: null }),
     initial?.branch_id
-      ? supabase.from("academic_branches").select("id, college_id, name, discipline, duration_years").eq("id", initial.branch_id).maybeSingle()
+      ? supabase.from("academic_branches").select("id, course_id, name, discipline, is_course_legacy_alias").eq("id", initial.branch_id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
-  const initialProgramme = programmeResult.data;
+  const initialCourse = courseResult.data;
+  const initialBranch = branchResult.data;
   return (
     <div className="mx-auto max-w-4xl">
       <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-slate-600 hover:text-brand-primary" href="/dashboard"><ArrowLeft aria-hidden="true" className="size-4" />Back to your space</Link>
@@ -39,18 +44,25 @@ export default async function StudentOnboardingPage() {
         <StudentOnboardingForm
           currentYear={new Date().getFullYear()}
           initialCollege={collegeResult.data}
-          initialProgramme={initialProgramme ? {
-            id: initialProgramme.id,
-            name: initialProgramme.name,
-            discipline: initialProgramme.discipline,
-            duration_years: initialProgramme.duration_years,
-            is_general: initialProgramme.college_id === null,
+          initialCourse={initialCourse}
+          initialSpecialisation={initialBranch && initialCourse && initialBranch.course_id === initialCourse.id && !initialBranch.is_course_legacy_alias ? {
+            id: initialBranch.id, name: initialBranch.name, discipline: initialBranch.discipline, is_general: true,
           } : null}
+          initialCustomInstitutionName={initial?.custom_institution_name ?? ""}
+          initialCustomInstitutionType={initial?.custom_institution_type ?? ""}
+          initialCustomInstitutionState={initial?.custom_institution_state ?? ""}
+          initialCustomInstitutionCity={initial?.custom_institution_city ?? ""}
+          initialCustomInstitutionWebsite={initial?.custom_institution_website ?? ""}
+          initialCustomCourseName={initial?.custom_course_name ?? ""}
+          initialCustomSpecialisationName={initial?.custom_specialisation_name ?? ""}
           initialAcademicYear={initial?.academic_year ?? null}
+          initialEducationLevel={initial?.education_level ?? "undergraduate"}
+          initialProgrammeDuration={initial?.programme_duration_years ?? initialCourse?.typical_duration_years ?? null}
           initialGraduationYear={initial?.graduation_year ?? null}
           initialInterestIds={(selectedInterestsResult.data ?? []).map(({ interest_id }) => interest_id)}
           initialName={profileResult.data?.display_name ?? ""}
           interests={interestsResult.data ?? []}
+          states={statesResult.data ?? []}
         />
       </Card>
     </div>

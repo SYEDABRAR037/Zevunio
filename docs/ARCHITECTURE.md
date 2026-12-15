@@ -1,6 +1,6 @@
 # Zevunio architecture
 
-**Status:** Phases 3A–3D are implemented and locally validated. Verification upload, reviewer image retrieval and scheduled maintenance are local-only. Production document collection is disabled.
+**Status:** Phases 3A–3D and Phase 3.1–3.2 are implemented locally. Verification upload, reviewer image retrieval and scheduled maintenance are local-only. Production document collection is disabled.
 
 ## System outline
 
@@ -28,7 +28,7 @@ The web application is the first client. Flutter apps should use the same docume
 
 The protected `/dashboard` route is a student shell, not an opportunity feed. Phase 3B adds `/onboarding/student`, `/onboarding/organiser`, `/verification/status` and `/organiser/dashboard`. Phase 3C adds `/admin/verifications`, student and organisation upload endpoints, and a no-store reviewer image endpoint. These routes require local Supabase and are disabled in production builds. Phase 3D adds a one-shot or polling local maintenance worker; no hosted scheduler is configured.
 
-Server actions validate form shape and call narrowly granted database RPCs. `save_student_onboarding` derives the account from `auth.uid()`, checks active college/branch and interest rows, stores only a versioned adult-pilot acknowledgement (no date of birth), and cannot modify reviewer-approved snapshots. An academic change to an approved profile sets `academic_reverification_required_at`; the authorization helper and `active_opportunities` independently block feed access until a reviewer approves updated evidence. `create_organisation_application` creates one organisation-scoped owner membership and a `not_submitted` verification row without assigning the global `organiser` role or enabling publishing.
+Server actions validate form shape and call narrowly granted database RPCs. Versioned onboarding functions derive the student from `auth.uid()`, validate institution/course/state/interest inputs, store only a versioned adult-pilot acknowledgement (no date of birth), and cannot modify reviewer-approved snapshots. A claim change on an approved profile sets `academic_reverification_required_at`; the authorization helper and `active_opportunities` independently block feed access until a reviewer approves updated evidence. `create_organisation_application` creates one organisation-scoped owner membership and a `not_submitted` verification row without assigning the global `organiser` role or enabling publishing.
 
 ## Proposed repository structure
 
@@ -149,13 +149,21 @@ The local database adds `college_requests`, onboarding metadata on `organiser_ve
 
 Signup actions return an error unless the Auth request succeeds. Successful requests set short-lived HttpOnly cookies for the submitted email and allowlisted post-confirmation role intent, then redirect to `/signup/check-email`. The callback performs PKCE exchange and continues to student or organiser onboarding. Resend uses generic responses and a server-enforced cooldown. Local Mailpit guidance is only rendered for a loopback development origin.
 
-Student onboarding uses `/api/onboarding/colleges` and `/api/onboarding/programmes`. The routes verify claims, read current roles and call stable invoker search functions through the cookie-backed user client. RLS applies to each lookup, responses are paginated and `private, no-store`. The browser only holds the selected result and current query. The database uses trigram indexes for names and aliases, plus location matching. Institution-specific and general programme options remain distinguishable. `POST /api/onboarding/programme-requests` verifies same-origin requests, requires a live student role and calls the restricted RPC. Database role checks, duplicate/rate controls and audit behavior remain the authority.
+Student onboarding uses `/api/onboarding/colleges`, `/api/onboarding/courses` and `/api/onboarding/specialisations`. The routes verify claims, read current roles and call bounded invoker search functions through the cookie-backed user client. RLS applies to each lookup and responses are `private, no-store`. The browser only holds the selected result and current query. The database uses trigram indexes for names and aliases plus location matching. General course options are clearly distinguished from institution-specific availability. Historical request endpoints remain for compatibility and review history, while current student onboarding does not submit an institution or programme request.
 
-Institution reference data is imported separately from student/opportunity fixtures through the local-only CSV importer. Existing `colleges` UUIDs are preserved. Upstream update dates, local source-check dates and license review state are tracked separately. Current import coverage is two records in Maharashtra pending redistribution review, not nationwide. See [INSTITUTION_DIRECTORY.md](INSTITUTION_DIRECTORY.md).
+Institution reference data is imported separately from student/opportunity fixtures through the local-only CSV importer. Existing `colleges` UUIDs are preserved. Upstream update dates, local source-check dates, license state and provenance confidence are tracked separately. The local database has two curated Maharashtra records and 26,281 CC0 Wikidata-QID records, plus two synthetic seed rows. Wikidata records remain supplementary and unverified, with direct state/UT labels for 35 of 36 regions. See [INSTITUTION_DIRECTORY.md](INSTITUTION_DIRECTORY.md).
 
-Missing-college requests remain separate from the catalog and require moderator/admin review. Review can reject, approve from an HTTPS source or merge with an existing active college. Approval of a catalog request does not set student verification fields. Onboarding drafts are saved via an auth-derived RPC and do not change reviewer-approved snapshots.
+Historical missing-college requests remain separate from the catalog and require moderator/admin review. Current onboarding instead saves an `Other — Add my institution` claim directly to the student's unverified profile. The reviewer may associate it with an existing institution or create a sourced record as part of the locked student verification decision. No student-entered claim is automatically published to the shared directory.
 
-When both institution-specific and general programme search return no results, a student can submit an institution-specific programme request. The request remains private and pending. The reviewer queue shares `/admin/college-requests` and requires an official HTTPS source plus a typical duration before adding the option. Rejection or approval is recorded in the audit log.
+The historical institution-specific programme-request endpoint and reviewer queue remain available for existing request history. The current onboarding form no longer sends those requests. Any future course-directory addition remains reviewer-controlled and requires reliable source attribution.
+
+## Phase 3.2 academic and directory implementation
+
+Migration `20261215060000_academic_levels_and_student_claims.sql` adds a database-managed course catalog and Indian state/territory list, student-entered institution claims, course and education-level claims, reviewer-approved snapshots, dynamic course specialisations, new search functions and new onboarding/review RPCs. It preserves college, branch and student IDs. Exact legacy course mapping is used where available, while academic year storage remains bounded through year 8. Only the six visible Class 11, Class 12 and Year 1–4 choices are available to new onboarding. A matching existing long-programme year is preserved without presenting an incorrect dropdown option.
+
+Higher-secondary streams have a separate `higher_secondary` education level. Opportunity academic-year criteria include education level and match only reviewer-approved level/year snapshots. Custom institution details remain in the student profile and require a current reviewer to associate or source an institution as part of approval.
+
+The searchable directory is bounded at the database, API and UI layers. A local CC0 Wikidata snapshot is supplemental only. It does not establish institution recognition, and missing city/district/state facts are not inferred. The importer is repeatable, dry-runnable, idempotent and local-container-only. Details and source limitations are in [INSTITUTION_DIRECTORY.md](INSTITUTION_DIRECTORY.md).
 
 
 ## Phase 2 implementation decisions

@@ -9,10 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function OrganiserOnboardingPage() {
   const { supabase, userId } = await requireAuthenticatedUser("/onboarding/organiser");
-  const [{ data: profile }, { data: colleges }] = await Promise.all([
-    supabase.from("profiles").select("display_name").eq("user_id", userId).maybeSingle(),
-    supabase.from("colleges").select("id, name, city").eq("is_active", true).order("name"),
-  ]);
+  const { data: profile } = await supabase.from("profiles").select("display_name").eq("user_id", userId).maybeSingle();
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -23,7 +20,7 @@ export default async function OrganiserOnboardingPage() {
         <p className="mt-3 text-sm leading-6 text-slate-600">Tell us who you represent. An authorised reviewer checks each application before organiser publishing access is granted.</p>
       </div>
       <Card className="mt-8 rounded-[28px] p-5 sm:p-8">
-        <OrganiserOnboardingForm colleges={colleges ?? []} initialName={profile?.display_name ?? ""} />
+        <OrganiserOnboardingForm initialName={profile?.display_name ?? ""} />
       </Card>
       <p className="mt-5 flex items-start gap-2 text-xs leading-5 text-slate-500"><ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-primary" />Verification files are not collected on this page. The document upload step will use the private review flow.</p>
     </div>

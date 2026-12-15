@@ -2,19 +2,21 @@
 
 **Product:** Zevunio
 **Tagline:** Discover beyond your campus.
-**Status:** Phases 3A–3D are implemented and validated against the local development stack. Identity upload and review endpoints remain local-only; no real documents, production services or production credentials are used.
+**Status:** Phases 3A–3D and onboarding/directory refinements through Phase 3.2 are implemented locally. Identity upload and review endpoints remain local-only; no real documents, production services or production credentials are used.
 
 ## Vision
 Build a scalable, secure, pan-India student opportunity discovery and networking platform. Help college students find relevant opportunities and act before registration deadlines pass.
 
 ## Audiences and roles
-- **Student:** A college student who must complete college ID verification before receiving platform access. Students can build a profile, discover eligible opportunities, save opportunities, receive deadline reminders, register using official links, and submit opportunities for moderation.
+- **Student:** A higher-secondary, undergraduate, postgraduate or other eligible student who must complete college or school affiliation verification before protected platform access. Students can build a profile, discover eligible opportunities, save opportunities, receive deadline reminders, register using official links, and submit opportunities for moderation.
 - **Organiser:** A verified individual or organisation allowed to create and manage opportunities. Organisers define eligibility criteria and provide an official registration link.
 - **Administrator/moderator:** Reviews student submissions and handles verification, moderation, abuse reports and platform operations with least-privilege access.
 
 ## Current implementation status
 
-Phase 3A provides the public Zevunio introduction, student and organiser account entry points, email/password authentication, email confirmation and recovery, and a protected account shell. Phase 3B adds database-driven student profile setup, a moderated missing-college request, organiser applications, verification status and an organiser workspace. Phase 3C adds validated local synthetic image intake and moderator review. Phase 3D adds a service-only retention queue, expiry scheduler and retryable Storage deletion worker. Organiser signup remains a route preference only: it does not grant an organiser role or publishing access. Production identity-document intake remains disabled, and opportunity discovery is not implemented.
+Phase 3A provides the public Zevunio introduction, student and organiser account entry points, email/password authentication, email confirmation and recovery, and a protected account shell. Phase 3B adds database-driven student and organiser setup, verification status and a protected organiser workspace. Phase 3C adds validated local synthetic image intake and moderator review. Phase 3D adds a service-only retention queue, expiry scheduler and retryable Storage deletion worker. Phases 3.1 and 3.2 refine email confirmation and onboarding, add a broad supplementary institution directory, support Class 11 and Class 12 claims, and provide general course and specialisation search. Organiser signup remains a route preference only: it does not grant an organiser role or publishing access. Production identity-document intake remains disabled, and opportunity discovery is not implemented.
+
+Class 11 and Class 12 selections are supported for synthetic local testing under the same provisional adult-only pilot gate. Academic year is not used as age proof. Zevunio does not currently support real under-18 accounts or collect minors' identity documents. These policies require legal and privacy review before launch.
 
 ## Opportunity types
 Hackathons, college fests, internships, scholarships, workshops, competitions, seminars and other student-relevant opportunities.

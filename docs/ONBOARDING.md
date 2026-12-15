@@ -1,73 +1,84 @@
 # Student and organiser onboarding
 
-**Status:** Phase 3B onboarding plus Phase 3C local-only evidence review. Production document intake is disabled and publishing is not implemented.
+**Status:** Student and organiser setup is implemented locally. Student-entered institution claims stay unverified. Real identity-document collection remains disabled outside the local synthetic test environment.
 
-## Student profile
+## Student setup
 
-1. A confirmed student account opens `/onboarding/student`.
-2. The form searches the institutional directory through a debounced, paginated server route. Matching supports official names, verified aliases, city, district and state; the entire directory is never sent to the browser. Search remains available to unverified students under the existing authenticated RLS policy. The present reference import contains only two Maharashtra records and is not nationwide.
-3. The student adds a name, college, branch, current academic year, expected graduation year and at least one interest.
-4. For the provisional local adult-only pilot, the student confirms they are 18 or older. Zevunio stores the policy version and acknowledgement timestamp, not a date of birth.
-5. The server action calls `public.save_student_onboarding`. The function derives the user from `auth.uid()`, requires the baseline student role, validates the college/branch pair, year bounds and active interest IDs, and saves profile and interests atomically.
-6. The student sees `/verification/status` and may submit a generated/test image only when the local upload route is enabled. Upload endpoints are 404 in production.
+`/onboarding/student` uses a three-step form. Study details are saved as a draft before the student moves to interests or pilot terms, so the student can leave and resume later.
 
-The single institution combobox displays the selected institution and location. Missing institutions can be requested through a contextual disclosure that prefills the current query. Requests collect name, state/territory, city and optional HTTPS website, check the catalog and pending duplicates, and remain pending until reviewer approval, rejection or merge. A request never bypasses identity verification. Onboarding drafts are saved between steps so the student may leave and continue later.
+The institution picker is one searchable combobox. It searches the bounded server-side directory by name, source-attributed alias, location label, city, district or state. An unverified student can use this search through a signed-in user-scoped client under the existing RLS policies. The directory is never loaded into the browser. Search failure and an empty result are distinct states.
 
-The programme combobox searches both reliable institution-specific programmes and the general reference catalogue. General results are labeled and do not imply the selected institution offers them. A missing programme can be submitted through the same-origin authenticated request route. Reviewer approval requires an official HTTPS source and typical duration. Academic-year choices respect the selected programme duration where it is known. Student-claimed values remain separate from reviewer-approved snapshots.
+The combobox always offers **Other — Add my institution**. Choosing it collects the institution name, type, Indian state or union territory, city or town and optional HTTPS website in the same onboarding form. These values are stored only in the student's unverified `student_profiles` claim fields. They do not create a `colleges` record and cannot qualify the student for the opportunity feed. An authorised student-verification reviewer sees the claim and may associate it with an existing institution or create a sourced reference record during approval. Historical `college_requests` and audit rows are retained, but the separate student request form is retired.
 
-The browser cannot write academic columns directly. The database RPC never changes `verified_college_id`, `verified_branch_id`, `verified_academic_year` or `verified_graduation_year`. If a currently approved student changes claimed academic details, the RPC sets `academic_reverification_required_at` and writes a minimal audit event with no academic values. `private.is_verified_student()` and the `active_opportunities` view immediately deny protected discovery until a reviewer approves the updated profile.
+The state list is database-managed and contains 28 states and eight union territories. City and website values supplied by a student remain unverified claims until review.
 
-### Missing college
+### Education level and study choices
 
-The form on `/onboarding/student` can submit a college request with proposed name, state, city and an optional HTTPS website. `public.submit_college_request` allows one request per account per 24 hours, serialized with a transaction advisory lock so simultaneous requests cannot race the limit. The requester can read their own request; reviewers can read the moderation queue. The request has no public insert/update grants and never creates or accepts a college automatically.
+The current class or academic year selector presents exactly six standard choices: Class 11, Class 12, 1st Year, 2nd Year, 3rd Year and 4th Year. Higher-secondary streams are stored with `education_level = higher_secondary`; Class 11 and Class 12 are stored as years 1 and 2 at that level. They are not undergraduate years 11 and 12. Selecting an academic class is not age evidence.
+
+The database keeps academic-year storage through year 8 for legacy and longer-programme records. The current selector does not offer fifth through eighth year. An existing value beyond fourth year is carried in the hidden draft value when left unchanged, and the database accepts it only when it matches the existing academic level and a compatible long or legacy course record. A student changing to a shorter course is asked to select a current value from the visible choices. This UI limitation should be revisited before expanding the pilot.
+
+Expected completion year is suggested from the selected course's general duration and current class/year. It remains editable and is bounded to the current year through eight years ahead. Duration is a general reference and does not imply that the selected institution offers the course.
+
+Course and specialisation are separate searchable controls. Course selection filters the second control to course-linked general specialisations. The local catalog has 75 course and qualification records plus 14 higher-secondary stream records, for 89 selectable catalog choices, and 293 general specialisations. It includes professional qualifications such as CA, CMA and CS in a separate category. Custom course, stream and specialisation names are saved as student claims under the selected `Other` option. Institution-specific availability must be confirmed by the student and reviewer.
+
+### Verification and eligibility
+
+The final step requires the provisional adult-only pilot acknowledgement. It records a policy version and time, not a date of birth. The policy remains subject to legal and privacy review. Class selection does not enable minors to use the product.
+
+Student-claimed institution, course, specialisation and year fields are separate from reviewer-approved `verified_*` snapshots. Eligibility checks use only approved snapshots. A changed claim on an actively verified profile sets the reverification gate and immediately removes protected discovery access until a reviewer approves the new details.
+
+`public.save_student_onboarding_draft_v2` and `public.save_student_onboarding_v2` derive the user from `auth.uid()`, validate the selected course and institution state, and write claims only through restricted functions. Authenticated clients have no direct update grant on custom institution or approved snapshot columns.
 
 ## Organiser application
 
-1. Organiser-intent signup remains a baseline student account. After email confirmation it routes to `/onboarding/organiser`; the route preference is not an authorization claim.
-2. The applicant submits organisation name/type, official email, optional HTTPS website, optional college affiliation and representative name.
-3. `public.create_organisation_application` validates those fields and derives the creator from `auth.uid()`.
-4. A database trigger assigns the creator `owner` permission only within that organisation. The RPC creates an associated `not_submitted` verification row with private contact/affiliation metadata and records a redacted audit event.
-5. `/organiser/dashboard` and `/verification/status` show the applicant's own application state. They do not expose another organisation's contacts or documents. Organisation applications are limited to one per account per 24 hours, with a transaction advisory lock protecting concurrent requests.
+Organiser-intent signup remains a baseline student account. `/onboarding/organiser` collects organisation details and creates a pending application with an organisation-scoped owner membership. Signup intent does not assign a global organiser role or enable opportunity publishing. Only an approved organisation and authorised members may use publishing capabilities when that workflow is implemented.
 
-No global `organiser` role is created through registration, and an application does not enable opportunity creation or publication. Local-only evidence can be submitted by the application owner/admin through the validated server route. Current moderators/admins review through `/admin/verifications`; decisions do not enable event publishing in this phase.
+## Reviewer workflow
+
+`/admin/verifications` is available to current moderators and administrators. For a custom institution claim, the reviewer can choose an active canonical institution or create a sourced reference record from the reviewed details. The creation action requires a source URL and runs through `public.review_student_verification_v2`. Directory inclusion never proves the student's identity or organiser authority.
+
+The former institution request queue remains available for historical requests and authorised review. New student onboarding no longer submits a separate request. The old college and academic-programme request tables are not deleted so past audit and moderation records remain intact.
 
 ## Route permissions
 
-All routes below use the protected layout, which validates the current Supabase identity with `auth.getClaims()`. The database additionally derives identity from `auth.uid()` and enforces RLS and function grants.
-
 | Route | Purpose | Access |
 | --- | --- | --- |
-| `/onboarding/student` | Student-claimed academic profile and interests; college request | Authenticated baseline student |
-| `/onboarding/organiser` | Organisation application | Authenticated baseline student |
-| `/verification/status` | Own student and organisation status metadata | Authenticated user; RLS scopes records |
-| `/organiser/dashboard` | Own organisation workspace and application shell | Authenticated user; membership RLS scopes rows |
-| `/dashboard` | Student account overview | Authenticated user |
-| `/admin/verifications` | Pending evidence queue, current approvals, revoke actions and redacted review history | Current moderator or administrator |
-| `/api/verification/student` | Validated student image intake | Current student with complete local onboarding; local Supabase only |
-| `/api/verification/organisations/{id}` | Validated organisation evidence intake | Current organisation owner/admin; local Supabase only |
-| `/api/admin/verifications/{kind}/{id}/document` | Reviewer evidence stream | Current moderator or administrator; local Supabase only |
+| `/` | Public product introduction | Anonymous |
+| `/signup/student`, `/signup/organiser`, `/login` | Account access | Anonymous or signed out |
+| `/onboarding/student` | Student claims, interests and pilot terms | Authenticated student |
+| `/onboarding/organiser` | Organisation application | Authenticated student |
+| `/verification/status` | Own verification status | Authenticated user, row-scoped by RLS |
+| `/organiser/dashboard` | Organisation application shell | Authenticated member, scoped by membership RLS |
+| `/dashboard` | Student account shell | Authenticated user |
+| `/admin/verifications` | Evidence review and decisions | Current moderator or administrator |
+| `/api/onboarding/colleges`, `/api/onboarding/courses`, `/api/onboarding/specialisations` | Bounded searchable reference data | Authenticated current student |
+| `/api/admin/institutions` | Bounded institution search for review | Current moderator or administrator |
 
-The status page receives no object path, signed URL, reviewer private note or raw ID data. A rejection code is translated to safe user-facing guidance.
+The protected layout validates the current Supabase identity with `auth.getClaims()`. Each server action and API route rechecks current identity or reviewer role, and PostgreSQL RLS remains the final data boundary. Private responses use `no-store`.
 
-## Provisional age acknowledgement
+## Provisional age policy and document collection
 
-The adult-only pilot gate is explicitly temporary. It is not a final decision about minors, consent or eligibility. Before production, qualified privacy/legal review must determine whether minors may register, what age assurance and notices are appropriate, and whether guardian consent, safety escalation or other safeguards are needed. Do not add date-of-birth collection as a shortcut.
+The local pilot remains adult-only by explicit acknowledgement. It does not collect birth dates. No real student documents or under-18 accounts may be used in development or tests. Before launch, privacy/legal review must decide minor eligibility, age assurance, notices, guardian consent, safety escalation and retention requirements.
+
+Use only generated synthetic images in local tests. Production evidence upload and reviewer retrieval remain disabled. No antivirus or malware scanner is integrated.
 
 ## Local testing
 
-Use only local Supabase and fictional `.example.invalid` seed records.
-
 ```sh
 npm run db:reset
+npm run db:import:institutions -- --dry-run
+npm run db:import:institutions
+npm run db:import:institutions:national -- --dry-run
+npm run db:import:institutions:national
 npm run db:lint
 npm run db:test
 npm run db:test:api
+npm run db:test:retention
 npm run db:types
 npm run lint
 npm run typecheck
 npm run test:e2e
 ```
 
-`db:reset` destroys only the disposable local database; verify Supabase reports `127.0.0.1:54322` first. E2E signup uses local Mailpit. Database tests cover denied direct student academic updates, onboarding RPCs, college-request privacy, organisation ownership, no role escalation, reverification feed blocking, direct Storage denial, retention scheduling and private cleanup-job access. The retention integration test uses generated images and exercises confirmed deletion, retry backoff, missing objects and concurrent claims. No actual identity documents are used.
-
-For local seeded role accounts, see [SUPABASE_SETUP.md](SUPABASE_SETUP.md#synthetic-test-accounts). The bootstrap utility writes fresh random passwords to an ignored owner-only file and refuses non-loopback Supabase URLs.
+`db:reset` targets only the disposable local database. Check that Supabase reports `127.0.0.1:54322` first. Import scripts reject remote targets and never delete directory entries absent from a later file. E2E auth email uses local Mailpit. Synthetic role credentials are written only to ignored `.local-test-credentials.json` with owner-only permissions.

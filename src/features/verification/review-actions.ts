@@ -37,11 +37,22 @@ export async function decideStudentVerification(data: FormData) {
   const userId = uuid(data.get("userId"));
   const decision = await requireDecision(data, "student");
   if (!userId || !decision) redirect("/admin/verifications?error=decision");
-  const { error } = await decision.supabase.rpc("review_student_verification", {
+  const canonicalCollegeId = uuid(data.get("canonicalCollegeId"));
+  const createInstitution = data.get("createInstitution") === "on";
+  const rawSourceUrl = data.get("sourceUrl");
+  const sourceUrl = typeof rawSourceUrl === "string" ? rawSourceUrl.trim() : "";
+  if ((rawSourceUrl && (typeof rawSourceUrl !== "string" || !/^https:\/\/[^\s]+$/i.test(rawSourceUrl)))
+    || (createInstitution && (!sourceUrl || canonicalCollegeId))
+    || (canonicalCollegeId && createInstitution)) redirect("/admin/verifications?error=decision");
+
+  const { error } = await decision.supabase.rpc("review_student_verification_v2", {
     p_user_id: userId,
     p_decision: decision.decision,
     ...(decision.decision === "approved" ? { p_expires_at: oneYearFromNow() } : {}),
     ...(decision.reason ? { p_reason_code: decision.reason } : {}),
+    ...(canonicalCollegeId ? { p_canonical_college_id: canonicalCollegeId } : {}),
+    p_create_institution: createInstitution,
+    ...(sourceUrl ? { p_source_url: sourceUrl } : {}),
   });
   if (error) redirect("/admin/verifications?error=decision");
   revalidatePath("/admin/verifications");

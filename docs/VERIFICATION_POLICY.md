@@ -15,16 +15,17 @@
 
 Review is manual. The database stores status, timestamps, reviewer ID, expiry, an opaque object key and a fixed reason code. It does not store raw college ID numbers. Ordinary browser reads cannot select document paths.
 
-The college directory is an institutional reference source only. A selected college, AISHE code, verified alias or approved institution-addition request does not confirm that the student attends that institution. Student affiliation remains pending until an authorised reviewer checks permitted evidence and records the reviewer-approved academic snapshot. Real evidence intake remains disabled outside local development.
+The institution directory is a reference source only. A canonical record, AISHE code, alias or Wikidata listing does not confirm that the student attends the institution or that an authority recognises it. Students may instead enter a custom institution claim during onboarding. That claim stays on the unverified student profile and is reviewed with the submitted evidence. An authorised reviewer must associate the student with an existing active record or create a sourced reference record as part of the approval decision. Real evidence intake remains disabled outside local development.
 
 ## Submission and review
 
 - In local development only, students may submit a generated/test JPEG, PNG or WebP image up to 5 MiB. The server decodes it with `sharp`, enforces a 20-million-pixel and 10,000-pixel-per-axis ceiling, rejects multi-frame files, applies orientation, and re-encodes to JPEG without source metadata.
 - Organisation evidence follows the same local-only boundary and file checks. Only current organisation owners/admins may submit evidence for their own application.
 - The UI previews the selected image locally. Server routes recheck the live Auth identity and current profile, role or organisation membership before accepting a file. The private Storage buckets have no end-user read/write policies; direct Storage REST calls cannot bypass validation.
-- A current moderator or administrator views evidence through an authenticated, no-store application response. Reviewer permission and current database visibility are checked on every request. No public or signed URL is issued. Decisions lock the application row, require reviewer confirmation of student academic details, record a fixed reason code and create redacted audit events.
+- A current moderator or administrator views evidence through an authenticated, no-store application response. Reviewer permission and current database visibility are checked on every request. No public or signed URL is issued. Student decisions lock the application row, require reviewer confirmation of institution and academic details, and require canonical association or an official source before creating a record from a custom institution claim. Decisions record a fixed reason code and create redacted audit events.
 - Students may see their own status and safe rejection guidance. They cannot assign a reviewer, approve themselves, change expiry, or write reviewer-approved academic snapshots. Changes to approved academic claims immediately gate protected discovery until re-verification.
 - No Aadhaar cards or raw identity numbers are requested. Use only generated fixtures in local work and tests.
+- Institution claims may describe a school or junior college for higher-secondary students. The provisional adult-only pilot acknowledgement remains required. Class 11/12 selection is not proof of age and does not enable real under-18 accounts.
 
 ## Retention defaults and worker
 
@@ -44,7 +45,7 @@ Run `npm run db:maintenance` for one local cycle or `npm run db:maintenance:watc
 
 These retention periods are provisional operational defaults, not legal conclusions. Before collecting real evidence, qualified India-specific counsel/privacy reviewers must approve necessity, notice and consent, lawful basis, appeals, alternative evidence, reviewer training, access audits, region/residency, data-subject rights, deletion deadlines, backups, incident response and vendor retention. Decide whether any backup or Storage versioning behavior preserves deleted content. Document deletion retries and support escalation.
 
-The schema stores no date of birth. The local adult-only pilot checkbox stores only a version and timestamp and gates protected student access. Under-18 eligibility, age assurance, age-appropriate notices, consent or guardian requirements, safety controls and escalation remain unresolved; the checkbox is not production policy.
+The schema stores no date of birth. The local adult-only pilot checkbox stores only a version and timestamp and gates protected student access. Class 11 and Class 12 are supported as academic categories using synthetic local fixtures, but do not indicate whether a person is a minor. Under-18 eligibility, age assurance, age-appropriate notices, consent or guardian requirements, safety controls and escalation remain unresolved; the checkbox is not production policy.
 
 ## Validation status
 

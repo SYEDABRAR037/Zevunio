@@ -4,6 +4,7 @@ import { ArrowLeft, Building2, GraduationCap, History, ShieldCheck } from "lucid
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { requireReviewer } from "@/features/verification/reviewer-access";
+import { StudentReviewApprovalForm } from "@/features/verification/student-review-approval-form";
 import {
   decideOrganisationVerification,
   decideStudentVerification,
@@ -23,6 +24,13 @@ const rejectionReasons = [
 
 function dateLabel(value: string | null) {
   return value ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(value)) : "Not available";
+}
+
+function studentAcademicYear(level: string | null, year: number | null) {
+  if (level === "higher_secondary") return year === 1 ? "Class 11" : year === 2 ? "Class 12" : "Not supplied";
+  if (year === null) return "Not supplied";
+  const labels = ["", "1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year", "6th Year", "7th Year", "8th Year"];
+  return labels[year] ?? `Year ${year}`;
 }
 
 function RejectionForm({ fieldName, fieldValue, action }: { fieldName: "userId" | "organisationId"; fieldValue: string; action: (data: FormData) => void | Promise<void> }) {
@@ -56,19 +64,22 @@ export default async function VerificationReviewPage({ searchParams }: { searchP
   const organisationIds = [...new Set([...(pendingOrganisations ?? []), ...(approvedOrganisations ?? [])].map(({ organisation_id }) => organisation_id))];
   const [profilesResult, studentProfilesResult, organisationsResult] = await Promise.all([
     studentIds.length ? supabase.from("profiles").select("user_id, display_name").in("user_id", studentIds) : Promise.resolve({ data: [] }),
-    studentIds.length ? supabase.from("student_profiles").select("user_id, college_id, branch_id, academic_year, graduation_year").in("user_id", studentIds) : Promise.resolve({ data: [] }),
+    studentIds.length ? supabase.from("student_profiles").select("user_id, college_id, branch_id, course_id, education_level, academic_year, graduation_year, programme_duration_years, custom_course_name, custom_specialisation_name, custom_institution_name, custom_institution_type, custom_institution_state, custom_institution_city, custom_institution_website").in("user_id", studentIds) : Promise.resolve({ data: [] }),
     organisationIds.length ? supabase.from("organisations").select("id, name, website_url").in("id", organisationIds) : Promise.resolve({ data: [] }),
   ]);
   const collegeIds = [...new Set((studentProfilesResult.data ?? []).flatMap(({ college_id }) => college_id ? [college_id] : []))];
   const branchIds = [...new Set((studentProfilesResult.data ?? []).flatMap(({ branch_id }) => branch_id ? [branch_id] : []))];
-  const [collegesResult, branchesResult] = await Promise.all([
+  const courseIds = [...new Set((studentProfilesResult.data ?? []).flatMap(({ course_id }) => course_id ? [course_id] : []))];
+  const [collegesResult, branchesResult, coursesResult] = await Promise.all([
     collegeIds.length ? supabase.from("colleges").select("id, name").in("id", collegeIds) : Promise.resolve({ data: [] }),
-    branchIds.length ? supabase.from("academic_branches").select("id, name").in("id", branchIds) : Promise.resolve({ data: [] }),
+    branchIds.length ? supabase.from("academic_branches").select("id, name, is_course_legacy_alias").in("id", branchIds) : Promise.resolve({ data: [] }),
+    courseIds.length ? supabase.from("academic_courses").select("id, name").in("id", courseIds) : Promise.resolve({ data: [] }),
   ]);
   const profileByUser = new Map((profilesResult.data ?? []).map((row) => [row.user_id, row]));
   const studentProfileByUser = new Map((studentProfilesResult.data ?? []).map((row) => [row.user_id, row]));
   const collegeById = new Map((collegesResult.data ?? []).map((row) => [row.id, row.name]));
-  const branchById = new Map((branchesResult.data ?? []).map((row) => [row.id, row.name]));
+  const branchById = new Map((branchesResult.data ?? []).map((row) => [row.id, row]));
+  const courseById = new Map((coursesResult.data ?? []).map((row) => [row.id, row.name]));
   const organisationById = new Map((organisationsResult.data ?? []).map((row) => [row.id, row]));
   const { updated, error } = await searchParams;
 
@@ -90,12 +101,25 @@ export default async function VerificationReviewPage({ searchParams }: { searchP
           const profile = profileByUser.get(verification.user_id);
           const academic = studentProfileByUser.get(verification.user_id);
           const collegeName = academic?.college_id ? collegeById.get(academic.college_id) : null;
-          const branchName = academic?.branch_id ? branchById.get(academic.branch_id) : null;
+          const branch = academic?.branch_id ? branchById.get(academic.branch_id) : null;
+          const branchName = branch && !branch.is_course_legacy_alias ? branch.name : null;
+          const courseName = academic?.custom_course_name || (academic?.course_id ? courseById.get(academic.course_id) : null);
+          const institutionName = academic?.custom_institution_name || (academic?.college_id ? collegeName : null);
+          const needsInstitutionAssociation = !academic?.college_id && Boolean(academic?.custom_institution_name);
           return <li key={verification.user_id}><Card className="rounded-2xl p-5 sm:p-7">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start"><div><h3 className="font-semibold text-brand-ink">{profile?.display_name ?? "Student account"}</h3><p className="mt-1 text-sm text-slate-500">Submitted {dateLabel(verification.submitted_at)}</p></div><span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-800">Pending review</span></div>
-            <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4"><div><dt className="text-xs text-slate-500">College</dt><dd className="mt-1 font-medium text-brand-ink">{collegeName ?? "Not supplied"}</dd></div><div><dt className="text-xs text-slate-500">Programme</dt><dd className="mt-1 font-medium text-brand-ink">{branchName ?? "Not supplied"}</dd></div><div><dt className="text-xs text-slate-500">Academic year</dt><dd className="mt-1 font-medium text-brand-ink">{academic?.academic_year ?? "Not supplied"}</dd></div><div><dt className="text-xs text-slate-500">Expected graduation</dt><dd className="mt-1 font-medium text-brand-ink">{academic?.graduation_year ?? "Not supplied"}</dd></div></dl>
+            <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              <div><dt className="text-xs text-slate-500">{needsInstitutionAssociation ? "Student-entered institution · unverified" : "Institution"}</dt><dd className="mt-1 font-medium text-brand-ink">{institutionName ?? "Not supplied"}</dd></div>
+              {needsInstitutionAssociation && <><div><dt className="text-xs text-slate-500">Institution type</dt><dd className="mt-1 font-medium text-brand-ink">{academic?.custom_institution_type?.replaceAll("_", " ") ?? "Not supplied"}</dd></div><div><dt className="text-xs text-slate-500">City and state</dt><dd className="mt-1 font-medium text-brand-ink">{[academic?.custom_institution_city, academic?.custom_institution_state].filter(Boolean).join(", ") || "Not supplied"}</dd></div></>}
+              {needsInstitutionAssociation && academic?.custom_institution_website && <div><dt className="text-xs text-slate-500">Student-provided website · unverified</dt><dd className="mt-1 break-all font-medium text-brand-ink">{academic.custom_institution_website}</dd></div>}
+              <div><dt className="text-xs text-slate-500">Course or stream</dt><dd className="mt-1 font-medium text-brand-ink">{courseName ?? "Not supplied"}</dd></div>
+              <div><dt className="text-xs text-slate-500">Branch or specialisation</dt><dd className="mt-1 font-medium text-brand-ink">{academic?.custom_specialisation_name || branchName || "Not supplied"}</dd></div>
+              <div><dt className="text-xs text-slate-500">Current class or academic year</dt><dd className="mt-1 font-medium text-brand-ink">{studentAcademicYear(academic?.education_level ?? null, academic?.academic_year ?? null)}</dd></div>
+              <div><dt className="text-xs text-slate-500">Expected {academic?.education_level === "higher_secondary" ? "completion" : "graduation"}</dt><dd className="mt-1 font-medium text-brand-ink">{academic?.graduation_year ?? "Not supplied"}</dd></div>
+              {academic?.programme_duration_years && <div><dt className="text-xs text-slate-500">Claimed programme duration</dt><dd className="mt-1 font-medium text-brand-ink">{academic.programme_duration_years} years</dd></div>}
+            </dl>
             <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-slate-50"><img className="max-h-[34rem] w-full object-contain" src={`/api/admin/verifications/student/${verification.user_id}/document`} alt={`Private verification evidence submitted by ${profile?.display_name ?? "a student"}`} /></div>
-            <div className="mt-5 grid gap-4 border-t border-slate-100 pt-5"><form action={decideStudentVerification} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><input name="userId" type="hidden" value={verification.user_id} /><input name="decision" type="hidden" value="approved" /><label className="flex items-start gap-3 text-sm leading-5 text-slate-700"><input className="mt-1 size-4 accent-violet-600" name="academicDetailsConfirmed" required type="checkbox" /><span>I compared the submitted image with the college, programme and academic year shown above.</span></label><Button type="submit"><ShieldCheck aria-hidden="true" className="size-4" />Approve for one year</Button></form>
+            <div className="mt-5 grid gap-4 border-t border-slate-100 pt-5"><StudentReviewApprovalForm action={decideStudentVerification} requiresAssociation={needsInstitutionAssociation} userId={verification.user_id} />
               <RejectionForm fieldName="userId" fieldValue={verification.user_id} action={decideStudentVerification} />
             </div>
           </Card></li>;

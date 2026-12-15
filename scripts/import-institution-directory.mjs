@@ -11,6 +11,7 @@ const fields = [
   "state", "district", "city", "website_url", "affiliating_university_name", "aliases", "source_name",
   "source_references", "source_updated_at", "source_checked_at", "source_license_status",
 ];
+const wikidataFields = ["wikidata_qid", "official_name", "institution_type", "location_label", "parent_location_label", "state", "source_website_candidate", "aliases"];
 const indianStatesAndTerritories = new Set([
   "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chandigarh",
   "Chhattisgarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa", "Gujarat", "Haryana",
@@ -116,6 +117,37 @@ function readAndValidate() {
   return records;
 }
 
+function readWikidataAndValidate() {
+  const parsed = parseCsv(readFileSync(csvPath, "utf8"));
+  const [header, ...data] = parsed;
+  if (!header || header.join(",") !== wikidataFields.join(",")) throw new Error("Wikidata CSV headers do not match the documented import format.");
+  if (!data.length) throw new Error("The Wikidata directory CSV has no records.");
+  const records = data.map((values, index) => {
+    if (values.length !== wikidataFields.length) throw new Error(`Row ${index + 2} has ${values.length} fields, expected ${wikidataFields.length}.`);
+    return Object.fromEntries(wikidataFields.map((field, fieldIndex) => [field, values[fieldIndex].trim()]));
+  });
+  const qids = new Set();
+  const duplicateNames = new Set();
+  for (const [index, record] of records.entries()) {
+    const line = index + 2;
+    if (!/^Q[1-9][0-9]*$/.test(record.wikidata_qid)) throw new Error(`Row ${line} has an invalid Wikidata item identifier.`);
+    if (qids.has(record.wikidata_qid)) throw new Error(`Row ${line} duplicates Wikidata item ${record.wikidata_qid}.`);
+    qids.add(record.wikidata_qid);
+    if (record.official_name.length < 2 || record.official_name.length > 200) throw new Error(`Row ${line} has an invalid institution name.`);
+    if (!["college", "university", "institute", "school", "junior_college", "other"].includes(record.institution_type)) throw new Error(`Row ${line} has an invalid institution type.`);
+    if (record.location_label.length > 200 || record.parent_location_label.length > 200) throw new Error(`Row ${line} has an invalid location label.`);
+    if (record.state && !indianStatesAndTerritories.has(record.state)) throw new Error(`Row ${line} has an unrecognised Indian state or union territory.`);
+    if (record.source_website_candidate && !/^https?:\/\/[^\s]+$/i.test(record.source_website_candidate)) throw new Error(`Row ${line} has an invalid website candidate.`);
+    const nameKey = `${normalize(record.official_name)}|${normalize(record.location_label)}|${normalize(record.parent_location_label)}`;
+    if (duplicateNames.has(nameKey)) record.possibleDuplicate = true;
+    duplicateNames.add(nameKey);
+    for (const alias of record.aliases.split("|").filter(Boolean)) {
+      if (alias.length < 2 || alias.length > 120) throw new Error(`Row ${line} has an invalid Wikidata alias.`);
+    }
+  }
+  return records;
+}
+
 function sqlString(value) {
   return value === "" ? "null" : `'${value.replaceAll("'", "''")}'`;
 }
@@ -169,6 +201,50 @@ where lower(institution.name) = lower('Army Institute of Technology')
   return statements.join("\n");
 }
 
+function nullableSqlString(value) {
+  return value ? sqlString(value) : "null";
+}
+
+function buildWikidataSql(records) {
+  const values = records.map((record) => `(${sqlString(record.wikidata_qid)},${sqlString(record.official_name)},${sqlString(record.institution_type)},${nullableSqlString(record.location_label)},${nullableSqlString(record.parent_location_label)},${nullableSqlString(record.state)},${nullableSqlString(record.source_website_candidate)},${record.aliases ? sqlString(record.aliases) : "''"})`).join(",\n");
+  return `begin;
+create temporary table institution_import_input (
+  wikidata_qid text primary key, official_name text not null, institution_type text not null,
+  location_label text, parent_location_label text, state text, source_website_candidate text, aliases text not null default ''
+) on commit drop;
+insert into institution_import_input values ${values};
+create temporary table institution_import_result as
+select i.wikidata_qid, not exists(select 1 from public.colleges c where c.source_system='wikidata' and c.source_institution_id=i.wikidata_qid) as inserted
+from institution_import_input i;
+insert into public.colleges(name,country_code,state,city,district,website_url,institution_type,aishe_code,source_system,source_institution_id,source_name,source_references,source_updated_at,source_checked_at,source_license_status,source_location_label,source_parent_location_label,source_website_candidate,provenance_status)
+select i.official_name,'IN',i.state,null,null,null,i.institution_type,null,'wikidata',i.wikidata_qid,'Wikidata structured data (CC0)',
+  array['https://www.wikidata.org/wiki/'||i.wikidata_qid,'https://www.wikidata.org/wiki/Wikidata:Data_access']::text[],null,date '2026-12-15','cc0',
+  i.location_label,i.parent_location_label,i.source_website_candidate,'supplementary_unverified'
+from institution_import_input i
+on conflict (source_system,source_institution_id) where source_system is not null and source_institution_id is not null
+do update set name=excluded.name,country_code=excluded.country_code,state=excluded.state,city=null,district=null,website_url=null,
+  institution_type=excluded.institution_type,source_name=excluded.source_name,source_references=excluded.source_references,
+  source_updated_at=null,source_checked_at=excluded.source_checked_at,source_license_status='cc0',
+  source_location_label=excluded.source_location_label,source_parent_location_label=excluded.source_parent_location_label,
+  source_website_candidate=excluded.source_website_candidate,provenance_status='supplementary_unverified',is_active=true,updated_at=statement_timestamp();
+create temporary table institution_alias_import_result(alias text not null,inserted boolean not null) on commit drop;
+insert into institution_alias_import_result
+select trim(a.alias),not exists(select 1 from public.college_aliases ca where lower(btrim(ca.alias))=lower(btrim(a.alias)))
+from institution_import_input i join public.colleges c on c.source_system='wikidata' and c.source_institution_id=i.wikidata_qid
+cross join lateral unnest(string_to_array(i.aliases,'|')) as a(alias) where trim(a.alias)<>'';
+insert into public.college_aliases(college_id,alias,source_name,source_url,provenance_status)
+select c.id,trim(a.alias),'Wikidata alt label (CC0)','https://www.wikidata.org/wiki/'||i.wikidata_qid,'supplementary_unverified'
+from institution_import_input i join public.colleges c on c.source_system='wikidata' and c.source_institution_id=i.wikidata_qid
+cross join lateral unnest(string_to_array(i.aliases,'|')) as a(alias) where trim(a.alias)<>'' on conflict do nothing;
+select json_build_object('records',count(*),'inserted',count(*) filter(where r.inserted),'updated',count(*) filter(where not r.inserted),
+  'states',coalesce(array_agg(distinct c.state order by c.state) filter(where c.state is not null),'{}'::text[]),
+  'aliases', (select count(*) from institution_alias_import_result where inserted),
+  'types',(select json_object_agg(t.institution_type,t.total) from (select c2.institution_type,count(*) total
+    from institution_import_result r2 join public.colleges c2 on c2.source_system='wikidata' and c2.source_institution_id=r2.wikidata_qid group by c2.institution_type) t))
+from institution_import_result r join public.colleges c on c.source_system='wikidata' and c.source_institution_id=r.wikidata_qid;
+commit;`;
+}
+
 function runLocalImport(sql) {
   const expectedContainer = "supabase_db_Zevunio";
   const containers = execFileSync("docker", ["ps", "--format", "{{.Names}}"], { encoding: "utf8" }).trim().split("\n").filter(Boolean);
@@ -183,14 +259,18 @@ function runLocalImport(sql) {
 }
 
 try {
-  const records = readAndValidate();
+    const isWikidataImport = csvPath.endsWith("wikidata-institutions-2026-12-15.csv");
+  const records = isWikidataImport ? readWikidataAndValidate() : readAndValidate();
   const dryRun = process.argv.includes("--dry-run");
-  const sourceReviewNeeded = records.some((record) => record.source_license_status !== "ogd-license-india");
+  const licenseReviewRequired = !isWikidataImport && records.some((record) =>
+    ["permission-review-required", "permission-required", "unknown"].includes(record.source_license_status),
+  );
+  const provenanceReviewRequired = isWikidataImport || records.some((record) => record.source_license_status === "permission-review-required");
   if (dryRun) {
-    process.stdout.write(`${JSON.stringify({ mode: "dry-run", validRecords: records.length, states: [...new Set(records.map(({ state }) => state))].sort(), licenseReviewRequired: sourceReviewNeeded }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ mode: "dry-run", source: isWikidataImport ? "Wikidata CC0 snapshot" : "curated reference CSV", validRecords: records.length, possibleExactDuplicateNames: records.filter((record) => record.possibleDuplicate).length, states: [...new Set(records.map(({ state }) => state).filter(Boolean))].sort(), licenseReviewRequired, provenanceReviewRequired }, null, 2)}\n`);
   } else {
-    const result = runLocalImport(buildSql(records));
-    process.stdout.write(`${JSON.stringify({ mode: "local-import", database: "disposable local Zevunio Supabase", sourceRecords: records.length, licenseReviewRequired: sourceReviewNeeded, databaseResult: JSON.parse(result) }, null, 2)}\n`);
+    const result = runLocalImport(isWikidataImport ? buildWikidataSql(records) : buildSql(records));
+    process.stdout.write(`${JSON.stringify({ mode: "local-import", source: isWikidataImport ? "Wikidata CC0 snapshot" : "curated reference CSV", database: "disposable local Zevunio Supabase", sourceRecords: records.length, licenseReviewRequired, provenanceReviewRequired, databaseResult: JSON.parse(result) }, null, 2)}\n`);
   }
 } catch (error) {
   process.stderr.write(`${error instanceof Error ? error.message : "Institution import failed."}\n`);

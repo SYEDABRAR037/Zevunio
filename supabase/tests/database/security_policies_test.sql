@@ -1,5 +1,5 @@
 begin;
-select plan(109);
+select plan(127);
 
 -- Synthetic metadata only. No object bytes or real identity document are used.
 update public.student_verifications
@@ -476,8 +476,8 @@ select is(
   'an unverified student can find the institute through its source-verified AIT alias'
 );
 select ok(
-  exists (select 1 from public.search_colleges('Pune',20,0) where name='Army Institute of Technology' and state='Maharashtra'),
-  'directory search matches institution location without loading the full directory'
+  exists (select 1 from public.search_colleges('Pune',20,0) where name='Army Institute of Technology' and city='Pune' and state='Maharashtra'),
+  'directory search matches institution city without loading the full directory'
 );
 select ok(
   exists (select 1 from public.search_academic_branches('Bachelor of Commerce','20000000-0000-4000-8000-000000000001') where is_general),
@@ -600,6 +600,95 @@ select ok(
   and not has_table_privilege('authenticated','public.academic_programme_requests','delete'),
   'programme requests can only be changed through restricted functions'
 );
+
+select is((select count(*)::integer from public.indian_states),36,'the searchable state directory contains all 28 states and eight union territories');
+select is((select count(*)::integer from public.academic_courses where is_active),89,'the general course and stream directory contains its seeded active options');
+select is((select count(*)::integer from public.academic_branches where is_active and course_id is not null and not is_course_legacy_alias),273,'course specialisations remain separately managed from legacy branches');
+select ok(
+  (select count(*)=14 and bool_and(education_level='higher_secondary') from public.academic_courses where course_kind='higher_secondary_stream'),
+  'higher-secondary streams use a distinct education level'
+);
+select ok(
+  exists(select 1 from pg_constraint where conrelid='public.student_profiles'::regclass
+    and pg_get_constraintdef(oid) ilike '%academic_year <= 8%'),
+  'stored academic year support through year eight remains available for accurate legacy records'
+);
+select ok(
+  (select course_kind='professional' and education_level='professional' from public.academic_courses where code='ca'),
+  'professional qualifications are distinguished from academic degrees'
+);
+select ok(
+  (select count(*)>=20 from public.academic_branches b join public.academic_courses c on c.id=b.course_id where c.code='btech' and b.is_active and not b.is_course_legacy_alias),
+  'B.Tech has a course-specific specialisation directory'
+);
+select ok(
+  exists(select 1 from public.academic_branches b join public.academic_courses c on c.id=b.course_id where c.code='bcom' and b.name='Accounting' and b.is_active)
+  and exists(select 1 from public.academic_branches b join public.academic_courses c on c.id=b.course_id where c.code='bcom' and b.name='Taxation' and b.is_active),
+  'commerce courses include relevant accounting and taxation choices'
+);
+select ok(
+  not has_column_privilege('authenticated','public.student_profiles','custom_institution_name','UPDATE')
+  and not has_column_privilege('authenticated','public.student_profiles','custom_institution_state','UPDATE')
+  and not has_column_privilege('authenticated','public.student_profiles','verified_education_level','UPDATE'),
+  'student-claimed and reviewer-approved academic fields are not directly writable through the API'
+);
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
+select lives_ok(
+  $$select public.save_student_onboarding_draft_v2(
+    p_display_name=>'Fictional Student Three'::text,p_college_id=>null::uuid,
+    p_course_id=>(select id from public.academic_courses where code='stream-science'),p_branch_id=>null::uuid,
+    p_academic_year=>1::smallint,p_graduation_year=>(extract(year from current_date)::integer+1)::smallint,p_programme_duration_years=>2::smallint,
+    p_custom_course_name=>null::text,p_custom_specialisation_name=>null::text,p_custom_institution_name=>'Synthetic Unverified School'::text,
+    p_custom_institution_type=>'school'::text,p_custom_institution_state=>'Karnataka'::text,p_custom_institution_city=>'Mangaluru'::text,
+    p_custom_institution_website=>null::text,p_interest_ids=>array[]::uuid[])$$,
+  'an unverified student can save a custom institution and higher-secondary draft'
+);
+select throws_ok(
+  $$update public.student_profiles set custom_institution_name='Spoofed Canonical College' where user_id=auth.uid()$$,
+  '42501', null,
+  'a student cannot directly edit institution claims after saving onboarding'
+);
+select throws_ok(
+  $$update public.student_profiles set custom_institution_name='Cross Account Spoof' where user_id='10000000-0000-4000-8000-000000000002'$$,
+  '42501', null,
+  'a student cannot directly edit another student institution claim'
+);
+select throws_ok(
+  $$select public.review_student_verification_v2(auth.uid(),'approved',statement_timestamp()+interval '1 year',null,null,false,null)$$,
+  '42501', null,
+  'a student cannot approve their own verification through the reviewer RPC'
+);
+reset role;
+select ok(
+  (select custom_institution_name='Synthetic Unverified School' and college_id is null and verified_college_id is null
+    and education_level='higher_secondary' and academic_year=1 and verified_education_level is null
+   from public.student_profiles where user_id='10000000-0000-4000-8000-000000000003'),
+  'custom institution claims stay unverified and Class 11 is not represented as an undergraduate year'
+);
+select is(
+  (select count(*)::integer from public.colleges where lower(name)=lower('Synthetic Unverified School')),
+  0,
+  'student-entered institutions are not automatically added to the shared directory'
+);
+select ok(to_regclass('public.college_requests') is not null,'historical institution request records remain available for audit and reviewer history');
+update public.student_profiles set education_level='doctoral',course_id=(select id from public.academic_courses where code='phd'),programme_duration_years=8,academic_year=5
+where user_id='10000000-0000-4000-8000-000000000002';
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
+select lives_ok(
+  $$select public.save_student_onboarding_draft_v2(
+    p_display_name=>'Fictional Student Two Onboarded'::text,p_college_id=>'20000000-0000-4000-8000-000000000001'::uuid,
+    p_course_id=>(select id from public.academic_courses where code='phd'),
+    p_branch_id=>(select b.id from public.academic_branches b join public.academic_courses c on c.id=b.course_id where c.code='phd' and b.name='General' limit 1),
+    p_academic_year=>5::smallint,p_graduation_year=>(extract(year from current_date)::integer+3)::smallint,p_programme_duration_years=>8::smallint,
+    p_custom_course_name=>null::text,p_custom_specialisation_name=>null::text,p_custom_institution_name=>null::text,
+    p_custom_institution_type=>null::text,p_custom_institution_state=>null::text,p_custom_institution_city=>null::text,
+    p_custom_institution_website=>null::text,p_interest_ids=>array[]::uuid[])$$,
+  'a long-programme student can preserve an existing academic year beyond the six-choice picker'
+);
+reset role;
+select is((select academic_year::integer from public.student_profiles where user_id='10000000-0000-4000-8000-000000000002'),5,'the existing fifth-year academic claim is preserved without adding a seventh UI choice');
 
 select * from finish();
 rollback;

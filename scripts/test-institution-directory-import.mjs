@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 
 const importer = resolve(process.cwd(), "scripts/import-institution-directory.mjs");
 const csvPath = resolve(process.cwd(), "supabase/reference-data/institutions.csv");
+const nationalCsvPath = resolve(process.cwd(), "supabase/reference-data/wikidata-institutions-2026-12-15.csv");
 const tempDirectory = mkdtempSync(join(tmpdir(), "zevunio-directory-test-"));
 
 function runImporter(...args) {
@@ -60,6 +61,35 @@ try {
   `).split("|").map(Number);
   assert.deepEqual(persisted, [1, 1, 1], "the AISHE code, alias and reviewed university relationship must persist exactly once");
   process.stdout.write("PASS repeated import is idempotent and preserves the verified alias and affiliation\n");
+
+  const nationalDryRun = runImporter("--dry-run", "--file", nationalCsvPath);
+  assert.equal(nationalDryRun.status, 0, nationalDryRun.stderr || "national source dry-run failed");
+  const nationalDryRunReport = JSON.parse(nationalDryRun.stdout);
+  assert.equal(nationalDryRunReport.validRecords, 26281);
+  assert.equal(nationalDryRunReport.possibleExactDuplicateNames, 24);
+  assert.equal(nationalDryRunReport.states.length, 35);
+  assert.equal(nationalDryRunReport.licenseReviewRequired, false, "CC0 records do not require a license grant");
+  assert.equal(nationalDryRunReport.provenanceReviewRequired, true, "Wikidata records remain unverified reference data");
+
+  const nationalFirstRun = runImporter("--file", nationalCsvPath);
+  assert.equal(nationalFirstRun.status, 0, nationalFirstRun.stderr || "first national snapshot import failed");
+  const nationalFirst = JSON.parse(nationalFirstRun.stdout).databaseResult;
+  assert.equal(nationalFirst.records, 26281);
+  assert.equal(nationalFirst.inserted + nationalFirst.updated, 26281);
+  const nationalSecondRun = runImporter("--file", nationalCsvPath);
+  assert.equal(nationalSecondRun.status, 0, nationalSecondRun.stderr || "repeat national snapshot import failed");
+  const nationalSecond = JSON.parse(nationalSecondRun.stdout).databaseResult;
+  assert.equal(nationalSecond.records, 26281);
+  assert.equal(nationalSecond.inserted, 0, "a repeat national import must not insert duplicate QID rows");
+  assert.equal(nationalSecond.updated, 26281, "a repeat national import updates the same source-keyed records");
+  const nationalPersisted = queryLocalDatabase(`
+    select
+      (select count(*) from public.colleges where source_system='wikidata'),
+      (select count(distinct source_institution_id) from public.colleges where source_system='wikidata'),
+      (select count(*) from public.college_aliases where alias='VIT' and provenance_status='supplementary_unverified')
+  `).split("|").map(Number);
+  assert.deepEqual(nationalPersisted, [26281, 26281, 1], "the CC0 rows and unverified alias persist exactly once");
+  process.stdout.write("PASS national CC0 dry-run, source-key idempotency, duplicate reporting and unverified alias provenance\n");
 } catch (error) {
   process.stderr.write(`${error instanceof Error ? error.message : "Institution directory import test failed."}\n`);
   process.exitCode = 1;
