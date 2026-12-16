@@ -86,7 +86,7 @@ async function readRows(response) {
 }
 
 async function main() {
-  const feedPath = "/rest/v1/active_opportunities?select=id";
+  const feedPath = "/rest/v1/active_opportunities?select=id,title";
   const anonymousResponse = await apiRequest(feedPath);
   const anonymousRows = anonymousResponse.ok ? await readRows(anonymousResponse) : [];
 
@@ -106,13 +106,79 @@ async function main() {
   console.log("PASS unverified student REST feed returns no rows");
 
   const verifiedId = "10000000-0000-4000-8000-000000000001";
-  const verifiedRows = await readRows(await apiRequest(feedPath, verifiedId));
+  const verifiedRows = (await readRows(await apiRequest(feedPath, verifiedId)))
+    .filter((row) => !String(row.title).startsWith("[SYNTHETIC DEMO] "));
 
   if (verifiedRows.length !== 2) {
     throw new Error("Verified student REST feed did not return the two expected active fixtures.");
   }
 
   console.log("PASS verified student REST feed returns two active rows");
+
+  const anonymousDiscovery = await apiRequest("/rest/v1/rpc/search_opportunities", null, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_page_size: 10 }),
+  });
+  if (anonymousDiscovery.ok) throw new Error("Anonymous REST request invoked the protected opportunity search RPC.");
+  console.log("PASS anonymous REST opportunity search is denied");
+
+  const eligibleSearch = await readRows(await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_query: "Fictional Future Systems", p_page_size: 10 }),
+  }));
+  if (!eligibleSearch.some((row) => row.id === "50000000-0000-4000-8000-000000000001")) {
+    throw new Error("Verified student REST search did not return its eligible synthetic fixture.");
+  }
+  console.log("PASS verified REST search returns the eligible synthetic listing");
+
+  const freeListing = "50000000-0000-4000-8000-000000000001";
+  const paidOnlySearch = await readRows(await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_opportunity_id: freeListing, p_paid_only: true, p_page_size: 1 }),
+  }));
+  if (paidOnlySearch.length) throw new Error("Paid-only REST search returned a free listing.");
+  console.log("PASS REST paid-only filter excludes free listings");
+
+  const deadlineFrom = (days) => new Date(Date.now() + days * 86_400_000).toISOString();
+  const deadlineRangeSearch = await readRows(await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_opportunity_id: freeListing, p_registration_deadline_from: deadlineFrom(40), p_registration_deadline_to: deadlineFrom(50), p_page_size: 1 }),
+  }));
+  if (!deadlineRangeSearch.some((row) => row.id === freeListing)) throw new Error("REST registration-deadline range omitted an in-range listing.");
+  console.log("PASS REST registration-deadline range includes an in-range listing");
+
+  const outsideDeadlineRange = await readRows(await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_opportunity_id: freeListing, p_registration_deadline_from: deadlineFrom(60), p_page_size: 1 }),
+  }));
+  if (outsideDeadlineRange.length) throw new Error("REST registration-deadline range returned an out-of-range listing.");
+  console.log("PASS REST registration-deadline range excludes an out-of-range listing");
+
+  const invertedDeadlineRange = await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_registration_deadline_from: deadlineFrom(10), p_registration_deadline_to: deadlineFrom(5), p_page_size: 1 }),
+  });
+  if (invertedDeadlineRange.ok) throw new Error("REST search accepted an inverted registration-deadline range.");
+  console.log("PASS REST search rejects an inverted registration-deadline range");
+
+  const expiredSearch = await readRows(await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_opportunity_id: "50000000-0000-4000-8000-000000000002", p_page_size: 1 }),
+  }));
+  const cancelledSearch = await readRows(await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_opportunity_id: "50000000-0000-4000-8000-000000000003", p_page_size: 1 }),
+  }));
+  if (expiredSearch.length || cancelledSearch.length) throw new Error("Expired or cancelled listings leaked through the opportunity search RPC.");
+  console.log("PASS expired and cancelled listings are excluded from REST search");
 
   const unverifiedCompletion = await apiRequest("/rest/v1/rpc/student_profile_completion", unverifiedId, {
     method: "POST",
@@ -281,6 +347,15 @@ async function main() {
   const documentPath = `${unverifiedId}/synthetic-${randomUUID()}.png`;
   const storagePath = `/storage/v1/object/student-verification/${documentPath}`;
   const syntheticPng = await sharp({ create: { width: 16, height: 16, channels: 3, background: "#7165e8" } }).png().toBuffer();
+
+  const directBannerPath = `/storage/v1/object/opportunity-banners/${verifiedId}/${randomUUID()}.webp`;
+  const directBannerUpload = await apiRequest(directBannerPath, verifiedId, {
+    method: "POST",
+    headers: { "content-type": "image/webp" },
+    body: await sharp(syntheticPng).webp().toBuffer(),
+  });
+  if (directBannerUpload.ok) throw new Error("A verified student directly uploaded a banner and bypassed the server-side validation path.");
+  console.log("PASS direct student Storage writes to the private opportunity banner bucket are denied");
 
   const profilePhotoPath = `10000000-0000-4000-8000-000000000001/${randomUUID()}.jpg`;
   const profileDirectUpload = await apiRequest(`/storage/v1/object/student-profile-photos/${profilePhotoPath}`, verifiedId, {

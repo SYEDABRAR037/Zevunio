@@ -1,5 +1,5 @@
 begin;
-select plan(188);
+select plan(211);
 
 -- Synthetic metadata only. No object bytes or real identity document are used.
 update public.student_verifications
@@ -42,9 +42,9 @@ select is(
     'opportunity_eligibility_groups','opportunity_eligibility','opportunity_submissions','saved_opportunities',
     'notifications','notification_preferences','reports','audit_logs','college_requests','college_aliases','academic_programme_requests',
     'interest_categories','opportunity_types','student_custom_interests','student_discovery_preferences','student_opportunity_preferences',
-    'skills','student_profile_skills','student_social_profiles'
+    'skills','student_profile_skills','student_social_profiles','opportunity_interests','opportunity_skills'
   ]::name[]) and rowsecurity),
-  34,
+  36,
   'Row Level Security is enabled on every application table'
 );
 select is(
@@ -200,7 +200,7 @@ select is((select count(*)::integer from public.user_roles where user_id='100000
 
 set local role authenticated;
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
-select is((select count(*)::integer from public.active_opportunities),2,'verified students can discover active organiser and moderated student opportunities');
+select is((select count(*)::integer from public.active_opportunities where title not like '[SYNTHETIC DEMO] %'),2,'verified students can discover active organiser and moderated student opportunities');
 select is((public.student_profile_completion()->>'complete')::boolean,true,'student profile completion is calculated from validated stored data');
 select ok(private.can_discover_opportunities(),'a currently verified student with a complete profile passes the database discovery gate');
 select lives_ok(
@@ -220,7 +220,76 @@ update public.student_social_profiles set linkedin_url='https://linkedin.com/in/
 where user_id='10000000-0000-4000-8000-000000000001';
 set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
-select is((select count(*)::integer from public.active_opportunities),2,'restoring valid mandatory profile fields restores access for a currently verified student');
+select is((select count(*)::integer from public.active_opportunities where title not like '[SYNTHETIC DEMO] %'),2,'restoring valid mandatory profile fields restores access for a currently verified student');
+select ok(exists(select 1 from public.search_opportunities(p_opportunity_id=>'50000000-0000-4000-8000-000000000001',p_page_size=>1) s
+  where s.id='50000000-0000-4000-8000-000000000001' and s.registration_state='open'),
+  'verified students can search and open a currently eligible listing');
+select ok(exists(select 1 from public.search_opportunities(p_query=>'Fictional Future Systems',p_page_size=>10) s
+  where s.id='50000000-0000-4000-8000-000000000001'),
+  'server-side opportunity search matches listing titles');
+select is((select count(*)::integer from public.search_opportunities(p_opportunity_id=>'50000000-0000-4000-8000-000000000001',p_paid_only=>true)),0,
+  'paid-only filter excludes the free synthetic listing');
+select is((select count(*)::integer from public.search_opportunities(p_opportunity_id=>'50000000-0000-4000-8000-000000000001',p_free_only=>true)),1,
+  'free-only filter includes the free synthetic listing');
+select is((select count(*)::integer from public.search_opportunities(p_opportunity_id=>'50000000-0000-4000-8000-000000000001',
+  p_registration_deadline_from=>now()+interval '40 days',p_registration_deadline_to=>now()+interval '50 days')),1,
+  'registration deadline range includes a listing inside the requested interval');
+select is((select count(*)::integer from public.search_opportunities(p_opportunity_id=>'50000000-0000-4000-8000-000000000001',
+  p_registration_deadline_from=>now()+interval '60 days')),0,
+  'registration deadline range excludes listings outside the requested interval');
+select throws_ok($$select * from public.search_opportunities(p_registration_deadline_from=>now()+interval '5 days',p_registration_deadline_to=>now())$$,
+  'P0001','invalid registration deadline range','opportunity search rejects an inverted deadline range');
+select is((select count(*)::integer from public.search_opportunities(p_opportunity_id=>'50000000-0000-4000-8000-000000000002',p_page_size=>1)),0,
+  'search excludes registration-expired listings without a cleanup job');
+select is((select count(*)::integer from public.search_opportunities(p_opportunity_id=>'50000000-0000-4000-8000-000000000003',p_page_size=>1)),0,
+  'search excludes cancelled listings');
+select throws_ok($$select * from public.search_opportunities(p_page_size=>51)$$,'P0001','invalid pagination limits',
+  'opportunity search rejects unbounded page sizes');
+select ok(private.is_safe_external_https_url('https://events.example.invalid/register')
+  and not private.is_safe_external_https_url('http://events.example.invalid/register'),
+  'registration destinations require HTTPS');
+set local request.jwt.claim.sub='';
+reset role;
+insert into public.opportunity_eligibility_groups(id,opportunity_id,criterion,operator)
+  values('52000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000001','education_level','include');
+insert into public.opportunity_eligibility(id,group_id,opportunity_id,education_level)
+  values('53000000-0000-4000-8000-000000000003','52000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000001','undergraduate');
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select ok(private.is_student_eligible_for_opportunity('50000000-0000-4000-8000-000000000001'),
+  'education-level-only restrictions are valid and match the reviewer-approved academic level');
+select throws_ok($$update public.opportunities set status='published' where id='50000000-0000-4000-8000-000000000005'$$,'42501',null,
+  'a student cannot publish their own pending opportunity with a direct table update');
+select is((select status::text from public.opportunities where id='50000000-0000-4000-8000-000000000005'),'pending_review',
+  'denied student publication leaves the opportunity pending moderation');
+set local role anon;
+select throws_ok($$select * from public.search_opportunities()$$,'42501',null,'anonymous users cannot call the protected search function');
+reset role;
+
+set local request.jwt.claim.sub='';
+insert into storage.objects(bucket_id,name,owner,owner_id,metadata) values
+  ('opportunity-banners','30000000-0000-4000-8000-000000000001/phase4-published-banner.webp','10000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000004','{"mimetype":"image/webp","size":24}'::jsonb),
+  ('opportunity-banners','10000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000099.webp','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','{"mimetype":"image/webp","size":24}'::jsonb)
+on conflict do nothing;
+update public.opportunities set banner_path='30000000-0000-4000-8000-000000000001/phase4-published-banner.webp'
+  where id='50000000-0000-4000-8000-000000000001';
+update public.opportunities set banner_path='10000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000099.webp'
+  where id='50000000-0000-4000-8000-000000000005';
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select is((select count(*)::integer from storage.objects where bucket_id='opportunity-banners' and name='30000000-0000-4000-8000-000000000001/phase4-published-banner.webp'),1,
+  'verified eligible students can retrieve a published opportunity banner');
+select is((select count(*)::integer from storage.objects where bucket_id='opportunity-banners' and name='10000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000099.webp'),1,
+  'a student can retrieve only their own pending submission poster');
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
+select is((select count(*)::integer from storage.objects where bucket_id='opportunity-banners' and name='10000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000099.webp'),0,
+  'another student cannot retrieve a private pending submission poster');
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000006';
+select is((select count(*)::integer from storage.objects where bucket_id='opportunity-banners' and name='10000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000099.webp'),1,
+  'authorised reviewers can inspect pending submission posters');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 select is(
   (select count(*)::integer from storage.objects where bucket_id='student-verification'),
   0,
@@ -259,7 +328,7 @@ set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
 select throws_ok(
   $$insert into public.opportunities(title,description,category_id,created_by,status,participation_format,country_code,registration_deadline,registration_url,source_url)
     values ('Student bypass attempt','Synthetic attempt to bypass review.','40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','published','online','IN',now()+interval '10 days','https://registration.example.invalid','https://source.example.invalid')$$,
-  'P0001', 'student submissions require verified status, source URL, and moderation',
+  'P0001', 'student submissions require a complete verified student profile, safe source URL, and moderation',
   'students cannot directly publish an opportunity'
 );
 select throws_ok(
@@ -800,7 +869,7 @@ reset role;
 
 select is((select count(*)::integer from public.interest_categories),6,'the expanded catalog has six interest categories');
 select is((select count(*)::integer from public.interests where is_active),65,'the catalog includes 65 interests across the expanded taxonomy');
-select is((select count(*)::integer from public.opportunity_types where is_active),20,'the discovery catalog includes twenty opportunity preferences');
+select is((select count(*)::integer from public.opportunity_types where is_active),22,'the discovery catalog includes twenty-two opportunity preferences');
 select ok(
   exists(select 1 from public.interests where id='41000000-0000-4000-8000-000000000001' and slug='software-development')
   and exists(select 1 from public.interests where id='41000000-0000-4000-8000-000000000002' and slug='design-and-visual-creativity'),
@@ -810,7 +879,7 @@ set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
 select is((select count(*)::integer from public.interest_categories),6,'unverified students may browse interest grouping');
 select is((select count(*)::integer from public.interests where is_active),65,'unverified students may browse the interest catalog');
-select is((select count(*)::integer from public.opportunity_types where is_active),20,'unverified students may browse preference choices');
+select is((select count(*)::integer from public.opportunity_types where is_active),22,'unverified students may browse preference choices');
 select lives_ok(
   $$select public.save_student_discovery_preferences(
     array['41000000-0000-4000-8000-000000000001']::uuid[],array['Quantum ecology']::text[],true,
@@ -924,6 +993,15 @@ set local request.jwt.claim.sub='';
 update public.student_verifications set updated_at=statement_timestamp() where user_id='10000000-0000-4000-8000-000000000002';
 select is((select count(*)::integer from public.notifications where user_id='10000000-0000-4000-8000-000000000002' and kind='verification_update'),
   (select count from verification_notification_count_before),'unchanged verification status updates do not duplicate notifications');
+
+select ok(has_function_privilege('authenticated','private.get_opportunity_recommendation_weights()','EXECUTE'),
+  'authenticated discovery can read ranking weights through the restricted helper');
+select ok(not has_function_privilege('anon','private.get_opportunity_recommendation_weights()','EXECUTE'),
+  'anonymous users cannot execute the ranking-weight helper');
+select ok(not has_table_privilege('authenticated','private.opportunity_recommendation_weights','SELECT'),
+  'ordinary users cannot read the private ranking configuration table directly');
+select is((select interest_match_points from private.get_opportunity_recommendation_weights()),30::smallint,
+  'recommendation weights have a stable configurable default');
 
 select * from finish();
 rollback;

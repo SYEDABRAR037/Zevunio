@@ -91,25 +91,50 @@ Before accepting real verification documents or enabling public student access, 
 
 **Phase 3.3B exit validation:** See [TESTING.md](TESTING.md) for actual local migration, 188 pgTAP, REST/Storage, retention, Playwright, lint/typecheck/build and audit outcomes. No hosted database, production email, real identity document, paid service or public deployment was used.
 
-## Phase 4 — Opportunity lifecycle
-- Implement organiser opportunity creation, editing and publication.
-- Implement verified-student submissions and moderation queues.
-- Model and validate eligibility criteria, categories, dates and official registration links.
-- Add audit history and administrative controls.
+## Phase 4 — Opportunity Radar and student discovery
 
-## Phase 5 — Discovery and engagement
-- Build search, filters, profile interests, eligibility-aware discovery and bookmarks.
-- Add deadline reminder preferences and delivery infrastructure with opt-in controls.
-- Build student, organiser and administrator dashboards.
-- Measure discovery quality with privacy-conscious analytics.
+### 4A — Opportunity data and lifecycle (implemented locally)
+- Extended the existing listing, type, eligibility and moderation model through forward-only migrations. Added subject-interest and skill-tag relations, safe URL rules, searchable content, registration-open time, host metadata and private ranking configuration.
+- Current status is derived from publication state and trusted database timestamps. Expired and cancelled listings are excluded without scheduled cleanup.
+- Preserved earlier opportunity identifiers and all account data. Added 50 deterministic fictional listings through a loopback-only idempotent importer.
 
-## Phase 6 — Launch readiness
-- Conduct threat modeling, authorization and RLS review, accessibility audit and load testing.
-- Finalize privacy notices, support, incident response, backups and operational runbooks.
-- Validate production environment and release controls before deployment.
+### 4B — Student dashboard and Opportunity Radar (implemented locally)
+- Replaced the student placeholder with a personalized dashboard showing ranked recommendations, deadlines, recent and upcoming listings, saved items, verification status and student submission entry.
+- Current verification, approved academic snapshot and mandatory profile completion remain required before the dashboard or opportunities can be accessed.
+
+### 4C — Search, filters and details (implemented locally)
+- Added bounded database-backed search, URL-persisted filters, paginated results and a protected detail page with IST date display, eligibility explanations, status and deadline countdown.
+- Direct URLs and API requests use current server/database authorization. Registration links must be HTTPS and are rechecked at the outbound route.
+
+### 4D — Saved opportunities and external registration (implemented locally)
+- Added account-scoped bookmarks with live open, opening-soon, closed, unavailable and cancelled status.
+- External registration is clearly distinguished from Zevunio registration. Placeholder `.invalid` links are disabled. The app does not claim a click equals a completed registration and does not process payments.
+
+### 4E — Student submissions and reporting (implemented locally)
+- Verified students with complete profiles can submit listings. Every student submission begins in moderation and cannot be edited or self-approved after submission.
+- A limited reviewer queue supports row-locked approval or rejection. Students can inspect their own submission history. Reports are accepted with bounded reason codes and duplicate-open reports are constrained. Full report triage and organiser publishing are future work.
+- Optional student posters are server-decoded, re-encoded and private. Malware scanning and retryable opportunity-poster orphan cleanup remain unresolved.
+
+### 4F — Security, accessibility and performance validation (validated locally)
+- RLS, direct API denial, cross-account checks, reviewed routes, accessibility and responsive student flows were tested with synthetic fixtures.
+- The default deterministic ranking weights are deployment-owned configuration in a non-exposed private table. Current weights reward subject-interest, opportunity-type and listed-skill matches, deadline urgency and recency. Eligibility is applied first and uses reviewer-approved academic snapshots.
+- Detailed results and remaining checks are recorded in [TESTING.md](TESTING.md), [SECURITY.md](SECURITY.md), [OPPORTUNITY_ENGINE.md](OPPORTUNITY_ENGINE.md), [RECOMMENDATION_ENGINE.md](RECOMMENDATION_ENGINE.md) and [SEARCH_AND_FILTERS.md](SEARCH_AND_FILTERS.md).
+
+Phase 4 is a local implementation milestone. It does not complete organiser publication, full report triage, production privacy review, malware scanning, production upload enablement, hosted scheduling, production deployment or a complete load test.
+
+## Phase 5 — Organiser publishing
+- Build verified-organiser event authoring and editing workflows on the existing organisation ownership model.
+- Add controlled drafts, preview, eligibility authoring, publication review and change history.
+- Revisit organiser verification evidence and ongoing review requirements before allowing real-world publication.
+
+## Phase 6 — Moderation and launch readiness
+- Build complete report triage, escalation, abuse handling, appeals and moderation operations.
+- Conduct threat modeling, RLS and authorization review, accessibility audit and realistic load testing.
+- Finalize privacy notices, data retention/deletion, support, incident response, backups and release controls before public deployment.
+- Complete legal/privacy review, under-18 policy, malware scanning decision, upload and account-erasure cleanup, and operational scheduling before real identity documents or profile photos are accepted.
 
 ## Phase 7 — Mobile and community capabilities
-- Publish a stable, versioned API contract and Flutter clients for Android and iOS.
+- Publish a stable, versioned shared-backend contract and Flutter clients for Android and iOS.
 - Explore communities, networking and teammate discovery with explicit privacy and safety safeguards.
 
 ### Phase 7.1 — Referral system and Z Points (planned only)
@@ -118,4 +143,8 @@ Before accepting real verification documents or enabling public student access, 
 - Provide referral history, pending/successful counts and point transaction history.
 - Prevent self-referrals and duplicate awards. Add fraud review, reversals and an audit trail before rewards are activated. Consider milestone rewards only after a separate policy review.
 - Proposed initial award is 100 Z Points for a successful referral. Keep the amount configurable and provisional. Points have no cash value unless an approved future rewards policy explicitly changes this.
-- This is roadmap documentation only. No schema, links, UI, reward ledger or redemption system is part of Phase 3.3B.
+- No referral schema, UI, reward ledger or redemption system was added during Phase 4.
+
+## Phase 10 — Open Source and Project Collaboration Hub (documented only)
+
+See [OPEN_SOURCE_COLLABORATION.md](OPEN_SOURCE_COLLABORATION.md) for future project publishing, team formation, issue management, secure GitHub integration and verified contribution portfolios. No collaboration schema or product implementation is included in Phase 4.

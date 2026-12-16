@@ -186,3 +186,37 @@ The current local GoTrue version returns a database scan error from `auth.admin.
 ## Remaining production coverage
 
 Phase 3C/3D local flows are implemented and tested with synthetic accounts and images. Production still needs approved privacy/legal policy (including under-18 access), production email, distributed abuse controls, a malware-scanning decision, supervised expiry/cleanup scheduling and alerting, backup/versioning deletion procedures, reviewer operations and an external security review. The local-only evidence upload and retrieval routes intentionally return not found outside local development. No real student information or identity document was used.
+
+## Phase 4 local validation
+
+Validated locally on 2026-12-16 against the existing Supabase stack at `127.0.0.1:54322`. No database reset, test-account bootstrap, remote database, deployment or production resource was used. Migrations `20261216000000` through `20261216100000` were applied forward-only. Local development kept the existing account data intact. A final aggregate check found 18 Auth users, including the same eight reserved `zevunio.local.*@example.invalid` test identities. The targeted browser flow used existing synthetic student and moderator identities, saved one bookmark, then removed it.
+
+| Check | Result |
+| --- | --- |
+| `npx supabase migration up --local` | Passed for the Phase 4 additions, including configurable recommendation weights, paid/deadline filters and statement-cached stable access predicates. |
+| `npm run db:lint` | Passed. No public/private schema errors. |
+| `npm run db:test` | Passed. 211/211 pgTAP assertions plus institution-importer duplicate, idempotency and provenance checks. |
+| `npm run db:test:api` | Passed. 34/34 REST and Storage checks. Includes protected feed/search, paid-only and deadline-range filters, inverted-range rejection, expired/cancelled exclusion, institution search, direct upload denial, cross-account data denial and private object access. |
+| `npm run db:types` | Passed from the local database. The CLI emitted its format advisory, then repository normalization completed. |
+| `npm run db:seed:opportunities` | Passed twice. Each run verified and upserted the same 50 deterministic synthetic records without duplicates. |
+| `npx playwright test tests/e2e/opportunity-discovery.spec.ts --workers=1` | Passed. One targeted browser journey covers the dashboard, search/filter state, details, disabled placeholder registration, reporting form, bookmark save/remove, mobile navigation, submission form and reviewer queue. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed with the preserved `next build --webpack` configuration. |
+| `npm audit` | Passed. Zero vulnerabilities reported by the registry audit. |
+
+The 50 local demonstration listings cover 33 distinct state/territory labels, with 42 published, four pending review, one draft, one rejected and two cancelled. The three past-deadline published listings remain retained but are excluded from active search. This synthetic set does not represent real events or full geographic coverage.
+
+## Phase 4 performance observations
+
+A read-only `EXPLAIN (ANALYZE, BUFFERS)` of `discoverable_opportunities` under a reserved synthetic verified student took 68.2 ms and 5,410 shared buffer hits before statement-wide predicate caching. After `20261216100000_cache_discovery_access_predicates.sql`, the same view count took 9.7 ms and 592 buffer hits. The full protected search RPC took 216.8 ms and 12,680 shared buffer hits in one local run on 50 opportunity fixtures. That total includes eligibility, preference matching and policy checks. It is an observed local sample rather than a production benchmark.
+
+A separate transaction-scoped temporary table with 25,000 synthetic search documents used its GIN index for a full-text search and a top-N deadline sort. The query returned 12 rows in 0.855 ms with five index buffer hits. The temporary table was rolled back. This isolates the text-index path and must not be compared with full RPC latency. The protected RPC remains a performance follow-up for nested eligibility/preference work at larger scale. The local image rejected loading `auto_explain`, so nested statements could not be profiled through that extension.
+
+## Checks intentionally not run for data preservation
+
+- `npm run test:e2e` was not run because it invokes `db:bootstrap:test-users`, which deletes and recreates the eight existing reserved local accounts and their synthetic evidence. Only the new targeted Playwright test was run.
+- `npm run db:test:retention` was not run because its bootstrap also rotates reserved identities, and its worker drains due cleanup from the global verification queue before its isolated fixture work. That could affect unrelated existing local document cleanup. The previously validated Phase 3 retention result remains historical and was not reasserted during Phase 4.
+- `npm run db:reset` was not run because it would replace the local development database.
+
+Screenshots from the targeted synthetic browser run are ignored under `test-results/`. They include `phase4-opportunity-radar-desktop.png`, `phase4-search-results.png`, `phase4-deadline-and-paid-filters.png`, `phase4-opportunity-details.png`, `phase4-report-form.png`, `phase4-saved-opportunities.png`, `phase4-dashboard-mobile.png`, `phase4-student-submission-form.png` and `phase4-submission-review-queue.png`.

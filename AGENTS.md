@@ -133,3 +133,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Phase 4 opportunity discovery implementation
+
+- Student opportunity access requires current verification, complete mandatory profile data and the reviewer-approved academic snapshot. Preserve those gates in route checks, invoker RPCs, views and RLS.
+- Keep eligibility separate from ranking. Student interests, custom interests, opportunity-type preferences and self-reported skills are ranking signals only. Never present them as proof of eligibility or verified skill.
+- Current publication and deadline state must be derived from trusted database time. Do not rely on cleanup jobs to exclude expired or cancelled rows.
+- Apply opportunity schema changes through forward-only migrations. Never reset a database with owner data. `npm run db:seed:opportunities` is local-only and may upsert only deterministic `[SYNTHETIC DEMO]` opportunity fixtures.
+- Keep ranking weights in the private deployment configuration table. API users have no write or direct table-read grant. Any change must retain bounds, stable tie-breaking and eligibility-first evaluation.
+- Student-created listings always enter moderation. Never trust an official URL as host verification. Keep student review decisions current-role checked and row-locked.
+- Keep poster objects private, server-validated and owner/reviewer/eligible-reader scoped. Do not log signed URLs or introduce direct student Storage writes. No malware scanner or poster orphan-cleanup worker is integrated yet.
+- Keep external registration HTTPS-only, credential-free and gated by current status. Synthetic `.invalid` links must remain disabled.
+- Keep future referral and Z Points requirements documented for Phase 7.1 only. Keep Open Source Collaboration and Project Ideas documented for Phase 10 only. Do not add their tables or application routes during Phase 4.
+- Run local database/API checks and app lint/typecheck/build. Browser checks must use isolated synthetic data. Avoid `npm run test:e2e` and `npm run db:test:retention` when their bootstrap step would rotate the existing reserved local test accounts. Run a safe targeted test instead or isolate fixtures first.

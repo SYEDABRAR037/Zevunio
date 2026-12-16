@@ -192,3 +192,23 @@ The final local validation and test counts are listed in [TESTING.md](TESTING.md
 The migration broadens student read access to safe taxonomy rows so unverified students can complete onboarding, while protected opportunities remain gated by live verification and profile completion. It extends database-derived profile completion to accept a valid custom interest or Explore Everything without changing other required fields. A unique notification event key and trusted status-transition trigger create redacted, retry-safe in-app notifications for approval, rejection, expiry and revocation. Ordinary users cannot insert notifications.
 
 Five new exposed application tables have RLS and owner/reviewer-aware policies. The status refresh route reads only the current user's live verification rows and responds with `private, no-store` headers. Apply with the local forward migration command, then regenerate types using `npm run db:types`. Do not reset a local database containing manual work merely to apply this migration.
+
+## Phase 4 opportunity discovery migrations
+
+The Phase 4 forward-only migration set runs from `20261216000000_phase4_eligibility_criteria.sql` through `20261216100000_cache_discovery_access_predicates.sql`. It extends existing UUID-based listing and eligibility records rather than replacing them. It adds additional supported academic restrictions, searchable title/description/location data, registration opening, district, host institution, official source and type fields, plus indexed opportunity-interest and opportunity-skill relations. Existing categories, opportunity types, interests, skills and institution records are reused.
+
+`opportunity_submissions` remains the moderation relation for student-authored listings. `saved_opportunity_details` is a `security_invoker` view that computes the current status using PostgreSQL time. `search_opportunities` is a bounded, security-invoker RPC. It requires the current student access predicate, filters through the existing active/discoverable eligibility rules, returns pages of at most 50 rows and limits offsets to 5,000.
+
+The non-exposed `private.opportunity_recommendation_weights` table stores bounded ranking policy defaults. No API role can read or write it directly. `private.get_opportunity_recommendation_weights()` provides the read needed by authenticated discovery, and its execute grant is restricted to `authenticated`. Configuration changes require database operator access and validation of the bounded and monotonic constraints.
+
+The migration set also tightens listing and report writes, adds idempotent moderation notifications, prevents duplicate open reports per account/listing/reason, and defines private poster read conditions. `attach_student_submission_banner` accepts only the current student's generated WebP path after server processing and only while the student's own listing remains pending. The search RPC adds separately validated paid-only and registration-deadline range parameters. It removes the previous function signature before creating the new one, preserving named RPC callers through defaults. The final migration wraps statement-wide stable role and profile predicates in scalar subqueries. It preserves per-row verified academic eligibility and reduced repeated policy work in the local query plan.
+
+The current local schema has 36 RLS-enabled application tables. The new public relation tables are `opportunity_interests` and `opportunity_skills`. The saved-status view is security-invoker. The private ranking configuration is outside the exposed public table count. There are 50 local synthetic demo listings. They are not part of a production catalog.
+
+### Eligibility migration correction
+
+Migration `20261216070000_education_level_eligibility.sql` preserves the requirement that an academic-year criterion includes an education level, while allowing an education-level-only condition. This supports higher-secondary or undergraduate-level restrictions without confusing Class 11/12 with university years. The migration changes only the constraint and preserves existing values.
+
+### Applying Phase 4 locally
+
+With the existing local Supabase stack running, apply new changes using `npx supabase migration up` and never reset a database containing owner data. Then run `npm run db:lint`, `npm run db:test`, `npm run db:test:api` and `npm run db:types`. The Phase 4 suite and current limitations are recorded in [TESTING.md](TESTING.md).

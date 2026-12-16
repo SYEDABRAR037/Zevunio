@@ -1,68 +1,93 @@
+import Image from "next/image";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { ArrowRight, Bookmark, Building2, Compass, Sparkles } from "lucide-react";
+import { ArrowRight, Bell, BookOpen, GraduationCap, Search, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { requireStudentUser } from "@/features/auth/server/access";
+import { requireOpportunityStudent } from "@/features/opportunities/access";
+import { DiscoveryShell } from "@/features/opportunities/discovery-shell";
+import { OpportunityGrid } from "@/features/opportunities/opportunity-card";
+import { getDiscoveryTaxonomy, getSavedOpportunityIds, searchOpportunities } from "@/features/opportunities/queries";
 
-export const metadata = { title: "Your space" };
+export const metadata = { title: "Opportunity Radar" };
 export const dynamic = "force-dynamic";
 
-type CompletionResult = { complete?: boolean; percentage?: number; missing_fields?: string[] };
-
 export default async function DashboardPage() {
-  const { email, supabase, userId } = await requireStudentUser("/dashboard");
-  const [{ data: currentApproval }, { data: profile }, { data: completionData }] = await Promise.all([
-    supabase.rpc("student_current_verification"),
-    supabase.from("profiles").select("display_name").eq("user_id", userId).maybeSingle(),
-    supabase.rpc("student_profile_completion"),
+  const { email, supabase, userId } = await requireOpportunityStudent("/dashboard");
+  const [profileResult, taxonomy, recommended, closing, recent, upcoming, savedIds] = await Promise.all([
+    supabase.from("profiles").select("display_name,avatar_path").eq("user_id", userId).maybeSingle(),
+    getDiscoveryTaxonomy(supabase),
+    searchOpportunities(supabase, { pageSize: 6, sort: "recommended" }),
+    searchOpportunities(supabase, { pageSize: 3, sort: "closing" }),
+    searchOpportunities(supabase, { pageSize: 3, sort: "recent" }),
+    searchOpportunities(supabase, { pageSize: 3, sort: "upcoming" }),
+    getSavedOpportunityIds(supabase, userId),
   ]);
-  if (!currentApproval) redirect("/verification/status");
-  const completion = (completionData ?? {}) as CompletionResult;
-  if (!completion.complete) redirect("/profile/complete");
+  const name = profileResult.data?.display_name?.trim() || "";
+  const greeting = name.split(/\s+/)[0] || "";
+  const avatarInitial = greeting.slice(0, 1).toUpperCase() || "S";
+  const photoPath = profileResult.data?.avatar_path;
+  const photoResult = photoPath ? await supabase.storage.from("student-profile-photos").createSignedUrl(photoPath, 60) : null;
+  const photoUrl = photoResult?.data?.signedUrl;
+  const failures = [recommended.error, closing.error, recent.error, upcoming.error].filter(Boolean);
 
-  const greeting = profile?.display_name?.trim().split(/\s+/)[0] || "there";
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Your Zevunio</p>
-          <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">Welcome, {greeting}.</h1>
-          <p className="mt-3 text-sm text-slate-600">Your campus is just the beginning. Signed in as <span className="font-medium text-brand-ink">{email}</span></p>
-        </div>
-        <StatusBadge label="Student profile · Complete" tone="success" />
-      </div>
-      <Card className="mt-8 overflow-hidden rounded-[28px] border-violet-100">
-        <div className="grid gap-8 p-6 sm:p-9 md:grid-cols-[1fr_auto] md:items-center">
-          <div className="max-w-2xl">
-            <span className="grid size-11 place-items-center rounded-2xl bg-violet-100 text-brand-primary"><Sparkles aria-hidden="true" className="size-5" /></span>
-            <h2 className="mt-5 text-xl font-semibold tracking-tight text-brand-ink">You’re ready to explore.</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Your current student verification and required profile details are complete. Zevunio’s opportunity discovery experience is being prepared.</p>
+    <DiscoveryShell active="/dashboard">
+      <div className="space-y-10">
+        <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+          <div>
+            <div className="flex items-center gap-2"><StatusBadge label="Student profile · Complete" tone="success" /><StatusBadge label="Affiliation verified" /></div>
+            <h1 className="mt-4 text-3xl font-semibold tracking-[-0.04em] text-brand-ink sm:text-4xl">{greeting ? `Your next opportunity starts here, ${greeting}.` : "Your next opportunity starts here."}</h1>
+            <p className="mt-2 text-sm text-slate-600">Discover beyond your campus with opportunities selected for your interests and approved academic profile.</p>
+            <p className="sr-only">Signed in as {email}</p>
           </div>
-          <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">Verified affiliation · Current</div>
+          <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+            {photoUrl ? <Image src={photoUrl} width={48} height={48} unoptimized className="size-12 rounded-full object-cover" alt="Your profile photograph" />
+              : <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-violet-100 font-semibold text-brand-primary">{avatarInitial}</span>}
+            <div><p className="text-sm font-semibold text-brand-ink">{name || "Student"}</p><Link className="text-xs font-semibold text-brand-primary hover:underline" href="/profile">View profile</Link></div>
+          </div>
+        </section>
+
+        <section aria-label="Search opportunities" className="rounded-3xl bg-brand-ink p-5 text-white sm:p-7">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-200">Opportunity Radar</p><h2 className="mt-1 text-xl font-semibold">Find something worth your time.</h2></div>
+            <form action="/explore" method="get" className="flex w-full gap-2 md:max-w-xl">
+              <label className="sr-only" htmlFor="dashboard-search">Search opportunities</label>
+              <input id="dashboard-search" name="q" maxLength={120} placeholder="Try AI, internships, Pune…" className="min-h-12 min-w-0 flex-1 rounded-xl border border-white/20 bg-white px-4 text-sm text-brand-ink placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-300" />
+              <button className="grid min-h-12 min-w-12 place-items-center rounded-xl bg-brand-primary px-4 font-semibold hover:bg-violet-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" type="submit"><Search aria-hidden="true" className="size-4" /><span className="sr-only">Search</span></button>
+            </form>
+          </div>
+        </section>
+
+        <section aria-labelledby="categories-heading">
+          <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Browse by category</p><h2 id="categories-heading" className="mt-1 text-xl font-semibold text-brand-ink">A good place to start</h2></div><Link className="text-sm font-semibold text-brand-primary hover:underline" href="/explore">All filters</Link></div>
+          <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
+            {taxonomy.categories.slice(0, 10).map((category) => <Link key={category.id} href={`/explore?category=${encodeURIComponent(category.id)}`} className="shrink-0 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-brand-primary">{category.name}</Link>)}
+          </div>
+        </section>
+
+        {failures.length > 0 && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">We couldn’t refresh some opportunity lists. Try <Link className="font-semibold underline" href="/dashboard">loading the page again</Link>.</p>}
+
+        <section aria-labelledby="radar-heading">
+          <div className="mb-4 flex items-end justify-between gap-3"><div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-violet-100 text-brand-primary"><Sparkles aria-hidden="true" className="size-5" /></span><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">Opportunity Radar</p><h2 id="radar-heading" className="text-xl font-semibold text-brand-ink">Picked for you</h2></div></div><Link href="/explore" className="text-sm font-semibold text-brand-primary hover:underline">Explore all <ArrowRight aria-hidden="true" className="ml-1 inline size-4" /></Link></div>
+          <OpportunityGrid rows={recommended.rows} savedIds={savedIds} />
+        </section>
+
+        <section aria-labelledby="closing-heading">
+          <div className="mb-4 flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-amber-700">Worth a quick look</p><h2 id="closing-heading" className="mt-1 text-xl font-semibold text-brand-ink">Registration closing soon</h2></div><Link href="/explore?sort=closing" className="text-sm font-semibold text-brand-primary hover:underline">See more</Link></div>
+          <OpportunityGrid rows={closing.rows} savedIds={savedIds} />
+        </section>
+
+        <div className="grid gap-8 xl:grid-cols-2">
+          <section aria-labelledby="recent-heading"><div className="mb-4 flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Freshly published</p><h2 id="recent-heading" className="mt-1 text-xl font-semibold text-brand-ink">Recently added</h2></div><Link href="/explore?sort=recent" className="text-sm font-semibold text-brand-primary hover:underline">See more</Link></div><OpportunityGrid rows={recent.rows} savedIds={savedIds} /></section>
+          <section aria-labelledby="upcoming-heading"><div className="mb-4 flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Plan ahead</p><h2 id="upcoming-heading" className="mt-1 text-xl font-semibold text-brand-ink">Upcoming opportunities</h2></div><Link href="/explore?sort=upcoming" className="text-sm font-semibold text-brand-primary hover:underline">See more</Link></div><OpportunityGrid rows={upcoming.rows} savedIds={savedIds} /></section>
         </div>
-        <div className="border-t border-slate-100 bg-slate-50/70 px-6 py-4 sm:px-9">
-          <Link className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-brand-ink hover:bg-slate-50" href="/profile">View your profile<ArrowRight aria-hidden="true" className="size-4" /></Link>
-        </div>
-      </Card>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <Card className="rounded-2xl p-5">
-          <span className="grid size-9 place-items-center rounded-xl bg-violet-100 text-brand-primary"><Compass aria-hidden="true" className="size-4" /></span>
-          <h2 className="mt-4 text-sm font-semibold text-brand-ink">Discover opportunities</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-500">The opportunity discovery experience is coming soon. Your access will be available here as it is introduced.</p>
-        </Card>
-        <Card className="rounded-2xl p-5">
-          <span className="grid size-9 place-items-center rounded-xl bg-slate-100 text-slate-700"><Bookmark aria-hidden="true" className="size-4" /></span>
-          <h2 className="mt-4 text-sm font-semibold text-brand-ink">Saved for later</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-500">Save opportunities and track important deadlines when discovery launches.</p>
-        </Card>
-        <Card className="rounded-2xl p-5 sm:col-span-2">
-          <span className="grid size-9 place-items-center rounded-xl bg-slate-100 text-slate-700"><Building2 aria-hidden="true" className="size-4" /></span>
-          <h2 className="mt-4 text-sm font-semibold text-brand-ink">Represent an organisation?</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-500">Start an application for your college, club or organisation. Publishing remains disabled until review is complete.</p>
-          <Link className="mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:text-violet-800" href="/onboarding/organiser">Start organiser setup<ArrowRight aria-hidden="true" className="size-4" /></Link>
-        </Card>
+
+        <section className="grid gap-4 sm:grid-cols-2">
+          <Card className="flex items-start gap-4 rounded-2xl p-5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><BookOpen aria-hidden="true" className="size-5" /></span><div><h2 className="font-semibold text-brand-ink">Share an opportunity</h2><p className="mt-1 text-sm leading-6 text-slate-600">Submit an event you found. It will be reviewed before it appears to other students.</p><Link className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-primary hover:underline" href="/opportunities/submit">Submit a listing <ArrowRight aria-hidden="true" className="size-4" /></Link></div></Card>
+          <Card className="flex items-start gap-4 rounded-2xl p-5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-700"><Bell aria-hidden="true" className="size-5" /></span><div><h2 className="font-semibold text-brand-ink">Account updates</h2><p className="mt-1 text-sm leading-6 text-slate-600">Check verification updates and important account notices.</p><Link className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-primary hover:underline" href="/verification/status">View updates <ArrowRight aria-hidden="true" className="size-4" /></Link></div></Card>
+        </section>
+        <p className="flex items-center gap-2 text-xs text-slate-500"><GraduationCap aria-hidden="true" className="size-4" />Eligibility is based on reviewer-approved academic information. Always review an organiser’s full requirements before registering.</p>
       </div>
-    </div>
+    </DiscoveryShell>
   );
 }
