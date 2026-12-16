@@ -212,3 +212,9 @@ Migration `20261216070000_education_level_eligibility.sql` preserves the require
 ### Applying Phase 4 locally
 
 With the existing local Supabase stack running, apply new changes using `npx supabase migration up` and never reset a database containing owner data. Then run `npm run db:lint`, `npm run db:test`, `npm run db:test:api` and `npm run db:types`. The Phase 4 suite and current limitations are recorded in [TESTING.md](TESTING.md).
+
+## Administrator profile response safety
+
+`20261216110000_admin_student_profile_null_safety.sql` makes `admin_student_profile` return `[]` for empty achievements and adds the administrator-only list of missing mandatory profile fields. Its private helper uses the same current academic, account, photo, biography, skill, interest and social-link checks used by the student completion gate. The helper has an empty search path and no direct API execution grant.
+
+`20261216120000_admin_profile_orphaned_students.sql` lets administrators inspect a valid student Auth account when its `profiles` or `student_profiles` row is absent. It retains the existing null result for IDs without a student role. The TypeScript response parser validates required object shapes, normalizes nullable arrays, and throws on malformed values. RPC authorization errors remain errors. None of these changes relax profile completion or discovery authorization.

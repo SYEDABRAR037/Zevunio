@@ -1,5 +1,27 @@
 begin;
-select plan(211);
+select plan(223);
+
+-- Stabilize only the fictional directory fixtures inside this rollback-only
+-- test transaction. This does not change the local development records.
+update public.student_verifications
+set status='pending_review', submitted_at=statement_timestamp()-interval '1 day', reviewed_at=null,
+  reviewed_by=null, expires_at=null, rejection_reason_code=null,
+  document_path='10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg',
+  retention_delete_at=statement_timestamp()+interval '7 days', updated_at=statement_timestamp()
+where user_id='10000000-0000-4000-8000-000000000002';
+update public.student_verifications
+set status='expired', submitted_at=statement_timestamp()-interval '1 year', reviewed_at=statement_timestamp()-interval '1 year',
+  reviewed_by='10000000-0000-4000-8000-000000000006', expires_at=statement_timestamp()-interval '1 day',
+  rejection_reason_code=null, updated_at=statement_timestamp()
+where user_id='10000000-0000-4000-8000-000000000009';
+update public.student_verifications
+set status='approved', submitted_at=statement_timestamp()-interval '2 days', reviewed_at=statement_timestamp()-interval '1 day',
+  reviewed_by='10000000-0000-4000-8000-000000000006', expires_at=statement_timestamp()+interval '1 year',
+  rejection_reason_code=null, updated_at=statement_timestamp()
+where user_id='10000000-0000-4000-8000-000000000010';
+insert into public.student_profiles(user_id)
+values ('10000000-0000-4000-8000-000000000009')
+on conflict (user_id) do nothing;
 
 -- Synthetic metadata only. No object bytes or real identity document are used.
 update public.student_verifications
@@ -203,6 +225,17 @@ set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
 select is((select count(*)::integer from public.active_opportunities where title not like '[SYNTHETIC DEMO] %'),2,'verified students can discover active organiser and moderated student opportunities');
 select is((public.student_profile_completion()->>'complete')::boolean,true,'student profile completion is calculated from validated stored data');
 select ok(private.can_discover_opportunities(),'a currently verified student with a complete profile passes the database discovery gate');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select is(
+  public.admin_student_profile('10000000-0000-4000-8000-000000000001')->'missing_profile_fields',
+  '[]'::jsonb,
+  'the administrator profile identifies a fully completed verified profile'
+);
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 select lives_ok(
   $$select public.save_student_profile_details('','','','','',null,array[]::text[],array[]::uuid[],array[]::text[],array[]::uuid[])$$,
   'a student may clear required details while editing a private draft'
@@ -821,6 +854,10 @@ set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
 select is((public.student_profile_completion()->>'complete')::boolean,false,'an unverified student can inspect their own incomplete profile status');
 select throws_ok($$select public.admin_student_stats()$$,'42501','administrator permission required','an unverified student cannot retrieve the administrator student statistics');
 select throws_ok($$select * from public.admin_student_directory('','','all',25,0)$$,'42501','administrator permission required','an unverified student cannot query the administrator student directory');
+select throws_ok($$select public.admin_student_profile('10000000-0000-4000-8000-000000000001')$$,'42501','administrator permission required','an unverified student cannot query an administrator student profile');
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000004';
+select throws_ok($$select public.admin_student_profile('10000000-0000-4000-8000-000000000001')$$,'42501','administrator permission required','an organiser cannot query an administrator student profile');
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
 select is((select count(*)::integer from public.student_social_profiles where user_id='10000000-0000-4000-8000-000000000001'),0,'a student cannot read another student’s private social profile');
 select throws_ok($$select public.authorized_student_photo_path('10000000-0000-4000-8000-000000000001')$$,'42501','profile photo permission denied','a student cannot request another student’s private profile photo');
 select is((select count(*)::integer from storage.objects where bucket_id='student-profile-photos'),0,'a student cannot retrieve even their own profile photo through direct Storage access');
@@ -933,6 +970,12 @@ select is((select count(*)::integer from public.active_opportunities),0,
   'Explore Everything does not bypass verification, eligibility or completion access gates');
 reset role;
 
+update public.student_verifications
+set status='pending_review', submitted_at=statement_timestamp()-interval '1 day', reviewed_at=null,
+  reviewed_by=null, expires_at=null, rejection_reason_code=null,
+  document_path='10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg',
+  retention_delete_at=statement_timestamp()+interval '7 days', updated_at=statement_timestamp()
+where user_id='10000000-0000-4000-8000-000000000002';
 set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
 select ok(
@@ -940,6 +983,40 @@ select ok(
   and (public.admin_student_profile('10000000-0000-4000-8000-000000000002')->'personal' ? 'opportunity_types')
   and (public.admin_student_profile('10000000-0000-4000-8000-000000000002')->'personal'->'discovery'->>'explore_everything')::boolean,
   'administrator profile details include self-reported interests and opportunity preferences'
+);
+select is(public.admin_student_profile('10000000-0000-4000-8000-000000000002')->'verification'->>'status','pending_review',
+  'administrators can inspect a student profile while verification is pending');
+select ok(
+  not (public.admin_student_profile('10000000-0000-4000-8000-000000000010')->'account'->>'profile_complete')::boolean
+  and public.admin_student_profile('10000000-0000-4000-8000-000000000010')->'verification'->>'status'='approved',
+  'administrators can inspect an approved student whose mandatory profile is incomplete'
+);
+select ok((
+  select jsonb_typeof(p->'personal'->'skills')='array'
+    and jsonb_typeof(p->'personal'->'interests')='array'
+    and jsonb_typeof(p->'personal'->'custom_interests')='array'
+    and jsonb_typeof(p->'personal'->'opportunity_types')='array'
+    and jsonb_typeof(p->'personal'->'social'->'achievements')='array'
+    and jsonb_typeof(p->'verification'->'history')='array'
+  from (select public.admin_student_profile('10000000-0000-4000-8000-000000000010') as p) profile
+), 'empty administrator profile collections are returned as JSON arrays');
+select is(
+  public.admin_student_profile('10000000-0000-4000-8000-000000000010')->'personal'->'social'->'achievements',
+  '[]'::jsonb,
+  'a student without a social-profile row receives an empty achievements array'
+);
+select ok((
+  select p->'missing_profile_fields' @> '["profile_photo","bio","skill","linkedin_profile"]'::jsonb
+  from (select public.admin_student_profile('10000000-0000-4000-8000-000000000010') as p) profile
+), 'the administrator profile lists the mandatory fields missing from an incomplete student');
+select is(public.admin_student_profile('10000000-0000-4000-8000-000000000009')->'verification'->>'status','expired',
+  'administrator profile details report expired verification accurately');
+select is(public.admin_student_profile('10000000-0000-4000-8000-000000000003')->'verification'->>'status','revoked',
+  'administrator profile details report revoked verification accurately');
+select ok(
+  not has_function_privilege('authenticated','private.admin_student_profile_missing_fields(uuid)','execute')
+  and not has_function_privilege('anon','private.admin_student_profile_missing_fields(uuid)','execute'),
+  'the private missing-profile helper cannot be called directly by API users'
 );
 reset role;
 
@@ -963,6 +1040,11 @@ select lives_ok($$select public.review_student_verification('10000000-0000-4000-
 reset role;
 select ok(exists(select 1 from public.notifications where user_id='10000000-0000-4000-8000-000000000002' and kind='verification_update' and title='Student verification needs attention' and source_event_key is not null),
   'rejection notification contains a redacted status message and a dedupe key');
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select is(public.admin_student_profile('10000000-0000-4000-8000-000000000002')->'verification'->>'status','rejected',
+  'administrator profile details report rejected verification accurately');
+reset role;
 
 set local request.jwt.claim.sub='';
 update public.student_verifications set status='pending_review',document_path='10000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000004.jpg',

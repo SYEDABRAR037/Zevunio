@@ -220,3 +220,21 @@ A separate transaction-scoped temporary table with 25,000 synthetic search docum
 - `npm run db:reset` was not run because it would replace the local development database.
 
 Screenshots from the targeted synthetic browser run are ignored under `test-results/`. They include `phase4-opportunity-radar-desktop.png`, `phase4-search-results.png`, `phase4-deadline-and-paid-filters.png`, `phase4-opportunity-details.png`, `phase4-report-form.png`, `phase4-saved-opportunities.png`, `phase4-dashboard-mobile.png`, `phase4-student-submission-form.png` and `phase4-submission-review-queue.png`.
+
+## Priority administrator student-profile regression
+
+Validated locally on 2026-12-16 without resetting or bootstrapping the database. The crash was caused by `student_social_profiles.achievements` being null in the administrator RPC JSON when no social-profile row existed. The SQL now returns an empty array, the response parser checks the RPC shape and normalizes nullable collections, and the administrator page renders empty states while allowing database and authorization errors to surface.
+
+| Check | Result |
+| --- | --- |
+| Forward migrations `20261216110000` and `20261216120000` | Applied to the existing local Supabase database. |
+| `npm run db:lint` | Passed with no schema errors. |
+| `npm run db:test` | Passed 223/223 pgTAP assertions; institution importer validation also passed. Includes pending verification, empty JSON collections, approved incomplete profile, missing profile rows, and protected profile gate assertions. |
+| `npm run db:test:api` | Passed 34/34 local REST and Storage checks. The denied self-approval left persisted status unchanged; private profile/photo and reviewer authorization checks passed. Public directory imports were idempotent (0 inserts). |
+| `npx playwright test tests/e2e/admin-student-profile.spec.ts` | Passed 4/4 focused browser tests using existing synthetic fixtures: approved incomplete and complete, not submitted, rejected, expired, revoked, and student/organiser denial. |
+| `npm run db:types` | Passed from local Supabase; generated types required no diff because the RPC signature did not change. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed with strict TypeScript. |
+| `npm run build` | Passed using the preserved webpack configuration. |
+
+The E2E suite did not mutate verification state: its available unverified synthetic account has no submitted document and the database correctly rejects converting it to pending. Pending-state RPC behavior is covered in pgTAP using transaction-scoped fixtures. Screenshots are `test-results/admin-student-approved-incomplete.png` and `test-results/admin-student-complete.png` (ignored by Git). No database reset, test-account bootstrap, owner-account update, or approval change was performed.

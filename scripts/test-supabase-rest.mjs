@@ -257,6 +257,14 @@ async function main() {
   }
   console.log("PASS unverified student REST directory search matches the city and state");
 
+  const verificationBefore = await readRows(await apiRequest(
+    "/rest/v1/student_verifications?select=status&user_id=eq.10000000-0000-4000-8000-000000000002",
+    unverifiedId,
+  ));
+  if (verificationBefore.length !== 1) {
+    throw new Error("The synthetic student verification fixture is unavailable.");
+  }
+
   await apiRequest(
     "/rest/v1/student_verifications?user_id=eq.10000000-0000-4000-8000-000000000002",
     unverifiedId,
@@ -277,11 +285,11 @@ async function main() {
     ),
   );
 
-  if (verificationRows.length !== 1 || verificationRows[0].status !== "pending_review") {
-    throw new Error("Direct REST self-approval changed persisted verification status.");
+  if (verificationRows.length !== 1 || verificationRows[0].status !== verificationBefore[0].status) {
+    throw new Error("Direct REST self-approval changed the synthetic student's persisted verification status.");
   }
 
-  console.log("PASS direct REST self-approval leaves verification pending");
+  console.log("PASS direct REST self-approval leaves the persisted verification status unchanged");
 
   const crossAccountPatch = await apiRequest(
     "/rest/v1/profiles?user_id=eq.10000000-0000-4000-8000-000000000002",
