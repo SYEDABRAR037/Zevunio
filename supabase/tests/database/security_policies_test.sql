@@ -1,5 +1,5 @@
 begin;
-select plan(223);
+select plan(225);
 
 -- Stabilize only the fictional directory fixtures inside this rollback-only
 -- test transaction. This does not change the local development records.
@@ -888,6 +888,18 @@ select ok(
   (public.admin_student_stats()->>'total_students')::integer >= 5
   and exists(select 1 from public.admin_student_directory('Fictional Student One','approved','all',25,0) d where d.user_id='10000000-0000-4000-8000-000000000001'),
   'administrator statistics are database-backed and approved students remain searchable in the directory'
+);
+select is(
+  (select d.photo_available from public.admin_student_directory('Fictional Student One','approved','all',25,0) d
+    where d.user_id='10000000-0000-4000-8000-000000000001'),
+  true,
+  'administrator directory exposes only the synthetic profile-photo presence flag'
+);
+select is(
+  (select d.photo_available from public.admin_student_directory('','approved','all',25,0) d
+    where d.user_id='10000000-0000-4000-8000-000000000010'),
+  false,
+  'administrator directory reports a missing profile photo without requiring a private-image request'
 );
 select ok(
   (public.admin_student_profile('10000000-0000-4000-8000-000000000001') ? 'account')

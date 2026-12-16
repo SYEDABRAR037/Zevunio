@@ -79,6 +79,6 @@ export function HostInstitutionPicker({ onSelect }: { onSelect: (institution: In
     </ul>}
     {open && !loading && !error && results.length === 0 && query.trim().length >= 2 && <p className="mt-1 text-xs text-slate-500">No directory result. You can still enter the host name above.</p>}
     {selected && <p className="mt-1 text-xs text-emerald-800" role="status">Directory match selected. This confirms a reference record only, not event endorsement.</p>}
-    {(query || selected) && <button type="button" className="mt-1 text-xs font-semibold text-brand-primary underline" onClick={clear}>Clear institution selection</button>}
+    {(query || selected) && <button type="button" className="mt-1 text-xs font-semibold text-brand-primary-contrast underline" onClick={clear}>Clear institution selection</button>}
   </div>;
 }

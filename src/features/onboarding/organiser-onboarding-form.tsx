@@ -51,7 +51,7 @@ export function OrganiserOnboardingForm({ initialName }: { initialName: string }
             selected={affiliatedCollege}
           />
           <input name="affiliated_college_id" type="hidden" value={affiliatedCollege?.id ?? ""} />
-          {affiliatedCollege && <button className="min-h-10 text-sm font-semibold text-brand-primary underline-offset-4 hover:underline" onClick={() => setAffiliatedCollege(null)} type="button">Remove college affiliation</button>}
+          {affiliatedCollege && <button className="min-h-10 text-sm font-semibold text-brand-primary-contrast underline-offset-4 hover:underline" onClick={() => setAffiliatedCollege(null)} type="button">Remove college affiliation</button>}
         </FormField>
         <FormField htmlFor="representative_name" label="Authorised representative">
           <Input autoComplete="name" defaultValue={initialName} id="representative_name" maxLength={100} minLength={2} name="representative_name" required />
@@ -60,7 +60,7 @@ export function OrganiserOnboardingForm({ initialName }: { initialName: string }
 
       <Card className="rounded-2xl border-violet-100 bg-violet-50/60 p-5">
         <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-brand-primary"><ShieldCheck aria-hidden="true" className="size-5" /></span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-brand-primary-contrast"><ShieldCheck aria-hidden="true" className="size-5" /></span>
           <div>
             <h2 className="font-semibold text-brand-ink">Review comes before publishing</h2>
             <p className="mt-1 text-sm leading-6 text-slate-600">This application creates an organisation workspace and names you as its owner. It does not verify the organisation or enable publishing. Evidence upload and reviewer decisions happen in the next secure workflow.</p>

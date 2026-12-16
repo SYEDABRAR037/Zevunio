@@ -39,7 +39,7 @@ export function AuthCard({ children, description, eyebrow, title, backHref = "/"
         </aside>
         <Card as="section" className="mx-auto w-full max-w-xl rounded-[28px] p-6 shadow-[0_16px_60px_rgb(17_19_34_/_0.06)] sm:p-9 lg:mx-0 lg:max-w-none lg:p-11">
           <div className="mb-8 lg:hidden"><BrandMark /></div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">{eyebrow}</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">{eyebrow}</p>
           <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">{title}</h1>
           <p className="mt-3 max-w-lg text-sm leading-6 text-slate-600 sm:text-base">{description}</p>
           <div className="mt-8">{children}</div>

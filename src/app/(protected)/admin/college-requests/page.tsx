@@ -28,10 +28,10 @@ export default async function CollegeRequestsReviewPage({ searchParams }: { sear
 
   return (
     <div className="mx-auto max-w-5xl">
-      <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:text-violet-800" href="/admin/verifications"><ArrowLeft aria-hidden="true" className="size-4" />Back to verification review</Link>
+      <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary-contrast hover:text-violet-800" href="/admin/verifications"><ArrowLeft aria-hidden="true" className="size-4" />Back to verification review</Link>
       <div className="mt-6 flex items-center gap-3">
-        <span className="grid size-11 place-items-center rounded-2xl bg-violet-100 text-brand-primary"><Building2 aria-hidden="true" className="size-5" /></span>
-        <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Restricted reviewer access</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">Institution requests</h1></div>
+        <span className="grid size-11 place-items-center rounded-2xl bg-violet-100 text-brand-primary-contrast"><Building2 aria-hidden="true" className="size-5" /></span>
+        <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">Restricted reviewer access</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">Institution requests</h1></div>
       </div>
       <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600">Check requests against official institution sources. Directory entries support student selection and do not verify an applicant’s identity or an organisation’s authority.</p>
       {params.updated && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">The institution request decision was saved.</p>}
@@ -49,7 +49,7 @@ export default async function CollegeRequestsReviewPage({ searchParams }: { sear
               <Card className="rounded-2xl p-5 sm:p-7">
                 <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
                   <div><h2 className="text-lg font-semibold text-brand-ink">{request.proposed_name}</h2><p className="mt-1 text-sm text-slate-600">{request.city}, {request.state}</p><p className="mt-1 text-xs text-slate-500">Submitted {formatDate(request.created_at)} · Pending review</p></div>
-                  {request.website_url && <a className="min-h-10 text-sm font-semibold text-brand-primary underline-offset-4 hover:underline" href={request.website_url} rel="noreferrer" target="_blank">Open submitted website</a>}
+                  {request.website_url && <a className="min-h-10 text-sm font-semibold text-brand-primary-contrast underline-offset-4 hover:underline" href={request.website_url} rel="noreferrer" target="_blank">Open submitted website</a>}
                 </div>
 
                 <form action={reviewCollegeRequest} className="mt-6 grid gap-4 border-t border-slate-100 pt-5">
@@ -93,7 +93,7 @@ export default async function CollegeRequestsReviewPage({ searchParams }: { sear
       )}
 
       <section aria-labelledby="programme-request-heading" className="mt-12">
-        <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Academic directory</p><h2 className="mt-1 text-2xl font-semibold tracking-[-0.04em] text-brand-ink" id="programme-request-heading">Programme requests</h2></div>
+        <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">Academic directory</p><h2 className="mt-1 text-2xl font-semibold tracking-[-0.04em] text-brand-ink" id="programme-request-heading">Programme requests</h2></div>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Check the programme against an official institution source before adding institution-specific options. Approval records the source and typical duration.</p>
         {!programmeRequests?.length ? (
           <Card className="mt-5 rounded-2xl border-dashed p-6 text-sm text-slate-600">There are no programme requests waiting for review.</Card>

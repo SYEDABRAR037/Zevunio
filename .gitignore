@@ -36,6 +36,7 @@ next-env.d.ts
 /coverage
 /playwright-report
 /test-results
+/.qa
 
 # Local database artifacts
 *.dump

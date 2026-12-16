@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { getLocalTestCredential } from "./helpers";
+import { expect, test } from "./qa-test";
+import { countSyntheticOpportunityReports, getLocalTestCredential } from "./helpers";
 
 test("verified student discovers, opens and saves a synthetic opportunity", async ({ page }) => {
   const student = getLocalTestCredential("student_verified");
@@ -9,6 +9,7 @@ test("verified student discovers, opens and saves a synthetic opportunity", asyn
   await page.getByLabel("Password", { exact: true }).fill(student.password);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { name: /Your next opportunity starts here, Synthetic/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Your next opportunity starts here/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Picked for you" })).toBeVisible();
   await page.screenshot({ path: "test-results/phase4-opportunity-radar-desktop.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
@@ -61,4 +62,123 @@ test("verified student discovers, opens and saves a synthetic opportunity", asyn
   await page.getByRole("link", { name: "Opportunity review" }).click();
   await expect(page.getByRole("heading", { name: "Student-submitted opportunities" })).toBeVisible();
   await page.screenshot({ path: "test-results/phase4-submission-review-queue.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+});
+
+test("dashboard and discovery stay within the required responsive viewports", async ({ page }) => {
+  test.setTimeout(90_000);
+  const student = getLocalTestCredential("student_verified");
+  const widths = [375, 390, 768, 1280, 1440];
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(student.email);
+  await page.getByLabel("Password", { exact: true }).fill(student.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: /Your next opportunity starts here/ })).toBeVisible();
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width === 375) {
+      await page.screenshot({ path: "test-results/phase4-dashboard-mobile-375.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    }
+
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/explore");
+  await expect(page.getByRole("heading", { name: "Explore opportunities" })).toBeVisible();
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width === 1440) {
+      await page.screenshot({ path: "test-results/phase4-explore-desktop-1440.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
+    }
+  }
+});
+
+test("student report is persisted once when repeated, and the listing stays visible", async ({ page }) => {
+  const student = getLocalTestCredential("student_verified");
+  const listingTitle = "[SYNTHETIC DEMO] Student Innovation Sprint";
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(student.email);
+  await page.getByLabel("Password", { exact: true }).fill(student.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  await page.goto("/explore?q=Student+Innovation+Sprint");
+  await page.getByRole("link", { name: listingTitle }).click();
+  await page.getByText("Report this opportunity").click();
+  await page.getByLabel("What should our reviewers check?").selectOption("broken_registration_link");
+  await page.getByLabel("More detail (optional)").fill("Synthetic QA report: verify the placeholder registration link.");
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Thank you. Your report is now in the reviewer queue.", { exact: true })).toBeVisible();
+  await expect.poll(() => countSyntheticOpportunityReports(student.email, listingTitle, "broken_registration_link")).toBe(1);
+  await expect(page.getByRole("heading", { name: listingTitle })).toBeVisible();
+
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect.poll(() => countSyntheticOpportunityReports(student.email, listingTitle, "broken_registration_link")).toBe(1);
+  await expect(page.getByRole("heading", { name: listingTitle })).toBeVisible();
+});
+
+test("student submission stays pending until a reviewer approves it", async ({ page }) => {
+  test.setTimeout(90_000);
+  const student = getLocalTestCredential("student_verified");
+  const reviewer = getLocalTestCredential("moderator");
+  const title = `[SYNTHETIC QA] Moderated opportunity ${Date.now()}`;
+  const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const deadlineLocal = `${deadline.getFullYear()}-${String(deadline.getMonth() + 1).padStart(2, "0")}-${String(deadline.getDate()).padStart(2, "0")}T12:00`;
+
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(student.email);
+  await page.getByLabel("Password", { exact: true }).fill(student.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/opportunities/submit");
+  await page.getByLabel("Opportunity title").fill(title);
+  await page.getByLabel("Description").fill("A fictional listing created only to validate Zevunio moderation in isolated QA.");
+
+  const category = page.locator('select[name="category_id"]');
+  await category.selectOption({ index: 1 });
+  const categoryName = (await category.locator("option:checked").textContent())?.trim();
+  if (!categoryName) throw new Error("The synthetic opportunity category catalog is empty.");
+  const typeGroup = page.locator('select[name="opportunity_type_id"] optgroup').filter({ hasText: categoryName }).first();
+  const opportunityTypeId = await typeGroup.locator("option").first().getAttribute("value");
+  if (!opportunityTypeId) throw new Error("The selected category has no opportunity type fixture.");
+  await page.locator('select[name="opportunity_type_id"]').selectOption(opportunityTypeId);
+  await page.getByLabel("Official opportunity/source URL").fill("https://event.example.invalid/qa");
+  await page.getByLabel("External registration URL").fill("https://register.example.invalid/qa");
+  await page.getByLabel("Registration deadline").fill(deadlineLocal);
+  await page.getByLabel("Participation format").selectOption("online");
+  await page.getByRole("button", { name: "Submit for review" }).click();
+  await expect(page).toHaveURL(/\/submissions\?submitted=1$/);
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByText("Pending review", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(reviewer.email);
+  await page.getByLabel("Password", { exact: true }).fill(reviewer.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/admin\/verifications$/);
+  await page.getByRole("link", { name: "Opportunity review" }).click();
+  await expect(page.getByRole("heading", { name: "Student-submitted opportunities" })).toBeVisible();
+  const listing = page.locator("li").filter({ has: page.getByRole("heading", { name: title }) });
+  await expect(listing.getByText("Pending review", { exact: true })).toBeVisible();
+  await listing.getByRole("button", { name: "Approve and publish" }).click();
+  await expect(page).toHaveURL(/\/admin\/opportunity-submissions\?reviewed=1$/);
+  await expect(page.getByText("The review decision was recorded.", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(student.email);
+  await page.getByLabel("Password", { exact: true }).fill(student.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto(`/explore?q=${encodeURIComponent(title)}`);
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+  await page.goto("/submissions");
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByText("Approved and published", { exact: true })).toBeVisible();
 });

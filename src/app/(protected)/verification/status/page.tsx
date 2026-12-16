@@ -82,10 +82,12 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
   );
   const hasInstitutionClaim = Boolean(studentResult.data?.college_id || (studentResult.data?.custom_institution_name
     && studentResult.data.custom_institution_type && studentResult.data.custom_institution_state && studentResult.data.custom_institution_city));
-  const canSubmitStudentEvidence = verificationUploadsEnabled()
-    && Boolean(hasInstitutionClaim && (studentResult.data?.course_id || studentResult.data?.branch_id)
-      && studentResult.data.graduation_year && studentResult.data.adult_pilot_attested_at
-      && studentResult.data.adult_pilot_policy_version === "adult-only-pilot-v1")
+  const academicOnboardingComplete = Boolean(hasInstitutionClaim && (studentResult.data?.course_id || studentResult.data?.custom_course_name)
+    && studentResult.data?.graduation_year && studentResult.data?.adult_pilot_attested_at
+    && studentResult.data?.adult_pilot_policy_version === "adult-only-pilot-v1");
+  const localDocumentUploadsEnabled = verificationUploadsEnabled();
+  const canSubmitStudentEvidence = localDocumentUploadsEnabled
+    && academicOnboardingComplete
     && ["not_submitted", "rejected", "expired", "reverification_required"].includes(studentStatus);
   const isReviewer = (rolesResult.data ?? []).some(({ role }) => role === "moderator" || role === "administrator");
   const isStudent = (rolesResult.data ?? []).some(({ role }) => role === "student");
@@ -93,9 +95,6 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
   const showStudentSection = isStudent && (!organiserSectionVisible || Boolean(studentResult.data));
   const { data: completionData } = showStudentSection ? await supabase.rpc("student_profile_completion") : { data: null };
   const profileComplete = Boolean((completionData as { complete?: boolean } | null)?.complete);
-  const academicOnboardingComplete = Boolean(hasInstitutionClaim && (studentResult.data?.course_id || studentResult.data?.custom_course_name)
-    && studentResult.data?.graduation_year && studentResult.data?.adult_pilot_attested_at
-    && studentResult.data?.adult_pilot_policy_version === "adult-only-pilot-v1");
   const statusHeading = !showStudentSection ? (organiserSectionVisible ? "Organisation verification" : "Verification status")
     : studentStatus === "pending_review" ? "You’re almost there!"
       : studentStatus === "approved" && profileComplete ? "You’re ready to explore!"
@@ -121,7 +120,7 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
 
   return (
     <div className="mx-auto max-w-4xl">
-      <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Trust and safety</p>
+      <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">Trust and safety</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">{statusHeading}</h1>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">A person reviews each request. Private evidence stays in restricted storage and document paths are never sent to your browser.</p>
       {submitted === "1" && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">Your verification request is awaiting review.</p>}
@@ -139,7 +138,7 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
         {showStudentSection && <Card className="rounded-[28px] p-5 sm:p-7">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
             <div className="flex items-start gap-4">
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-brand-primary"><GraduationCap aria-hidden="true" className="size-5" /></span>
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-brand-primary-contrast"><GraduationCap aria-hidden="true" className="size-5" /></span>
               <div>
                 <h2 className="font-semibold text-brand-ink">Student affiliation</h2>
                 <p className="mt-1 text-sm leading-6 text-slate-600">{statusMessage}</p>
@@ -161,11 +160,11 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
             <h3 className="font-semibold">{profileComplete ? "You’re ready to explore!" : "You’re verified!"}</h3>
             <p className="mt-2 text-sm leading-6">{statusMessage}</p>
             <p className="mt-2 text-xs">Verification is current through {formatDate(verificationResult.data?.expires_at ?? null) ?? "the recorded expiry date"}.</p>
-            <Link className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700" href={profileComplete ? "/dashboard" : "/profile/complete"}>
+            <Link className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-primary-contrast px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700" href={profileComplete ? "/dashboard" : "/profile/complete"}>
               {profileComplete ? "Continue to dashboard" : "Complete your profile"}<ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           </div>}
-          {studentStatus === "not_submitted" && !canSubmitStudentEvidence && <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">Complete your student profile before submitting evidence.</p>}
+          {studentStatus === "not_submitted" && !canSubmitStudentEvidence && <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">{!academicOnboardingComplete ? "Complete student onboarding before submitting evidence." : "Document uploads are available only in the local development environment; production uploads remain disabled."}</p>}
           {canSubmitStudentEvidence && <VerificationUploadForm
             endpoint="/api/verification/student"
             title={studentStatus === "not_submitted" ? "Submit student evidence" : "Submit updated evidence"}
@@ -176,7 +175,7 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
           {studentStatus === "pending_review" && <div className="mt-5"><p className="rounded-xl border border-violet-100 bg-violet-50 px-4 py-3 text-sm leading-6 text-violet-950" role="status">Your request is in the manual review queue. We’ll update this page after a decision. Review times may vary.</p><VerificationStatusRefresh status={studentStatus} version={statusVersion} /></div>}
           {studentStatus === "rejected" && canSubmitStudentEvidence && <p className="mt-3 text-sm text-slate-600">You can submit corrected evidence after reviewing your institution and academic details above.</p>}
           {studentStatus === "expired" && !canSubmitStudentEvidence && <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Updated evidence submission is unavailable until your current academic profile is complete and the local verification service is enabled.</p>}
-          <div className="mt-5"><Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:text-violet-800" href="/onboarding/student">Review student profile <ArrowRight aria-hidden="true" className="size-4" /></Link></div>
+          <div className="mt-5"><Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary-contrast hover:text-violet-800" href="/onboarding/student">Review student profile <ArrowRight aria-hidden="true" className="size-4" /></Link></div>
         </Card>}
 
         {organiserSectionVisible && <Card className="rounded-[28px] p-5 sm:p-7">
@@ -190,7 +189,7 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
           {organiserStatuses.length === 0 ? (
             <div className="mt-5 rounded-2xl border border-dashed border-slate-300 px-4 py-5 text-sm text-slate-600">
               <p>No organisation application yet.</p>
-              <Link className="mt-3 inline-flex min-h-10 items-center gap-2 font-semibold text-brand-primary hover:text-violet-800" href="/onboarding/organiser">Start organiser setup <ArrowRight aria-hidden="true" className="size-4" /></Link>
+              <Link className="mt-3 inline-flex min-h-10 items-center gap-2 font-semibold text-brand-primary-contrast hover:text-violet-800" href="/onboarding/organiser">Start organiser setup <ArrowRight aria-hidden="true" className="size-4" /></Link>
             </div>
           ) : (
             <ul className="mt-5 divide-y divide-slate-100 border-t border-slate-100">
@@ -208,7 +207,7 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
         </Card>}
       </div>
 
-      {isReviewer && <div className="mt-6"><Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:text-violet-800" href="/admin/verifications">Open verification review queue <ArrowRight aria-hidden="true" className="size-4" /></Link></div>}
+      {isReviewer && <div className="mt-6"><Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary-contrast hover:text-violet-800" href="/admin/verifications">Open verification review queue <ArrowRight aria-hidden="true" className="size-4" /></Link></div>}
       <p className="mt-6 flex items-start gap-2 text-xs leading-5 text-slate-500"><CircleHelp aria-hidden="true" className="mt-0.5 size-4 shrink-0" />This pilot’s adult-only acknowledgement and document-retention defaults are provisional and require privacy review before production. Local development accepts synthetic test images only; production uploads remain disabled.</p>
     </div>
   );

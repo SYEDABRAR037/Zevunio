@@ -11,12 +11,12 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Account</p>
+      <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">Account</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">Settings</h1>
       <p className="mt-3 text-sm leading-6 text-slate-600">Manage your sign-in and account access.</p>
       <div className="mt-8 divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
         <div className="flex items-start gap-4 p-5 sm:p-6">
-          <span className="grid size-10 place-items-center rounded-xl bg-violet-100 text-brand-primary"><ShieldCheck aria-hidden="true" className="size-5" /></span>
+          <span className="grid size-10 place-items-center rounded-xl bg-violet-100 text-brand-primary-contrast"><ShieldCheck aria-hidden="true" className="size-5" /></span>
           <div className="min-w-0">
             <h2 className="font-semibold text-brand-ink">Signed-in email</h2>
             <p className="mt-1 break-all text-sm text-slate-600">{email}</p>

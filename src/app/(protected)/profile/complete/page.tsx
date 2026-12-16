@@ -24,7 +24,7 @@ export default async function CompleteStudentProfilePage() {
   return (
     <div className="mx-auto max-w-4xl">
       <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-slate-600 hover:text-brand-ink" href="/verification/status"><ArrowLeft aria-hidden="true" className="size-4" />Verification status</Link>
-      <p className="mt-6 text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">One final step</p>
+      <p className="mt-6 text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">One final step</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">Complete your profile</h1>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Your student affiliation has been approved. Add the required profile details below to open your Zevunio dashboard.</p>
       <Card className="mt-5 flex items-start gap-3 rounded-2xl border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-950">

@@ -7,14 +7,19 @@ nextEnv.loadEnvConfig(process.cwd());
 const apiUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 if (!apiUrl) throw new Error("The local Supabase URL must be configured in the ignored environment file.");
 const localUrl = new URL(apiUrl);
-if (localUrl.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(localUrl.hostname) || localUrl.port !== "54321") {
+const expectedApiPort = process.env.ZEVUNIO_QA_MODE === "1" ? "56321" : "54321";
+if (process.env.ZEVUNIO_QA_MODE === "1") {
+  const { assertIsolatedQaEnvironment } = await import("./qa-isolated-env.mjs");
+  assertIsolatedQaEnvironment({ projectRoot: process.cwd(), requireServices: true });
+}
+if (localUrl.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(localUrl.hostname) || localUrl.port !== expectedApiPort) {
   throw new Error("Refusing to seed opportunities outside the loopback Supabase development stack.");
 }
 
 function runLocalSql(sql) {
   try {
     return execFileSync("docker", [
-      "exec", "-i", "supabase_db_Zevunio", "psql", "-U", "postgres", "-d", "postgres",
+      "exec", "-i", process.env.ZEVUNIO_LOCAL_DB_CONTAINER ?? "supabase_db_Zevunio", "psql", "-U", "postgres", "-d", "postgres",
       "-v", "ON_ERROR_STOP=1", "-Atq", "-f", "-",
     ], { input: sql, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim();
   } catch (error) {

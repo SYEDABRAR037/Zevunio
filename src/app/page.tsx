@@ -69,7 +69,7 @@ export default function Home() {
               A clearer way to find what’s next
             </p>
             <h1 className="mt-7 text-[clamp(3rem,7.2vw,5.4rem)] font-semibold leading-[0.99] tracking-[-0.075em] text-brand-ink">
-              Your campus is just the <span className="text-brand-primary">beginning.</span>
+              Your campus is just the <span className="text-brand-primary-contrast">beginning.</span>
             </h1>
             <p className="mt-7 max-w-xl text-lg leading-8 text-slate-600 sm:text-xl sm:leading-9">
               Hackathons, internships, scholarships and more, gathered around the things you want to learn and do.
@@ -94,7 +94,7 @@ export default function Home() {
               <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-5">
                 <div>
                   <div className="flex items-center gap-2 text-sm font-semibold text-brand-ink">
-                    <span className="grid size-8 place-items-center rounded-xl bg-violet-100 text-brand-primary">
+                    <span className="grid size-8 place-items-center rounded-xl bg-violet-100 text-brand-primary-contrast">
                       <Compass aria-hidden="true" className="size-4" />
                     </span>
                     Your opportunity radar
@@ -132,7 +132,7 @@ export default function Home() {
               </div>
               <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
                 <span>Personalised around your profile</span>
-                <ArrowDownRight aria-hidden="true" className="size-4 text-brand-primary" />
+                <ArrowDownRight aria-hidden="true" className="size-4 text-brand-primary-contrast" />
               </div>
             </div>
             <p className="mt-3 text-center text-xs text-slate-500">Illustrative interface preview. No public listings are shown here.</p>
@@ -143,7 +143,7 @@ export default function Home() {
       <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24 lg:px-12" id="opportunity-types">
         <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">A wider field to explore</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">A wider field to explore</p>
             <h2 className="mt-4 text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">Good opportunities don’t all look the same.</h2>
           </div>
           <p className="max-w-md text-base leading-7 text-slate-600">Find the formats that fit your interests, from building alongside a team to learning from people already doing the work.</p>
@@ -157,7 +157,7 @@ export default function Home() {
                   <h3 className="font-semibold text-brand-ink">{label}</h3>
                   <p className="mt-1 text-sm text-slate-500">{detail}</p>
                 </div>
-                <ArrowUpRight aria-hidden="true" className="size-4 text-slate-400 transition group-hover:text-brand-primary" />
+                <ArrowUpRight aria-hidden="true" className="size-4 text-slate-400 transition group-hover:text-brand-primary-contrast" />
               </div>
             </article>
           ))}
@@ -167,7 +167,7 @@ export default function Home() {
       <section className="border-y border-slate-200 bg-white" id="how-it-works">
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24 lg:px-12">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">A thoughtful place to start</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">A thoughtful place to start</p>
             <h2 className="mt-4 text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">Built around your next step.</h2>
             <p className="mt-4 text-base leading-7 text-slate-600">Zevunio helps bring the details into one place, so you can spend more energy deciding what’s right for you.</p>
           </div>
@@ -176,7 +176,7 @@ export default function Home() {
               <article className="relative rounded-2xl border border-slate-200 bg-brand-background p-6 sm:p-7" key={number}>
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold tabular-nums text-violet-600">{number}</span>
-                  <span className="grid size-10 place-items-center rounded-xl bg-white text-brand-primary shadow-sm"><Icon aria-hidden="true" className="size-5" /></span>
+                  <span className="grid size-10 place-items-center rounded-xl bg-white text-brand-primary-contrast shadow-sm"><Icon aria-hidden="true" className="size-5" /></span>
                 </div>
                 <h3 className="mt-7 text-lg font-semibold tracking-tight text-brand-ink">{title}</h3>
                 <p className="mt-3 text-sm leading-6 text-slate-600">{body}</p>

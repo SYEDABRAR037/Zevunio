@@ -47,9 +47,9 @@ export default async function StudentOnboardingPage() {
   const initialBranch = branchResult.data;
   return (
     <div className="mx-auto max-w-4xl">
-      <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-slate-600 hover:text-brand-primary" href="/dashboard"><ArrowLeft aria-hidden="true" className="size-4" />Back to your space</Link>
+      <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-slate-600 hover:text-brand-primary-contrast" href="/dashboard"><ArrowLeft aria-hidden="true" className="size-4" />Back to your space</Link>
       <div className="mt-5 max-w-2xl">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Student setup</p>
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">Student setup</p>
         <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">Start with your campus.</h1>
         <p className="mt-3 text-sm leading-6 text-slate-600">Add the academic details we need to tailor opportunities. The information here is student-claimed and does not count as college verification.</p>
       </div>

@@ -86,17 +86,17 @@ export default async function VerificationReviewPage({ searchParams }: { searchP
   return (
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:text-violet-800" href="/verification/status"><ArrowLeft aria-hidden="true" className="size-4" />Back to verification status</Link>
+        <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary-contrast hover:text-violet-800" href="/verification/status"><ArrowLeft aria-hidden="true" className="size-4" />Back to verification status</Link>
         <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-brand-ink hover:bg-slate-50" href="/admin/college-requests"><Building2 aria-hidden="true" className="size-4" />Institution requests</Link>
       </div>
-      <p className="mt-6 text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Restricted reviewer access</p>
+      <p className="mt-6 text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">Restricted reviewer access</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">Verification review</h1>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Review only the submitted evidence and profile details needed to confirm affiliation. Every decision is checked against your current database role and recorded without document contents.</p>
       {updated && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">The verification decision was saved.</p>}
       {error && <p className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900" role="alert">The action could not be completed. The request may have changed; refresh the queue and try again.</p>}
 
       <section className="mt-8" aria-labelledby="students-heading">
-        <div className="mb-4 flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-violet-100 text-brand-primary"><GraduationCap aria-hidden="true" className="size-5" /></span><div><h2 className="font-semibold text-brand-ink" id="students-heading">Student applications</h2><p className="text-sm text-slate-500">{pendingStudents?.length ?? 0} waiting for review</p></div></div>
+        <div className="mb-4 flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-violet-100 text-brand-primary-contrast"><GraduationCap aria-hidden="true" className="size-5" /></span><div><h2 className="font-semibold text-brand-ink" id="students-heading">Student applications</h2><p className="text-sm text-slate-500">{pendingStudents?.length ?? 0} waiting for review</p></div></div>
         {!pendingStudents?.length ? <Card className="rounded-2xl border-dashed p-6 text-sm text-slate-600">No student requests are waiting for review.</Card> : <ul className="grid gap-4">{pendingStudents.map((verification) => {
           const profile = profileByUser.get(verification.user_id);
           const academic = studentProfileByUser.get(verification.user_id);

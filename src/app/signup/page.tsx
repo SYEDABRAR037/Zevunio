@@ -36,15 +36,15 @@ export default function SignupPage() {
               <span className="block font-semibold text-brand-ink">{title}</span>
               <span className="mt-1 block text-sm leading-5 text-slate-500">{description}</span>
             </span>
-            <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-brand-primary" />
+            <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-brand-primary-contrast" />
           </Link>
         ))}
       </div>
       <p className="mt-6 flex items-start gap-2 rounded-xl bg-slate-50 p-3.5 text-xs leading-5 text-slate-600">
-        <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-primary" />
+        <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-primary-contrast" />
         Student opportunity access is enabled only after college affiliation review.
       </p>
-      <p className="mt-6 text-center text-sm text-slate-600">Already registered? <Link className="font-semibold text-brand-primary hover:text-violet-800" href="/login">Log in</Link></p>
+      <p className="mt-6 text-center text-sm text-slate-600">Already registered? <Link className="font-semibold text-brand-primary-contrast hover:text-violet-800" href="/login">Log in</Link></p>
     </AuthCard>
   );
 }

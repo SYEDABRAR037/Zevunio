@@ -4,6 +4,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+if (process.env.ZEVUNIO_QA_MODE === "1") {
+  const { assertIsolatedQaEnvironment } = await import("./qa-isolated-env.mjs");
+  assertIsolatedQaEnvironment({ projectRoot: process.cwd(), requireServices: true });
+}
+
 const importer = resolve(process.cwd(), "scripts/import-institution-directory.mjs");
 const csvPath = resolve(process.cwd(), "supabase/reference-data/institutions.csv");
 const nationalCsvPath = resolve(process.cwd(), "supabase/reference-data/wikidata-institutions-2026-12-15.csv");
@@ -24,7 +29,7 @@ function runImporter(...args) {
 
 function localDatabaseContainer() {
   const running = execFileSync("docker", ["ps", "--format", "{{.Names}}"], { encoding: "utf8" }).trim().split("\n").filter(Boolean);
-  const expected = "supabase_db_Zevunio";
+  const expected = process.env.ZEVUNIO_LOCAL_DB_CONTAINER ?? "supabase_db_Zevunio";
   assert.ok(running.includes(expected), "tests require the running disposable local Zevunio Supabase database");
   return expected;
 }

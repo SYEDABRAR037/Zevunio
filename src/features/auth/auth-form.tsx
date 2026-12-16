@@ -135,7 +135,7 @@ function LoginForm({ nextPath }: { nextPath: string }) {
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-4">
           <label className="text-sm font-medium text-slate-700" htmlFor="password">Password</label>
-          <Link className="text-xs font-semibold text-brand-primary hover:text-violet-800" href="/forgot-password">Forgot password?</Link>
+          <Link className="text-xs font-semibold text-brand-primary-contrast hover:text-violet-800" href="/forgot-password">Forgot password?</Link>
         </div>
         <Input
           autoComplete="current-password"
@@ -148,7 +148,7 @@ function LoginForm({ nextPath }: { nextPath: string }) {
       <FormFeedback state={state} />
       <SubmitButton pending={pending}>Log in</SubmitButton>
       <p className="text-center text-sm text-slate-600">
-        Need a new confirmation? <Link className="font-semibold text-brand-primary hover:text-violet-800" href="/signup/resend">Resend email</Link>
+        Need a new confirmation? <Link className="font-semibold text-brand-primary-contrast hover:text-violet-800" href="/signup/resend">Resend email</Link>
       </p>
     </form>
   );

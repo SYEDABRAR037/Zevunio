@@ -22,7 +22,15 @@
     "db:types": "supabase gen types typescript --schema public > src/types/database.types.ts && node scripts/normalize-database-types.mjs",
     "db:seed:opportunities": "node scripts/seed-local-synthetic-opportunities.mjs",
     "db:import:institutions": "node scripts/import-institution-directory.mjs",
-    "db:import:institutions:national": "node scripts/import-institution-directory.mjs --file supabase/reference-data/wikidata-institutions-2026-12-15.csv"
+    "db:import:institutions:national": "node scripts/import-institution-directory.mjs --file supabase/reference-data/wikidata-institutions-2026-12-15.csv",
+    "qa:isolated:start": "node scripts/qa-isolated.mjs start",
+    "qa:isolated:prepare": "node scripts/qa-isolated.mjs prepare",
+    "qa:isolated:browser": "node scripts/qa-isolated.mjs browser",
+    "qa:isolated:test": "node scripts/qa-isolated.mjs test",
+    "qa:isolated:retention": "node scripts/qa-isolated.mjs retention",
+    "qa:isolated:performance": "node scripts/qa-isolated.mjs performance",
+    "qa:isolated:stop": "node scripts/qa-isolated.mjs stop",
+    "qa:performance": "node scripts/test-opportunity-performance.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

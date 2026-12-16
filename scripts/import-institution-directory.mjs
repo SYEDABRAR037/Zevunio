@@ -6,6 +6,10 @@ const fileArgumentIndex = process.argv.indexOf("--file");
 const csvPath = fileArgumentIndex >= 0 && process.argv[fileArgumentIndex + 1]
   ? resolve(process.cwd(), process.argv[fileArgumentIndex + 1])
   : resolve(process.cwd(), "supabase/reference-data/institutions.csv");
+if (process.env.ZEVUNIO_QA_MODE === "1") {
+  const { assertIsolatedQaEnvironment } = await import("./qa-isolated-env.mjs");
+  assertIsolatedQaEnvironment({ projectRoot: process.cwd(), requireServices: true });
+}
 const fields = [
   "official_name", "aishe_code", "source_system", "source_institution_id", "institution_type", "ownership_type",
   "state", "district", "city", "website_url", "affiliating_university_name", "aliases", "source_name",
@@ -246,7 +250,7 @@ commit;`;
 }
 
 function runLocalImport(sql) {
-  const expectedContainer = "supabase_db_Zevunio";
+  const expectedContainer = process.env.ZEVUNIO_LOCAL_DB_CONTAINER ?? "supabase_db_Zevunio";
   const containers = execFileSync("docker", ["ps", "--format", "{{.Names}}"], { encoding: "utf8" }).trim().split("\n").filter(Boolean);
   if (!containers.includes(expectedContainer)) throw new Error("The importer requires the running Zevunio local Supabase database container. Remote database targets are not supported.");
   const running = execFileSync("docker", ["inspect", "--format", "{{.State.Running}}", expectedContainer], { encoding: "utf8" }).trim();

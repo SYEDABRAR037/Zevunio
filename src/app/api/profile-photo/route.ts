@@ -3,20 +3,11 @@ import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MAX_PROFILE_PHOTO_BYTES, ProfilePhotoError, sanitizeProfilePhoto } from "@/features/profile/image-validation";
+import { verificationUploadsEnabled } from "@/features/verification/local-only";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const BUCKET = "student-profile-photos";
-
-function localProfilePhotosEnabled() {
-  if (process.env.NODE_ENV === "production" || !process.env.NEXT_PUBLIC_SUPABASE_URL) return false;
-  try {
-    const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL);
-    return url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname) && url.port === "54321";
-  } catch {
-    return false;
-  }
-}
 
 function noStoreHeaders(contentType = "application/json") {
   return { "Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff", "Content-Type": contentType };
@@ -31,7 +22,7 @@ async function authenticatedContext() {
 }
 
 export async function POST(request: Request) {
-  if (!localProfilePhotosEnabled()) return new NextResponse(null, { status: 404, headers: noStoreHeaders() });
+  if (!verificationUploadsEnabled()) return new NextResponse(null, { status: 404, headers: noStoreHeaders() });
   const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
   const requestOrigin = request.headers.get("origin");
   if (!configuredOrigin || !requestOrigin || requestOrigin !== new URL(configuredOrigin).origin) {
@@ -88,7 +79,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!localProfilePhotosEnabled()) return new NextResponse(null, { status: 404, headers: noStoreHeaders() });
+  if (!verificationUploadsEnabled()) return new NextResponse(null, { status: 404, headers: noStoreHeaders() });
   const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
   const requestOrigin = request.headers.get("origin");
   if (!configuredOrigin || !requestOrigin || requestOrigin !== new URL(configuredOrigin).origin) {

@@ -32,7 +32,7 @@ export function SiteHeader() {
             Log in
           </Link>
           <Link
-            className="inline-flex items-center gap-2 rounded-xl bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700"
+            className="inline-flex items-center gap-2 rounded-xl bg-brand-primary-contrast px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700"
             href="/signup"
           >
             Get started <ArrowUpRight aria-hidden="true" className="size-4" />
@@ -56,7 +56,7 @@ export function SiteHeader() {
               <Link className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50" href="/login">
                 Log in
               </Link>
-              <Link className="mt-1 rounded-lg bg-brand-primary px-3 py-2.5 text-sm font-semibold text-white" href="/signup">
+              <Link className="mt-1 rounded-lg bg-brand-primary-contrast px-3 py-2.5 text-sm font-semibold text-white" href="/signup">
                 Create an account
               </Link>
             </nav>

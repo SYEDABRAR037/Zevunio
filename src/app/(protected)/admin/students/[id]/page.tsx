@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
@@ -7,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { requireAdministrator } from "@/features/auth/server/access";
 import { RevokeStudentButton } from "@/features/admin/students/revoke-student-button";
+import { StudentAvatar } from "@/features/admin/students/student-avatar";
 import { parseAdminStudentDetails, type AdminStudentDetails, type ProfileFieldValue } from "@/features/admin/students/profile-data";
 
 export const dynamic = "force-dynamic";
@@ -50,10 +50,6 @@ function date(value: string | null) {
   }).format(timestamp);
 }
 
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "S";
-}
-
 function Field({ label, value }: { label: string; value: ProfileFieldValue | undefined }) {
   let displayValue: string;
   if (value === null || value === undefined || value === "") displayValue = "Not provided yet.";
@@ -77,22 +73,9 @@ function ProfileSummary({ student, userId }: { student: AdminStudentDetails; use
   return (
     <div className="mt-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div className="flex items-center gap-4">
-        {student.personal.photo_available ? (
-          <Image
-            alt={`Profile photograph for ${fullName}`}
-            className="size-16 rounded-full bg-violet-50 object-cover"
-            height={64}
-            width={64}
-            unoptimized
-            src={`/api/profile-photo?userId=${encodeURIComponent(userId)}`}
-          />
-        ) : (
-          <div aria-label={`${initials(fullName)} avatar`} className="grid size-16 place-items-center rounded-full bg-violet-100 text-lg font-semibold text-brand-primary">
-            {initials(fullName)}
-          </div>
-        )}
+        <StudentAvatar userId={userId} name={fullName} hasPhoto={student.personal.photo_available} size={64} />
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Administrator view</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">Administrator view</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">{fullName}</h1>
           <p className="mt-1 text-sm text-slate-600">{student.account.email ?? "Email unavailable"}</p>
         </div>
@@ -146,7 +129,7 @@ function AcademicInformation({ student }: { student: AdminStudentDetails }) {
   const approved = student.academics.approved;
   return (
     <Card className="rounded-3xl p-5 sm:p-7">
-      <div className="flex items-center gap-2"><GraduationCap aria-hidden="true" className="size-5 text-brand-primary" /><SectionHeading>Academic information</SectionHeading></div>
+      <div className="flex items-center gap-2"><GraduationCap aria-hidden="true" className="size-5 text-brand-primary-contrast" /><SectionHeading>Academic information</SectionHeading></div>
       <div className="mt-5 grid gap-6 sm:grid-cols-2">
         <div>
           <h3 className="text-sm font-semibold text-slate-700">Student-provided claims</h3>
@@ -236,7 +219,7 @@ function PersonalInformation({ student }: { student: AdminStudentDetails }) {
               <dt className="text-xs font-medium text-slate-500">{label}</dt>
               <dd className="mt-1 text-sm">
                 {hostname && value ? (
-                  <a className="inline-flex items-center gap-1 font-medium text-brand-primary hover:underline" href={value} rel="noopener noreferrer nofollow" target="_blank">
+                  <a className="inline-flex items-center gap-1 font-medium text-brand-primary-contrast hover:underline" href={value} rel="noopener noreferrer nofollow" target="_blank">
                     {label}<span className="text-xs text-slate-500">{hostname}</span><ArrowUpRight aria-hidden="true" className="size-3.5" />
                   </a>
                 ) : <span className="text-slate-500">Not provided yet.</span>}
@@ -264,7 +247,7 @@ function VerificationInformation({ student, userId }: { student: AdminStudentDet
   const { verification } = student;
   return (
     <Card className="rounded-3xl p-5 sm:p-7">
-      <div className="flex items-center gap-2"><ShieldCheck aria-hidden="true" className="size-5 text-brand-primary" /><SectionHeading>Verification and actions</SectionHeading></div>
+      <div className="flex items-center gap-2"><ShieldCheck aria-hidden="true" className="size-5 text-brand-primary-contrast" /><SectionHeading>Verification and actions</SectionHeading></div>
       <dl className="mt-5 grid gap-4 sm:grid-cols-2">
         <Field label="Current status" value={verificationLabels[verification.status] ?? verification.status} />
         <Field label="Submitted" value={date(verification.submitted_at)} />

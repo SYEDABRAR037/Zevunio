@@ -1,6 +1,7 @@
 import nextEnv from "@next/env";
 import { createClient } from "@supabase/supabase-js";
 import { setTimeout as sleep } from "node:timers/promises";
+import { assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 
 const { loadEnvConfig } = nextEnv;
 loadEnvConfig(process.cwd());
@@ -10,7 +11,11 @@ function requireLocalConfiguration() {
   const secretKey = process.env.SUPABASE_SECRET_KEY;
   if (!rawUrl || !secretKey) throw new Error("Set local Supabase values in the ignored .env.local file first.");
   const url = new URL(rawUrl);
-  if (url.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(url.hostname) || url.port !== "54321" || !secretKey.startsWith("sb_secret_")) {
+  const expectedApiPort = process.env.ZEVUNIO_QA_MODE === "1" ? "56321" : "54321";
+  if (process.env.ZEVUNIO_QA_MODE === "1") {
+    assertIsolatedQaEnvironment({ projectRoot: process.cwd(), requireServices: true });
+  }
+  if (url.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(url.hostname) || url.port !== expectedApiPort || !secretKey.startsWith("sb_secret_")) {
     throw new Error("Refusing to run verification maintenance outside the local Supabase API.");
   }
   return { url: url.toString(), secretKey };

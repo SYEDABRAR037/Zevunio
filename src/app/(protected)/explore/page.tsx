@@ -83,7 +83,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
     <DiscoveryShell active="/explore">
       <div>
         <div className="mb-6 flex items-end justify-between gap-3">
-          <div><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-brand-primary"><Compass aria-hidden="true" className="size-4" />Discover beyond your campus</p><h1 className="mt-2 text-3xl font-semibold tracking-tight text-brand-ink">Explore opportunities</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Search listings that pass your current verified academic eligibility. Rankings are explainable preferences, not an eligibility decision.</p></div>
+          <div><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-brand-primary-contrast"><Compass aria-hidden="true" className="size-4" />Discover beyond your campus</p><h1 className="mt-2 text-3xl font-semibold tracking-tight text-brand-ink">Explore opportunities</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Search listings that pass your current verified academic eligibility. Rankings are explainable preferences, not an eligibility decision.</p></div>
         </div>
         <SearchFilters taxonomy={taxonomy} values={{
           q: first(values, "q"), category, type, format: validFormat ?? "", state: first(values, "state", 80), city: first(values, "city", 100),
@@ -94,8 +94,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
         <div className="my-5 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-slate-600"><Filter aria-hidden="true" className="mr-1 inline size-4" />{total.toLocaleString("en-IN")} {total === 1 ? "opportunity" : "opportunities"}{rows.length ? ` · page ${page}` : ""}</p>
           <div className="flex gap-3 text-sm font-semibold">
-            {page > 1 && <Link className="rounded-lg px-3 py-2 text-brand-primary hover:bg-violet-50" href={pageLink(values, page - 1)}>Previous</Link>}
-            {rows.length === 12 && <Link className="rounded-lg px-3 py-2 text-brand-primary hover:bg-violet-50" href={pageLink(values, page + 1)}>Next</Link>}
+            {page > 1 && <Link className="rounded-lg px-3 py-2 text-brand-primary-contrast hover:bg-violet-50" href={pageLink(values, page - 1)}>Previous</Link>}
+            {rows.length === 12 && <Link className="rounded-lg px-3 py-2 text-brand-primary-contrast hover:bg-violet-50" href={pageLink(values, page + 1)}>Next</Link>}
           </div>
         </div>
         {result.error ? <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">Search is temporarily unavailable. <Link href={pageLink(values, page)} className="font-semibold underline">Retry</Link>.</div>

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./qa-test";
 import { randomBytes } from "node:crypto";
 import sharp from "sharp";
 import { deleteSyntheticAccount, getLocalTestCredential, getSyntheticAccountRoles, getSyntheticProfileName, getSyntheticProfilePhotoPath, getSyntheticStudentDocumentPath, syntheticStorageObjectExists, waitForAuthLink } from "./helpers";
@@ -247,7 +247,9 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await page.screenshot({ path: "test-results/phase3.3a-profile-review.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
     await page.getByRole("button", { name: "Complete profile" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: /Welcome, Synthetic/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Your next opportunity starts here, Synthetic/ })).toBeVisible();
+    await expect(page.getByText("Synthetic Zevunio Tester", { exact: true })).toBeVisible();
+    await expect(page.getByAltText("Your profile photograph")).toBeVisible();
     await page.screenshot({ path: "test-results/phase3.3a-student-dashboard.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
     const profilePhotoPath = await getSyntheticProfilePhotoPath(email);
     if (!profilePhotoPath) throw new Error("The synthetic profile photo path was not persisted.");

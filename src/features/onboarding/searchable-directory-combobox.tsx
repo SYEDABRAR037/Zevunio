@@ -188,7 +188,7 @@ export function SearchableDirectoryCombobox({
     >
       <div className="relative">
         {loading
-          ? <LoaderCircle aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-brand-primary" />
+          ? <LoaderCircle aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-brand-primary-contrast" />
           : <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />}
         <Input
           ref={(element) => {
@@ -234,7 +234,7 @@ export function SearchableDirectoryCombobox({
           {error ? (
             <div className="p-3 text-sm text-rose-800" role="alert">
               <p>{error}</p>
-              <button className="mt-2 inline-flex min-h-9 items-center gap-1.5 font-semibold text-brand-primary" onClick={() => setRetry((value) => value + 1)} type="button"><RefreshCw aria-hidden="true" className="size-3.5" />Try again</button>
+              <button className="mt-2 inline-flex min-h-9 items-center gap-1.5 font-semibold text-brand-primary-contrast" onClick={() => setRetry((value) => value + 1)} type="button"><RefreshCw aria-hidden="true" className="size-3.5" />Try again</button>
             </div>
           ) : loading && results.length === 0 ? (
             <p className="p-3 text-sm text-slate-500">Searching the directory…</p>
@@ -253,7 +253,7 @@ export function SearchableDirectoryCombobox({
                   role="option"
                   type="button"
                 >
-                  <MapPin aria-hidden="true" className="mt-1 size-4 shrink-0 text-brand-primary" />
+                  <MapPin aria-hidden="true" className="mt-1 size-4 shrink-0 text-brand-primary-contrast" />
                   <span className="min-w-0">
                     <span className="block font-medium text-brand-ink">{option.name}</span>
                     <span className="mt-0.5 block text-xs leading-5 text-slate-500">
@@ -265,13 +265,13 @@ export function SearchableDirectoryCombobox({
                   </span>
                 </button>
               ))}
-              {nextOffset !== null && <button className="min-h-11 w-full rounded-xl px-3 text-sm font-semibold text-brand-primary hover:bg-violet-50" onClick={loadMore} type="button">Load more institutions</button>}
+              {nextOffset !== null && <button className="min-h-11 w-full rounded-xl px-3 text-sm font-semibold text-brand-primary-contrast hover:bg-violet-50" onClick={loadMore} type="button">Load more institutions</button>}
             </>
           )}
           {otherOptionLabel && (
             <button
               aria-selected={activeIndex === results.length}
-              className={`flex min-h-12 w-full items-center rounded-xl px-3 text-left text-sm font-semibold text-brand-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary ${activeIndex === results.length ? "bg-violet-50" : "hover:bg-violet-50"}`}
+              className={`flex min-h-12 w-full items-center rounded-xl px-3 text-left text-sm font-semibold text-brand-primary-contrast focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary ${activeIndex === results.length ? "bg-violet-50" : "hover:bg-violet-50"}`}
               id={`${listId}-option-${results.length}`}
               onClick={() => { onOtherSelect?.(query.trim() || inputValue.trim()); setOpen(false); }}
               onMouseEnter={() => setActiveIndex(results.length)}

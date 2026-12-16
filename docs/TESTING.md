@@ -219,6 +219,32 @@ A separate transaction-scoped temporary table with 25,000 synthetic search docum
 - `npm run db:test:retention` was not run because its bootstrap also rotates reserved identities, and its worker drains due cleanup from the global verification queue before its isolated fixture work. That could affect unrelated existing local document cleanup. The previously validated Phase 3 retention result remains historical and was not reasserted during Phase 4.
 - `npm run db:reset` was not run because it would replace the local development database.
 
+## Phase 4.1 isolated QA results
+
+Validated on 2026-12-16 against the separate, marker-protected `ZevunioPhase41QA` project (API `127.0.0.1:56321`, database `127.0.0.1:56322`, application `127.0.0.1:3300`). The shared development database at port `54322` was never reset or modified. The original app at port `3000` received only a read-only anonymous smoke check. All state-changing tests used generated accounts and fictional `example.invalid` data.
+
+| Check | Result |
+| --- | --- |
+| `npm run db:lint` | Passed; no public/private schema findings. |
+| `npm run db:test` | Passed; 225/225 pgTAP assertions and three importer validation checks. |
+| `npm run db:test:api` | Passed; 34/34 REST and Storage authorization checks. |
+| `npm run db:types` | Passed from the isolated local Supabase database. |
+| Retention integration | Passed; expiry, leases, concurrent claims, confirmed Storage deletion, retry/backoff and orphan cleanup. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed. |
+| `npm run build` | Passed with the existing `next build --webpack` command. |
+| `npm audit` | Passed; zero reported vulnerabilities. |
+| Playwright | Passed; 20/20 browser tests, including real signup/email confirmation, onboarding, verification review, admin incomplete/complete profiles, report de-duplication, submission moderation/publication, bookmarks and responsive discovery checks. |
+| Authenticated performance | Passed at 1k, 5k, 10k, 25k and 50k synthetic opportunities; seven timed samples per operation and scale. |
+
+The browser diagnostics captured 18 page contexts: zero uncaught page exceptions and zero HTTP 5xx responses. Two HTTP 400 responses were expected from malformed synthetic image uploads; two `net::ERR_FAILED` events were intentional request-abort tests. No hydration warning or missing-image 404 appeared after preparing the isolated fixtures. There were also navigation-abort events from normal route transitions.
+
+The final run produced an ignored Playwright HTML report at `.qa/phase-4.1-isolated/project/playwright-report/index.html`, screenshots under `.qa/phase-4.1-isolated/project/test-results/`, sanitized browser diagnostics beside each page test, performance measurements in `.qa/phase-4.1-isolated/performance.json`, and command summary `.qa/phase-4.1-isolated/qa-summary.json`. These private test artifacts are not committed.
+
+The grouped checklist in [the Phase 4.1 QA report](PHASE_4_QA_REPORT.md) records **23 pass, 5 partial, 4 not run, 0 failed** across 32 grouped scenarios. Remaining coverage includes duplicate/wrong-password enumeration, the full search/filter/sort and empty/network matrix, every route at every responsive width, full report-reviewer visibility, the submission rejection path, a WCAG/assistive-technology audit and a whole-site link crawl. Thus the automated regression run is green, but complete Phase 4.1 readiness remains conditional on those gaps and the observed 50k recommendation tail latency being addressed.
+
+Run `npm run qa:isolated:prepare` before `npm run qa:isolated:test`. The preparation command resets only the marker-verified QA database. `npm run qa:isolated:browser` also re-prepares that disposable database before a standalone browser run so immutable moderation history cannot make reserved test-account rotation unsafe. Never point these commands at the shared project on port `54322`.
+
 Screenshots from the targeted synthetic browser run are ignored under `test-results/`. They include `phase4-opportunity-radar-desktop.png`, `phase4-search-results.png`, `phase4-deadline-and-paid-filters.png`, `phase4-opportunity-details.png`, `phase4-report-form.png`, `phase4-saved-opportunities.png`, `phase4-dashboard-mobile.png`, `phase4-student-submission-form.png` and `phase4-submission-review-queue.png`.
 
 ## Priority administrator student-profile regression

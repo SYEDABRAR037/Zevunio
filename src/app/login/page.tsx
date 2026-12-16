@@ -24,7 +24,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       {params.authError && <p className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900" role="status">That email link could not be used. Request a fresh confirmation or reset link.</p>}
       <AuthForm mode="login" nextPath={nextPath} />
       <p className="mt-7 text-center text-sm text-slate-600">
-        New to Zevunio? <Link className="font-semibold text-brand-primary hover:text-violet-800" href="/signup">Choose an account type</Link>
+        New to Zevunio? <Link className="font-semibold text-brand-primary-contrast hover:text-violet-800" href="/signup">Choose an account type</Link>
       </p>
     </AuthCard>
   );

@@ -64,7 +64,7 @@ export function VerificationUploadForm({ endpoint, title, description, submitLab
         <input
           id={`${endpoint}-document`}
           accept="image/jpeg,image/png,image/webp"
-          className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 file:mr-3 file:min-h-8 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:font-semibold file:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2"
+          className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 file:mr-3 file:min-h-8 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:font-semibold file:text-brand-primary-contrast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2"
           onChange={(event) => {
             setErrorMessage("");
             setMessage("");

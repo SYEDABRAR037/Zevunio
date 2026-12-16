@@ -1063,7 +1063,7 @@ isOneToOne: false
           Functions: {
             "admin_student_directory":
 { Args: { "p_completion"?: string,"p_limit"?: number,"p_offset"?: number,"p_search"?: string,"p_status"?: string }; Returns: {
-              "academic_year": number,"approved_at": string,"branch": string,"city": string,"course": string,"email": string,"full_name": string,"institution": string,"profile_complete": boolean,"registered_at": string,"state": string,"user_id": string,"verification_status": string
+              "academic_year": number,"approved_at": string,"branch": string,"city": string,"course": string,"email": string,"full_name": string,"institution": string,"photo_available": boolean,"profile_complete": boolean,"registered_at": string,"state": string,"user_id": string,"verification_status": string
             }[]
                            },
 "admin_student_profile":

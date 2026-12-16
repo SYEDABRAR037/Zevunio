@@ -1,16 +1,17 @@
 import { createClient } from "@supabase/supabase-js";
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import type { APIRequestContext } from "@playwright/test";
 import type { Database } from "@/types/database.types";
 
-const mailpitUrl = "http://127.0.0.1:54324";
+const mailpitUrl = process.env.ZEVUNIO_LOCAL_MAILPIT_URL ?? "http://127.0.0.1:54324";
 
 type LocalTestCredential = { email: string; password: string };
-type LocalTestCredentialLabel = "student_verified" | "student_unverified" | "student_expired" | "student_revoked" | "organiser_verified" | "organiser_unverified" | "moderator" | "administrator";
+type LocalTestCredentialLabel = "student_verified" | "student_unverified" | "student_rejected" | "student_expired" | "student_revoked" | "organiser_verified" | "organiser_unverified" | "moderator" | "administrator";
 
 export function getLocalTestCredential(label: LocalTestCredentialLabel): LocalTestCredential {
+  assertQaMarkerWhenEnabled();
   const credentialsPath = resolve(process.cwd(), ".local-test-credentials.json");
   if ((statSync(credentialsPath).mode & 0o777) !== 0o600) throw new Error("Local role-test credentials must have owner-only file permissions.");
   const credentials = JSON.parse(readFileSync(credentialsPath, "utf8")) as Record<string, Partial<LocalTestCredential>>;
@@ -22,15 +23,33 @@ export function getLocalTestCredential(label: LocalTestCredentialLabel): LocalTe
 }
 
 function getLocalSupabaseUrl() {
+  assertQaMarkerWhenEnabled();
   const configured = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!configured) throw new Error("Local Supabase URL is missing from the test environment.");
 
   const url = new URL(configured);
-  if (url.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(url.hostname) || url.port !== "54321") {
+  const expectedPort = process.env.ZEVUNIO_QA_MODE === "1" ? "56321" : "54321";
+  if (url.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(url.hostname) || url.port !== expectedPort) {
     throw new Error("Browser tests refuse to use a non-local Supabase project.");
   }
 
   return configured;
+}
+
+function assertQaMarkerWhenEnabled() {
+  const root = resolve(process.cwd());
+  const expectedMarker = resolve(root, "..", ".zevunio-disposable.json");
+  if (process.env.ZEVUNIO_QA_PROJECT_ROOT !== root || process.env.ZEVUNIO_QA_PROJECT_ID !== "ZevunioPhase41QA"
+    || process.env.ZEVUNIO_QA_MARKER_PATH !== expectedMarker || !existsSync(expectedMarker)) {
+    throw new Error("Browser tests refuse to run without the independent isolated QA marker.");
+  }
+  const marker = JSON.parse(readFileSync(expectedMarker, "utf8")) as { disposable?: boolean; markerVersion?: number; projectId?: string; markerId?: string; databaseContainer?: string; ports?: { api?: number; database?: number; app?: number } };
+  if (marker.disposable !== true || marker.markerVersion !== 1 || marker.projectId !== "ZevunioPhase41QA"
+    || marker.markerId !== process.env.ZEVUNIO_QA_MARKER_ID
+    || marker.databaseContainer !== "supabase_db_ZevunioPhase41QA"
+    || marker.ports?.api !== 56321 || marker.ports?.database !== 56322 || marker.ports?.app !== 3300) {
+    throw new Error("The isolated browser test marker failed validation.");
+  }
 }
 
 function createLocalAdminClient() {
@@ -45,13 +64,16 @@ function createLocalAdminClient() {
 
 function getSyntheticUserId(email: string, required = true) {
   if (!/^zevunio-\d+-\d+@example\.invalid$/.test(email)
-    && email !== "zevunio.local.student-pending@example.invalid") {
+    && email !== "zevunio.local.student-pending@example.invalid"
+    && email !== "zevunio.local.student@example.invalid") {
     throw new Error("Database-backed test helpers accept synthetic example.invalid addresses only.");
   }
 
   const query = `select id from auth.users where email = '${email}' limit 1`;
+  const container = process.env.ZEVUNIO_LOCAL_DB_CONTAINER;
+  if (container !== "supabase_db_ZevunioPhase41QA") throw new Error("Synthetic browser tests refuse a database without the isolated QA container marker.");
   const userId = execFileSync("docker", [
-    "exec", "supabase_db_Zevunio", "psql", "-U", "postgres", "-d", "postgres", "-Atq",
+    "exec", container, "psql", "-U", "postgres", "-d", "postgres", "-Atq",
     "-c", query,
   ], { encoding: "utf8" }).trim();
 
@@ -187,4 +209,17 @@ export async function syntheticStorageObjectExists(bucket: "student-verification
   const supabase = createLocalAdminClient();
   const { data, error } = await supabase.storage.from(bucket).download(path);
   return data !== null && error === null;
+}
+
+export async function countSyntheticOpportunityReports(email: string, opportunityTitle: string, reasonCode: string) {
+  const userId = getSyntheticUserId(email);
+  if (!userId) throw new Error("Synthetic reporter account was not created.");
+  const supabase = createLocalAdminClient();
+  const { data: opportunity, error: opportunityError } = await supabase.from("opportunities")
+    .select("id").eq("title", opportunityTitle).single();
+  if (opportunityError || !opportunity) throw new Error("Could not locate the isolated synthetic report fixture.");
+  const { count, error } = await supabase.from("reports").select("id", { count: "exact", head: true })
+    .eq("reporter_id", userId).eq("opportunity_id", opportunity.id).eq("reason_code", reasonCode);
+  if (error) throw new Error("Could not inspect the isolated synthetic report result.");
+  return count ?? 0;
 }

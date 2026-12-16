@@ -7,6 +7,7 @@ const config: Config = {
       colors: {
         brand: {
           primary: "#7165E8",
+          "primary-contrast": "#6B5CDB",
           ink: "#111322",
           background: "#F7F8FC",
           success: "#21B889",

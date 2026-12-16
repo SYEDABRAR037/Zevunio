@@ -13,7 +13,7 @@ export function SearchFilters({ taxonomy, values = {} }: { taxonomy: Taxonomy; v
           <input id="opportunity-query" name="q" defaultValue={values.q} maxLength={120} placeholder="Search by title, topic, host or place"
             className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-brand-ink placeholder:text-slate-400 focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-violet-100" />
         </div>
-        <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-violet-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary" type="submit"><SlidersHorizontal aria-hidden="true" className="size-4" />Apply filters</button>
+        <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-primary-contrast px-5 text-sm font-semibold text-white hover:bg-violet-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary" type="submit"><SlidersHorizontal aria-hidden="true" className="size-4" />Apply filters</button>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-xs font-semibold text-slate-600">Category
@@ -72,7 +72,7 @@ export function SearchFilters({ taxonomy, values = {} }: { taxonomy: Taxonomy; v
           </select>
         </label>
         <div className="flex items-end gap-3 sm:col-span-2 lg:col-span-4">
-          <a href="/explore" className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold text-slate-600 underline-offset-4 hover:text-brand-primary hover:underline">Reset filters</a>
+          <a href="/explore" className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold text-slate-600 underline-offset-4 hover:text-brand-primary-contrast hover:underline">Reset filters</a>
         </div>
       </div>
     </form>

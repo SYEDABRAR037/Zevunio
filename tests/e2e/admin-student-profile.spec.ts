@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./qa-test";
 import { parseAdminStudentDetails } from "../../src/features/admin/students/profile-data";
 import { getLocalTestCredential } from "./helpers";
 
@@ -103,7 +103,7 @@ test("administrator profile displays not-submitted, rejected, expired and revoke
   await expect(page).toHaveURL(/\/admin\/verifications$/);
   for (const scenario of [
     { name: "Synthetic Unverified Student", status: "Not submitted" },
-    { name: "Fictional Student Two", status: "Rejected" },
+    { name: "Synthetic Rejected Student", status: "Rejected" },
     { name: "Synthetic Expired Student", status: "Expired" },
     { name: "Synthetic Revoked Student", status: "Revoked" },
   ]) {

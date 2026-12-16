@@ -244,7 +244,7 @@ export function StudentOnboardingForm(props: StudentOnboardingFormProps) {
             selected={college}
           />
           <input name="college_id" type="hidden" value={selectedCollegeId} />
-          {college && <p className="mt-2 flex items-start gap-2 text-xs leading-5 text-slate-600" role="status"><MapPin aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-brand-primary" /><span>Selected: <strong className="text-brand-ink">{college.name}</strong>{locationLabel(college) ? ` · ${locationLabel(college)}` : ""}{college.provenance_status === "supplementary_unverified" ? " · supplementary reference, please confirm during verification" : ""}</span></p>}
+          {college && <p className="mt-2 flex items-start gap-2 text-xs leading-5 text-slate-600" role="status"><MapPin aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-brand-primary-contrast" /><span>Selected: <strong className="text-brand-ink">{college.name}</strong>{locationLabel(college) ? ` · ${locationLabel(college)}` : ""}{college.provenance_status === "supplementary_unverified" ? " · supplementary reference, please confirm during verification" : ""}</span></p>}
           {customInstitution && <Card className="mt-3 rounded-2xl border-violet-100 bg-violet-50/50 p-4 sm:p-5">
             <p className="mb-4 text-sm leading-6 text-slate-700">These details are saved only on your unverified profile. They will not be added to the shared directory automatically. A reviewer will check them with your student ID.</p>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -259,7 +259,7 @@ export function StudentOnboardingForm(props: StudentOnboardingFormProps) {
               </FormField>
               <FormField htmlFor="custom_institution_city" label="City or town (required)"><Input autoComplete="address-level2" id="custom_institution_city" maxLength={100} minLength={2} onChange={(event) => setCustomInstitutionCity(event.target.value)} required value={customInstitutionCity} /></FormField>
               <FormField htmlFor="custom_institution_website" label="Official website (optional)" hint="Only include an HTTPS website if you know it."><Input autoComplete="url" id="custom_institution_website" onChange={(event) => setCustomInstitutionWebsite(event.target.value)} placeholder="https://institution.edu.in" type="url" value={customInstitutionWebsite} /></FormField>
-              <div className="sm:col-span-2"><button className="min-h-10 text-sm font-semibold text-brand-primary underline-offset-4 hover:underline" onClick={() => { setCustomInstitution(false); setCollege(null); setStepError(""); }} type="button">Back to institution search</button></div>
+              <div className="sm:col-span-2"><button className="min-h-10 text-sm font-semibold text-brand-primary-contrast underline-offset-4 hover:underline" onClick={() => { setCustomInstitution(false); setCollege(null); setStepError(""); }} type="button">Back to institution search</button></div>
             </div>
           </Card>}
           <input name="custom_institution_name" type="hidden" value={customInstitution ? customInstitutionName : ""} />

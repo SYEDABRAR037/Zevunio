@@ -16,10 +16,15 @@ if (!apiUrl || !secretKey) {
 }
 
 const parsedApiUrl = new URL(apiUrl);
+if (process.env.ZEVUNIO_QA_MODE !== "1") {
+  throw new Error("Synthetic role-account rotation is permitted only in the marked isolated QA environment.");
+}
+const { assertIsolatedQaEnvironment } = await import("./qa-isolated-env.mjs");
+assertIsolatedQaEnvironment({ projectRoot: process.cwd(), requireServices: true });
 if (
   parsedApiUrl.protocol !== "http:"
   || !["127.0.0.1", "localhost"].includes(parsedApiUrl.hostname)
-  || parsedApiUrl.port !== "54321"
+  || parsedApiUrl.port !== "56321"
   || !secretKey.startsWith("sb_secret_")
 ) {
   throw new Error("Refusing to modify accounts unless the Supabase API URL and key are local-development values.");
@@ -28,6 +33,7 @@ if (
 const accountFixtures = [
   { label: "student_verified", email: "zevunio.local.student@example.invalid", name: "Synthetic Verified Student" },
   { label: "student_unverified", email: "zevunio.local.student-pending@example.invalid", name: "Synthetic Unverified Student" },
+  { label: "student_rejected", email: "zevunio.local.student-rejected@example.invalid", name: "Synthetic Rejected Student" },
   { label: "student_expired", email: "zevunio.local.student-expired@example.invalid", name: "Synthetic Expired Student" },
   { label: "student_revoked", email: "zevunio.local.student-revoked@example.invalid", name: "Synthetic Revoked Student" },
   { label: "organiser_verified", email: "zevunio.local.organiser@example.invalid", name: "Synthetic Verified Organiser" },
@@ -42,7 +48,7 @@ const supabase = createClient(apiUrl, secretKey, {
 
 function runLocalSql(sql) {
   return execFileSync("docker", [
-    "exec", "-i", "supabase_db_Zevunio", "psql", "-U", "postgres", "-d", "postgres",
+    "exec", "-i", process.env.ZEVUNIO_LOCAL_DB_CONTAINER, "psql", "-U", "postgres", "-d", "postgres",
     "-v", "ON_ERROR_STOP=1", "-Atq", "-f", "-",
   ], { input: sql, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] }).trim();
 }
@@ -85,13 +91,14 @@ for (const fixture of accountFixtures) {
 
 const studentId = accountIds.student_verified;
 const unverifiedStudentId = accountIds.student_unverified;
+const rejectedStudentId = accountIds.student_rejected;
 const expiredStudentId = accountIds.student_expired;
 const revokedStudentId = accountIds.student_revoked;
 const organiserId = accountIds.organiser_verified;
 const unverifiedOrganiserId = accountIds.organiser_unverified;
 const moderatorId = accountIds.moderator;
 const administratorId = accountIds.administrator;
-const ids = [studentId, unverifiedStudentId, organiserId, unverifiedOrganiserId, moderatorId, administratorId];
+const ids = [studentId, unverifiedStudentId, rejectedStudentId, expiredStudentId, revokedStudentId, organiserId, unverifiedOrganiserId, moderatorId, administratorId];
 if (ids.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) throw new Error("Local Auth did not return valid synthetic account IDs.");
 
 runLocalSql(`
@@ -107,6 +114,7 @@ insert into public.student_profiles(
 ) values
   ('${studentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, now(), 'adult-only-pilot-v1', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, (select id from public.academic_courses where code='btech' limit 1), (select id from public.academic_courses where code='btech' limit 1), 'undergraduate'),
   ('${unverifiedStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000002', 2, 2029, now(), 'adult-only-pilot-v1', null, null, null, null, (select id from public.academic_courses where code='bdes' limit 1), null, 'undergraduate'),
+  ('${rejectedStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 1, 2030, now(), 'adult-only-pilot-v1', null, null, null, null, (select id from public.academic_courses where code='btech' limit 1), null, 'undergraduate'),
   ('${expiredStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, now(), 'adult-only-pilot-v1', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, (select id from public.academic_courses where code='btech' limit 1), (select id from public.academic_courses where code='btech' limit 1), 'undergraduate'),
   ('${revokedStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, now(), 'adult-only-pilot-v1', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, (select id from public.academic_courses where code='btech' limit 1), (select id from public.academic_courses where code='btech' limit 1), 'undergraduate');
 
@@ -118,6 +126,11 @@ where user_id='${studentId}';
 update public.student_verifications set status='expired', submitted_at=now()-interval '2 days',
   reviewed_at=now()-interval '31 days', reviewed_by='${moderatorId}', expires_at=now()-interval '1 day'
 where user_id='${expiredStudentId}';
+
+update public.student_verifications set status='rejected', submitted_at=now()-interval '2 days',
+  reviewed_at=now()-interval '1 day', reviewed_by='${moderatorId}', rejection_reason_code='image_unreadable',
+  retention_delete_at=now()+interval '6 days'
+where user_id='${rejectedStudentId}';
 
 update public.student_verifications set status='revoked', submitted_at=now()-interval '2 days',
   reviewed_at=now()-interval '1 day', reviewed_by='${moderatorId}'
@@ -174,6 +187,16 @@ const { error: profilePhotoError } = await supabase.storage.from("student-profil
 });
 if (profilePhotoError) throw new Error("Could not create the local synthetic student profile image.");
 runLocalSql(`update public.profiles set avatar_path='${profilePhotoPath}' where user_id='${studentId}';`);
+
+// The fixed seed account has Storage metadata for a fictional photo so that
+// database profile-completion assertions can run. Supply matching synthetic
+// bytes in this disposable QA project so browser coverage does not request a
+// nonexistent private object.
+const seededStudentPhotoPath = "10000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000001.jpg";
+const { error: seededPhotoError } = await supabase.storage.from("student-profile-photos").upload(seededStudentPhotoPath, profileImage, {
+  contentType: "image/jpeg", upsert: true, cacheControl: "0",
+});
+if (seededPhotoError) throw new Error("Could not create the fixed synthetic student profile image fixture.");
 
 for (const fixture of accountFixtures) {
   const { error } = await supabase.auth.signInWithPassword(credentials[fixture.label]);

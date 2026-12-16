@@ -181,13 +181,13 @@ export function ProfileCompletionForm({ profile, completionPercentage }: Props) 
       <Card className="rounded-3xl p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><p className="text-sm font-semibold text-brand-ink">Profile completeness</p><p className="mt-1 text-sm text-slate-500">{percentage}% of required information is saved</p></div>
-          <span className="rounded-full bg-violet-50 px-3 py-1.5 text-sm font-semibold text-brand-primary">Step {step + 1} of 4</span>
+          <span className="rounded-full bg-violet-50 px-3 py-1.5 text-sm font-semibold text-brand-primary-contrast">Step {step + 1} of 4</span>
         </div>
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Profile completion" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full rounded-full bg-brand-primary transition-[width] duration-300" style={{ width: `${percentage}%` }} />
+          <div className="h-full rounded-full bg-brand-primary-contrast transition-[width] duration-300" style={{ width: `${percentage}%` }} />
         </div>
         <ol className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {steps.map((label, index) => <li aria-current={index === step ? "step" : undefined} className={`flex items-center gap-2 rounded-xl px-2 py-2 text-xs font-medium ${step === index ? "bg-violet-50 text-brand-primary" : index < step ? "text-emerald-800" : "text-slate-500"}`} key={label}>
+          {steps.map((label, index) => <li aria-current={index === step ? "step" : undefined} className={`flex items-center gap-2 rounded-xl px-2 py-2 text-xs font-medium ${step === index ? "bg-violet-50 text-brand-primary-contrast" : index < step ? "text-emerald-800" : "text-slate-500"}`} key={label}>
             <span className={`grid size-6 shrink-0 place-items-center rounded-full ${index < step ? "bg-emerald-100" : "bg-slate-100"}`}>{index < step ? <Check aria-hidden="true" className="size-3" /> : index + 1}</span>{label}
           </li>)}
         </ol>
@@ -199,7 +199,7 @@ export function ProfileCompletionForm({ profile, completionPercentage }: Props) 
       {step === 0 && <Card className="grid gap-6 rounded-3xl p-5 sm:p-7">
         <div><h2 className="text-xl font-semibold text-brand-ink">Personal profile</h2><p className="mt-2 text-sm leading-6 text-slate-600">A profile photo helps your profile feel personal. It is private to you and Zevunio administrators in this phase.</p></div>
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-          <div className="grid size-28 shrink-0 place-items-center overflow-hidden rounded-full border border-violet-100 bg-violet-50 text-brand-primary">
+          <div className="grid size-28 shrink-0 place-items-center overflow-hidden rounded-full border border-violet-100 bg-violet-50 text-brand-primary-contrast">
             {photoPreview ? <Image src={photoPreview} alt="Profile photo preview" width={112} height={112} unoptimized className="size-full object-cover" /> : <ImagePlus aria-hidden="true" className="size-8" />}
           </div>
           <div>

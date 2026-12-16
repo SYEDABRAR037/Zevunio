@@ -40,7 +40,7 @@ export default async function CheckEmailPage() {
     >
       <section aria-labelledby="confirmation-title" className="rounded-2xl border border-violet-100 bg-violet-50 p-5">
         <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-brand-primary"><Mail aria-hidden="true" className="size-5" /></span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-brand-primary-contrast"><Mail aria-hidden="true" className="size-5" /></span>
           <div>
             <h2 className="font-semibold text-brand-ink" id="confirmation-title">Confirm your email address</h2>
             <p className="mt-1 text-sm leading-6 text-slate-600">Open the confirmation link we sent to</p>
@@ -48,7 +48,7 @@ export default async function CheckEmailPage() {
           </div>
         </div>
         <p className="mt-4 text-sm leading-6 text-slate-600">Once confirmed, you’ll continue to {accountType === "organiser" ? "organisation" : "student"} onboarding. Check your spam or junk folder if it doesn’t arrive soon.</p>
-        <Link className="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-brand-primary underline-offset-4 hover:underline" href={editEmailHref}>Entered the wrong email? Correct it</Link>
+        <Link className="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-brand-primary-contrast underline-offset-4 hover:underline" href={editEmailHref}>Entered the wrong email? Correct it</Link>
       </section>
 
       <div className="mt-7">

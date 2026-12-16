@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { createLocalMaintenanceClient, processVerificationCleanupJob, runVerificationMaintenance } from "./verification-maintenance.mjs";
+import { assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
+
+if (process.env.ZEVUNIO_QA_MODE !== "1") {
+  throw new Error("Retention integration tests require the marked isolated QA environment.");
+}
+assertIsolatedQaEnvironment({ projectRoot: process.cwd(), requireServices: true });
 
 const admin = createLocalMaintenanceClient();
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
