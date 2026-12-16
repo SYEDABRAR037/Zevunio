@@ -81,7 +81,14 @@ export async function signUpAction(_previousState: AuthActionState, formData: Fo
     });
 
     if (error) {
-      return { error: "We couldn’t start your sign-up request right now. Please try again shortly." };
+      // GoTrue returns a specific duplicate code in local development. Treat
+      // that case like a neutral acknowledgement so the page response does not
+      // reveal whether an address already has an account. Do not mask unrelated
+      // provider or transport failures as a successful sign-up.
+      const duplicateAccount = error.code === "user_already_exists" || error.code === "email_exists";
+      if (!duplicateAccount) {
+        return { error: "We couldn’t start your sign-up request right now. Please try again shortly." };
+      }
     }
   } catch {
     return { error: "We couldn’t start your sign-up request right now. Please try again shortly." };

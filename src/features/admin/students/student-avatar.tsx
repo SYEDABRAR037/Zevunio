@@ -8,6 +8,6 @@ export function StudentAvatar({ userId, name, hasPhoto, size = 44 }: { userId: s
   const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "S";
   const sizeClass = size === 64 ? "size-16 text-lg" : "size-11 text-sm";
   return !hasPhoto || failed
-    ? <span aria-label={`${initials} initials`} className={`grid ${sizeClass} shrink-0 place-items-center rounded-full bg-violet-100 font-semibold text-brand-primary-contrast`}>{initials}</span>
-    : <Image alt={`Profile photograph for ${name}`} className={`${sizeClass.split(" ")[0]} shrink-0 rounded-full bg-violet-50 object-cover`} height={size} width={size} unoptimized src={`/api/profile-photo?userId=${encodeURIComponent(userId)}`} onError={() => setFailed(true)} />;
+    ? <span aria-label={`${initials} initials`} className={`grid ${sizeClass} shrink-0 place-items-center rounded-full bg-violet-100 font-semibold text-violet-950`}>{initials}</span>
+    : <Image alt={`Profile photograph for ${name}`} className={`${sizeClass.split(" ")[0]} shrink-0 rounded-full bg-violet-50 object-cover`} height={size} width={size} loading="eager" unoptimized src={`/api/profile-photo?userId=${encodeURIComponent(userId)}`} onError={() => setFailed(true)} />;
 }

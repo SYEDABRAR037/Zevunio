@@ -1,7 +1,7 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
-import { requireAuthenticatedUser, requireStudentUser } from "@/features/auth/server/access";
+import { AccessDataUnavailableError, requireAuthenticatedUser, requireStudentUser } from "@/features/auth/server/access";
 
 type CompletionPayload = { complete?: boolean };
 
@@ -12,8 +12,8 @@ export async function requireOpportunityStudent(returnPath = "/dashboard") {
     context.supabase.rpc("student_profile_completion"),
   ]);
 
-  if (verificationError || !verified) redirect("/verification/status");
-  if (completionError) redirect("/profile/complete?access=check");
+  if (verificationError || completionError) throw new AccessDataUnavailableError();
+  if (!verified) redirect("/verification/status");
   const completion = completionData as CompletionPayload | null;
   if (completion?.complete !== true) redirect("/profile/complete");
   return context;

@@ -1,6 +1,13 @@
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+export class AccessDataUnavailableError extends Error {
+  constructor() {
+    super("Current access information is temporarily unavailable.");
+    this.name = "AccessDataUnavailableError";
+  }
+}
+
 export async function requireAuthenticatedUser(returnPath = "/dashboard") {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.getClaims();
@@ -28,7 +35,7 @@ export async function requireAdministrator(returnPath = "/admin/students") {
 export async function requireStudentUser(returnPath = "/profile") {
   const context = await requireAuthenticatedUser(returnPath);
   const { data: roles, error } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
-  if (error) redirect(`/login?next=${encodeURIComponent(returnPath)}`);
+  if (error) throw new AccessDataUnavailableError();
   if (roles?.some(({ role }) => role === "administrator" || role === "moderator")) redirect("/admin/verifications");
   if (!roles?.some(({ role }) => role === "student")) {
     if (roles?.some(({ role }) => role === "organiser")) redirect("/organiser/dashboard");

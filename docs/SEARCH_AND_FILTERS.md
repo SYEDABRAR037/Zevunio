@@ -1,6 +1,6 @@
 # Opportunity search and filters
 
-The protected `/explore` route and dashboard call the user-scoped `search_opportunities` RPC. It applies current access checks and database Row Level Security. Search results are not cached publicly. The browser receives only a bounded page of authorized rows and short-lived signed poster URLs.
+The protected `/explore` route calls the user-scoped `search_opportunities` RPC. The dashboard uses the bounded `get_opportunity_dashboard` invoker RPC to return its four sections from one live eligible candidate set. Both apply current access checks and Row Level Security. Search results are not cached publicly. The browser receives only bounded authorized rows and short-lived signed poster URLs.
 
 ## Search behavior
 
@@ -13,6 +13,8 @@ The URL carries search and filter selections for refreshable, shareable state. S
 Sort choices are recommended, recent, closing soon and upcoming event. Search accepts pages of up to 50 records and offsets up to 5,000. No unbounded query is accepted. Result cards show a loading/error/empty state through server-rendered navigation and offer a retry path after query failure.
 
 The current database models state and city filters. District text participates in search and display but is not a standalone filter yet.
+
+The Phase 4.2 isolated search matrix compares returned IDs and total counts with known synthetic baselines across category, type, format, state, city, price, registration window, event and deadline ranges, participation mode, combined filters, all four sort modes and pagination. It also verifies bounded pages, invalid sort/range rejection and exclusion of unpublished, rejected, cancelled and pending listings. Browser tests cover URL persistence, malformed filter recovery, empty results and a simulated PostgREST outage/retry.
 
 ## Indexes and performance review
 

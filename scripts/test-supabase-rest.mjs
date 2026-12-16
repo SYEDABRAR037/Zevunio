@@ -114,11 +114,15 @@ async function main() {
   const verifiedRows = (await readRows(await apiRequest(feedPath, verifiedId)))
     .filter((row) => !String(row.title).startsWith("[SYNTHETIC DEMO] "));
 
-  if (verifiedRows.length !== 2) {
-    throw new Error("Verified student REST feed did not return the two expected active fixtures.");
+  const baselineFixtureIds = new Set([
+    "50000000-0000-4000-8000-000000000001",
+    "50000000-0000-4000-8000-000000000006",
+  ]);
+  if (![...baselineFixtureIds].every((id) => verifiedRows.some((row) => row.id === id))) {
+    throw new Error("Verified student REST feed did not return its two expected active baseline fixtures.");
   }
 
-  console.log("PASS verified student REST feed returns two active rows");
+  console.log("PASS verified student REST feed returns expected active baseline rows");
 
   const anonymousDiscovery = await apiRequest("/rest/v1/rpc/search_opportunities", null, {
     method: "POST",
@@ -127,6 +131,33 @@ async function main() {
   });
   if (anonymousDiscovery.ok) throw new Error("Anonymous REST request invoked the protected opportunity search RPC.");
   console.log("PASS anonymous REST opportunity search is denied");
+
+  const anonymousDashboard = await apiRequest("/rest/v1/rpc/get_opportunity_dashboard", null, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  if (anonymousDashboard.ok) throw new Error("Anonymous REST request invoked the protected dashboard sections RPC.");
+  console.log("PASS anonymous REST dashboard sections RPC is denied");
+
+  const unverifiedDashboard = await apiRequest("/rest/v1/rpc/get_opportunity_dashboard", unverifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  if (unverifiedDashboard.ok) throw new Error("An unverified REST user invoked the protected dashboard sections RPC.");
+  console.log("PASS unverified student dashboard sections RPC is denied");
+
+  const dashboardRows = await readRows(await apiRequest("/rest/v1/rpc/get_opportunity_dashboard", verifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  }));
+  const dashboardSections = new Set(dashboardRows.map((row) => row.section));
+  if (!["recommended", "closing", "recent", "upcoming"].every((section) => dashboardSections.has(section))) {
+    throw new Error("The verified dashboard RPC did not return all four synthetic opportunity sections.");
+  }
+  console.log("PASS verified REST dashboard RPC returns all four bounded sections");
 
   const eligibleSearch = await readRows(await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
     method: "POST",
@@ -139,6 +170,77 @@ async function main() {
   console.log("PASS verified REST search returns the eligible synthetic listing");
 
   const freeListing = "50000000-0000-4000-8000-000000000001";
+  const reportReason = `qa_phase42_${randomUUID().replaceAll("-", "")}`;
+  const reportInsert = await apiRequest("/rest/v1/reports?select=id,reporter_id,opportunity_id,reason_code,status", verifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json", prefer: "return=representation" },
+    body: JSON.stringify({ reporter_id: verifiedId, opportunity_id: freeListing, reason_code: reportReason, description: "Synthetic report visibility and privacy check." }),
+  });
+  const insertedReports = await readRows(reportInsert);
+  if (insertedReports.length !== 1 || insertedReports[0].reporter_id !== verifiedId || insertedReports[0].status !== "open") {
+    throw new Error("A verified synthetic student could not create an account-owned open opportunity report.");
+  }
+  const syntheticReportId = insertedReports[0].id;
+  console.log("PASS verified student can create an account-owned opportunity report");
+
+  const ownReportRows = await readRows(await apiRequest(
+    `/rest/v1/reports?select=id,reporter_id,status&id=eq.${encodeURIComponent(syntheticReportId)}`,
+    verifiedId,
+  ));
+  if (ownReportRows.length !== 1) throw new Error("The reporting student could not read their own report.");
+  console.log("PASS reporter can read their own report status");
+
+  const crossAccountReportRows = await readRows(await apiRequest(
+    `/rest/v1/reports?select=id&id=eq.${encodeURIComponent(syntheticReportId)}`,
+    unverifiedId,
+  ));
+  if (crossAccountReportRows.length !== 0) throw new Error("Another student could read a private report.");
+  console.log("PASS cross-account report details remain private");
+
+  const reviewerReportRows = await readRows(await apiRequest(
+    `/rest/v1/reports?select=id,reporter_id,opportunity_id,status,reason_code&id=eq.${encodeURIComponent(syntheticReportId)}`,
+    "10000000-0000-4000-8000-000000000006",
+  ));
+  if (reviewerReportRows.length !== 1 || reviewerReportRows[0].reporter_id !== verifiedId) {
+    throw new Error("The synthetic moderator could not inspect a report through the reviewer RLS policy.");
+  }
+  console.log("PASS authorized moderator can inspect report details");
+
+  const duplicateReport = await apiRequest("/rest/v1/reports", verifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json", prefer: "return=minimal" },
+    body: JSON.stringify({ reporter_id: verifiedId, opportunity_id: freeListing, reason_code: reportReason, description: "Duplicate synthetic report." }),
+  });
+  if (duplicateReport.ok) throw new Error("Duplicate open report submission was accepted.");
+  const duplicateReportRows = await readRows(await apiRequest(
+    `/rest/v1/reports?select=id&id=eq.${encodeURIComponent(syntheticReportId)}`,
+    verifiedId,
+  ));
+  if (duplicateReportRows.length !== 1) throw new Error("Duplicate report submission changed the persisted report count.");
+  console.log("PASS duplicate open reports are rejected without duplicate persisted rows");
+
+  const unauthorizedReportUpdate = await apiRequest(`/rest/v1/reports?id=eq.${encodeURIComponent(syntheticReportId)}`, unverifiedId, {
+    method: "PATCH",
+    headers: { "content-type": "application/json", prefer: "return=minimal" },
+    body: JSON.stringify({ status: "reviewing" }),
+  });
+  if (unauthorizedReportUpdate.ok) throw new Error("An ordinary student changed a report review status.");
+  const persistedReportRows = await readRows(await apiRequest(
+    `/rest/v1/reports?select=status&id=eq.${encodeURIComponent(syntheticReportId)}`,
+    verifiedId,
+  ));
+  if (persistedReportRows.length !== 1 || persistedReportRows[0].status !== "open") {
+    throw new Error("A denied cross-account report update changed persisted review state.");
+  }
+  console.log("PASS ordinary users cannot modify report review state and denied updates leave it unchanged");
+
+  const listingAfterReport = await readRows(await apiRequest(
+    `/rest/v1/active_opportunities?select=id&id=eq.${freeListing}`,
+    verifiedId,
+  ));
+  if (!listingAfterReport.some((row) => row.id === freeListing)) throw new Error("Submitting a report unexpectedly removed the opportunity.");
+  console.log("PASS submitting a report does not automatically hide its opportunity");
+
   const paidOnlySearch = await readRows(await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
     method: "POST",
     headers: { "content-type": "application/json" },

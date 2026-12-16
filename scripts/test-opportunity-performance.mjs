@@ -123,6 +123,36 @@ function explainDiscoveryPlan() {
   };
 }
 
+function explainAuthenticatedRpcPlan() {
+  const sql = `begin;
+    set local role authenticated;
+    select set_config('request.jwt.claim.sub','${studentId}',true);
+    select set_config('request.jwt.claim.role','authenticated',true);
+    select set_config('request.jwt.claims','{"sub":"${studentId}","role":"authenticated","aud":"authenticated"}',true);
+    explain (analyze,buffers,format json)
+      select id,title from public.search_opportunities(p_sort=>'recommended',p_page_size=>12,p_offset=>0);
+    rollback;`;
+  const raw = execFileSync("docker", ["exec", QA_CONTAINER, "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-Atq", "-c", sql], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, SUPABASE_TELEMETRY_DISABLED: "true" },
+    maxBuffer: 2 * 1024 * 1024,
+  }).trim();
+  const planStart = raw.indexOf("[");
+  const planEnd = raw.lastIndexOf("]");
+  if (planStart < 0 || planEnd < planStart) throw new Error("The authenticated recommendation RPC plan could not be captured.");
+  const explain = JSON.parse(raw.slice(planStart, planEnd + 1))[0];
+  return {
+    executionMs: explain["Execution Time"],
+    planningMs: explain["Planning Time"],
+    planRows: explain.Plan["Plan Rows"],
+    actualRows: explain.Plan["Actual Rows"],
+    rootNode: explain.Plan["Node Type"],
+    sharedHitBlocks: explain.Plan["Shared Hit Blocks"] ?? 0,
+    sharedReadBlocks: explain.Plan["Shared Read Blocks"] ?? 0,
+  };
+}
+
 function percentile(values, fraction) {
   return values[Math.max(0, Math.ceil(values.length * fraction) - 1)];
 }
@@ -160,6 +190,31 @@ async function measureSavedList() {
   return summarize(elapsed);
 }
 
+async function measureDashboardDataBundle() {
+  const elapsed = [];
+  for (let index = 0; index < repeated + 1; index += 1) {
+    const start = performance.now();
+    const results = await Promise.all([
+      studentClient.from("profiles").select("display_name").maybeSingle(),
+      studentClient.rpc("authorized_student_photo_path", { p_user_id: studentId }),
+      studentClient.from("categories").select("id,name,slug,sort_order").eq("is_active", true).order("sort_order"),
+      studentClient.from("opportunity_types").select("id,name,slug,category_id,sort_order").eq("is_active", true).order("sort_order"),
+      studentClient.from("indian_states").select("name").order("name"),
+      studentClient.rpc("get_opportunity_dashboard"),
+      studentClient.from("saved_opportunities").select("opportunity_id").limit(100),
+    ]);
+    const duration = performance.now() - start;
+    const failed = results.find((result) => result.error);
+    if (failed?.error) throw new Error(`Authenticated dashboard data bundle failed at the API boundary (${failed.error.code ?? "unknown"}, HTTP ${failed.error.status ?? "unknown"}).`);
+    const dashboardRows = results[5].data;
+    if (!Array.isArray(dashboardRows) || !["recommended", "closing", "recent", "upcoming"].every((section) => dashboardRows.some((row) => row.section === section) || dashboardRows.length === 0)) {
+      throw new Error("The authenticated dashboard RPC returned an invalid section payload.");
+    }
+    if (index > 0) elapsed.push(duration);
+  }
+  return summarize(elapsed);
+}
+
 async function main() {
   const baseline = await opportunityCount();
   const measurements = [];
@@ -187,7 +242,13 @@ async function main() {
       for (const [name, args] of scenarios) operations[name] = await measureRpc(name, args, true);
       operations.detail = await measureRpc("opportunity detail", { p_opportunity_id: detailOpportunityId, p_page_size: 1 }, true);
       operations.saved_opportunities = await measureSavedList();
-      measurements.push({ totalOpportunities: actualCount, operations, discoveryQueryPlan: explainDiscoveryPlan() });
+      operations.dashboard_data_bundle = await measureDashboardDataBundle();
+      measurements.push({
+        totalOpportunities: actualCount,
+        operations,
+        discoveryQueryPlan: explainDiscoveryPlan(),
+        authenticatedRecommendationRpcPlan: explainAuthenticatedRpcPlan(),
+      });
       process.stdout.write(`${JSON.stringify(measurements.at(-1))}\n`);
     }
   } catch (error) {

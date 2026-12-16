@@ -40,20 +40,24 @@ function isMarkedIsolatedQaEnvironment(projectRoot: string) {
 }
 
 /**
- * Uploads are intentionally disabled in production. Outside production they
- * are enabled only for the ordinary local Supabase stack or the separately
- * marked disposable Phase 4.1 QA project.
+ * Uploads are intentionally disabled in deployed production. Local development
+ * and the explicitly marked, loopback-only disposable QA project may exercise
+ * the same routes, including through `next start`; the marker binds QA mode to
+ * its fixed project, database container and ports.
  */
 export function verificationUploadsEnabled() {
-  if (process.env.NODE_ENV === "production") return false;
+  const projectRoot = resolve(process.cwd());
+  const productionMode = process.env.NODE_ENV === "production";
+  const markedQaEnvironment = isMarkedIsolatedQaEnvironment(projectRoot);
+  if (productionMode && !markedQaEnvironment) return false;
   const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!configuredUrl) return false;
   try {
     const url = new URL(configuredUrl);
     if (url.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(url.hostname)) return false;
-    if (url.port === "54321") return true;
+    if (url.port === "54321") return !productionMode;
     if (url.port !== String(QA_PORTS.api)) return false;
-    return isMarkedIsolatedQaEnvironment(resolve(process.cwd()));
+    return markedQaEnvironment;
   } catch {
     return false;
   }

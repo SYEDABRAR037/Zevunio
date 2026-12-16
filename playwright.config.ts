@@ -5,6 +5,10 @@ loadEnvConfig(process.cwd());
 
 const appPort = process.env.PLAYWRIGHT_APP_PORT ?? "3000";
 const baseURL = process.env.NEXT_PUBLIC_APP_URL ?? `http://127.0.0.1:${appPort}`;
+const isolatedQaMode = process.env.ZEVUNIO_QA_MODE === "1";
+const webServerCommand = isolatedQaMode
+  ? `npm run start -- --hostname 127.0.0.1 --port ${appPort}`
+  : `npm run dev -- --hostname 127.0.0.1 --port ${appPort}`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -22,9 +26,12 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
   },
   webServer: {
-    command: `npm run dev -- --hostname 127.0.0.1 --port ${appPort}`,
+    command: webServerCommand,
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    // QA must exercise a freshly built isolated app and must not attach to a
+    // stale or unrelated server. Keep the convenient dev-server behavior for
+    // the ordinary local E2E command.
+    reuseExistingServer: isolatedQaMode ? false : !process.env.CI,
     timeout: 120_000,
   },
 });

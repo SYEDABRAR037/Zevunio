@@ -256,7 +256,7 @@ async function runFullQa() {
     rmSync(artifactPath, { recursive: true, force: true });
   }
   const results = [];
-  for (const check of ["db:lint", "db:test", "db:test:api", "db:types", "db:test:retention", "lint", "typecheck"]) {
+  for (const check of ["db:lint", "db:test", "db:test:api", "qa:isolated:academic-catalog", "qa:isolated:search-matrix", "db:types", "db:test:retention", "lint", "typecheck"]) {
     await recordCheck(results, `npm run ${check}`, () => runPackage(check, env));
   }
   await recordCheck(results, "npm run build", () => runPackage("build", env));
@@ -300,6 +300,10 @@ async function main() {
     const env = loadQaEnv();
     assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env });
     try {
+      // The QA Playwright config uses `next start` to avoid dev-server HMR/RSC
+      // instability in long browser journeys. Build only inside the isolated
+      // checkout after validating its independent environment marker.
+      runPackage("build", env);
       runNpx(["playwright", "test", ...process.argv.slice(3)], env);
     } catch (error) {
       const details = [error?.stdout, error?.stderr].filter(Boolean).map((value) => String(value)).join("\n");

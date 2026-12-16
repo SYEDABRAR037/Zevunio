@@ -127,11 +127,14 @@ function SignupForm({ accountType, initialEmail }: { accountType: AccountType; i
 
 function LoginForm({ nextPath }: { nextPath: string }) {
   const [state, action, pending] = useActionState(signInAction, initialState);
+  const [email, setEmail] = useState("");
 
   return (
     <form action={action} className="grid gap-5">
       <input name="next" type="hidden" value={nextPath} />
-      <Field autoComplete="email" label="Email address" name="email" placeholder="you@example.com" type="email" />
+      <FormField htmlFor="email" label="Email address">
+        <Input autoComplete="email" id="email" name="email" onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required type="email" value={email} />
+      </FormField>
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-4">
           <label className="text-sm font-medium text-slate-700" htmlFor="password">Password</label>

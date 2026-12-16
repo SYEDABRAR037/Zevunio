@@ -2,9 +2,19 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
-import type { OpportunityDisplayRow, OpportunityFilters, OpportunitySearchRow } from "./types";
+import type { OpportunityCardData, OpportunityDashboardRow, OpportunityDisplayRow, OpportunityFilters, OpportunitySearchRow } from "./types";
 
 type Client = SupabaseClient<Database>;
+type DashboardSectionName = "recommended" | "closing" | "recent" | "upcoming";
+
+async function attachBannerUrls<T extends { banner_path: string | null }>(supabase: Client, rows: T[]) {
+  const bannerPaths = [...new Set(rows.map((row) => row.banner_path).filter((path): path is string => Boolean(path)))];
+  const bannerUrlsResult = bannerPaths.length
+    ? await supabase.storage.from("opportunity-banners").createSignedUrls(bannerPaths, 180)
+    : { data: [], error: null };
+  const bannerUrlByPath = new Map((bannerUrlsResult.data ?? []).flatMap((item) => item.signedUrl && item.path ? [[item.path, item.signedUrl] as const] : []));
+  return rows.map((row) => ({ ...row, banner_url: row.banner_path ? bannerUrlByPath.get(row.banner_path) ?? null : null }));
+}
 
 export async function searchOpportunities(supabase: Client, filters: OpportunityFilters = {}) {
   const { data, error } = await supabase.rpc("search_opportunities", {
@@ -29,22 +39,50 @@ export async function searchOpportunities(supabase: Client, filters: Opportunity
   });
   const rows = (data ?? []) as OpportunitySearchRow[];
   if (error || rows.length === 0) return { rows: rows as OpportunityDisplayRow[], error };
-  const bannerPaths = [...new Set(rows.map((row) => row.banner_path).filter((path): path is string => Boolean(path)))];
-  const [hostNamesResult, bannerUrlsResult] = await Promise.all([
-    supabase.from("opportunities").select("id,host_name,organisation_id").in("id", rows.map((row) => row.id)),
-    bannerPaths.length ? supabase.storage.from("opportunity-banners").createSignedUrls(bannerPaths, 180) : Promise.resolve({ data: [], error: null }),
-  ]);
-  const hostNames = hostNamesResult.data;
-  const hostNameById = new Map((hostNames ?? []).map((row) => [row.id, row.host_name]));
-  const bannerUrlByPath = new Map((bannerUrlsResult.data ?? []).flatMap((item) => item.signedUrl && item.path ? [[item.path, item.signedUrl] as const] : []));
   return {
-    rows: rows.map((row): OpportunityDisplayRow => ({
-      ...row,
-      host_name: row.organisation_id ? row.host_name : (hostNameById.get(row.id) ?? row.host_name),
-      banner_url: row.banner_path ? bannerUrlByPath.get(row.banner_path) ?? null : null,
-    })),
+    rows: await attachBannerUrls(supabase, rows) as OpportunityDisplayRow[],
     error,
   };
+}
+
+export async function getOpportunityDashboard(supabase: Client) {
+  const { data, error } = await supabase.rpc("get_opportunity_dashboard");
+  const rows = (data ?? []) as OpportunityDashboardRow[];
+  const sections: Record<DashboardSectionName, OpportunityCardData[]> = {
+    recommended: [],
+    closing: [],
+    recent: [],
+    upcoming: [],
+  };
+  if (error || rows.length === 0) return { ...sections, error };
+
+  const cardRows = await attachBannerUrls(supabase, rows);
+  for (const row of cardRows) {
+    if (!Object.hasOwn(sections, row.section)) throw new Error("The opportunity dashboard returned an unknown section.");
+    sections[row.section as DashboardSectionName].push({
+      id: row.id,
+      title: row.title,
+      category_name: row.category_name,
+      opportunity_type_name: row.opportunity_type_name,
+      host_name: row.host_name,
+      host_is_verified: row.host_is_verified,
+      banner_path: row.banner_path,
+      state: row.state,
+      city: row.city,
+      participation_format: row.participation_format,
+      registration_deadline: row.registration_deadline,
+      registration_fee: row.registration_fee,
+      currency_code: row.currency_code,
+      participation_mode: row.participation_mode,
+      minimum_team_size: row.minimum_team_size,
+      maximum_team_size: row.maximum_team_size,
+      has_self_assessed_eligibility: row.has_self_assessed_eligibility,
+      registration_state: row.registration_state,
+      reasons: row.reasons,
+      banner_url: row.banner_url,
+    });
+  }
+  return { ...sections, error };
 }
 
 export async function getDiscoveryTaxonomy(supabase: Client) {

@@ -82,7 +82,7 @@ export default function Home() {
                 I organise opportunities <ArrowUpRight aria-hidden="true" className="size-4" />
               </ButtonLink>
             </div>
-            <p className="mt-5 text-sm text-slate-500">
+            <p className="mt-5 text-sm text-slate-600">
               College verification is required before students can access the opportunity feed.
             </p>
           </div>
@@ -99,7 +99,7 @@ export default function Home() {
                     </span>
                     Your opportunity radar
                   </div>
-                  <p className="ml-10 mt-1 text-xs text-slate-500">A sample of what you can discover</p>
+                  <p className="ml-10 mt-1 text-xs text-slate-600">A sample of what you can discover</p>
                 </div>
                 <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">Illustration</span>
               </div>
@@ -107,11 +107,11 @@ export default function Home() {
               <div className="mt-4 rounded-2xl border border-violet-100 bg-violet-50/70 p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-4">
                   <span className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-violet-800">HACKATHON</span>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500"><CalendarDays aria-hidden="true" className="size-3.5" /> 12 days left</span>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600"><CalendarDays aria-hidden="true" className="size-3.5" /> 12 days left</span>
                 </div>
                 <h2 className="mt-4 text-lg font-semibold tracking-tight text-brand-ink sm:text-xl">Build for a better tomorrow</h2>
                 <p className="mt-1.5 text-sm leading-6 text-slate-600">A fictional campus challenge for curious makers.</p>
-                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-600">
                   <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1.5">Hybrid</span>
                   <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1.5">Teams of 2–4</span>
                   <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1.5">Eligibility matched</span>
@@ -122,20 +122,20 @@ export default function Home() {
                 <div className="rounded-2xl border border-slate-200 p-4">
                   <div className="grid size-9 place-items-center rounded-xl bg-sky-50 text-sky-700"><BriefcaseBusiness aria-hidden="true" className="size-4" /></div>
                   <p className="mt-3 text-sm font-semibold text-brand-ink">Summer design internship</p>
-                  <p className="mt-1 text-xs text-slate-500">Illustrative listing</p>
+                  <p className="mt-1 text-xs text-slate-600">Illustrative listing</p>
                 </div>
                 <div className="rounded-2xl border border-slate-200 p-4">
                   <div className="grid size-9 place-items-center rounded-xl bg-amber-50 text-amber-700"><Award aria-hidden="true" className="size-4" /></div>
                   <p className="mt-3 text-sm font-semibold text-brand-ink">Future makers grant</p>
-                  <p className="mt-1 text-xs text-slate-500">Illustrative listing</p>
+                  <p className="mt-1 text-xs text-slate-600">Illustrative listing</p>
                 </div>
               </div>
-              <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
+              <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">
                 <span>Personalised around your profile</span>
                 <ArrowDownRight aria-hidden="true" className="size-4 text-brand-primary-contrast" />
               </div>
             </div>
-            <p className="mt-3 text-center text-xs text-slate-500">Illustrative interface preview. No public listings are shown here.</p>
+            <p className="mt-3 text-center text-xs text-slate-600">Illustrative interface preview. No public listings are shown here.</p>
           </div>
         </div>
       </section>

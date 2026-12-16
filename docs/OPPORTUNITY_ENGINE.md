@@ -15,6 +15,8 @@ The existing `opportunities` table remains the listing record. New discovery met
 
 Student submissions are created by a restricted, auth-derived database operation and always begin in `pending_review`. Their creator cannot edit the listing or approve it after submission. A moderator or administrator can approve or reject a pending submission through a row-locked operation. Approval publishes the listing but does not verify its host or event. Organisation-authored records remain subject to the existing organisation approval and permission model. Full organiser publishing is deferred to Phase 5.
 
+The student dashboard calls `public.get_opportunity_dashboard()` once for its four bounded sections (recommended, closing, recent and upcoming). This is a `SECURITY INVOKER` function and reads candidates only from the live eligible discovery view. The explore/search route continues to use `public.search_opportunities` with bounded pagination.
+
 ## Lifecycle and current status
 
 Publication states are `draft`, `pending_review`, `published`, `rejected`, `cancelled` and `archived`. Invalid transitions are rejected by database guards. Published rows cannot silently change their creator or organisation. A rejected or cancelled listing remains retained for historical review.
@@ -41,7 +43,7 @@ No malware or antivirus scanner is integrated. A process crash can leave an unat
 
 ## Reports and moderation boundaries
 
-Students can report an accessible opportunity with a fixed reason and optional bounded detail. One open report for the same student, opportunity and reason is prevented by a unique partial index. One report does not remove a listing. The current Phase 4 reviewer surface handles pending student submissions only. Report triage, bulk moderation and organiser publishing remain future work.
+Students can report an accessible opportunity with a fixed reason and optional bounded detail. One open report for the same student, opportunity and reason is prevented by a unique partial index. RLS scopes ordinary reads to the reporter and permits current reviewers to inspect report rows; reviewer updates remain database-authorized. One report does not remove a listing. The current Phase 4 reviewer surface handles pending student submissions only, and does not provide a report-review queue or full triage interface. Report triage and bulk moderation are deferred to Phase 6; organiser publishing remains Phase 5.
 
 ## Local synthetic fixtures
 

@@ -32,6 +32,7 @@ if (
 
 const accountFixtures = [
   { label: "student_verified", email: "zevunio.local.student@example.invalid", name: "Synthetic Verified Student" },
+  { label: "student_other_verified", email: "zevunio.local.student-other@example.invalid", name: "Synthetic Other Verified Student" },
   { label: "student_unverified", email: "zevunio.local.student-pending@example.invalid", name: "Synthetic Unverified Student" },
   { label: "student_rejected", email: "zevunio.local.student-rejected@example.invalid", name: "Synthetic Rejected Student" },
   { label: "student_expired", email: "zevunio.local.student-expired@example.invalid", name: "Synthetic Expired Student" },
@@ -90,6 +91,7 @@ for (const fixture of accountFixtures) {
 }
 
 const studentId = accountIds.student_verified;
+const otherStudentId = accountIds.student_other_verified;
 const unverifiedStudentId = accountIds.student_unverified;
 const rejectedStudentId = accountIds.student_rejected;
 const expiredStudentId = accountIds.student_expired;
@@ -98,7 +100,7 @@ const organiserId = accountIds.organiser_verified;
 const unverifiedOrganiserId = accountIds.organiser_unverified;
 const moderatorId = accountIds.moderator;
 const administratorId = accountIds.administrator;
-const ids = [studentId, unverifiedStudentId, rejectedStudentId, expiredStudentId, revokedStudentId, organiserId, unverifiedOrganiserId, moderatorId, administratorId];
+const ids = [studentId, otherStudentId, unverifiedStudentId, rejectedStudentId, expiredStudentId, revokedStudentId, organiserId, unverifiedOrganiserId, moderatorId, administratorId];
 if (ids.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) throw new Error("Local Auth did not return valid synthetic account IDs.");
 
 runLocalSql(`
@@ -113,6 +115,7 @@ insert into public.student_profiles(
   course_id, verified_course_id, verified_education_level
 ) values
   ('${studentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, now(), 'adult-only-pilot-v1', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, (select id from public.academic_courses where code='btech' limit 1), (select id from public.academic_courses where code='btech' limit 1), 'undergraduate'),
+  ('${otherStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 2, 2029, now(), 'adult-only-pilot-v1', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 2, 2029, (select id from public.academic_courses where code='btech' limit 1), (select id from public.academic_courses where code='btech' limit 1), 'undergraduate'),
   ('${unverifiedStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000002', 2, 2029, now(), 'adult-only-pilot-v1', null, null, null, null, (select id from public.academic_courses where code='bdes' limit 1), null, 'undergraduate'),
   ('${rejectedStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 1, 2030, now(), 'adult-only-pilot-v1', null, null, null, null, (select id from public.academic_courses where code='btech' limit 1), null, 'undergraduate'),
   ('${expiredStudentId}', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, now(), 'adult-only-pilot-v1', '20000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001', 3, 2028, (select id from public.academic_courses where code='btech' limit 1), (select id from public.academic_courses where code='btech' limit 1), 'undergraduate'),
@@ -122,6 +125,11 @@ update public.student_verifications set
   status='approved', submitted_at=now()-interval '2 days', reviewed_at=now()-interval '1 day',
   reviewed_by='${moderatorId}', expires_at=now()+interval '1 year', retention_delete_at=now()-interval '1 day'
 where user_id='${studentId}';
+
+update public.student_verifications set
+  status='approved', submitted_at=now()-interval '2 days', reviewed_at=now()-interval '1 day',
+  reviewed_by='${moderatorId}', expires_at=now()+interval '1 year', retention_delete_at=now()-interval '1 day'
+where user_id='${otherStudentId}';
 
 update public.student_verifications set status='expired', submitted_at=now()-interval '2 days',
   reviewed_at=now()-interval '31 days', reviewed_by='${moderatorId}', expires_at=now()-interval '1 day'
@@ -138,13 +146,19 @@ where user_id='${revokedStudentId}';
 
 insert into public.student_interests(user_id, interest_id) values
   ('${studentId}', '41000000-0000-4000-8000-000000000001'),
+  ('${otherStudentId}', '41000000-0000-4000-8000-000000000002'),
   ('${unverifiedStudentId}', '41000000-0000-4000-8000-000000000002');
 
 update public.profiles set bio='I enjoy learning, collaborating on student projects and exploring new opportunities.' where user_id='${studentId}';
+update public.profiles set bio='A fictional student profile used to validate account isolation.' where user_id='${otherStudentId}';
 insert into public.student_profile_skills(user_id,skill_id)
 select '${studentId}',id from public.skills where name in ('Python','Communication');
+insert into public.student_profile_skills(user_id,skill_id)
+select '${otherStudentId}',id from public.skills where name in ('Python','Communication');
 insert into public.student_social_profiles(user_id,linkedin_url,instagram_url,github_url,portfolio_url,achievements)
 values('${studentId}','https://linkedin.com/in/fictional-zevunio-student','https://instagram.com/fictional_zevunio_student/','https://github.com/fictional-zevunio-student',null,array[]::text[]);
+insert into public.student_social_profiles(user_id,linkedin_url,instagram_url,github_url,portfolio_url,achievements)
+values('${otherStudentId}','https://linkedin.com/in/fictional-other-student','https://instagram.com/fictional_other_student/','https://github.com/fictional-other-student',null,array[]::text[]);
 
 insert into public.organisations(name, website_url, country_code, created_by) values
   ('Synthetic Local Verified Organisation', 'https://verified-org.example.invalid', 'IN', '${organiserId}'),
@@ -187,6 +201,13 @@ const { error: profilePhotoError } = await supabase.storage.from("student-profil
 });
 if (profilePhotoError) throw new Error("Could not create the local synthetic student profile image.");
 runLocalSql(`update public.profiles set avatar_path='${profilePhotoPath}' where user_id='${studentId}';`);
+
+const otherProfilePhotoPath = `${otherStudentId}/${randomUUID()}.jpg`;
+const { error: otherProfilePhotoError } = await supabase.storage.from("student-profile-photos").upload(otherProfilePhotoPath, profileImage, {
+  contentType: "image/jpeg", upsert: false, cacheControl: "0",
+});
+if (otherProfilePhotoError) throw new Error("Could not create the second synthetic verified profile image.");
+runLocalSql(`update public.profiles set avatar_path='${otherProfilePhotoPath}' where user_id='${otherStudentId}';`);
 
 // The fixed seed account has Storage metadata for a fictional photo so that
 // database profile-completion assertions can run. Supply matching synthetic

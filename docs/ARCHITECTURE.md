@@ -1,6 +1,6 @@
 # Zevunio architecture
 
-**Status:** Phases 3A–3D and Phase 3.1–3.2 are implemented locally. Verification upload, reviewer image retrieval and scheduled maintenance are local-only. Production document collection is disabled.
+**Status:** Phases 3A–3D and 4A–4F are implemented locally, with Phase 4.2 regression and performance hardening. Production document and profile-photo collection remains disabled. Phase 5 readiness is pending performance-risk review and two human QA checks; the status is recorded in [the Phase 4 QA report](PHASE_4_QA_REPORT.md).
 
 ## System outline
 
@@ -24,9 +24,9 @@ The web application is the first client. Flutter apps should use the same docume
 - The `/auth/callback` Route Handler exchanges a one-time PKCE code, validates claims, copies Supabase cookie changes to its redirect response, and redirects only to an allowlisted path on `NEXT_PUBLIC_APP_URL`.
 - Public signup stores a user-controlled display name in Auth metadata. A database trigger copies the bounded text into `profiles`; it does not read that metadata for roles, permissions or verification.
 - `src/components/ui` contains reusable button, input, field, card, dialog and status primitives. Tailwind tokens define the brand palette. The small-screen header uses semantic disclosure navigation.
-- Authenticated responses are marked `private, no-store`. Opportunity reads remain unavailable until the RLS-protected discovery flow is implemented.
+- Authenticated responses are marked `private, no-store`. Opportunity reads require current student verification, complete mandatory profile data and reviewer-approved academic attributes in both server authorization and RLS.
 
-The protected `/dashboard` route is a student shell, not an opportunity feed. Phase 3B adds `/onboarding/student`, `/onboarding/organiser`, `/verification/status` and `/organiser/dashboard`. Phase 3C adds `/admin/verifications`, student and organisation upload endpoints, and a no-store reviewer image endpoint. These routes require local Supabase and are disabled in production builds. Phase 3D adds a one-shot or polling local maintenance worker; no hosted scheduler is configured.
+The protected `/dashboard` route is the student Opportunity Radar home. It uses the bounded `SECURITY INVOKER` `get_opportunity_dashboard()` RPC for recommended, closing, recent and upcoming sections. `/explore`, `/opportunities/[id]`, `/saved`, `/opportunities/submit` and `/submissions` provide search, details, bookmarks and student-submitted listings. Submissions require reviewer approval before publication. Organiser publishing and the full report-triage console are not implemented. Phase 3B adds `/onboarding/student`, `/onboarding/organiser`, `/verification/status` and `/organiser/dashboard`. Phase 3C adds `/admin/verifications`, student and organisation upload endpoints, and a no-store reviewer image endpoint. These routes require local Supabase and remain disabled in deployed production. The only production-mode test exception is the independent, marker-verified disposable QA project on fixed loopback ports; it never accepts real documents. Phase 3D adds a one-shot or polling local maintenance worker; no hosted scheduler is configured.
 
 Server actions validate form shape and call narrowly granted database RPCs. Versioned onboarding functions derive the student from `auth.uid()`, validate institution/course/state/interest inputs, store only a versioned adult-pilot acknowledgement (no date of birth), and cannot modify reviewer-approved snapshots. A claim change on an approved profile sets `academic_reverification_required_at`; the authorization helper and `active_opportunities` independently block feed access until a reviewer approves updated evidence. `create_organisation_application` creates one organisation-scoped owner membership and a `not_submitted` verification row without assigning the global `organiser` role or enabling publishing.
 
@@ -87,14 +87,15 @@ This is the current foundation structure. Add feature folders as workflows are i
 - Validate and normalize all input on the server. Validate external registration URLs and avoid open redirects.
 - Add rate limiting and abuse controls to authentication, uploads, submissions and reminders before public launch.
 
-## Data domains to establish in later phases
-- Institutions and institution domains or verification rules.
-- Retention operations, backup deletion guarantees and production reviewer controls.
-- Organiser reviewer workflows.
-- Opportunities, eligibility rules, categories, status and external registration URL.
-- Student opportunity submissions and moderation decisions.
-- Bookmarks, reminder preferences and scheduled reminder deliveries.
-- Future communities, networking and teammate discovery, subject to separate privacy and safety design.
+## Data domains for future phases
+- Organiser opportunity publishing and organisation-member workflows.
+- Full report triage and moderation operations.
+- Push notifications, deadline reminders and scheduled delivery.
+- Android and iOS clients using the same authorization model.
+- Referral System and Z Points (Phase 7.1), documented only.
+- Open Source Collaboration and Project Ideas (Phase 10), documented only.
+- Student networking, communities and teammate discovery (Phase 11), subject to separate privacy and safety design.
+- Retention operations, backup deletion guarantees and production reviewer controls still require launch engineering.
 
 Use UUID identifiers, UTC timestamps and explicit status enums or constrained values. Add indexes based on real query patterns. Prefer soft-deletion only where there is a clear audit or recovery need, with a corresponding retention policy.
 

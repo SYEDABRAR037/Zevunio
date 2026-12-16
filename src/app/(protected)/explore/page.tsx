@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Compass, Filter } from "lucide-react";
+import { AccessDataUnavailableError } from "@/features/auth/server/access";
 import { requireOpportunityStudent } from "@/features/opportunities/access";
 import { DiscoveryShell } from "@/features/opportunities/discovery-shell";
 import { OpportunityGrid } from "@/features/opportunities/opportunity-card";
@@ -37,7 +38,18 @@ function pageLink(params: Record<string, string | string[] | undefined>, page: n
 
 export default async function ExplorePage({ searchParams }: { searchParams: SearchParams }) {
   const values = await searchParams;
-  const { supabase, userId } = await requireOpportunityStudent("/explore");
+  let context: Awaited<ReturnType<typeof requireOpportunityStudent>>;
+  try {
+    context = await requireOpportunityStudent("/explore");
+  } catch (error) {
+    if (!(error instanceof AccessDataUnavailableError)) throw error;
+    return <section role="alert" aria-live="assertive" className="mx-auto max-w-3xl rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-900">
+      <h1 className="text-lg font-semibold">Search is temporarily unavailable.</h1>
+      <p className="mt-2">We could not check your current access or load opportunities. Your account remains protected. Try again when the service is available.</p>
+      <Link href={pageLink(values, Math.max(1, Math.min(101, Number.parseInt(first(values, "page", 4) || "1", 10) || 1)))} className="mt-4 inline-flex min-h-10 items-center rounded-lg font-semibold underline">Retry</Link>
+    </section>;
+  }
+  const { supabase, userId } = context;
   const category = first(values, "category", 64);
   const type = first(values, "type", 64);
   const format = first(values, "format", 16);

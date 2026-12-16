@@ -1098,6 +1098,11 @@ isOneToOne: false
 "fail_verification_document_cleanup":
 { Args: { "p_claim_token": string,"p_error_code": string,"p_job_id": string }; Returns: number
                            },
+"get_opportunity_dashboard":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "banner_path": string,"category_name": string,"city": string,"currency_code": string,"has_self_assessed_eligibility": boolean,"host_is_verified": boolean,"host_name": string,"id": string,"maximum_team_size": number,"minimum_team_size": number,"opportunity_type_name": string,"participation_format": Database["public"]['Enums']["participation_format"],"participation_mode": Database["public"]['Enums']["participation_mode"],"reasons": (string)[],"registration_deadline": string,"registration_fee": number,"registration_state": string,"section": string,"section_position": number,"state": string,"title": string
+            }[]
+                           },
 "moderate_opportunity_submission":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_submission_id": string }; Returns: undefined
                            },

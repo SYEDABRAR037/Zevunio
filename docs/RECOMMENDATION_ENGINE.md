@@ -1,6 +1,6 @@
 # Opportunity Radar recommendations
 
-Opportunity Radar is deterministic, database-backed and explainable. No AI model or paid recommendation API is used.
+Opportunity Radar is deterministic, database-backed and explainable. No AI model or paid recommendation API is used. The dashboard's recommended, closing, recent and upcoming cards come from one bounded `public.get_opportunity_dashboard()` RPC so the eligible candidate set and per-request preference signals are evaluated once. Search and sort on `/explore` continue through `public.search_opportunities`.
 
 ## Access and eligibility order
 
@@ -32,3 +32,7 @@ No location or participation-mode preference is stored yet, so those are filters
 Cards explain only signals actually matched, such as selected interests, opportunity type, listed skills or a closing deadline. Skills are described as listed by the student. Custom organizer criteria are identified as requiring a student check. The database sorts by score, then publication recency and stable UUID. Alternative sort modes use recent publication, closing deadline or event date.
 
 Scores are calculated against the current database clock and preferences. They are not a promise of suitability or selection outcome. The weights and explanation labels must be reviewed as catalogs and user research evolve.
+
+## Performance and isolation
+
+The dashboard RPC remains an invoker and consumes the same live RLS-backed discovery view; it does not use shared personalized caching or bypass academic eligibility. Current 1k–50k synthetic loopback timings, operation counts, and query-plan samples are recorded in `docs/PHASE_4_QA_REPORT.md`. Those timings are local engineering observations, not a production SLA.

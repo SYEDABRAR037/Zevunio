@@ -1,5 +1,5 @@
 begin;
-select plan(225);
+select plan(230);
 
 -- Stabilize only the fictional directory fixtures inside this rollback-only
 -- test transaction. This does not change the local development records.
@@ -74,6 +74,13 @@ select is(
    where p.prosecdef and n.nspname in ('public','private') and coalesce(array_to_string(p.proconfig,','),'') not like '%search_path=%'),
   0,
   'all security-definer functions pin an empty search path'
+);
+select ok(
+  not (select p.prosecdef from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='get_opportunity_dashboard')
+  and has_function_privilege('authenticated','public.get_opportunity_dashboard()','execute')
+  and not has_function_privilege('anon','public.get_opportunity_dashboard()','execute'),
+  'the dashboard section RPC is invoker-only and unavailable to anonymous clients'
 );
 select is(
   (select count(*)::integer from storage.buckets where id in ('student-verification','organisation-verification','opportunity-banners') and public = false),
@@ -274,6 +281,26 @@ select throws_ok($$select * from public.search_opportunities(p_registration_dead
   'P0001','invalid registration deadline range','opportunity search rejects an inverted deadline range');
 select is((select count(*)::integer from public.search_opportunities(p_opportunity_id=>'50000000-0000-4000-8000-000000000002',p_page_size=>1)),0,
   'search excludes registration-expired listings without a cleanup job');
+select is(
+  (select array_agg(d.id order by d.section_position) from public.get_opportunity_dashboard() d where d.section='recommended'),
+  (select array_agg(s.id order by s.score desc,s.published_at desc,s.id) from public.search_opportunities(p_sort=>'recommended',p_page_size=>6) s),
+  'the combined dashboard Radar section matches the authenticated search result'
+);
+select is(
+  (select array_agg(d.id order by d.section_position) from public.get_opportunity_dashboard() d where d.section='closing'),
+  (select array_agg(s.id order by s.registration_deadline,s.published_at desc,s.id) from public.search_opportunities(p_sort=>'closing',p_page_size=>3) s),
+  'the combined dashboard closing section matches the authenticated search result'
+);
+select is(
+  (select array_agg(d.id order by d.section_position) from public.get_opportunity_dashboard() d where d.section='recent'),
+  (select array_agg(s.id order by s.published_at desc,s.id) from public.search_opportunities(p_sort=>'recent',p_page_size=>3) s),
+  'the combined dashboard recent section matches the authenticated search result'
+);
+select is(
+  (select array_agg(d.id order by d.section_position) from public.get_opportunity_dashboard() d where d.section='upcoming'),
+  (select array_agg(s.id order by s.starts_at asc nulls last,s.published_at desc,s.id) from public.search_opportunities(p_sort=>'upcoming',p_page_size=>3) s),
+  'the combined dashboard upcoming section matches the authenticated search result'
+);
 select is((select count(*)::integer from public.search_opportunities(p_opportunity_id=>'50000000-0000-4000-8000-000000000003',p_page_size=>1)),0,
   'search excludes cancelled listings');
 select throws_ok($$select * from public.search_opportunities(p_page_size=>51)$$,'P0001','invalid pagination limits',
@@ -741,7 +768,7 @@ select ok(
 
 select is((select count(*)::integer from public.indian_states),36,'the searchable state directory contains all 28 states and eight union territories');
 select is((select count(*)::integer from public.academic_courses where is_active),89,'the general course and stream directory contains its seeded active options');
-select is((select count(*)::integer from public.academic_branches where is_active and course_id is not null and not is_course_legacy_alias),273,'course specialisations remain separately managed from legacy branches');
+select is((select count(*)::integer from public.academic_branches where is_active and course_id is not null and not is_course_legacy_alias),281,'course specialisations remain separately managed from legacy branches, including added general options');
 select ok(
   (select count(*)=14 and bool_and(education_level='higher_secondary') from public.academic_courses where course_kind='higher_secondary_stream'),
   'higher-secondary streams use a distinct education level'

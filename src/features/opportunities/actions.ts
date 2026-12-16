@@ -149,7 +149,7 @@ export async function reportOpportunityAction(_previous: OpportunityFormState, f
   if (error?.code === "23505") return { message: "You already reported this concern. A reviewer can see the existing report." };
   if (error) return { error: "Your report could not be sent. Please try again." };
   revalidatePath(`/opportunities/${opportunityId}`);
-  return { message: "Thank you. Your report is now in the reviewer queue." };
+  return { message: "Thank you. Your report was recorded. Submitting a report does not change the listing’s status." };
 }
 
 export async function moderateOpportunityAction(formData: FormData) {

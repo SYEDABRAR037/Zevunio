@@ -5,10 +5,10 @@ import { buttonClassName } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatRegistrationFee, toIndiaDate } from "./types";
-import type { OpportunityDisplayRow } from "./types";
+import type { OpportunityCardData } from "./types";
 import { SaveOpportunityButton } from "./save-button";
 
-export function OpportunityCard({ opportunity, saved = false }: { opportunity: OpportunityDisplayRow; saved?: boolean }) {
+export function OpportunityCard({ opportunity, saved = false }: { opportunity: OpportunityCardData; saved?: boolean }) {
   const location = opportunity.participation_format === "online"
     ? "Online"
     : [opportunity.city, opportunity.state].filter(Boolean).join(", ") || "Location to be announced";
@@ -51,7 +51,7 @@ export function OpportunityCard({ opportunity, saved = false }: { opportunity: O
   );
 }
 
-export function OpportunityGrid({ rows, savedIds = new Set<string>() }: { rows: OpportunityDisplayRow[]; savedIds?: Set<string> }) {
+export function OpportunityGrid({ rows, savedIds = new Set<string>() }: { rows: OpportunityCardData[]; savedIds?: Set<string> }) {
   if (rows.length === 0) {
     return <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
       <p className="text-lg font-semibold text-brand-ink">No opportunities found</p>

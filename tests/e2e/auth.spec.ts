@@ -34,7 +34,15 @@ async function registerAndConfirm(page: import("@playwright/test").Page, request
   await expect(page).toHaveURL(/\/signup\/check-email$/);
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await expect(page.getByTestId("confirmation-email")).toHaveText(email);
-  await expect(page.getByRole("link", { name: "Open local Mailpit" })).toBeVisible();
+  const mailpitShortcut = page.getByRole("link", { name: "Open local Mailpit" });
+  if (process.env.ZEVUNIO_QA_MODE === "1") {
+    // The isolated QA suite uses a production-mode server. Mailpit is tested
+    // directly through its local API, and its development shortcut stays out
+    // of production-rendered pages.
+    await expect(mailpitShortcut).toHaveCount(0);
+  } else {
+    await expect(mailpitShortcut).toBeVisible();
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   const accountKind = route.endsWith("organiser") ? "organiser" : "student";
   await page.screenshot({ path: `test-results/phase3.1-${accountKind}-check-email.png`, fullPage: true, style: "nextjs-portal { display: none !important; }" });

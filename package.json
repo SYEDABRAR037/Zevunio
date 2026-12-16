@@ -29,6 +29,8 @@
     "qa:isolated:test": "node scripts/qa-isolated.mjs test",
     "qa:isolated:retention": "node scripts/qa-isolated.mjs retention",
     "qa:isolated:performance": "node scripts/qa-isolated.mjs performance",
+    "qa:isolated:academic-catalog": "node scripts/test-academic-catalog.mjs",
+    "qa:isolated:search-matrix": "node scripts/test-opportunity-search-matrix.mjs",
     "qa:isolated:stop": "node scripts/qa-isolated.mjs stop",
     "qa:performance": "node scripts/test-opportunity-performance.mjs"
   },

@@ -2,6 +2,13 @@ import type { Database } from "@/types/database.types";
 
 export type OpportunitySearchRow = Database["public"]["Functions"]["search_opportunities"]["Returns"][number];
 export type OpportunityDisplayRow = OpportunitySearchRow & { banner_url: string | null };
+export type OpportunityDashboardRow = Database["public"]["Functions"]["get_opportunity_dashboard"]["Returns"][number];
+export type OpportunityCardData = Pick<OpportunitySearchRow,
+  | "id" | "title" | "category_name" | "opportunity_type_name" | "host_name" | "host_is_verified"
+  | "banner_path" | "state" | "city" | "participation_format" | "registration_deadline"
+  | "registration_fee" | "currency_code" | "participation_mode" | "minimum_team_size" | "maximum_team_size"
+  | "has_self_assessed_eligibility" | "registration_state" | "reasons"
+> & { banner_url: string | null };
 
 export type OpportunityFilters = {
   query?: string;

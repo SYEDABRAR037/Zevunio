@@ -8,7 +8,7 @@ import type { Database } from "@/types/database.types";
 const mailpitUrl = process.env.ZEVUNIO_LOCAL_MAILPIT_URL ?? "http://127.0.0.1:54324";
 
 type LocalTestCredential = { email: string; password: string };
-type LocalTestCredentialLabel = "student_verified" | "student_unverified" | "student_rejected" | "student_expired" | "student_revoked" | "organiser_verified" | "organiser_unverified" | "moderator" | "administrator";
+type LocalTestCredentialLabel = "student_verified" | "student_other_verified" | "student_unverified" | "student_rejected" | "student_expired" | "student_revoked" | "organiser_verified" | "organiser_unverified" | "moderator" | "administrator";
 
 export function getLocalTestCredential(label: LocalTestCredentialLabel): LocalTestCredential {
   assertQaMarkerWhenEnabled();
@@ -65,7 +65,8 @@ function createLocalAdminClient() {
 function getSyntheticUserId(email: string, required = true) {
   if (!/^zevunio-\d+-\d+@example\.invalid$/.test(email)
     && email !== "zevunio.local.student-pending@example.invalid"
-    && email !== "zevunio.local.student@example.invalid") {
+    && email !== "zevunio.local.student@example.invalid"
+    && email !== "zevunio.local.student-other@example.invalid") {
     throw new Error("Database-backed test helpers accept synthetic example.invalid addresses only.");
   }
 
@@ -83,6 +84,10 @@ function getSyntheticUserId(email: string, required = true) {
   }
 
   return userId;
+}
+
+export function getSyntheticUserIdForTest(email: string) {
+  return getSyntheticUserId(email);
 }
 
 export async function waitForAuthLink(
@@ -222,4 +227,149 @@ export async function countSyntheticOpportunityReports(email: string, opportunit
     .eq("reporter_id", userId).eq("opportunity_id", opportunity.id).eq("reason_code", reasonCode);
   if (error) throw new Error("Could not inspect the isolated synthetic report result.");
   return count ?? 0;
+}
+
+export async function readSyntheticOpportunityReportsAs(label: LocalTestCredentialLabel, opportunityTitle: string) {
+  const credential = getLocalTestCredential(label);
+  const admin = createLocalAdminClient();
+  const { data: opportunity, error: opportunityError } = await admin.from("opportunities")
+    .select("id").eq("title", opportunityTitle).single();
+  if (opportunityError || !opportunity) throw new Error("Could not locate the isolated synthetic report fixture.");
+
+  const url = getLocalSupabaseUrl();
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!publishableKey) throw new Error("The local publishable key is missing from the isolated QA environment.");
+  const viewer = createClient<Database>(url, publishableKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+  const { error: signInError } = await viewer.auth.signInWithPassword(credential);
+  if (signInError) throw new Error("Could not authenticate the synthetic report viewer.");
+  const { data, error } = await viewer.from("reports")
+    .select("id,reporter_id,opportunity_id,reason_code,status")
+    .eq("opportunity_id", opportunity.id);
+  if (error) throw new Error("Could not inspect reports with the synthetic viewer's current database permissions.");
+  return data;
+}
+
+export async function auditCrossAccountBookmarkApi(viewerLabel: LocalTestCredentialLabel, ownerEmail: string, opportunityTitle: string) {
+  const ownerId = getSyntheticUserId(ownerEmail);
+  if (!ownerId) throw new Error("The isolated synthetic bookmark owner was not found.");
+  const credential = getLocalTestCredential(viewerLabel);
+  const admin = createLocalAdminClient();
+  const { data: opportunity, error: opportunityError } = await admin.from("opportunities")
+    .select("id").eq("title", opportunityTitle).single();
+  if (opportunityError || !opportunity) throw new Error("Could not locate the isolated synthetic bookmark fixture.");
+
+  const url = getLocalSupabaseUrl();
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!publishableKey) throw new Error("The local publishable key is missing from the isolated QA environment.");
+  const viewer = createClient<Database>(url, publishableKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+  const { error: signInError } = await viewer.auth.signInWithPassword(credential);
+  if (signInError) throw new Error("Could not authenticate the synthetic bookmark viewer.");
+
+  const { error: insertError } = await viewer.from("saved_opportunities").insert({ user_id: ownerId, opportunity_id: opportunity.id });
+  const { data: visibleRows, error: readError } = await viewer.from("saved_opportunities")
+    .select("opportunity_id").eq("user_id", ownerId).eq("opportunity_id", opportunity.id);
+  if (readError) throw new Error("The cross-account bookmark read check failed unexpectedly.");
+  const { error: deleteError } = await viewer.from("saved_opportunities")
+    .delete().eq("user_id", ownerId).eq("opportunity_id", opportunity.id);
+  if (deleteError) throw new Error("The cross-account bookmark delete check failed unexpectedly.");
+  const { count: ownerCount, error: ownerCountError } = await admin.from("saved_opportunities")
+    .select("opportunity_id", { count: "exact", head: true }).eq("user_id", ownerId).eq("opportunity_id", opportunity.id);
+  if (ownerCountError) throw new Error("Could not confirm the synthetic bookmark owner's persisted record.");
+  return {
+    insertDenied: insertError?.code === "42501",
+    insertErrorCode: insertError?.code ?? null,
+    visibleRows: visibleRows.length,
+    ownerRowsAfterDeleteAttempt: ownerCount ?? 0,
+  };
+}
+
+async function createSyntheticReviewer(label: "moderator" | "administrator") {
+  const credential = getLocalTestCredential(label);
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!publishableKey) throw new Error("The local publishable key is missing from the isolated QA environment.");
+  const client = createClient<Database>(getLocalSupabaseUrl(), publishableKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+  const { error } = await client.auth.signInWithPassword(credential);
+  if (error) throw new Error("Could not authenticate the synthetic reviewer.");
+  return client;
+}
+
+export async function decideSyntheticSubmissionConcurrently(opportunityTitle: string) {
+  const admin = createLocalAdminClient();
+  const { data: opportunity, error: opportunityError } = await admin.from("opportunities")
+    .select("id,status").eq("title", opportunityTitle).single();
+  if (opportunityError || !opportunity) throw new Error("Could not locate the synthetic moderation fixture.");
+  const { data: submission, error: submissionError } = await admin.from("opportunity_submissions")
+    .select("id,status").eq("opportunity_id", opportunity.id).single();
+  if (submissionError || !submission) throw new Error("Could not locate the synthetic moderation request.");
+
+  const [moderator, administrator] = await Promise.all([
+    createSyntheticReviewer("moderator"),
+    createSyntheticReviewer("administrator"),
+  ]);
+  const studentCredential = getLocalTestCredential("student_verified");
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!publishableKey) throw new Error("The local publishable key is missing from the isolated QA environment.");
+  const student = createClient<Database>(getLocalSupabaseUrl(), publishableKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+  const { error: studentAuthError } = await student.auth.signInWithPassword(studentCredential);
+  if (studentAuthError) throw new Error("Could not authenticate the synthetic student for an unauthorized review attempt.");
+  const unauthorizedDecision = await student.rpc("moderate_opportunity_submission", {
+    p_submission_id: submission.id,
+    p_approve: true,
+    p_note: "Unauthorized synthetic attempt.",
+  });
+  const { data: statusAfterUnauthorized, error: statusAfterUnauthorizedError } = await admin.from("opportunity_submissions")
+    .select("status").eq("id", submission.id).single();
+  if (statusAfterUnauthorizedError || !statusAfterUnauthorized) throw new Error("Could not verify state after the unauthorized review attempt.");
+  const decisions = await Promise.all([
+    moderator.rpc("moderate_opportunity_submission", {
+      p_submission_id: submission.id,
+      p_approve: true,
+      p_note: "Synthetic concurrent review test.",
+    }),
+    administrator.rpc("moderate_opportunity_submission", {
+      p_submission_id: submission.id,
+      p_approve: false,
+      p_note: "Synthetic competing review test.",
+    }),
+  ]);
+  const { data: finalOpportunity, error: finalOpportunityError } = await admin.from("opportunities")
+    .select("id,status").eq("id", opportunity.id).single();
+  const { data: finalSubmission, error: finalSubmissionError } = await admin.from("opportunity_submissions")
+    .select("id,status,moderation_note").eq("id", submission.id).single();
+  if (finalOpportunityError || !finalOpportunity || finalSubmissionError || !finalSubmission) {
+    throw new Error("Could not verify the final persisted moderation decision.");
+  }
+  const { count: matchingListings, error: duplicateError } = await admin.from("opportunities")
+    .select("id", { count: "exact", head: true }).eq("title", opportunityTitle);
+  if (duplicateError || matchingListings !== 1) throw new Error("A concurrent decision created duplicate synthetic listings.");
+
+  const staleRetry = await moderator.rpc("moderate_opportunity_submission", {
+    p_submission_id: submission.id,
+    p_approve: true,
+    p_note: "Stale synthetic retry.",
+  });
+  const { data: afterRetry, error: afterRetryError } = await admin.from("opportunity_submissions")
+    .select("status,moderation_note").eq("id", submission.id).single();
+  if (afterRetryError || !afterRetry) throw new Error("Could not verify the stale-review retry state.");
+
+  return {
+    winnerCount: decisions.filter(({ error }) => !error).length,
+    loserCount: decisions.filter(({ error }) => Boolean(error)).length,
+    loserCodes: decisions.filter(({ error }) => Boolean(error)).map(({ error }) => error?.code ?? "unknown"),
+    unauthorizedReviewDenied: unauthorizedDecision.error?.code === "42501",
+    statusPreservedAfterUnauthorized: statusAfterUnauthorized.status === "pending_review",
+    opportunityStatus: finalOpportunity.status,
+    submissionStatus: finalSubmission.status,
+    matchingListings,
+    staleRetryRejected: Boolean(staleRetry.error),
+    statusPreservedAfterRetry: afterRetry.status === finalSubmission.status && afterRetry.moderation_note === finalSubmission.moderation_note,
+  };
 }

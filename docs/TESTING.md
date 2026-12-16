@@ -183,9 +183,35 @@ The local `test-results/` directory contains ignored visual artifacts for the gr
 
 The current local GoTrue version returns a database scan error from `auth.admin.listUsers` after confirmed test accounts have null `confirmation_token`. The E2E helper avoids list-users and reads the exact generated `example.invalid` test identity from the local `auth.users` table, then deletes it through the local Auth Admin API. It refuses non-loopback Supabase API URLs, runs only in the Node test process and never prints keys, auth tokens or email links. This local CLI/Auth interaction should be rechecked when the Supabase CLI is upgraded.
 
+## Phase 4.2 isolated QA closure
+
+The Phase 4.2 repeatable QA environment is `ZevunioPhase41QA` on API/database/app ports 56321/56322/3300. Before destructive preparation, `scripts/qa-isolated-env.mjs` checks the independent marker, project identifier, expected database container and reserved service endpoints. Use only synthetic accounts with `example.invalid` emails. `npm run qa:isolated:prepare` resets that marked disposable database and reseeds it; never run it against the shared development project on port 54322. The owner-facing app on port 3000 is only used for read-only smoke checks. The full QA runner builds the isolated application and runs Playwright through `next start`; local-only uploads are enabled in that server only for the complete marker-verified QA environment, never for deployed production.
+
+Run the complete suite with:
+
+```sh
+npm run qa:isolated:start
+npm run qa:isolated:prepare
+npm run qa:isolated:test
+npm run qa:isolated:stop
+```
+
+The standalone `npm run qa:isolated:browser` and `npm run qa:isolated:retention` commands re-prepare the disposable project first. They do not operate on the shared project. The search/catalog tests can also be run as individual QA runner steps:
+
+```sh
+npm run qa:isolated:academic-catalog
+npm run qa:isolated:search-matrix
+```
+
+The 2026-12-16 final clean run completed all 13 runner steps. Actual results: 230/230 pgTAP assertions and three institution import checks; 44/44 REST/Storage checks; 89 catalog courses and 301 specialisations validated; 52 exact search-result assertions; retention integration passed; 31/31 Playwright tests passed; five performance sizes with seven measured samples per operation after warm-up; lint, strict typecheck and webpack build passed; `npm audit` reported zero known vulnerabilities. The run produced zero uncaught browser exceptions and zero HTTP 5xx responses. HTTP 400 invalid-image responses were expected rejections; request aborts came from navigation and deliberate outage tests. A login E2E race was corrected and passed both focused and full-suite reruns. See [the Phase 4 QA report](PHASE_4_QA_REPORT.md) for scenario reconciliation, performance comparisons, blocked acceptance items and artifact paths.
+
+The performance generator creates only `[QA PERF SYNTHETIC]` opportunities in the disposable database, removes those rows and its benchmark bookmark in a `finally` cleanup, and writes ignored results under `.qa/phase-4.1-isolated/`. Seven operations are measured at each of 1k/5k/10k/25k/50k rows. In the latest full run, 50k authenticated Radar median/p95 was 480.15/541.94 ms; keyword and pagination p95 were 2,955.42 and 2,764.70 ms. Other Radar repeats measured 711–767 ms and an intermediate run recorded 3,081 ms. The earlier optimized Radar p95 was 496.42 ms and the pre-optimization baseline was 3,393.78 ms. Seven-sample p95 is the maximum observation; the preferred 500 ms target and stable tail behavior remain unresolved, with owner acceptance pending. Do not interpret loopback timings as hosted capacity or an accepted production SLO.
+
+Browser route checks cover 49 role/route combinations at five viewports (245 no-horizontal-overflow measurements). Axe scans cover 16 representative public, student and administrator routes. These checks do not replace manual overlap/clipping review or screen-reader testing; neither full WCAG conformance nor complete visual sign-off is claimed. Report triage decisions remain Phase 6 scope. All HTML reports, screenshots, traces, local environment files and synthetic credentials are ignored and must remain untracked.
+
 ## Remaining production coverage
 
-Phase 3C/3D local flows are implemented and tested with synthetic accounts and images. Production still needs approved privacy/legal policy (including under-18 access), production email, distributed abuse controls, a malware-scanning decision, supervised expiry/cleanup scheduling and alerting, backup/versioning deletion procedures, reviewer operations and an external security review. The local-only evidence upload and retrieval routes intentionally return not found outside local development. No real student information or identity document was used.
+Phase 3C/3D local flows are implemented and tested with synthetic accounts and images. Production still needs approved privacy/legal policy (including under-18 access), production email, distributed abuse controls, a malware-scanning decision, supervised expiry/cleanup scheduling and alerting, backup/versioning deletion procedures, reviewer operations and an external security review. Evidence upload and retrieval routes are disabled in deployed production; only the full marker-verified disposable QA project may exercise uploads under a production-mode test server. No real student information or identity document was used.
 
 ## Phase 4 local validation
 
@@ -219,7 +245,7 @@ A separate transaction-scoped temporary table with 25,000 synthetic search docum
 - `npm run db:test:retention` was not run because its bootstrap also rotates reserved identities, and its worker drains due cleanup from the global verification queue before its isolated fixture work. That could affect unrelated existing local document cleanup. The previously validated Phase 3 retention result remains historical and was not reasserted during Phase 4.
 - `npm run db:reset` was not run because it would replace the local development database.
 
-## Phase 4.1 isolated QA results
+## Phase 4.1 initial isolated QA results (historical)
 
 Validated on 2026-12-16 against the separate, marker-protected `ZevunioPhase41QA` project (API `127.0.0.1:56321`, database `127.0.0.1:56322`, application `127.0.0.1:3300`). The shared development database at port `54322` was never reset or modified. The original app at port `3000` received only a read-only anonymous smoke check. All state-changing tests used generated accounts and fictional `example.invalid` data.
 
@@ -239,9 +265,9 @@ Validated on 2026-12-16 against the separate, marker-protected `ZevunioPhase41QA
 
 The browser diagnostics captured 18 page contexts: zero uncaught page exceptions and zero HTTP 5xx responses. Two HTTP 400 responses were expected from malformed synthetic image uploads; two `net::ERR_FAILED` events were intentional request-abort tests. No hydration warning or missing-image 404 appeared after preparing the isolated fixtures. There were also navigation-abort events from normal route transitions.
 
-The final run produced an ignored Playwright HTML report at `.qa/phase-4.1-isolated/project/playwright-report/index.html`, screenshots under `.qa/phase-4.1-isolated/project/test-results/`, sanitized browser diagnostics beside each page test, performance measurements in `.qa/phase-4.1-isolated/performance.json`, and command summary `.qa/phase-4.1-isolated/qa-summary.json`. These private test artifacts are not committed.
+The initial Phase 4.1 run produced 20 browser tests. The expanded Phase 4.2 final run produced the current 31-test HTML report, screenshots, diagnostics, performance measurements and 13-step summary; those results and their paths are recorded in the Phase 4.2 closure section above and in [the QA report](PHASE_4_QA_REPORT.md). All artifacts remain ignored and uncommitted.
 
-The grouped checklist in [the Phase 4.1 QA report](PHASE_4_QA_REPORT.md) records **23 pass, 5 partial, 4 not run, 0 failed** across 32 grouped scenarios. Remaining coverage includes duplicate/wrong-password enumeration, the full search/filter/sort and empty/network matrix, every route at every responsive width, full report-reviewer visibility, the submission rejection path, a WCAG/assistive-technology audit and a whole-site link crawl. Thus the automated regression run is green, but complete Phase 4.1 readiness remains conditional on those gaps and the observed 50k recommendation tail latency being addressed.
+The original Phase 4.1 grouped checklist recorded **23 pass, 5 partial, 4 not run, 0 failed** across 32 grouped scenarios. The expanded 33-scenario Phase 4.2 reconciliation above supersedes that historical snapshot and records the remaining blocked and deferred items explicitly.
 
 Run `npm run qa:isolated:prepare` before `npm run qa:isolated:test`. The preparation command resets only the marker-verified QA database. `npm run qa:isolated:browser` also re-prepares that disposable database before a standalone browser run so immutable moderation history cannot make reserved test-account rotation unsafe. Never point these commands at the shared project on port `54322`.
 
