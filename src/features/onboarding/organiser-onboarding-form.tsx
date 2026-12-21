@@ -23,15 +23,26 @@ export function OrganiserOnboardingForm({ initialName }: { initialName: string }
     <form action={formAction} className="space-y-6">
       <div className="grid gap-5 sm:grid-cols-2">
         <FormField htmlFor="organisation_name" label="Organisation name">
-          <Input autoComplete="organization" id="organisation_name" maxLength={200} minLength={2} name="organisation_name" required />
+          <Input autoComplete="organization" defaultValue={initialName} id="organisation_name" maxLength={200} minLength={2} name="organisation_name" required />
         </FormField>
         <FormField htmlFor="organisation_type" label="Organisation type">
           <select className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-brand-ink outline-none focus:border-brand-primary focus:ring-4 focus:ring-violet-100" id="organisation_type" name="organisation_type" required defaultValue="">
             <option value="" disabled>Select a type</option>
             <option value="college">College or institution</option>
+            <option value="school_junior_college">School or junior college</option>
+            <option value="university">University</option>
             <option value="student_club">Student club or society</option>
+            <option value="technical_society">Technical society</option>
+            <option value="cultural_society">Cultural society</option>
+            <option value="entrepreneurship_cell">Entrepreneurship cell</option>
+            <option value="festival_committee">College festival committee</option>
+            <option value="developer_community">Developer community</option>
+            <option value="startup">Startup</option>
             <option value="nonprofit">Nonprofit or foundation</option>
             <option value="company">Company</option>
+            <option value="research_organisation">Research organisation</option>
+            <option value="training_organisation">Training or education organisation</option>
+            <option value="independent_organiser">Independent event organiser</option>
             <option value="other">Other</option>
           </select>
         </FormField>
@@ -40,6 +51,12 @@ export function OrganiserOnboardingForm({ initialName }: { initialName: string }
         </FormField>
         <FormField htmlFor="website_url" label="Official website" hint="Optional. If provided, it must use HTTPS.">
           <Input autoComplete="url" id="website_url" name="website_url" placeholder="https://organisation.example" type="url" />
+        </FormField>
+        <FormField htmlFor="state" label="State or union territory" hint="Optional. This is organisation profile information, not a verification result.">
+          <Input autoComplete="address-level1" id="state" maxLength={100} name="state" />
+        </FormField>
+        <FormField htmlFor="city" label="City or district">
+          <Input autoComplete="address-level2" id="city" maxLength={100} name="city" />
         </FormField>
         <FormField htmlFor="affiliated_college_search" label="College affiliation" hint="Optional. Search if this organisation is campus-affiliated.">
           <SearchableDirectoryCombobox
@@ -56,7 +73,14 @@ export function OrganiserOnboardingForm({ initialName }: { initialName: string }
         <FormField htmlFor="representative_name" label="Authorised representative">
           <Input autoComplete="name" defaultValue={initialName} id="representative_name" maxLength={100} minLength={2} name="representative_name" required />
         </FormField>
+        <FormField htmlFor="representative_role" label="Representative role">
+          <Input autoComplete="organization-title" id="representative_role" maxLength={120} minLength={2} name="representative_role" placeholder="For example, club secretary" required />
+        </FormField>
       </div>
+
+      <FormField htmlFor="organisation_description" label="Organisation introduction" hint="Describe the group in up to 2,000 characters. Do not include identity document details.">
+        <textarea className="min-h-28 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-brand-ink outline-none focus:border-brand-primary focus:ring-4 focus:ring-violet-100" id="organisation_description" maxLength={2000} name="description" rows={4} />
+      </FormField>
 
       <Card className="rounded-2xl border-violet-100 bg-violet-50/60 p-5">
         <div className="flex items-start gap-3">

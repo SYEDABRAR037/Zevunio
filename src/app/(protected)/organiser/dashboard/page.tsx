@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { verificationUploadsEnabled } from "@/features/verification/local-only";
 import { VerificationUploadForm } from "@/features/verification/verification-upload-form";
 import { requireAuthenticatedUser } from "@/features/auth/server/access";
+import type { Database } from "@/types/database.types";
 
 export const metadata = { title: "Organiser workspace" };
 export const dynamic = "force-dynamic";
@@ -32,23 +33,39 @@ function hasExpired(expiresAt: string | null) {
 export default async function OrganiserDashboardPage({ searchParams }: { searchParams: Promise<{ evidenceSubmitted?: string }> }) {
   const { supabase, userId } = await requireAuthenticatedUser("/organiser/dashboard");
   const { evidenceSubmitted } = await searchParams;
-  const { data: memberships } = await supabase.from("organisation_members").select("organisation_id, permission").eq("user_id", userId);
-  const organisationIds = (memberships ?? []).map(({ organisation_id }) => organisation_id);
-  const [organisationsResult, verificationsResult] = organisationIds.length > 0
-    ? await Promise.all([
+  const membershipsResult = await supabase.from("organisation_members").select("organisation_id, permission").eq("user_id", userId);
+  if (membershipsResult.error) throw new Error("Organisation memberships could not be loaded.");
+  const memberships = membershipsResult.data ?? [];
+  const organisationIds = memberships.map(({ organisation_id }) => organisation_id);
+  type OrganisationOverview = Pick<Database["public"]["Tables"]["organisations"]["Row"], "id" | "name" | "website_url">;
+  type OrganisationVerificationOverview = Pick<Database["public"]["Tables"]["organiser_verifications"]["Row"], "organisation_id" | "status" | "expires_at" | "rejection_reason_code">;
+  let organisations: OrganisationOverview[] = [];
+  let verificationRows: OrganisationVerificationOverview[] = [];
+  if (organisationIds.length > 0) {
+    const [organisationsResult, verificationsResult] = await Promise.all([
       supabase.from("organisations").select("id, name, website_url").in("id", organisationIds),
       supabase.from("organiser_verifications").select("organisation_id, status, expires_at, rejection_reason_code").in("organisation_id", organisationIds),
-    ])
-    : [{ data: [] }, { data: [] }];
-  const organisations = organisationsResult.data ?? [];
-  const verificationByOrganisation = new Map((verificationsResult.data ?? []).map((verification) => [verification.organisation_id, verification]));
+    ]);
+    if (organisationsResult.error || verificationsResult.error) {
+      throw new Error("Organisation application details could not be loaded.");
+    }
+    organisations = organisationsResult.data ?? [];
+    verificationRows = verificationsResult.data ?? [];
+  }
+  const verificationByOrganisation = new Map(verificationRows.map((verification) => [verification.organisation_id, verification]));
   const organisationById = new Map(organisations.map((organisation) => [organisation.id, organisation]));
-  const ownApplications = (memberships ?? []).map(({ organisation_id: id, permission }) => ({
+  const ownApplications = memberships.map(({ organisation_id: id, permission }) => ({
     organisationId: id,
     permission,
     organisation: organisationById.get(id),
     verification: verificationByOrganisation.get(id),
   })).filter(({ organisation, verification }) => organisation && verification);
+  const summaries = await Promise.all(ownApplications.map(async ({ organisationId }) => {
+    const { data, error } = await supabase.rpc("get_organisation_opportunity_summary", { p_organisation_id: organisationId });
+    if (error) throw new Error("Organisation opportunity statistics could not be loaded.");
+    return [organisationId, data?.[0] ?? null] as const;
+  }));
+  const summaryByOrganisation = new Map(summaries);
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -56,7 +73,7 @@ export default async function OrganiserDashboardPage({ searchParams }: { searchP
       <div className="mt-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">Your organisation workspace.</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Manage application status and organisation details. Opportunity publishing is not enabled until an authorised reviewer approves the organisation.</p>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Manage your organisation, team and opportunity listings. Publishing is checked against current organisation verification and membership permissions.</p>
         </div>
         <Link className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl bg-brand-primary-contrast px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 sm:self-auto" href="/onboarding/organiser">New application <ArrowRight aria-hidden="true" className="size-4" /></Link>
       </div>
@@ -86,8 +103,20 @@ export default async function OrganiserDashboardPage({ searchParams }: { searchP
                     <StatusBadge label={statusLabel[status] ?? "Not submitted"} tone={tone(status)} />
                   </div>
                   <div className="mt-5 border-t border-slate-100 pt-4">
-                    <p className="text-sm leading-6 text-slate-600">{status === "approved" ? "This organisation is verified. Publishing tools will be added in a later phase." : "Your application is not approved for publishing yet. Verification evidence and reviewer decisions remain part of the secure review flow."}</p>
+                    <p className="text-sm leading-6 text-slate-600">{status === "approved" ? "This organisation is currently approved. Authorised publishers can submit new listings for independent review; published edits also require review." : "Your application is not approved for publishing yet. You can update its public profile and prepare private drafts while verification is pending."}</p>
                     {status === "rejected" && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Review the organisation application details before requesting another review.</p>}
+                    {(() => {
+                      const summary = summaryByOrganisation.get(organisationId);
+                      return summary ? <dl aria-label={`${organisation.name} opportunity summary`} className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        {[["Published", summary.published_count], ["Drafts", summary.draft_count], ["In review", summary.pending_review_count], ["Closing in 7 days", summary.closing_soon_count]].map(([label, value]) => <div className="rounded-xl bg-slate-50 p-3" key={String(label)}><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-1 text-xl font-semibold tabular-nums text-brand-ink">{Number(value).toLocaleString("en-IN")}</dd></div>)}
+                      </dl> : null;
+                    })()}
+                    <nav aria-label={`${organisation.name} workspace`} className="mt-5 flex flex-wrap gap-2">
+                      <Link className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold text-brand-ink hover:bg-slate-50" href={`/organiser/organisation?organisation=${organisationId}`}>Organisation profile</Link>
+                      <Link className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold text-brand-ink hover:bg-slate-50" href={`/organiser/opportunities?organisation=${organisationId}`}>Opportunities</Link>
+                      <Link className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold text-brand-ink hover:bg-slate-50" href={`/organiser/team?organisation=${organisationId}`}>Team</Link>
+                      {status === "approved" && <Link className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold text-brand-ink hover:bg-slate-50" href={`/organiser/analytics?organisation=${organisationId}`}>Analytics</Link>}
+                    </nav>
                     {verificationUploadsEnabled() && ["owner", "admin"].includes(permission)
                       && ["not_submitted", "rejected", "expired"].includes(status)
                       && <VerificationUploadForm

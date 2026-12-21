@@ -18,7 +18,7 @@
     "db:test:directory": "node scripts/test-institution-directory-import.mjs",
     "db:maintenance": "node scripts/verification-maintenance.mjs",
     "db:maintenance:watch": "node scripts/verification-maintenance.mjs --watch",
-    "db:test:retention": "npm run db:bootstrap:test-users && node scripts/test-verification-retention.mjs",
+    "db:test:retention": "node scripts/test-verification-retention.mjs",
     "db:types": "supabase gen types typescript --schema public > src/types/database.types.ts && node scripts/normalize-database-types.mjs",
     "db:seed:opportunities": "node scripts/seed-local-synthetic-opportunities.mjs",
     "db:import:institutions": "node scripts/import-institution-directory.mjs",

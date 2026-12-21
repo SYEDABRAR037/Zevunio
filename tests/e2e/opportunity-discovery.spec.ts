@@ -42,10 +42,14 @@ test("verified student discovers, opens and saves a synthetic opportunity", asyn
   const listingTitle = "[SYNTHETIC DEMO] Student Innovation Sprint";
   await expect(page.getByRole("link", { name: listingTitle, exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/phase4-search-results.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
-  await page.goto("/explore?q=Student+Innovation+Sprint&pricing=paid&deadline_from=2026-12-16&deadline_to=2026-12-21");
+  const today = new Date();
+  const deadlineFrom = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const deadlineToDate = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const deadlineTo = `${deadlineToDate.getFullYear()}-${String(deadlineToDate.getMonth() + 1).padStart(2, "0")}-${String(deadlineToDate.getDate()).padStart(2, "0")}`;
+  await page.goto(`/explore?q=Student+Innovation+Sprint&pricing=paid&deadline_from=${deadlineFrom}&deadline_to=${deadlineTo}`);
   await expect(page.getByRole("link", { name: listingTitle })).toBeVisible();
   await expect(page.locator('select[name="pricing"]')).toHaveValue("paid");
-  await expect(page.getByLabel("Registration deadline from")).toHaveValue("2026-12-16");
+  await expect(page.getByLabel("Registration deadline from")).toHaveValue(deadlineFrom);
   await page.screenshot({ path: "test-results/phase4-deadline-and-paid-filters.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
   await page.getByRole("link", { name: listingTitle, exact: true }).click();
   await expect(page.getByRole("heading", { name: listingTitle })).toBeVisible();

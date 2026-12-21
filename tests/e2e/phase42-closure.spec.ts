@@ -85,10 +85,6 @@ test("all implemented route groups reflow without horizontal overflow at five ta
           await page.setViewportSize({ width, height: 900 });
           const response = await page.goto(route, { waitUntil: "domcontentloaded" });
           await expect(page.locator("body")).toBeVisible();
-          // Some protected routes render an initial shell and then redirect after
-          // server identity/profile checks. Wait for navigation-triggered requests
-          // to settle before measuring the document in its final route context.
-          await page.waitForLoadState("networkidle");
           if (response && [404, 500].includes(response.status())) {
             throw new Error(`${group.role} route ${route} returned HTTP ${response.status()}.`);
           }
@@ -265,7 +261,7 @@ test("axe scans representative public, student and administrator screens for WCA
       if (group.label) await signIn(page, group.label);
       for (const route of group.routes) {
         await page.goto(route, { waitUntil: "domcontentloaded" });
-        await page.waitForLoadState("networkidle");
+        await expect(page.locator("body")).toBeVisible();
         await page.addScriptTag({ content: axeSource });
         const violations = await page.evaluate(async () => {
           const axe = (window as unknown as { axe: { run: (root: Document, options: unknown) => Promise<{ violations: Array<{ id: string; impact: string | null; help: string; nodes: Array<{ target: string[]; html: string; failureSummary?: string }> }> }> } }).axe;

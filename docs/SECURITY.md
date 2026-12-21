@@ -149,3 +149,13 @@ The database enforces current completion when access is requested, so a revoked,
 - Synthetic fixtures are clearly labeled, use reserved `.invalid` URLs and are inserted by a loopback-only idempotent script. The script does not reset or delete account data.
 
 Phase 4.2 adds regression assertions for dashboard-RPC execution grants and result parity while retaining the same RLS and eligibility boundaries. See [the QA report](PHASE_4_QA_REPORT.md) for the current assertion totals, isolated API checks and residual limitations. Local results do not substitute for external security review, production abuse controls, malware scanning, full moderator operations or a privacy/legal review.
+
+## Phase 5 organisation security
+
+Organisation capabilities are scoped to current membership rows and organisation verification. A global `organiser` role or client-controlled metadata does not authorize publication. Draft writes are separated from review submission, publication decisions are reviewer-only, and published revisions remain pending until a non-member reviewer approves them. Database row locks serialize publication and revision decisions. The legacy client-callable boolean publish path is revoked.
+
+Invitation tokens are returned only at creation, stored hashed, bound to a confirmed email, expire and are single-use. Accepting an invitation grants only an organisation-scoped permission and never a platform administrator/moderator role. Analytics event receipts are in the non-exposed `private` schema; API users cannot query them. Organiser analytics expose aggregate totals only and mask low counts. Existing authenticated student eligibility gates remain in the outbound registration analytics route.
+
+The complete migration chain and policy paths passed the marker-protected local regression suite: 257 pgTAP assertions and 44 REST/Storage checks. Browser coverage exercised an invalid external destination followed by a valid retry, restricted-to-unrestricted draft editing, review submission, administrator approval and student visibility after publication. The legacy boolean publication RPC remains explicitly revoked from API roles; the reviewer-mediated restricted RPC is the supported publication path. Decision notifications use a unique account/opportunity event row and update idempotently on resubmission.
+
+Posters are stored in the existing private opportunity bucket through the server-mediated validated upload path. No production media intake is enabled. Production still requires privacy review, abuse/rate controls, an integrated malware-scanning decision, poster orphan cleanup, and operational retention scheduling. The reviewer UI is a minimal publication queue, not the full Phase 6 report-triage and moderation console.

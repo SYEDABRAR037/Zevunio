@@ -1,0 +1,208 @@
+begin;
+select plan(27);
+
+select ok(
+  has_function_privilege('authenticated','public.get_organisation_opportunity_summary(uuid)','execute')
+  and not has_function_privilege('anon','public.get_organisation_opportunity_summary(uuid)','execute'),
+  'only authenticated clients may call the organisation summary RPC'
+);
+select ok(
+  (select prosecdef and proconfig @> array['search_path=""']
+   from pg_proc where oid='public.get_organisation_opportunity_summary(uuid)'::regprocedure),
+  'organisation summary uses a pinned search path and explicit membership authorization'
+);
+
+set local role anon;
+select throws_ok(
+  $$select * from public.get_organisation_opportunity_summary('30000000-0000-4000-8000-000000000001')$$,
+  '42501', null,
+  'anonymous users cannot read organisation summary data'
+);
+reset role;
+
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000004';
+select ok(
+  (select total_count > 0 and published_count > 0
+   from public.get_organisation_opportunity_summary('30000000-0000-4000-8000-000000000001')),
+  'an organisation member receives actual aggregate counts for their own listings'
+);
+select throws_ok(
+  $$select * from public.get_organisation_opportunity_summary('30000000-0000-4000-8000-000000000003')$$,
+  '42501', 'organisation membership required',
+  'a member cannot read another organisation summary'
+);
+select ok(
+  not has_function_privilege('authenticated','public.save_organiser_opportunity_draft(uuid,uuid,jsonb,boolean)','execute'),
+  'the legacy boolean publication RPC is not callable by authenticated clients'
+);
+select is(
+  (select pronargdefaults from pg_proc where oid='public.save_organiser_opportunity_draft_v2(uuid,uuid,jsonb)'::regprocedure),
+  2::smallint,
+  'new draft RPC permits an omitted opportunity ID but still validates a payload'
+);
+reset role;
+
+select ok(
+  has_column_privilege('authenticated','public.organiser_verifications','official_email','select')
+  and has_column_privilege('authenticated','public.organiser_verifications','representative_name','select')
+  and has_column_privilege('authenticated','public.organiser_verifications','representative_role','select'),
+  'organisation contact fields have narrow column grants for RLS-scoped member reads'
+);
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000004';
+select is(
+  (select count(*)::integer from public.organiser_verifications where organisation_id='30000000-0000-4000-8000-000000000001'),
+  1,
+  'an organisation owner can read their own verification details'
+);
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000008';
+select is(
+  (select count(*)::integer from public.organiser_verifications where organisation_id='30000000-0000-4000-8000-000000000001'),
+  0,
+  'another organisation owner cannot read those verification details'
+);
+reset role;
+
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000008';
+select lives_ok(
+  $$select public.get_organisation_opportunity_summary('30000000-0000-4000-8000-000000000003')$$,
+  'another organisation owner can read their own aggregate summary'
+);
+reset role;
+
+select ok(
+  not has_table_privilege('authenticated','private.organisation_analytics_event_receipts','select')
+  and not has_table_privilege('authenticated','private.organisation_analytics_event_receipts','insert'),
+  'analytics idempotency and rate-limit receipts stay inaccessible to API users'
+);
+select throws_ok(
+  $$insert into private.organisation_analytics_event_receipts(event_id,actor_id,opportunity_id,metric,bucket_start)
+    values('70000000-0000-4000-8000-000000000113','10000000-0000-4000-8000-000000000001',
+      '50000000-0000-4000-8000-000000000001',null,statement_timestamp())$$,
+  '23514', null,
+  'analytics deduplication receipts require a supported non-null metric'
+);
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select throws_ok(
+  $$select public.record_opportunity_analytics('50000000-0000-4000-8000-000000000001',null,'70000000-0000-4000-8000-000000000114')$$,
+  '42501', 'eligible student access required',
+  'analytics RPC rejects a null metric before attempting to insert a receipt'
+);
+select ok(public.record_opportunity_analytics(
+  '50000000-0000-4000-8000-000000000001','detail_view','70000000-0000-4000-8000-000000000111'),
+  'an eligible verified student records an aggregate opportunity view'
+);
+select is(public.record_opportunity_analytics(
+  '50000000-0000-4000-8000-000000000001','detail_view','70000000-0000-4000-8000-000000000112'),
+  false,
+  'a second view by the same account in one ten-minute window is deduplicated'
+);
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000006';
+select lives_ok(
+  $$select public.moderate_opportunity_submission('51000000-0000-4000-8000-000000000001',true,'Synthetic reviewer approval')$$,
+  'an authorised reviewer can approve a pending student-submitted opportunity without an organisation'
+);
+select is(
+  (select status::text from public.opportunities where id='50000000-0000-4000-8000-000000000005'),
+  'published',
+  'approved student-submitted opportunity is persisted as published'
+);
+select is(
+  (select status::text from public.opportunity_submissions where id='51000000-0000-4000-8000-000000000001'),
+  'published',
+  'student submission and opportunity publication are persisted together'
+);
+reset role;
+
+select ok(
+  has_function_privilege('authenticated','public.attach_organiser_opportunity_banner(uuid,text,text)','execute')
+  and not has_function_privilege('anon','public.attach_organiser_opportunity_banner(uuid,text,text)','execute'),
+  'only authenticated organisation members may attach a draft banner'
+);
+select ok(
+  (select prosecdef and proconfig @> array['search_path=""']
+   from pg_proc where oid='public.attach_organiser_opportunity_banner(uuid,text,text)'::regprocedure),
+  'banner attachment is a restricted definer routine with a pinned search path'
+);
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000004';
+insert into public.opportunities(
+  id,title,description,organisation_id,category_id,created_by,status,participation_format,country_code,
+  registration_deadline,registration_url,participation_mode
+) values (
+  '50000000-0000-4000-8000-000000000010','Synthetic private banner draft','A disposable draft for organisation media authorization tests.',
+  '30000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000004','draft','online','IN',now()+interval '30 days',
+  'https://registration.example.invalid/banner-test','individual'
+);
+insert into storage.objects(bucket_id,name,owner,owner_id,metadata)
+values('opportunity-banners','30000000-0000-4000-8000-000000000001/70000000-0000-4000-8000-000000000120.webp',
+  '10000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000004','{"mimetype":"image/webp","size":42}'::jsonb);
+insert into storage.objects(bucket_id,name,owner,owner_id,metadata)
+values('opportunity-banners','30000000-0000-4000-8000-000000000001/70000000-0000-4000-8000-000000000121.webp',
+  '10000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000004','{"mimetype":"image/webp","size":"unknown"}'::jsonb);
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000004';
+select is(
+  public.attach_organiser_opportunity_banner(
+    '50000000-0000-4000-8000-000000000010',
+    '30000000-0000-4000-8000-000000000001/70000000-0000-4000-8000-000000000120.webp',
+    'Synthetic event poster with purple geometric shapes'
+  ),
+  null::text,
+  'a current organisation editor can attach a processed image to its own draft'
+);
+select is(
+  (select banner_alt_text from public.opportunities where id='50000000-0000-4000-8000-000000000010'),
+  'Synthetic event poster with purple geometric shapes',
+  'the accessible image description is persisted with the banner'
+);
+select is(
+  public.attach_organiser_opportunity_banner(
+    '50000000-0000-4000-8000-000000000010','',''
+  ),
+  '30000000-0000-4000-8000-000000000001/70000000-0000-4000-8000-000000000120.webp',
+  'an organisation editor can detach a banner from its own draft'
+);
+select throws_ok(
+  $$select public.attach_organiser_opportunity_banner(
+    '50000000-0000-4000-8000-000000000010',
+    '30000000-0000-4000-8000-000000000001/70000000-0000-4000-8000-000000000121.webp',
+    'Malformed storage metadata test'
+  )$$,
+  'P0001', 'processed banner object is unavailable',
+  'malformed Storage metadata fails closed without a cast error'
+);
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000008';
+select throws_ok(
+  $$select public.attach_organiser_opportunity_banner(
+    '50000000-0000-4000-8000-000000000010',
+    '30000000-0000-4000-8000-000000000001/70000000-0000-4000-8000-000000000120.webp',
+    'Cross organisation access attempt'
+  )$$,
+  '42501', 'an editable organisation draft is required',
+  'another organisation member cannot attach media to a foreign draft'
+);
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000004';
+select throws_ok(
+  $$select public.attach_organiser_opportunity_banner(
+    '50000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001/70000000-0000-4000-8000-000000000120.webp',
+    'Published listing cannot change media'
+  )$$,
+  '42501', 'an editable organisation draft is required',
+  'published media cannot be altered outside a reviewed revision'
+);
+reset role;
+select * from finish();
+rollback;

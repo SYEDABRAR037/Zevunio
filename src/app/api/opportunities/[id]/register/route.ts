@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { requireOpportunityStudent } from "@/features/opportunities/access";
 import { safeExternalHostname } from "@/features/opportunities/types";
 
@@ -18,6 +19,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (error || !opportunity || opportunity.registration_state !== "open" || !host || host.endsWith(".invalid")) {
     return NextResponse.json({ error: "Registration is no longer available." }, { status: 410, headers });
   }
+  await supabase.rpc("record_opportunity_analytics", { p_opportunity_id: id, p_metric: "registration_click", p_event_id: randomUUID() });
   const response = NextResponse.redirect(opportunity.registration_url, 303);
   for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
   return response;

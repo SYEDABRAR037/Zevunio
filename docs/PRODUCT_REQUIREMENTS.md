@@ -89,3 +89,9 @@ The referral system is approved for future planning only. It is not implemented 
 ## Future Phase 10 open-source collaboration
 
 Open Source Project Hub, Project Ideas and Team Formation, issue and contributor management, secure least-privilege GitHub integration, verified contribution portfolios and possible contribution rewards are documented in [OPEN_SOURCE_COLLABORATION.md](OPEN_SOURCE_COLLABORATION.md). This is a roadmap requirement only. Phase 4 adds no collaboration database, screens, OAuth integration or credentials.
+
+## Phase 5 organiser capability (locally validated)
+
+The Phase 5 branch adds organisation-scoped workspaces, team invitations, private opportunity drafts, reviewer-mediated publication and revisions, cancellation/archival, local-only private poster upload/preview, and aggregate listing analytics. Publication requires a currently approved organisation and an authorised owner/admin/publisher. Organisation membership does not confer a platform role. Published revisions keep current public content live until an independent reviewer approves the new version. Local migration and regression validation passed; see [PHASE_5_QA_REPORT.md](PHASE_5_QA_REPORT.md).
+
+The six-step authoring journey, supported multi-value eligibility controls, draft persistence, private poster preview, failed-URL recovery, review queue, and publish-to-student visibility were exercised in the isolated browser suite. Remaining product scope includes richer student-facing preview, category-specific fields and FAQs/rules, full Phase 6 moderation/report triage, and production media operations. Automated local validation is not a privacy or production launch approval.

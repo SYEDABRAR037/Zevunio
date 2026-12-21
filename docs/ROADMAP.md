@@ -122,10 +122,10 @@ Before accepting real verification documents or enabling public student access, 
 
 Phase 4 is a local implementation milestone. It does not complete organiser publication, full report triage, production privacy review, malware scanning, production upload enablement, hosted scheduling, production deployment or a complete load test.
 
-## Phase 5 — Organiser publishing
-- Build verified-organiser event authoring and editing workflows on the existing organisation ownership model.
-- Add controlled drafts, preview, eligibility authoring, publication review and change history.
-- Revisit organiser verification evidence and ongoing review requirements before allowing real-world publication.
+## Phase 5 — Organiser workspace and publishing (implemented; local QA passed)
+- Organisation onboarding and workspace, scoped team invitations, aggregate analytics, six-step opportunity drafting, supported eligibility controls, private local poster upload/preview, reviewer publication queue, revisions, cancellation and archival are implemented.
+- The marker-protected local suite passed on 2026-12-21. See [PHASE_5_QA_REPORT.md](PHASE_5_QA_REPORT.md) for commands, results and limits.
+- Full report triage remains Phase 6. Production publication still requires privacy/verification operations review, abuse controls, a media-scanning decision and poster retention/orphan cleanup.
 
 ## Phase 6 — Moderation and launch readiness
 - Build complete report triage, escalation, abuse handling, appeals and moderation operations.
@@ -148,3 +148,4 @@ Phase 4 is a local implementation milestone. It does not complete organiser publ
 ## Phase 10 — Open Source and Project Collaboration Hub (documented only)
 
 See [OPEN_SOURCE_COLLABORATION.md](OPEN_SOURCE_COLLABORATION.md) for future project publishing, team formation, issue management, secure GitHub integration and verified contribution portfolios. No collaboration schema or product implementation is included in Phase 4.
+ZEVUNIO_EOF

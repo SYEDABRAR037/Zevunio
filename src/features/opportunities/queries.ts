@@ -7,13 +7,21 @@ import type { OpportunityCardData, OpportunityDashboardRow, OpportunityDisplayRo
 type Client = SupabaseClient<Database>;
 type DashboardSectionName = "recommended" | "closing" | "recent" | "upcoming";
 
-async function attachBannerUrls<T extends { banner_path: string | null }>(supabase: Client, rows: T[]) {
+async function attachBannerUrls<T extends { id: string; banner_path: string | null }>(supabase: Client, rows: T[]) {
   const bannerPaths = [...new Set(rows.map((row) => row.banner_path).filter((path): path is string => Boolean(path)))];
-  const bannerUrlsResult = bannerPaths.length
-    ? await supabase.storage.from("opportunity-banners").createSignedUrls(bannerPaths, 180)
-    : { data: [], error: null };
+  const bannerRows = rows.filter((row) => row.banner_path);
+  const [bannerUrlsResult, bannerAltResult] = await Promise.all([
+    bannerPaths.length
+      ? supabase.storage.from("opportunity-banners").createSignedUrls(bannerPaths, 180)
+      : Promise.resolve({ data: [], error: null }),
+    bannerRows.length
+      ? supabase.from("opportunities").select("id,banner_alt_text").in("id", bannerRows.map(({ id }) => id))
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (bannerUrlsResult.error || bannerAltResult.error) throw new Error("Opportunity banner access could not be resolved.");
   const bannerUrlByPath = new Map((bannerUrlsResult.data ?? []).flatMap((item) => item.signedUrl && item.path ? [[item.path, item.signedUrl] as const] : []));
-  return rows.map((row) => ({ ...row, banner_url: row.banner_path ? bannerUrlByPath.get(row.banner_path) ?? null : null }));
+  const altById = new Map((bannerAltResult.data ?? []).map((item) => [item.id, item.banner_alt_text]));
+  return rows.map((row) => ({ ...row, banner_url: row.banner_path ? bannerUrlByPath.get(row.banner_path) ?? null : null, banner_alt_text: row.banner_path ? altById.get(row.id) ?? null : null }));
 }
 
 export async function searchOpportunities(supabase: Client, filters: OpportunityFilters = {}) {
@@ -80,6 +88,7 @@ export async function getOpportunityDashboard(supabase: Client) {
       registration_state: row.registration_state,
       reasons: row.reasons,
       banner_url: row.banner_url,
+      banner_alt_text: row.banner_alt_text,
     });
   }
   return { ...sections, error };

@@ -290,3 +290,28 @@ Validated locally on 2026-12-16 without resetting or bootstrapping the database.
 | `npm run build` | Passed using the preserved webpack configuration. |
 
 The E2E suite did not mutate verification state: its available unverified synthetic account has no submitted document and the database correctly rejects converting it to pending. Pending-state RPC behavior is covered in pgTAP using transaction-scoped fixtures. Screenshots are `test-results/admin-student-approved-incomplete.png` and `test-results/admin-student-complete.png` (ignored by Git). No database reset, test-account bootstrap, owner-account update, or approval change was performed.
+## Phase 5 organiser workspace validation
+
+Validated on 2026-12-21 using the disposable, marker-checked `ZevunioPhase41QA` project (API 56321, database 56322, app 3300). The runner applied the full forward migration chain and ran `npm run qa:isolated:test`; it completed **13/13 steps** successfully. It did not reset the shared development database at 54322 or sign into the owner's account.
+
+| Check | Actual result |
+| --- | --- |
+| `npm run db:lint` | Passed. |
+| `npm run db:test` | Passed, **257/257 pgTAP assertions**; institution importer checks passed as part of this script. |
+| `npm run db:test:api` | Passed, **44/44 REST and Storage checks**. |
+| `npm run qa:isolated:academic-catalog` | Passed: 89 required active course codes, 14 higher-secondary streams, 301 specialisations and 54 courses requiring specialisations. |
+| `npm run qa:isolated:search-matrix` | Passed, 52 deterministic result/filter assertions. |
+| `npm run db:types` | Passed against the local QA database; generated types were synchronized to the root source tree. |
+| `npm run db:test:retention` | Passed, 2 integration checks in the isolated environment. |
+| `npm run lint` / `npm run typecheck` | Passed. |
+| `npm run build` | Passed with the preserved `next build --webpack` command. |
+| `npm audit` | Passed, zero reported vulnerabilities. |
+| Playwright | Passed, **33/33** browser tests. |
+| Authenticated opportunity performance | Passed; seven measured requests per operation at each of 1k, 5k, 10k, 25k and 50k records. |
+
+The Phase 5 browser journey tested a newly confirmed organiser, supported organisation types, organisation-scoped workspace, invitation delivery to local Mailpit, draft save/reopen, private poster preview, invalid destination recovery, eligibility-mode change, review submission, administrator approval and student access after publication. Tests used synthetic fixtures and did not register for real events.
+
+Screenshots are retained locally and ignored by Git under `.qa/phase-4.1-isolated/project/test-results/`: `phase5-organiser-dashboard-desktop.png`, `phase5-organiser-dashboard-mobile-375.png`, `phase5-team-invitation.png`, `phase5-opportunity-draft-form.png`, `phase5-opportunity-eligibility.png`, `phase5-opportunity-poster-preview.png`, `phase5-opportunity-poster-saved.png`, `phase5-publication-review.png` and `phase5-published-opportunity-student-view.png`. They are synthetic test artifacts, not release assets. HTML reports and traces also remain local under the ignored QA project.
+
+The full details, 33 grouped scenario statuses, measured latency and remaining product/production limitations are in [PHASE_5_QA_REPORT.md](PHASE_5_QA_REPORT.md). Automated checks do not constitute production approval, screen-reader testing, external security review or a complete Phase 6 moderation operation.
+ZEVUNIO_EOF

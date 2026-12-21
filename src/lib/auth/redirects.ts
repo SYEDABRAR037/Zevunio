@@ -7,6 +7,7 @@ const safePaths = new Set([
   "/organiser/dashboard",
   "/verification/status",
   "/admin/verifications",
+  "/admin/organiser-opportunities",
   "/reset-password",
 ]);
 

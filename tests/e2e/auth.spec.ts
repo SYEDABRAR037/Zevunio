@@ -330,6 +330,7 @@ test("organiser registration does not grant an organiser role from the account s
     await page.getByLabel("Search college affiliations").fill("Example Fictional Institute");
     await page.getByRole("option", { name: /Example Fictional Institute/ }).click();
     await page.getByLabel("Authorised representative").fill("Synthetic Zevunio Tester");
+    await page.getByLabel("Representative role").fill("Synthetic Club Coordinator");
     await page.getByRole("button", { name: "Create organisation application" }).click();
     await expect(page).toHaveURL(/\/organiser\/dashboard\?application=created$/);
     await expect(page.getByRole("heading", { name: "Your organisation workspace." })).toBeVisible();
@@ -579,6 +580,7 @@ test("a pending student sees an administrator decision without signing out", asy
     await application.getByRole("button", { name: "Approve for one year" }).click();
     await expect(reviewerPage.getByText("The verification decision was saved.", { exact: true })).toBeVisible();
 
+    await page.bringToFront();
     await expect(page.getByRole("heading", { name: "You’re verified!", level: 1 }), "pending-page polling should refresh the server-rendered status").toBeVisible({ timeout: 40_000 });
     await expect(page.getByRole("link", { name: "Complete your profile" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Verification updates" })).toBeVisible();

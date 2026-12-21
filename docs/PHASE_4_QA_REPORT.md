@@ -2,6 +2,8 @@
 
 This document preserves the Phase 4.1 baseline and adds the Phase 4.2 closure results below. The Phase 4.1 statuses are historical; the per-scenario Phase 4.2 table is the current reconciliation.
 
+The Phase 5 readiness statement later in this report reflects the boundary at Phase 4.2 completion. Subsequent Phase 5 implementation and local validation are recorded separately in [PHASE_5_QA_REPORT.md](PHASE_5_QA_REPORT.md).
+
 **Run date:** 2026-12-16
 **Branch:** `feature/phase-4-opportunity-discovery`
 **Baseline commit:** `af574a925727e9df32e69e528e51e71814ef0f25`

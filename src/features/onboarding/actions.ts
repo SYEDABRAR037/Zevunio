@@ -6,6 +6,12 @@ import type { Database } from "@/types/database.types";
 
 export type OnboardingActionState = { error?: string; message?: string };
 
+const organisationTypes = [
+  "school_junior_college", "college", "university", "student_club", "technical_society", "cultural_society",
+  "entrepreneurship_cell", "festival_committee", "developer_community", "startup", "company", "nonprofit",
+  "research_organisation", "training_organisation", "independent_organiser", "other",
+] as const;
+
 function readText(formData: FormData, key: string) {
   const value = formData.get(key);
   return typeof value === "string" ? value.trim() : "";
@@ -159,26 +165,35 @@ export async function createOrganisationApplicationAction(
   const officialEmail = readText(formData, "official_email").toLowerCase();
   const website = readText(formData, "website_url");
   const representativeName = readText(formData, "representative_name");
+  const representativeRole = readText(formData, "representative_role");
+  const description = readText(formData, "description");
+  const state = readText(formData, "state");
+  const city = readText(formData, "city");
   const affiliatedCollegeId = readText(formData, "affiliated_college_id");
 
   if (
     name.length < 2
-    || !["college", "student_club", "nonprofit", "company", "other"].includes(organisationType)
+    || !organisationTypes.includes(organisationType as typeof organisationTypes[number])
     || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(officialEmail)
     || (website && !website.startsWith("https://"))
-    || representativeName.length < 2
+    || representativeName.length < 2 || representativeRole.length < 2 || representativeRole.length > 120
+    || description.length > 2000 || state.length > 100 || city.length > 100
   ) {
     return { error: "Check the organisation name, type, official email, representative and HTTPS website." };
   }
 
   const { supabase } = await requireAuthenticatedUser("/onboarding/organiser");
-  const { error } = await supabase.rpc("create_organisation_application", {
+  const { error } = await supabase.rpc("create_organisation_application_v2", {
     p_name: name,
     p_organisation_type: organisationType,
     p_official_email: officialEmail,
     p_website_url: website || "",
     p_representative_name: representativeName,
+    p_representative_role: representativeRole,
     ...(affiliatedCollegeId ? { p_affiliated_college_id: affiliatedCollegeId } : {}),
+    p_description: description,
+    p_state: state ?? "",
+    p_city: city ?? "",
   });
 
   if (error) return { error: "We couldn’t save this application. Check the details and try again." };

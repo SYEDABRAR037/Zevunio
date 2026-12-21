@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { requireOpportunityStudent } from "@/features/opportunities/access";
 import { DeadlineCountdown } from "@/features/opportunities/deadline-countdown";
+import { DetailViewAnalytics } from "@/features/opportunities/detail-view-analytics";
 import { DiscoveryShell } from "@/features/opportunities/discovery-shell";
 import { ReportOpportunityForm } from "@/features/opportunities/report-form";
 import { SaveOpportunityButton } from "@/features/opportunities/save-button";
@@ -57,9 +58,10 @@ export default async function OpportunityDetailPage({ params }: { params: Params
   return (
     <DiscoveryShell active="/explore">
       <article className="mx-auto max-w-4xl">
+        <DetailViewAnalytics opportunityId={opportunity.id} />
         <Link className="inline-flex items-center gap-2 text-sm font-semibold text-brand-primary-contrast hover:underline" href="/explore"><ArrowLeft aria-hidden="true" className="size-4" />Back to opportunities</Link>
         <div className="relative mt-5 grid min-h-48 place-items-center overflow-hidden rounded-3xl bg-[radial-gradient(ellipse_at_top_left,_#eeeaff,_#f7f8fc_60%,_#e4e2ff)] px-6 py-8 text-center sm:min-h-60">
-          {opportunity.banner_url ? <Image src={opportunity.banner_url} unoptimized fill sizes="(max-width: 1024px) 100vw, 900px" className="object-cover" alt={`Event poster for ${opportunity.title}`} />
+          {opportunity.banner_url ? <Image src={opportunity.banner_url} unoptimized fill sizes="(max-width: 1024px) 100vw, 900px" className="object-cover" alt={opportunity.banner_alt_text || `Event poster for ${opportunity.title}`} />
             : <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-primary-contrast">{opportunity.category_name} · {opportunity.opportunity_type_name}</p>}
         </div>
         <header className="mt-6 flex flex-col justify-between gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:items-start">

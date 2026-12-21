@@ -32,11 +32,12 @@ export async function toggleSavedOpportunity(opportunityId: string, shouldSave: 
   if (shouldSave) {
     const { data: visible } = await supabase.rpc("search_opportunities", { p_opportunity_id: opportunityId, p_page_size: 1 });
     if (!visible?.length) return { ok: false as const, saved: false, message: "This opportunity is no longer available to save." };
-    const { error } = await supabase.from("saved_opportunities").upsert(
+    const { data: savedRecord, error } = await supabase.from("saved_opportunities").upsert(
       { user_id: userId, opportunity_id: opportunityId },
       { onConflict: "user_id,opportunity_id", ignoreDuplicates: true },
-    );
+    ).select("opportunity_id").maybeSingle();
     if (error) return { ok: false as const, saved: false, message: "Your saved list could not be updated. Please try again." };
+    if (savedRecord) await supabase.rpc("record_opportunity_analytics", { p_opportunity_id: opportunityId, p_metric: "bookmark", p_event_id: randomUUID() });
     revalidatePath("/saved");
     return { ok: true as const, saved: true };
   }

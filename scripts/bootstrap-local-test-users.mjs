@@ -55,25 +55,8 @@ function runLocalSql(sql) {
 }
 
 const fixtureEmails = accountFixtures.map(({ email }) => `'${email}'`).join(", ");
-runLocalSql(`delete from public.organisations where created_by in (select id from auth.users where email in (${fixtureEmails}));`);
 const oldIds = runLocalSql(`select id from auth.users where email in (${fixtureEmails});`).split("\n").filter(Boolean);
-for (const id of oldIds) {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Local fixture account lookup returned an invalid identifier.");
-  const { data: oldProfile } = await supabase.from("profiles").select("avatar_path").eq("user_id", id).maybeSingle();
-  if (oldProfile?.avatar_path) {
-    const { error: photoDeleteError } = await supabase.storage.from("student-profile-photos").remove([oldProfile.avatar_path]);
-    if (photoDeleteError) throw new Error("Could not clean up a previous synthetic profile image.");
-  }
-  const { data: oldVerification, error: verificationLookupError } = await supabase.from("student_verifications")
-    .select("document_path").eq("user_id", id).maybeSingle();
-  if (verificationLookupError) throw new Error("Could not inspect a previous synthetic verification image.");
-  if (oldVerification?.document_path) {
-    const { error: verificationDeleteError } = await supabase.storage.from("student-verification").remove([oldVerification.document_path]);
-    if (verificationDeleteError) throw new Error("Could not clean up a previous synthetic verification image.");
-  }
-  const { error } = await supabase.auth.admin.deleteUser(id);
-  if (error) throw new Error("Could not rotate a previous local synthetic account.");
-}
+if (oldIds.length > 0) throw new Error("Synthetic fixture accounts already exist. Refusing to delete accounts with possible audit or review history; prepare only the disposable QA database before recreating them.");
 
 const credentials = {};
 const accountIds = {};

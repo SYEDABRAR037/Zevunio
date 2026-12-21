@@ -5,10 +5,10 @@ import type { KeyboardEvent } from "react";
 
 type Institution = { id: string; name: string; city: string | null; district: string | null; state: string | null };
 
-export function HostInstitutionPicker({ onSelect }: { onSelect: (institution: Institution | null) => void }) {
-  const [query, setQuery] = useState("");
+export function HostInstitutionPicker({ onSelect, endpoint = "/api/opportunities/institutions", initialSelected = null }: { onSelect?: (institution: Institution | null) => void; endpoint?: string; initialSelected?: Institution | null }) {
+  const [query, setQuery] = useState(initialSelected?.name ?? "");
   const [results, setResults] = useState<Institution[]>([]);
-  const [selected, setSelected] = useState<Institution | null>(null);
+  const [selected, setSelected] = useState<Institution | null>(initialSelected);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
@@ -25,7 +25,7 @@ export function HostInstitutionPicker({ onSelect }: { onSelect: (institution: In
       setLoading(true);
       setError("");
       try {
-        const response = await fetch(`/api/opportunities/institutions?q=${encodeURIComponent(query.trim())}`, { cache: "no-store", signal: controller.signal });
+        const response = await fetch(`${endpoint}?q=${encodeURIComponent(query.trim())}`, { cache: "no-store", signal: controller.signal });
         const body = await response.json() as { results?: Institution[]; error?: string };
         if (!response.ok) throw new Error(body.error ?? "Search is unavailable.");
         setResults(body.results ?? []);
@@ -39,21 +39,21 @@ export function HostInstitutionPicker({ onSelect }: { onSelect: (institution: In
       }
     }, 300);
     return () => { if (timer.current) clearTimeout(timer.current); controller.abort(); };
-  }, [query]);
+  }, [endpoint, query]);
 
   function choose(institution: Institution) {
     setSelected(institution);
     setQuery(institution.name);
     setOpen(false);
     setError("");
-    onSelect(institution);
+    onSelect?.(institution);
   }
 
   function clear() {
     setSelected(null);
     setQuery("");
     setOpen(false);
-    onSelect(null);
+    onSelect?.(null);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -65,7 +65,7 @@ export function HostInstitutionPicker({ onSelect }: { onSelect: (institution: In
 
   return <div className="relative">
     <label htmlFor="host-institution-search" className="block text-xs font-semibold text-slate-600">Link to a listed institution (optional)</label>
-    <input id="host-institution-search" value={query} onChange={(event) => { setQuery(event.target.value); setSelected(null); onSelect(null); setActiveIndex(-1); if (event.target.value.trim().length < 2) { setResults([]); setLoading(false); setError(""); setOpen(false); } }} onKeyDown={onKeyDown} onFocus={() => results.length > 0 && setOpen(true)} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls="host-institution-results" aria-activedescendant={activeIndex >= 0 ? `host-institution-${activeIndex}` : undefined}
+    <input id="host-institution-search" value={query} onChange={(event) => { setQuery(event.target.value); setSelected(null); onSelect?.(null); setActiveIndex(-1); if (event.target.value.trim().length < 2) { setResults([]); setLoading(false); setError(""); setOpen(false); } }} onKeyDown={onKeyDown} onFocus={() => results.length > 0 && setOpen(true)} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls="host-institution-results" aria-activedescendant={activeIndex >= 0 ? `host-institution-${activeIndex}` : undefined}
       className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal text-brand-ink focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-violet-100" placeholder="Search the institution directory" />
     {selected && <input type="hidden" name="host_institution_id" value={selected.id} />}
     {loading && <p role="status" className="mt-1 text-xs text-slate-500">Searching institutions…</p>}
