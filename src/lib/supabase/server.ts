@@ -4,6 +4,18 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "@/types/database.types";
 
+const SUPABASE_SERVER_REQUEST_TIMEOUT_MS = 10_000;
+
+const fetchWithTimeout: typeof fetch = (input, init) => {
+  const inheritedSignal = init?.signal ?? (input instanceof Request ? input.signal : null);
+  const timeoutSignal = AbortSignal.timeout(SUPABASE_SERVER_REQUEST_TIMEOUT_MS);
+  const signal = inheritedSignal
+    ? AbortSignal.any([inheritedSignal, timeoutSignal])
+    : timeoutSignal;
+
+  return fetch(input, { ...init, signal });
+};
+
 export async function createSupabaseServerClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -30,5 +42,6 @@ export async function createSupabaseServerClient() {
         }
       },
     },
+    global: { fetch: fetchWithTimeout },
   });
 }
