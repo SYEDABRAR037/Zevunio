@@ -115,11 +115,21 @@ npm run qa:isolated:stop
 
 ## Data preservation and shared integration gate
 
-The shared development DB was observed previously as applied through `20261216170000`. It is missing 16 repository migrations: twelve Phase 5 migrations (`20261217000000` through `20261217110000`) and four Phase 6/6.1 migrations (`20261218000000` through `20261218030000`). They depend on the full ordered Phase 5 chain. A fresh database migration chain passed in the isolated project; an upgrade from the shared Phase 4 schema has not been proven.
+The shared development DB was observed as applied through `20261216170000`. It has 16 original repository migrations pending: twelve Phase 5 migrations (`20261217000000` through `20261217110000`) and four Phase 6/6.1 migrations (`20261218000000` through `20261218030000`). The full ordered chain passed against an isolated legacy Phase 4 fixture. Migration `20261218040000_admin_subject_restriction_guard.sql` was added after that rehearsal found the sole-admin guard blocked an administrator from restricting a normal account. The additional migration also passed isolated database tests.
 
-No reset, migration, data update, private profile read, credential change or media deletion was performed against the shared development DB. The clean QA prepare reset only the synthetic project. At final check, no app process was listening on `127.0.0.1:3000`; the validated app was started by Playwright on port `3300`.
+No reset, migration, data update, private profile read, credential change or media deletion was performed against the shared development DB. The regular migration ledger remains at 28 applied migrations through `20261216170000`. A marker-verified QA prepare reset only the synthetic project. The regular app at `127.0.0.1:3000` was not started because the shared schema still does not match the current application.
 
-The repository recovery runbook requires owner approval before exporting private Auth/PostgreSQL and Storage state or applying potentially irreversible forward migrations. Storage bytes require separate recovery from SQL metadata. Approval must be requested only after a reviewed backup/migration operation is concrete. The legacy upgrade test and shared integration remain blocked until that gate is satisfied.
+The owner authorized the encrypted local snapshot and original 16 forward migrations. The snapshot and a separate recovery rehearsal are complete. Applying the 16 together with the new seventeenth guard fix was blocked by automatic review because that extra migration was outside the authorization. Do not bypass the block. The legacy-upgrade evidence and backup are complete; shared integration now requires explicit owner approval for the extra migration.
+
+## Final authorized local integration run — 2026-12-22
+
+The final run started from `npm run qa:isolated:prepare` and completed **13/13 isolated QA steps**. It passed 336 pgTAP assertions, 3 institution importer checks, 44 REST/Storage checks, 52 exact search-matrix assertions, academic catalogue validation, retention integration, generated types, lint, strict TypeScript, webpack build, zero-vulnerability `npm audit`, 39 Playwright tests and the five-size performance suite. A separate performance repeat also passed. A prior run against accumulated QA state is retained only as historical troubleshooting evidence; the final fixture reset and complete run passed.
+
+The final 50k synthetic measurements (loopback, one warm-up plus seven measured API calls) were: Radar median/p95 **467.83/538.62 ms**; keyword search **964.16/1,082.04 ms**; combined filters **185.10/201.40 ms**; pagination **453.86/524.78 ms**; detail **106.94/157.17 ms**; saved list **9.78/12.38 ms**; dashboard data bundle **893.28/934.95 ms**. These are local synthetic measurements, not production capacity claims. The initial 1s Radar target passed; the preferred 500ms Radar target and keyword 1s p95 target did not.
+
+The owner-only encrypted snapshot is at the local path described in [the recovery runbook](LOCAL_DEVELOPMENT_MIGRATION_AND_RECOVERY.md), outside this repository. Authenticated decryption, tamper rejection, archive readability, aggregate row comparison for 12 representative tables and exact Storage-tree digest comparison passed in a separate network-isolated recovery rehearsal. Existing shared rows include 44 `organiser_verifications` records with no matching organisation. To preserve all source rows, the temporary clone restored 103 foreign keys as `NOT VALID`; do not describe this as full validation of referential consistency. Neither the snapshot nor its key is tracked.
+
+**Shared development integration:** blocked pending owner approval of `20261218040000_admin_subject_restriction_guard.sql`. None of the 16 original migrations have been applied to the shared DB. **Phase 7 implementation:** not started. **Public launch readiness:** not approved.
 
 ## Remaining limits and readiness
 

@@ -290,6 +290,30 @@ Validated locally on 2026-12-16 without resetting or bootstrapping the database.
 | `npm run build` | Passed using the preserved webpack configuration. |
 
 The E2E suite did not mutate verification state: its available unverified synthetic account has no submitted document and the database correctly rejects converting it to pending. Pending-state RPC behavior is covered in pgTAP using transaction-scoped fixtures. Screenshots are `test-results/admin-student-approved-incomplete.png` and `test-results/admin-student-complete.png` (ignored by Git). No database reset, test-account bootstrap, owner-account update, or approval change was performed.
+
+## Final local integration validation — 2026-12-22
+
+The full run used the marker-verified disposable `ZevunioPhase41QA` project only (API/database/app ports `56321/56322/3300`). `npm run qa:isolated:prepare` reset and seeded only that synthetic database before the final runner. The product owner's shared database and application data were not used by tests.
+
+| Check | Actual result |
+| --- | --- |
+| Legacy-schema migration rehearsal | Applied the 16 originally missing Phase 5/6/6.1 migrations, then the separately added admin restriction guard fix, one-by-one to a Phase 4 legacy fixture. Synthetic accounts, verification states, academic rows, profiles, opportunities, bookmark, submissions and private Storage bytes were preserved. |
+| `npm run db:lint` | Passed with no public/private schema findings. |
+| `npm run db:test` | Passed: 336/336 pgTAP assertions and 3/3 institution importer checks. |
+| `npm run db:test:api` | Passed: 44/44 REST and Storage security checks. |
+| `npm run qa:isolated:academic-catalog` | Passed: 89 required course codes, 14 streams, 301 specialisations and 19 disciplines. |
+| `npm run qa:isolated:search-matrix` | Passed: 52/52 exact-result assertions. |
+| `npm run db:types` | Passed from local disposable Supabase. |
+| `npm run db:test:retention` | Passed: expiry, stale reservations, three concurrent cleanup claims, confirmed Storage deletion, retry/backoff and idempotent missing-object cleanup. |
+| `npm run lint` / `npm run typecheck` / `npm run build` | Passed; the build retained `next build --webpack`. |
+| `npm audit` | Passed; zero vulnerabilities reported. |
+| Playwright | Passed: 39/39 real Chromium tests. Includes student/admin/organiser journeys, email confirmation, verification decisions, profile completion, bookmarks, search, moderation, route crawl, responsive layouts and representative axe scans. |
+| Authenticated performance | Passed in the final runner and a standalone repeat. Each scale measured one warm-up plus seven API requests per operation. At 50,000 opportunities: Radar p95 538.62 ms, keyword 1,082.04 ms, combined filters 201.40 ms, pagination 524.78 ms, details 157.17 ms, saved list 12.38 ms and dashboard bundle 934.95 ms. The preferred 500 ms Radar target and the keyword 1 second target were not met; local synthetic timings are not an owner-accepted production SLO. |
+| Complete QA runner | Passed: 13/13 steps. An earlier run used accumulated synthetic state and had failures; the documented QA-only prepare followed by the final complete run passed. |
+
+The 16-migration upgrade was validated on an isolated legacy database. A separately discovered fix migration, `20261218040000_admin_subject_restriction_guard.sql`, also passed there and in the current synthetic migration chain. The fix corrects a function that had checked the acting administrator count for every user restriction rather than checking whether the target user was the final administrator. It retains per-subject advisory transaction locking, current administrator checks, audit and notification writes, `SECURITY DEFINER`, empty search path and restricted grants.
+
+The encrypted local recovery snapshot and separate recovery rehearsal are documented in [the migration and recovery runbook](LOCAL_DEVELOPMENT_MIGRATION_AND_RECOVERY.md). The shared database still has 28 migrations applied through `20261216170000`; no shared migrations or data changes were made. Automatic review blocked applying the 16 authorized migrations together with the additional fix because explicit authorization for migration 17 was not present. The regular app at `127.0.0.1:3000` remains stopped until this approval and shared migration are resolved. The temporary recovery clone needed `NOT VALID` foreign keys to preserve 44 already-orphaned organiser-verification rows; this pre-existing shared data issue remains unresolved and is described in the recovery runbook.
 ## Phase 5 organiser workspace validation
 
 Validated on 2026-12-21 using the disposable, marker-checked `ZevunioPhase41QA` project (API 56321, database 56322, app 3300). The runner applied the full forward migration chain and ran `npm run qa:isolated:test`; it completed **13/13 steps** successfully. It did not reset the shared development database at 54322 or sign into the owner's account.
