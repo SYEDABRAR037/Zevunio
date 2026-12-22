@@ -49,7 +49,7 @@ export default async function TrustSafetyOverviewPage() {
         <section className="rounded-2xl border border-violet-100 bg-violet-50/70 p-5">
           <h2 className="text-lg font-semibold text-brand-ink">Triage priorities</h2>
           <p className="mt-2 text-sm leading-6 text-slate-700">Priority labels help reviewers order work. They are not findings of fraud or wrongdoing. Review each signal against its source and preserve a reason for consequential decisions.</p>
-          <Link href="/admin/moderation" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-brand-midnight px-4 text-sm font-semibold text-white hover:bg-slate-800">Open moderation queue</Link>
+          <Link href="/admin/moderation" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-brand-ink px-4 text-sm font-semibold text-white hover:bg-slate-800">Open moderation queue</Link>
         </section>
       </div>
     </>}

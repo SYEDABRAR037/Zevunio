@@ -57,20 +57,21 @@ Measurements below are from the final isolated loopback run, after warm-up, with
 
 | Synthetic opportunities | Radar | Keyword search | Combined filters | Pagination | Details | Saved list | Dashboard bundle |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1,000 | 164.31 / 180.26 | 147.09 / 150.96 | 109.87 / 110.90 | 118.58 / 125.32 | 44.75 / 50.32 | 4.31 / 4.53 | 106.69 / 117.10 |
-| 5,000 | 167.90 / 188.29 | 178.96 / 186.25 | 132.87 / 187.09 | 142.59 / 152.99 | 42.28 / 43.79 | 3.95 / 4.07 | 161.04 / 167.82 |
-| 10,000 | 291.01 / 1,039.49 | 231.37 / 269.59 | 158.47 / 193.79 | 180.99 / 183.64 | 42.19 / 44.51 | 3.69 / 9.04 | 208.45 / 218.46 |
-| 25,000 | 230.42 / 241.60 | 230.75 / 236.03 | 124.15 / 149.59 | 241.98 / 248.89 | 43.81 / 48.75 | 3.66 / 3.81 | 453.34 / 574.34 |
-| 50,000 | 446.50 / 455.68 | 945.64 / 958.51 | 162.35 / 167.55 | 414.98 / 423.90 | 42.35 / 42.93 | 3.42 / 3.79 | 818.62 / 874.75 |
+| 1,000 | 162.69 / 170.73 | 146.83 / 159.12 | 111.98 / 117.40 | 123.27 / 128.47 | 45.34 / 47.35 | 4.22 / 4.42 | 101.47 / 104.25 |
+| 5,000 | 168.75 / 176.46 | 167.82 / 179.42 | 127.50 / 138.52 | 144.86 / 171.93 | 43.42 / 46.76 | 4.42 / 5.21 | 150.28 / 173.69 |
+| 10,000 | 206.63 / 217.78 | 202.90 / 209.34 | 151.66 / 156.48 | 179.98 / 182.50 | 44.07 / 59.74 | 3.58 / 4.25 | 218.98 / 276.36 |
+| 25,000 | 253.03 / 283.78 | 265.30 / 755.88 | 175.61 / 188.49 | 302.86 / 309.97 | 42.61 / 45.33 | 3.44 / 4.08 | 452.70 / 494.77 |
+| 50,000 | 553.43 / 577.06 | 1,023.37 / 1,038.37 | 169.55 / 171.29 | 296.04 / 302.13 | 42.79 / 47.76 | 3.78 / 5.99 | 807.41 / 855.59 |
 
-At 50,000 rows, the discovery query's `EXPLAIN (ANALYZE, BUFFERS)` execution was **78.952 ms**, and the recommendation RPC was **358.496 ms**. Radar p95 improved from the prior reported Phase 5 measurement of 498.69 ms to 455.68 ms (about **8.6%**). Keyword p95 is 958.51 ms, about **35% slower** than the prior reported 710.16 ms, although the final search matrix and complete suite passed. The redundant window/full-result sort was removed in the incremental migration. An earlier full run had a transient 50k keyword `statement timeout`; the final run did not time out. A 10k Radar outlier produced a 1,039 ms p95. The 500 ms preferred target is not consistently met, and the 1 s initial target has an observed outlier. More samples, controlled resource conditions and query telemetry are needed before accepting these as service-level performance.
+At 50,000 rows, the discovery query's `EXPLAIN (ANALYZE, BUFFERS)` execution was **73.816 ms**, and the recommendation RPC was **345.865 ms**. Radar p95 was **577.06 ms**, 15.7% higher than the prior reported Phase 5 measurement of 498.69 ms. Keyword p95 was **1,038.37 ms**, 46.2% higher than the prior reported Phase 5 measurement of 710.16 ms and 8.3% higher than the earlier Phase 6 run of 958.51 ms. The migration removes the redundant full-result window sort, but the measured end-to-end figures remain variable and do not demonstrate an improvement over the immediately preceding measurements. The final run did not time out. At 25k, keyword p95 was 755.88 ms. The 500 ms preferred Radar target is not met at 50k; the 1 s initial Radar target is met in this latest run, while keyword search slightly exceeds 1 s. More samples, controlled resource conditions and query telemetry are needed before treating these as service-level performance.
 
 ## Defects found and fixed
 
 1. The first responsive route audit repeatedly navigated between destinations while changing viewport, causing a timing race. It now loads each role/route once and adjusts viewport dimensions without repeating navigation; the focused test and final suite passed.
 2. The admin student profile state test performed a second moderator/admin server-action login and could stall in the first full run. The profile-state cases were combined under one admin login. The final 35-test suite passed.
 3. Broad keyword search could intermittently hit a 50k-row statement timeout due to a redundant full-result window sort. The forward-only page-sort migration removes that work while preserving stable ordering and totals. Final 50k keyword p95 was 958.51 ms with no timeout in the final run; variability remains.
-4. REST/Storage coverage was expanded for moderation RPC-only paths and protected report fields. Retention test errors now include redacted stage labels without exposing sensitive values.
+4. Visual review found white Phase 6 action labels used with an undefined `bg-brand-midnight` token. The buttons now use the configured `bg-brand-ink` token, and the browser suite asserts the computed background and text colors. The updated dashboard screenshot confirms the dark button and white label.
+5. REST/Storage coverage was expanded for moderation RPC-only paths and protected report fields. Retention test errors now include redacted stage labels without exposing sensitive values.
 
 No RLS policy, meaningful assertion, or verification/profile gate was weakened to achieve a pass.
 

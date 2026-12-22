@@ -31,7 +31,7 @@ export default async function RestrictedAccountPage({ searchParams }: { searchPa
           <label className="block text-xs font-semibold text-slate-700">Request reconsideration
             <textarea required minLength={20} maxLength={4000} name="explanation" rows={4} className="mt-1 block w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm font-normal" />
           </label>
-          <button className="mt-3 min-h-10 rounded-xl bg-brand-midnight px-4 text-sm font-semibold text-white">Submit appeal</button>
+          <button className="mt-3 min-h-10 rounded-xl bg-brand-ink px-4 text-sm font-semibold text-white">Submit appeal</button>
         </form>
       </li>)}
     </ul>
