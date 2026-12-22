@@ -96,11 +96,7 @@ test("administrator can view approved incomplete and completed student profiles"
   await expect(page.getByRole("link", { name: "Instagram" })).toBeVisible();
   await expect(page.getByRole("link", { name: "GitHub" })).toBeVisible();
   await page.screenshot({ path: "test-results/admin-student-complete.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
-});
 
-test("administrator profile displays not-submitted, rejected, expired and revoked states", async ({ page }) => {
-  await signIn(page, "administrator");
-  await expect(page).toHaveURL(/\/admin\/verifications$/);
   for (const scenario of [
     { name: "Synthetic Unverified Student", status: "Not submitted" },
     { name: "Synthetic Rejected Student", status: "Rejected" },

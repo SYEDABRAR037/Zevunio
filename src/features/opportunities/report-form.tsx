@@ -13,10 +13,12 @@ export function ReportOpportunityForm({ opportunityId }: { opportunityId: string
       <label className="block text-sm font-semibold text-brand-ink">What should our reviewers check?
         <select required name="reason_code" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-violet-100">
           <option value="">Choose a reason</option>
-          <option value="fake_opportunity">Fake opportunity</option><option value="incorrect_information">Incorrect information</option>
-          <option value="broken_registration_link">Broken registration link</option><option value="expired_opportunity">Expired opportunity</option>
-          <option value="suspicious_payment_request">Suspicious payment request</option><option value="duplicate_listing">Duplicate listing</option>
-          <option value="misleading_eligibility">Misleading eligibility</option><option value="other">Other concern</option>
+          <option value="fake_opportunity">Fake opportunity</option><option value="fraudulent_event">Suspected fraudulent event</option>
+          <option value="suspicious_payment_request">Suspicious payment request</option><option value="misleading_registration_fees">Misleading registration fees</option>
+          <option value="incorrect_information">Incorrect information</option><option value="broken_registration_link">Broken registration link</option>
+          <option value="incorrect_eligibility">Incorrect eligibility</option><option value="expired_opportunity">Expired opportunity</option>
+          <option value="duplicate_listing">Duplicate listing</option><option value="impersonation">Impersonation</option>
+          <option value="inappropriate_content">Inappropriate content</option><option value="other">Other concern</option>
         </select>
       </label>
       <label className="block text-sm font-semibold text-brand-ink">More detail (optional)

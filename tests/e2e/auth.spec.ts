@@ -437,7 +437,9 @@ test("programme request API rejects cross-origin and anonymous submissions", asy
 });
 
 test("unverified students can search the directory and resume a saved onboarding draft", async ({ page, request }) => {
-  test.setTimeout(60_000);
+  // This test exercises twelve database-backed national directory searches
+  // before completing a draft. Keep it deterministic on a busy isolated run.
+  test.setTimeout(120_000);
   const email = syntheticEmail();
   const password = syntheticPassword();
   try {

@@ -121,6 +121,13 @@ function updateIsolatedSupabaseConfig() {
     else if (!String(pattern).includes("http")) throw new Error(`Could not safely relocate a Supabase config value: ${pattern}.`);
     pattern.lastIndex = 0;
   }
+  // The disposable synthetic browser suite performs more than 30 legitimate
+  // sign-ins within Supabase Auth's five-minute per-IP window. Raise only this
+  // copied QA project's request quota; the tracked local config and app policy
+  // remain unchanged, and no production environment consumes this setting.
+  const qaAuthRateLimit = config.replace(/("sign_in_sign_ups"\s*:\s*)30/, "$1 120");
+  if (qaAuthRateLimit === config) throw new Error("Could not configure the isolated synthetic Auth test quota.");
+  config = qaAuthRateLimit;
   writeFileSync(configPath, config);
 }
 
@@ -303,6 +310,7 @@ async function main() {
       // The QA Playwright config uses `next start` to avoid dev-server HMR/RSC
       // instability in long browser journeys. Build only inside the isolated
       // checkout after validating its independent environment marker.
+      runPackage("db:types", env);
       runPackage("build", env);
       runNpx(["playwright", "test", ...process.argv.slice(3)], env);
     } catch (error) {

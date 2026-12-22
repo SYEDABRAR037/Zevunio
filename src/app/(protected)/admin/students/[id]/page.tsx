@@ -8,6 +8,7 @@ import { requireAdministrator } from "@/features/auth/server/access";
 import { RevokeStudentButton } from "@/features/admin/students/revoke-student-button";
 import { StudentAvatar } from "@/features/admin/students/student-avatar";
 import { parseAdminStudentDetails, type AdminStudentDetails, type ProfileFieldValue } from "@/features/admin/students/profile-data";
+import { applyPlatformRestrictionAction, liftPlatformRestrictionAction } from "@/features/moderation/actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Student profile · Administration" };
@@ -294,6 +295,7 @@ export default async function AdminStudentDetailPage({ params }: { params: Promi
   const { data, error } = await supabase.rpc("admin_student_profile", { p_user_id: id });
   if (error) throw new Error("The administrator student profile could not be loaded.", { cause: error });
   if (data === null) notFound();
+  const { data: restrictions, error: restrictionError } = await supabase.rpc("admin_subject_restrictions", { p_user_id: id });
 
   const student = parseAdminStudentDetails(data);
   return (
@@ -308,6 +310,12 @@ export default async function AdminStudentDetailPage({ params }: { params: Promi
         <PersonalInformation student={student} />
         <VerificationInformation student={student} userId={id} />
       </div>
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 sm:p-7" aria-labelledby="account-restrictions-heading">
+        <h2 className="text-lg font-semibold text-brand-ink" id="account-restrictions-heading">Platform restrictions</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-600">Restrictions are separate from student verification and do not erase academic or review history.</p>
+        {restrictionError ? <p role="alert" className="mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">Restriction history could not be loaded.</p> : restrictions?.length ? <ul className="mt-4 space-y-3">{restrictions.map((restriction) => <li key={restriction.id} className="rounded-xl bg-slate-50 p-4"><p className="font-semibold capitalize text-brand-ink">{restriction.scope.replaceAll("_", " ")} · {restriction.lifted_at ? "lifted" : restriction.expires_at && new Date(restriction.expires_at) <= new Date() ? "expired" : "active"}</p><p className="mt-2 text-sm text-slate-700">{restriction.public_reason}</p>{restriction.internal_reason && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-500">Confidential note: {restriction.internal_reason}</p>}{!restriction.lifted_at && <form action={liftPlatformRestrictionAction} className="mt-3 flex flex-col gap-2 sm:flex-row"><input type="hidden" name="restriction_id" value={restriction.id} /><label className="flex-1 text-xs font-semibold text-slate-600">Reason for removal<input required minLength={8} maxLength={500} name="reason" className="mt-1 block min-h-10 w-full rounded-lg border border-slate-200 px-2 text-sm font-normal" /></label><button className="self-end rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">Lift restriction</button></form>}</li>)}</ul> : <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">No active or historical platform restrictions.</p>}
+        <details className="mt-5 rounded-xl border border-rose-100 p-4"><summary className="cursor-pointer font-semibold text-rose-900">Apply student restriction</summary><form action={applyPlatformRestrictionAction} className="mt-3 grid gap-3 sm:grid-cols-2"><input type="hidden" name="user_id" value={id} /><label className="text-xs font-semibold text-slate-600">Scope<select name="scope" className="mt-1 block min-h-10 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm font-normal"><option value="student_access">Restrict discovery and opportunity access</option><option value="account_access">Restrict account capabilities</option></select></label><label className="text-xs font-semibold text-slate-600">Reason code<input required pattern="[a-z0-9_]{2,60}" name="reason_code" defaultValue="moderation_review" className="mt-1 block min-h-10 w-full rounded-lg border border-slate-200 px-2 text-sm font-normal" /></label><label className="text-xs font-semibold text-slate-600 sm:col-span-2">Reason shown to student<textarea required minLength={8} maxLength={500} name="public_reason" rows={2} className="mt-1 block w-full rounded-lg border border-slate-200 px-2 py-2 text-sm font-normal" /></label><label className="text-xs font-semibold text-slate-600">Optional expiry<input name="expires_at" type="datetime-local" className="mt-1 block min-h-10 w-full rounded-lg border border-slate-200 px-2 text-sm font-normal" /></label><label className="text-xs font-semibold text-slate-600">Confidential reviewer rationale<textarea maxLength={2000} name="internal_reason" rows={2} className="mt-1 block w-full rounded-lg border border-slate-200 px-2 py-2 text-sm font-normal" /></label><button className="min-h-10 rounded-lg bg-rose-700 px-3 text-sm font-semibold text-white sm:col-span-2">Apply restriction</button></form></details>
+      </section>
     </div>
   );
 }

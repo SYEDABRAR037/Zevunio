@@ -170,18 +170,18 @@ async function main() {
   console.log("PASS verified REST search returns the eligible synthetic listing");
 
   const freeListing = "50000000-0000-4000-8000-000000000001";
-  const reportReason = `qa_phase42_${randomUUID().replaceAll("-", "")}`;
-  const reportInsert = await apiRequest("/rest/v1/reports?select=id,reporter_id,opportunity_id,reason_code,status", verifiedId, {
+  const reportReason = "other";
+  const reportInsert = await apiRequest("/rest/v1/rpc/submit_opportunity_report", verifiedId, {
     method: "POST",
-    headers: { "content-type": "application/json", prefer: "return=representation" },
-    body: JSON.stringify({ reporter_id: verifiedId, opportunity_id: freeListing, reason_code: reportReason, description: "Synthetic report visibility and privacy check." }),
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_opportunity_id: freeListing, p_reason_code: reportReason, p_description: "Synthetic report visibility and privacy check." }),
   });
-  const insertedReports = await readRows(reportInsert);
-  if (insertedReports.length !== 1 || insertedReports[0].reporter_id !== verifiedId || insertedReports[0].status !== "open") {
-    throw new Error("A verified synthetic student could not create an account-owned open opportunity report.");
+  const reportResult = await readRows(reportInsert);
+  if (typeof reportResult.report_id !== "string" || typeof reportResult.duplicate !== "boolean") {
+    throw new Error("A verified synthetic student could not submit a report through the protected RPC.");
   }
-  const syntheticReportId = insertedReports[0].id;
-  console.log("PASS verified student can create an account-owned opportunity report");
+  const syntheticReportId = reportResult.report_id;
+  console.log("PASS verified student can submit an account-owned opportunity report through the protected RPC");
 
   const ownReportRows = await readRows(await apiRequest(
     `/rest/v1/reports?select=id,reporter_id,status&id=eq.${encodeURIComponent(syntheticReportId)}`,
@@ -206,18 +206,34 @@ async function main() {
   }
   console.log("PASS authorized moderator can inspect report details");
 
-  const duplicateReport = await apiRequest("/rest/v1/reports", verifiedId, {
+  const duplicateReport = await apiRequest("/rest/v1/rpc/submit_opportunity_report", verifiedId, {
     method: "POST",
-    headers: { "content-type": "application/json", prefer: "return=minimal" },
-    body: JSON.stringify({ reporter_id: verifiedId, opportunity_id: freeListing, reason_code: reportReason, description: "Duplicate synthetic report." }),
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p_opportunity_id: freeListing, p_reason_code: reportReason, p_description: "Duplicate synthetic report." }),
   });
-  if (duplicateReport.ok) throw new Error("Duplicate open report submission was accepted.");
+  const duplicateResult = await readRows(duplicateReport);
+  if (duplicateResult.report_id !== syntheticReportId || duplicateResult.duplicate !== true) throw new Error("Duplicate active report submission was not idempotent.");
   const duplicateReportRows = await readRows(await apiRequest(
     `/rest/v1/reports?select=id&id=eq.${encodeURIComponent(syntheticReportId)}`,
     verifiedId,
   ));
   if (duplicateReportRows.length !== 1) throw new Error("Duplicate report submission changed the persisted report count.");
-  console.log("PASS duplicate open reports are rejected without duplicate persisted rows");
+  console.log("PASS duplicate active report submissions reuse the original persisted report");
+
+  const directReportInsert = await apiRequest("/rest/v1/reports?select=id", verifiedId, {
+    method: "POST",
+    headers: { "content-type": "application/json", prefer: "return=minimal" },
+    body: JSON.stringify({ reporter_id: verifiedId, opportunity_id: freeListing, reason_code: reportReason, description: "Direct insert bypass attempt." }),
+  });
+  if (directReportInsert.ok) throw new Error("A direct REST report insert bypassed report validation and rate limiting.");
+  console.log("PASS direct REST report inserts cannot bypass the protected submission RPC");
+
+  const privateTriageFields = await apiRequest(
+    `/rest/v1/reports?select=triage_status,reviewer_feedback,assigned_to,triaged_by&id=eq.${encodeURIComponent(syntheticReportId)}`,
+    verifiedId,
+  );
+  if (privateTriageFields.ok) throw new Error("The reporter could read private reviewer assignment or triage metadata.");
+  console.log("PASS private reviewer metadata is excluded by report column grants");
 
   const unauthorizedReportUpdate = await apiRequest(`/rest/v1/reports?id=eq.${encodeURIComponent(syntheticReportId)}`, unverifiedId, {
     method: "PATCH",

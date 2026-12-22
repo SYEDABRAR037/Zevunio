@@ -125,12 +125,11 @@ Phase 4 is a local implementation milestone. It does not complete organiser publ
 ## Phase 5 — Organiser workspace and publishing (implemented; local QA passed)
 - Organisation onboarding and workspace, scoped team invitations, aggregate analytics, six-step opportunity drafting, supported eligibility controls, private local poster upload/preview, reviewer publication queue, revisions, cancellation and archival are implemented.
 - The marker-protected local suite passed on 2026-12-21. See [PHASE_5_QA_REPORT.md](PHASE_5_QA_REPORT.md) for commands, results and limits.
-- Full report triage remains Phase 6. Production publication still requires privacy/verification operations review, abuse controls, a media-scanning decision and poster retention/orphan cleanup.
+- Phase 6 now provides the local report-triage and trust workspace. Production publication still requires privacy/verification operations review, abuse controls, a media-scanning decision and poster retention/orphan cleanup.
 
 ## Phase 6 — Moderation and launch readiness
-- Build complete report triage, escalation, abuse handling, appeals and moderation operations.
-- Conduct threat modeling, RLS and authorization review, accessibility audit and realistic load testing.
-- Finalize privacy notices, data retention/deletion, support, incident response, backups and release controls before public deployment.
+- Local moderation and trust workflows are implemented and validated in the isolated synthetic QA project; details and partials are in [PHASE_6_QA_REPORT.md](PHASE_6_QA_REPORT.md).
+- Public launch readiness remains separate: privacy notices, retention/deletion, support, incident response, backups, release controls and operational security review are still required.
 - Complete legal/privacy review, under-18 policy, malware scanning decision, upload and account-erasure cleanup, and operational scheduling before real identity documents or profile photos are accepted.
 
 ## Phase 7 — Mobile and community capabilities
@@ -148,4 +147,12 @@ Phase 4 is a local implementation milestone. It does not complete organiser publ
 ## Phase 10 — Open Source and Project Collaboration Hub (documented only)
 
 See [OPEN_SOURCE_COLLABORATION.md](OPEN_SOURCE_COLLABORATION.md) for future project publishing, team formation, issue management, secure GitHub integration and verified contribution portfolios. No collaboration schema or product implementation is included in Phase 4.
+
+## Phase 6 — Content moderation, trust and safety management
+
+Phase 6 implements a local reviewer workspace for opportunity moderation, report triage, investigation cases, organisation oversight, reversible opportunity suspension/withdrawal, account/organisation restrictions, appeals and administrator audit review. Duplicate matching and risk indicators inform human review only. Forward-only migrations and the isolated synthetic QA suite passed. The shared database is missing prerequisite Phase 5 and Phase 6 migrations, so it was not modified; review [PHASE_6_QA_REPORT.md](PHASE_6_QA_REPORT.md) before continuing against that database.
+
+Remaining product/operations work includes report search and filter/pagination controls, a searchable reviewer assignment control, fuller appeal history and evidence UX, a separate verification-reviewer role decision, documented retention windows for reports/cases/appeals, escalation and incident runbooks, and approved community guidelines. Phase 6 is not production launch approval.
+
+The guidelines are draft-only in [COMMUNITY_GUIDELINES.md](COMMUNITY_GUIDELINES.md). Keep Phase 7/7.1 notifications and referral requirements, Phase 8 mobile apps, Phase 9 production launch, Phase 10 collaboration and Phase 11 networking in their later phases.
 ZEVUNIO_EOF

@@ -65,9 +65,10 @@ select is(
     'notifications','notification_preferences','reports','audit_logs','college_requests','college_aliases','academic_programme_requests',
     'interest_categories','opportunity_types','student_custom_interests','student_discovery_preferences','student_opportunity_preferences',
     'skills','student_profile_skills','student_social_profiles','opportunity_interests','opportunity_skills',
-    'organisation_invitations','opportunity_revisions','organisation_opportunity_analytics_daily','opportunity_moderation_history'
+    'organisation_invitations','opportunity_revisions','organisation_opportunity_analytics_daily','opportunity_moderation_history',
+    'platform_restrictions','moderation_cases','moderation_case_reports','moderation_case_notes','moderation_decisions','moderation_appeals'
   ]::name[]) and rowsecurity),
-  40,
+  46,
   'Row Level Security is enabled on every application table'
 );
 select is(

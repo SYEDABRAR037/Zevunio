@@ -207,6 +207,178 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"moderation_appeals": {
+                  Row: {
+                    "applicant_id": string,"created_at": string,"decision_id": string | null,"explanation": string,"id": string,"internal_note": string | null,"public_response": string | null,"restriction_id": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": string,"subject_organisation_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "applicant_id": string,"created_at"?: string,"decision_id"?: string | null,"explanation": string,"id"?: string,"internal_note"?: string | null,"public_response"?: string | null,"restriction_id"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: string,"subject_organisation_id"?: string | null
+                  }
+                  Update: {
+                    "applicant_id"?: string,"created_at"?: string,"decision_id"?: string | null,"explanation"?: string,"id"?: string,"internal_note"?: string | null,"public_response"?: string | null,"restriction_id"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: string,"subject_organisation_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "moderation_appeals_decision_id_fkey"
+      columns: ["decision_id"]
+isOneToOne: false
+      referencedRelation: "moderation_decisions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_appeals_restriction_id_fkey"
+      columns: ["restriction_id"]
+isOneToOne: false
+      referencedRelation: "platform_restrictions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_appeals_subject_organisation_id_fkey"
+      columns: ["subject_organisation_id"]
+isOneToOne: false
+      referencedRelation: "organisations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"moderation_case_notes": {
+                  Row: {
+                    "author_id": string,"body": string,"case_id": string,"created_at": string,"id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"body": string,"case_id": string,"created_at"?: string,"id"?: string
+                  }
+                  Update: {
+                    "author_id"?: string,"body"?: string,"case_id"?: string,"created_at"?: string,"id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "moderation_case_notes_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "moderation_cases"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"moderation_case_reports": {
+                  Row: {
+                    "case_id": string,"created_at": string,"linked_by": string,"report_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "case_id": string,"created_at"?: string,"linked_by": string,"report_id": string
+                  }
+                  Update: {
+                    "case_id"?: string,"created_at"?: string,"linked_by"?: string,"report_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "moderation_case_reports_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "moderation_cases"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_case_reports_report_id_fkey"
+      columns: ["report_id"]
+isOneToOne: true
+      referencedRelation: "reports"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"moderation_cases": {
+                  Row: {
+                    "assigned_to": string | null,"created_at": string,"created_by": string,"id": string,"priority": string,"reference_code": string,"resolution_reason": string | null,"resolved_at": string | null,"status": string,"subject_opportunity_id": string | null,"subject_organisation_id": string | null,"subject_user_id": string | null,"summary": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assigned_to"?: string | null,"created_at"?: string,"created_by": string,"id"?: string,"priority"?: string,"reference_code"?: string,"resolution_reason"?: string | null,"resolved_at"?: string | null,"status"?: string,"subject_opportunity_id"?: string | null,"subject_organisation_id"?: string | null,"subject_user_id"?: string | null,"summary"?: string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "assigned_to"?: string | null,"created_at"?: string,"created_by"?: string,"id"?: string,"priority"?: string,"reference_code"?: string,"resolution_reason"?: string | null,"resolved_at"?: string | null,"status"?: string,"subject_opportunity_id"?: string | null,"subject_organisation_id"?: string | null,"subject_user_id"?: string | null,"summary"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "moderation_cases_subject_opportunity_id_fkey"
+      columns: ["subject_opportunity_id"]
+isOneToOne: false
+      referencedRelation: "active_opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_cases_subject_opportunity_id_fkey"
+      columns: ["subject_opportunity_id"]
+isOneToOne: false
+      referencedRelation: "discoverable_opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_cases_subject_opportunity_id_fkey"
+      columns: ["subject_opportunity_id"]
+isOneToOne: false
+      referencedRelation: "opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_cases_subject_opportunity_id_fkey"
+      columns: ["subject_opportunity_id"]
+isOneToOne: false
+      referencedRelation: "saved_opportunity_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_cases_subject_organisation_id_fkey"
+      columns: ["subject_organisation_id"]
+isOneToOne: false
+      referencedRelation: "organisations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"moderation_decisions": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"case_id": string | null,"created_at": string,"id": string,"internal_reason": string | null,"opportunity_id": string | null,"previous_state": NonNullable<Json>,"public_reason": string | null,"resulting_state": NonNullable<Json>,"subject_organisation_id": string | null,"subject_user_id": string | null,"target_id": string,"target_type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"case_id"?: string | null,"created_at"?: string,"id"?: string,"internal_reason"?: string | null,"opportunity_id"?: string | null,"previous_state"?: NonNullable<Json>,"public_reason"?: string | null,"resulting_state"?: NonNullable<Json>,"subject_organisation_id"?: string | null,"subject_user_id"?: string | null,"target_id": string,"target_type": string
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"case_id"?: string | null,"created_at"?: string,"id"?: string,"internal_reason"?: string | null,"opportunity_id"?: string | null,"previous_state"?: NonNullable<Json>,"public_reason"?: string | null,"resulting_state"?: NonNullable<Json>,"subject_organisation_id"?: string | null,"subject_user_id"?: string | null,"target_id"?: string,"target_type"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "moderation_decisions_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "moderation_cases"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_decisions_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "active_opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_decisions_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "discoverable_opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_decisions_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_decisions_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "saved_opportunity_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_decisions_subject_organisation_id_fkey"
+      columns: ["subject_organisation_id"]
+isOneToOne: false
+      referencedRelation: "organisations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"notification_preferences": {
                   Row: {
                     "deadline_reminders_enabled": boolean,"email_enabled": boolean,"push_enabled": boolean,"reminder_lead_hours": (number)[],"updated_at": string,"user_id": string
@@ -229,14 +401,14 @@ isOneToOne: true
                   ]
                 },"notifications": {
                   Row: {
-                    "body": string,"created_at": string,"delivered_at": string | null,"id": string,"kind": string,"opportunity_id": string | null,"read_at": string | null,"scheduled_for": string | null,"source_event_key": string | null,"title": string,"user_id": string
+                    "body": string,"created_at": string,"dedupe_key": string | null,"delivered_at": string | null,"id": string,"kind": string,"opportunity_id": string | null,"read_at": string | null,"scheduled_for": string | null,"source_event_key": string | null,"title": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"created_at"?: string,"delivered_at"?: string | null,"id"?: string,"kind": string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"source_event_key"?: string | null,"title": string,"user_id": string
+                    "body": string,"created_at"?: string,"dedupe_key"?: string | null,"delivered_at"?: string | null,"id"?: string,"kind": string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"source_event_key"?: string | null,"title": string,"user_id": string
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"delivered_at"?: string | null,"id"?: string,"kind"?: string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"source_event_key"?: string | null,"title"?: string,"user_id"?: string
+                    "body"?: string,"created_at"?: string,"dedupe_key"?: string | null,"delivered_at"?: string | null,"id"?: string,"kind"?: string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"source_event_key"?: string | null,"title"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -273,14 +445,14 @@ isOneToOne: false
                   ]
                 },"opportunities": {
                   Row: {
-                    "banner_alt_text": string | null,"banner_path": string | null,"category_id": string,"city": string | null,"country_code": string,"created_at": string,"created_by": string,"currency_code": string,"description": string,"district": string | null,"eligibility_mode": string,"ends_at": string | null,"host_institution_id": string | null,"host_name": string | null,"id": string,"maximum_team_size": number | null,"minimum_team_size": number | null,"official_url": string | null,"opportunity_type_id": string | null,"organisation_id": string | null,"participation_format": Database["public"]['Enums']["participation_format"],"participation_mode": Database["public"]['Enums']["participation_mode"],"prize_information": string | null,"published_at": string | null,"registration_deadline": string,"registration_fee": number,"registration_opens_at": string | null,"registration_url": string,"search_document": unknown,"source_url": string | null,"starts_at": string | null,"state": string | null,"status": Database["public"]['Enums']["opportunity_status"],"title": string,"updated_at": string,"venue": string | null
+                    "banner_alt_text": string | null,"banner_path": string | null,"category_id": string,"city": string | null,"country_code": string,"created_at": string,"created_by": string,"currency_code": string,"description": string,"district": string | null,"eligibility_mode": string,"ends_at": string | null,"host_institution_id": string | null,"host_name": string | null,"id": string,"maximum_team_size": number | null,"minimum_team_size": number | null,"moderation_state": string,"moderation_state_changed_at": string | null,"moderation_state_changed_by": string | null,"official_url": string | null,"opportunity_type_id": string | null,"organisation_id": string | null,"participation_format": Database["public"]['Enums']["participation_format"],"participation_mode": Database["public"]['Enums']["participation_mode"],"prize_information": string | null,"published_at": string | null,"registration_deadline": string,"registration_fee": number,"registration_opens_at": string | null,"registration_url": string,"search_document": unknown,"source_url": string | null,"starts_at": string | null,"state": string | null,"status": Database["public"]['Enums']["opportunity_status"],"title": string,"updated_at": string,"venue": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "banner_alt_text"?: string | null,"banner_path"?: string | null,"category_id": string,"city"?: string | null,"country_code": string,"created_at"?: string,"created_by": string,"currency_code"?: string,"description": string,"district"?: string | null,"eligibility_mode"?: string,"ends_at"?: string | null,"host_institution_id"?: string | null,"host_name"?: string | null,"id"?: string,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"official_url"?: string | null,"opportunity_type_id"?: string | null,"organisation_id"?: string | null,"participation_format": Database["public"]['Enums']["participation_format"],"participation_mode"?: Database["public"]['Enums']["participation_mode"],"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline": string,"registration_fee"?: number,"registration_opens_at"?: string | null,"registration_url": string,"search_document"?: never,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"],"title": string,"updated_at"?: string,"venue"?: string | null
+                    "banner_alt_text"?: string | null,"banner_path"?: string | null,"category_id": string,"city"?: string | null,"country_code": string,"created_at"?: string,"created_by": string,"currency_code"?: string,"description": string,"district"?: string | null,"eligibility_mode"?: string,"ends_at"?: string | null,"host_institution_id"?: string | null,"host_name"?: string | null,"id"?: string,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"moderation_state"?: string,"moderation_state_changed_at"?: string | null,"moderation_state_changed_by"?: string | null,"official_url"?: string | null,"opportunity_type_id"?: string | null,"organisation_id"?: string | null,"participation_format": Database["public"]['Enums']["participation_format"],"participation_mode"?: Database["public"]['Enums']["participation_mode"],"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline": string,"registration_fee"?: number,"registration_opens_at"?: string | null,"registration_url": string,"search_document"?: never,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"],"title": string,"updated_at"?: string,"venue"?: string | null
                   }
                   Update: {
-                    "banner_alt_text"?: string | null,"banner_path"?: string | null,"category_id"?: string,"city"?: string | null,"country_code"?: string,"created_at"?: string,"created_by"?: string,"currency_code"?: string,"description"?: string,"district"?: string | null,"eligibility_mode"?: string,"ends_at"?: string | null,"host_institution_id"?: string | null,"host_name"?: string | null,"id"?: string,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"official_url"?: string | null,"opportunity_type_id"?: string | null,"organisation_id"?: string | null,"participation_format"?: Database["public"]['Enums']["participation_format"],"participation_mode"?: Database["public"]['Enums']["participation_mode"],"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline"?: string,"registration_fee"?: number,"registration_opens_at"?: string | null,"registration_url"?: string,"search_document"?: never,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"],"title"?: string,"updated_at"?: string,"venue"?: string | null
+                    "banner_alt_text"?: string | null,"banner_path"?: string | null,"category_id"?: string,"city"?: string | null,"country_code"?: string,"created_at"?: string,"created_by"?: string,"currency_code"?: string,"description"?: string,"district"?: string | null,"eligibility_mode"?: string,"ends_at"?: string | null,"host_institution_id"?: string | null,"host_name"?: string | null,"id"?: string,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"moderation_state"?: string,"moderation_state_changed_at"?: string | null,"moderation_state_changed_by"?: string | null,"official_url"?: string | null,"opportunity_type_id"?: string | null,"organisation_id"?: string | null,"participation_format"?: Database["public"]['Enums']["participation_format"],"participation_mode"?: Database["public"]['Enums']["participation_mode"],"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline"?: string,"registration_fee"?: number,"registration_opens_at"?: string | null,"registration_url"?: string,"search_document"?: never,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"],"title"?: string,"updated_at"?: string,"venue"?: string | null
                   }
                   Relationships: [
                     {
@@ -749,6 +921,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"platform_restrictions": {
+                  Row: {
+                    "created_at": string,"created_by": string,"expires_at": string | null,"id": string,"internal_reason": string | null,"lift_reason": string | null,"lifted_at": string | null,"lifted_by": string | null,"public_reason": string,"reason_code": string,"scope": string,"subject_organisation_id": string | null,"subject_user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"expires_at"?: string | null,"id"?: string,"internal_reason"?: string | null,"lift_reason"?: string | null,"lifted_at"?: string | null,"lifted_by"?: string | null,"public_reason": string,"reason_code": string,"scope": string,"subject_organisation_id"?: string | null,"subject_user_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"expires_at"?: string | null,"id"?: string,"internal_reason"?: string | null,"lift_reason"?: string | null,"lifted_at"?: string | null,"lifted_by"?: string | null,"public_reason"?: string,"reason_code"?: string,"scope"?: string,"subject_organisation_id"?: string | null,"subject_user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "platform_restrictions_subject_organisation_id_fkey"
+      columns: ["subject_organisation_id"]
+isOneToOne: false
+      referencedRelation: "organisations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "avatar_path": string | null,"bio": string,"created_at": string,"display_name": string,"updated_at": string,"user_id": string
@@ -765,14 +957,14 @@ isOneToOne: true
                   ]
                 },"reports": {
                   Row: {
-                    "created_at": string,"description": string,"id": string,"opportunity_id": string | null,"reason_code": string,"reported_organisation_id": string | null,"reporter_id": string,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["report_status"]
+                    "assigned_to": string | null,"created_at": string,"description": string,"id": string,"opportunity_id": string | null,"priority": string,"reason_code": string,"reported_organisation_id": string | null,"reporter_id": string,"reporter_update": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"reviewer_feedback": string | null,"status": Database["public"]['Enums']["report_status"],"triage_status": string,"triaged_at": string | null,"triaged_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"description"?: string,"id"?: string,"opportunity_id"?: string | null,"reason_code": string,"reported_organisation_id"?: string | null,"reporter_id": string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"]
+                    "assigned_to"?: string | null,"created_at"?: string,"description"?: string,"id"?: string,"opportunity_id"?: string | null,"priority"?: string,"reason_code": string,"reported_organisation_id"?: string | null,"reporter_id": string,"reporter_update"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"reviewer_feedback"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"triage_status"?: string,"triaged_at"?: string | null,"triaged_by"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"description"?: string,"id"?: string,"opportunity_id"?: string | null,"reason_code"?: string,"reported_organisation_id"?: string | null,"reporter_id"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"]
+                    "assigned_to"?: string | null,"created_at"?: string,"description"?: string,"id"?: string,"opportunity_id"?: string | null,"priority"?: string,"reason_code"?: string,"reported_organisation_id"?: string | null,"reporter_id"?: string,"reporter_update"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"reviewer_feedback"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"triage_status"?: string,"triaged_at"?: string | null,"triaged_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -1104,14 +1296,14 @@ isOneToOne: true
           Views: {
             "active_opportunities": {
                   Row: {
-                    "banner_path": string | null,"category_id": string,"city": string | null,"country_code": string,"created_at": string,"created_by": string,"currency_code": string,"description": string,"district": string | null,"eligibility_mode": string,"ends_at": string | null,"event_state": string | null,"has_self_assessed_eligibility": boolean | null,"host_institution_id": string | null,"host_name": string | null,"id": string,"maximum_team_size": number | null,"minimum_team_size": number | null,"official_url": string | null,"opportunity_type_id": string | null,"organisation_id": string | null,"participation_format": Database["public"]['Enums']["participation_format"],"participation_mode": Database["public"]['Enums']["participation_mode"],"prize_information": string | null,"published_at": string | null,"registration_deadline": string,"registration_fee": number,"registration_opens_at": string | null,"registration_state": string | null,"registration_url": string,"search_document": unknown,"source_url": string | null,"starts_at": string | null,"state": string | null,"status": Database["public"]['Enums']["opportunity_status"],"title": string,"updated_at": string,"venue": string | null
+                    "banner_alt_text": string | null,"banner_path": string | null,"category_id": string,"city": string | null,"country_code": string,"created_at": string,"created_by": string,"currency_code": string,"description": string,"district": string | null,"eligibility_mode": string,"ends_at": string | null,"event_state": string | null,"has_self_assessed_eligibility": boolean | null,"host_institution_id": string | null,"host_name": string | null,"id": string,"maximum_team_size": number | null,"minimum_team_size": number | null,"moderation_state": string,"moderation_state_changed_at": string | null,"moderation_state_changed_by": string | null,"official_url": string | null,"opportunity_type_id": string | null,"organisation_id": string | null,"participation_format": Database["public"]['Enums']["participation_format"],"participation_mode": Database["public"]['Enums']["participation_mode"],"prize_information": string | null,"published_at": string | null,"registration_deadline": string,"registration_fee": number,"registration_opens_at": string | null,"registration_state": string | null,"registration_url": string,"search_document": unknown,"source_url": string | null,"starts_at": string | null,"state": string | null,"status": Database["public"]['Enums']["opportunity_status"],"title": string,"updated_at": string,"venue": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                           "banner_path"?: string | null,"category_id"?: string | null,"city"?: string | null,"country_code"?: string | null,"created_at"?: string | null,"created_by"?: string | null,"currency_code"?: string | null,"description"?: string | null,"district"?: string | null,"eligibility_mode"?: string | null,"ends_at"?: string | null,"event_state"?: never,"has_self_assessed_eligibility"?: never,"host_institution_id"?: string | null,"host_name"?: string | null,"id"?: string | null,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"official_url"?: string | null,"opportunity_type_id"?: string | null,"organisation_id"?: string | null,"participation_format"?: Database["public"]['Enums']["participation_format"] | null,"participation_mode"?: Database["public"]['Enums']["participation_mode"] | null,"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline"?: string | null,"registration_fee"?: number | null,"registration_opens_at"?: string | null,"registration_state"?: never,"registration_url"?: string | null,"search_document"?: unknown,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"] | null,"title"?: string | null,"updated_at"?: string | null,"venue"?: string | null
+                           "banner_alt_text"?: string | null,"banner_path"?: string | null,"category_id"?: string | null,"city"?: string | null,"country_code"?: string | null,"created_at"?: string | null,"created_by"?: string | null,"currency_code"?: string | null,"description"?: string | null,"district"?: string | null,"eligibility_mode"?: string | null,"ends_at"?: string | null,"event_state"?: never,"has_self_assessed_eligibility"?: never,"host_institution_id"?: string | null,"host_name"?: string | null,"id"?: string | null,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"moderation_state"?: string | null,"moderation_state_changed_at"?: string | null,"moderation_state_changed_by"?: string | null,"official_url"?: string | null,"opportunity_type_id"?: string | null,"organisation_id"?: string | null,"participation_format"?: Database["public"]['Enums']["participation_format"] | null,"participation_mode"?: Database["public"]['Enums']["participation_mode"] | null,"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline"?: string | null,"registration_fee"?: number | null,"registration_opens_at"?: string | null,"registration_state"?: never,"registration_url"?: string | null,"search_document"?: unknown,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"] | null,"title"?: string | null,"updated_at"?: string | null,"venue"?: string | null
                          }
                         Update: {
-                           "banner_path"?: string | null,"category_id"?: string | null,"city"?: string | null,"country_code"?: string | null,"created_at"?: string | null,"created_by"?: string | null,"currency_code"?: string | null,"description"?: string | null,"district"?: string | null,"eligibility_mode"?: string | null,"ends_at"?: string | null,"event_state"?: never,"has_self_assessed_eligibility"?: never,"host_institution_id"?: string | null,"host_name"?: string | null,"id"?: string | null,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"official_url"?: string | null,"opportunity_type_id"?: string | null,"organisation_id"?: string | null,"participation_format"?: Database["public"]['Enums']["participation_format"] | null,"participation_mode"?: Database["public"]['Enums']["participation_mode"] | null,"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline"?: string | null,"registration_fee"?: number | null,"registration_opens_at"?: string | null,"registration_state"?: never,"registration_url"?: string | null,"search_document"?: unknown,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"] | null,"title"?: string | null,"updated_at"?: string | null,"venue"?: string | null
+                           "banner_alt_text"?: string | null,"banner_path"?: string | null,"category_id"?: string | null,"city"?: string | null,"country_code"?: string | null,"created_at"?: string | null,"created_by"?: string | null,"currency_code"?: string | null,"description"?: string | null,"district"?: string | null,"eligibility_mode"?: string | null,"ends_at"?: string | null,"event_state"?: never,"has_self_assessed_eligibility"?: never,"host_institution_id"?: string | null,"host_name"?: string | null,"id"?: string | null,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"moderation_state"?: string | null,"moderation_state_changed_at"?: string | null,"moderation_state_changed_by"?: string | null,"official_url"?: string | null,"opportunity_type_id"?: string | null,"organisation_id"?: string | null,"participation_format"?: Database["public"]['Enums']["participation_format"] | null,"participation_mode"?: Database["public"]['Enums']["participation_mode"] | null,"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline"?: string | null,"registration_fee"?: number | null,"registration_opens_at"?: string | null,"registration_state"?: never,"registration_url"?: string | null,"search_document"?: unknown,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"] | null,"title"?: string | null,"updated_at"?: string | null,"venue"?: string | null
                          }
                         Relationships: [
                     {
@@ -1142,14 +1334,14 @@ isOneToOne: false
                   ]
                 },"discoverable_opportunities": {
                   Row: {
-                    "banner_path": string | null,"category_id": string,"city": string | null,"country_code": string,"created_at": string,"created_by": string,"currency_code": string,"description": string,"district": string | null,"eligibility_mode": string,"ends_at": string | null,"event_state": string | null,"has_self_assessed_eligibility": boolean | null,"host_institution_id": string | null,"host_name": string | null,"id": string,"maximum_team_size": number | null,"minimum_team_size": number | null,"official_url": string | null,"opportunity_type_id": string | null,"organisation_id": string | null,"participation_format": Database["public"]['Enums']["participation_format"],"participation_mode": Database["public"]['Enums']["participation_mode"],"prize_information": string | null,"published_at": string | null,"registration_deadline": string,"registration_fee": number,"registration_opens_at": string | null,"registration_state": string | null,"registration_url": string,"search_document": unknown,"source_url": string | null,"starts_at": string | null,"state": string | null,"status": Database["public"]['Enums']["opportunity_status"],"title": string,"updated_at": string,"venue": string | null
+                    "banner_alt_text": string | null,"banner_path": string | null,"category_id": string,"city": string | null,"country_code": string,"created_at": string,"created_by": string,"currency_code": string,"description": string,"district": string | null,"eligibility_mode": string,"ends_at": string | null,"event_state": string | null,"has_self_assessed_eligibility": boolean | null,"host_institution_id": string | null,"host_name": string | null,"id": string,"maximum_team_size": number | null,"minimum_team_size": number | null,"moderation_state": string,"moderation_state_changed_at": string | null,"moderation_state_changed_by": string | null,"official_url": string | null,"opportunity_type_id": string | null,"organisation_id": string | null,"participation_format": Database["public"]['Enums']["participation_format"],"participation_mode": Database["public"]['Enums']["participation_mode"],"prize_information": string | null,"published_at": string | null,"registration_deadline": string,"registration_fee": number,"registration_opens_at": string | null,"registration_state": string | null,"registration_url": string,"search_document": unknown,"source_url": string | null,"starts_at": string | null,"state": string | null,"status": Database["public"]['Enums']["opportunity_status"],"title": string,"updated_at": string,"venue": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                           "banner_path"?: string | null,"category_id"?: string | null,"city"?: string | null,"country_code"?: string | null,"created_at"?: string | null,"created_by"?: string | null,"currency_code"?: string | null,"description"?: string | null,"district"?: string | null,"eligibility_mode"?: string | null,"ends_at"?: string | null,"event_state"?: never,"has_self_assessed_eligibility"?: never,"host_institution_id"?: string | null,"host_name"?: string | null,"id"?: string | null,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"official_url"?: string | null,"opportunity_type_id"?: string | null,"organisation_id"?: string | null,"participation_format"?: Database["public"]['Enums']["participation_format"] | null,"participation_mode"?: Database["public"]['Enums']["participation_mode"] | null,"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline"?: string | null,"registration_fee"?: number | null,"registration_opens_at"?: string | null,"registration_state"?: never,"registration_url"?: string | null,"search_document"?: unknown,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"] | null,"title"?: string | null,"updated_at"?: string | null,"venue"?: string | null
+                           "banner_alt_text"?: string | null,"banner_path"?: string | null,"category_id"?: string | null,"city"?: string | null,"country_code"?: string | null,"created_at"?: string | null,"created_by"?: string | null,"currency_code"?: string | null,"description"?: string | null,"district"?: string | null,"eligibility_mode"?: string | null,"ends_at"?: string | null,"event_state"?: never,"has_self_assessed_eligibility"?: never,"host_institution_id"?: string | null,"host_name"?: string | null,"id"?: string | null,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"moderation_state"?: string | null,"moderation_state_changed_at"?: string | null,"moderation_state_changed_by"?: string | null,"official_url"?: string | null,"opportunity_type_id"?: string | null,"organisation_id"?: string | null,"participation_format"?: Database["public"]['Enums']["participation_format"] | null,"participation_mode"?: Database["public"]['Enums']["participation_mode"] | null,"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline"?: string | null,"registration_fee"?: number | null,"registration_opens_at"?: string | null,"registration_state"?: never,"registration_url"?: string | null,"search_document"?: unknown,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"] | null,"title"?: string | null,"updated_at"?: string | null,"venue"?: string | null
                          }
                         Update: {
-                           "banner_path"?: string | null,"category_id"?: string | null,"city"?: string | null,"country_code"?: string | null,"created_at"?: string | null,"created_by"?: string | null,"currency_code"?: string | null,"description"?: string | null,"district"?: string | null,"eligibility_mode"?: string | null,"ends_at"?: string | null,"event_state"?: never,"has_self_assessed_eligibility"?: never,"host_institution_id"?: string | null,"host_name"?: string | null,"id"?: string | null,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"official_url"?: string | null,"opportunity_type_id"?: string | null,"organisation_id"?: string | null,"participation_format"?: Database["public"]['Enums']["participation_format"] | null,"participation_mode"?: Database["public"]['Enums']["participation_mode"] | null,"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline"?: string | null,"registration_fee"?: number | null,"registration_opens_at"?: string | null,"registration_state"?: never,"registration_url"?: string | null,"search_document"?: unknown,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"] | null,"title"?: string | null,"updated_at"?: string | null,"venue"?: string | null
+                           "banner_alt_text"?: string | null,"banner_path"?: string | null,"category_id"?: string | null,"city"?: string | null,"country_code"?: string | null,"created_at"?: string | null,"created_by"?: string | null,"currency_code"?: string | null,"description"?: string | null,"district"?: string | null,"eligibility_mode"?: string | null,"ends_at"?: string | null,"event_state"?: never,"has_self_assessed_eligibility"?: never,"host_institution_id"?: string | null,"host_name"?: string | null,"id"?: string | null,"maximum_team_size"?: number | null,"minimum_team_size"?: number | null,"moderation_state"?: string | null,"moderation_state_changed_at"?: string | null,"moderation_state_changed_by"?: string | null,"official_url"?: string | null,"opportunity_type_id"?: string | null,"organisation_id"?: string | null,"participation_format"?: Database["public"]['Enums']["participation_format"] | null,"participation_mode"?: Database["public"]['Enums']["participation_mode"] | null,"prize_information"?: string | null,"published_at"?: string | null,"registration_deadline"?: string | null,"registration_fee"?: number | null,"registration_opens_at"?: string | null,"registration_state"?: never,"registration_url"?: string | null,"search_document"?: unknown,"source_url"?: string | null,"starts_at"?: string | null,"state"?: string | null,"status"?: Database["public"]['Enums']["opportunity_status"] | null,"title"?: string | null,"updated_at"?: string | null,"venue"?: string | null
                          }
                         Relationships: [
                     {
@@ -1216,6 +1408,42 @@ isOneToOne: false
             "accept_organisation_invitation":
 { Args: { "p_token": string }; Returns: string
                            },
+"add_moderation_case_note":
+{ Args: { "p_body": string,"p_case_id": string }; Returns: string
+                           },
+"admin_appeals_queue":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_status"?: string }; Returns: {
+              "appeal_id": string,"applicant_id": string,"created_at": string,"decision_id": string,"explanation": string,"organisation_id": string,"restriction_id": string,"status": string
+            }[]
+                           },
+"admin_audit_history":
+{ Args: { "p_entity_type"?: string,"p_limit"?: number,"p_offset"?: number }; Returns: {
+              "action": string,"actor_id": string,"created_at": string,"entity_id": string,"entity_type": string,"id": string,"metadata": Json
+            }[]
+                           },
+"admin_case_detail":
+{ Args: { "p_case_id": string }; Returns: Json
+                           },
+"admin_case_queue":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_search"?: string,"p_status"?: string }; Returns: {
+              "assigned_to": string,"case_id": string,"created_at": string,"opportunity_title": string,"organisation_name": string,"priority": string,"reference_code": string,"status": string,"summary": string,"title": string
+            }[]
+                           },
+"admin_moderation_queue":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_search"?: string,"p_status"?: string }; Returns: {
+              "created_at": string,"host_name": string,"item_id": string,"opportunity_id": string,"priority": string,"source": string,"status": string,"title": string,"work_type": string
+            }[]
+                           },
+"admin_organisation_directory":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_search"?: string }; Returns: {
+              "active_members": number,"active_restrictions": number,"authority_status": Database["public"]['Enums']["verification_status"],"name": string,"open_reports": number,"organisation_id": string,"organisation_type": string,"pending_opportunities": number,"published_opportunities": number,"verification_status": Database["public"]['Enums']["verification_status"]
+            }[]
+                           },
+"admin_report_queue":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_priority"?: string,"p_search"?: string,"p_status"?: string }; Returns: {
+              "assigned_to": string,"case_id": string,"created_at": string,"description": string,"opportunity_id": string,"opportunity_title": string,"organisation_id": string,"priority": string,"reason_code": string,"report_id": string,"reporter_update": string,"status": string
+            }[]
+                           },
 "admin_student_directory":
 { Args: { "p_completion"?: string,"p_limit"?: number,"p_offset"?: number,"p_search"?: string,"p_status"?: string }; Returns: {
               "academic_year": number,"approved_at": string,"branch": string,"city": string,"course": string,"email": string,"full_name": string,"institution": string,"photo_available": boolean,"profile_complete": boolean,"registered_at": string,"state": string,"user_id": string,"verification_status": string
@@ -1227,8 +1455,22 @@ isOneToOne: false
 "admin_student_stats":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"admin_subject_restrictions":
+{ Args: { "p_organisation_id"?: string,"p_user_id"?: string }; Returns: {
+              "created_at": string,"created_by": string,"expires_at": string,"id": string,"internal_reason": string,"lift_reason": string,"lifted_at": string,"lifted_by": string,"public_reason": string,"reason_code": string,"scope": string
+            }[]
+                           },
+"admin_trust_safety_overview":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"apply_platform_restriction":
+{ Args: { "p_expires_at"?: string,"p_internal_reason"?: string,"p_organisation_id"?: string,"p_public_reason": string,"p_reason_code": string,"p_scope": string,"p_user_id"?: string }; Returns: string
+                           },
 "archive_organiser_opportunity":
 { Args: { "p_opportunity_id": string }; Returns: undefined
+                           },
+"associate_report_with_case":
+{ Args: { "p_case_id": string,"p_report_id": string }; Returns: undefined
                            },
 "attach_organiser_opportunity_banner":
 { Args: { "p_alt_text"?: string,"p_banner_path": string,"p_opportunity_id": string }; Returns: string
@@ -1252,6 +1494,12 @@ isOneToOne: false
                            },
 "complete_verification_document_cleanup":
 { Args: { "p_claim_token": string,"p_job_id": string }; Returns: undefined
+                           },
+"create_moderation_appeal":
+{ Args: { "p_decision_id"?: string,"p_explanation": string,"p_organisation_id"?: string,"p_restriction_id"?: string }; Returns: string
+                           },
+"create_moderation_case":
+{ Args: { "p_opportunity_id"?: string,"p_organisation_id"?: string,"p_priority"?: string,"p_report_id"?: string,"p_summary": string,"p_title": string,"p_user_id"?: string }; Returns: string
                            },
 "create_organisation_application":
 { Args: { "p_affiliated_college_id"?: string,"p_name": string,"p_official_email": string,"p_organisation_type": string,"p_representative_name": string,"p_website_url": string }; Returns: string
@@ -1283,11 +1531,27 @@ isOneToOne: false
               "archived_count": number,"cancelled_count": number,"closing_soon_count": number,"draft_count": number,"pending_review_count": number,"published_count": number,"rejected_count": number,"total_count": number,"upcoming_count": number
             }[]
                            },
+"lift_platform_restriction":
+{ Args: { "p_reason": string,"p_restriction_id": string }; Returns: undefined
+                           },
 "moderate_opportunity_submission":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_submission_id": string }; Returns: undefined
                            },
+"my_active_restrictions":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "created_at": string,"expires_at": string,"id": string,"organisation_id": string,"public_reason": string,"scope": string
+            }[]
+                           },
 "my_student_profile_details":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"opportunity_duplicate_candidates":
+{ Args: { "p_limit"?: number,"p_opportunity_id": string }; Returns: {
+              "candidate_id": string,"match_reason": string,"organisation_name": string,"registration_url": string,"similarity_score": number,"source_url": string,"starts_at": string,"title": string
+            }[]
+                           },
+"opportunity_risk_indicators":
+{ Args: { "p_opportunity_id": string }; Returns: (string)[]
                            },
 "organisation_team_members":
 { Args: { "p_organisation_id": string }; Returns: {
@@ -1332,6 +1596,9 @@ isOneToOne: false
                            },
 "review_college_request":
 { Args: { "p_decision": string,"p_decision_note"?: string,"p_institution_type"?: string,"p_merge_into_college_id"?: string,"p_request_id": string,"p_source_url"?: string }; Returns: string
+                           },
+"review_moderation_appeal":
+{ Args: { "p_appeal_id": string,"p_decision": string,"p_internal_note"?: string,"p_public_response": string }; Returns: undefined
                            },
 "review_opportunity_revision":
 { Args: { "p_approve": boolean,"p_feedback"?: string,"p_revision_id": string }; Returns: string
@@ -1412,6 +1679,9 @@ isOneToOne: false
               "banner_path": string,"category_id": string,"category_name": string,"city": string,"country_code": string,"created_at": string,"currency_code": string,"description": string,"district": string,"eligibility_instructions": (string)[],"eligibility_mode": string,"ends_at": string,"event_state": string,"has_self_assessed_eligibility": boolean,"host_institution_id": string,"host_is_verified": boolean,"host_name": string,"id": string,"maximum_team_size": number,"minimum_team_size": number,"official_url": string,"opportunity_type_id": string,"opportunity_type_name": string,"organisation_id": string,"participation_format": Database["public"]['Enums']["participation_format"],"participation_mode": Database["public"]['Enums']["participation_mode"],"prize_information": string,"published_at": string,"reasons": (string)[],"registration_deadline": string,"registration_fee": number,"registration_opens_at": string,"registration_state": string,"registration_url": string,"score": number,"skill_tags": (string)[],"source_url": string,"starts_at": string,"state": string,"status": Database["public"]['Enums']["opportunity_status"],"subject_interests": (string)[],"title": string,"total_count": number,"venue": string
             }[]
                            },
+"set_opportunity_moderation_state":
+{ Args: { "p_opportunity_id": string,"p_reason": string,"p_state": string }; Returns: undefined
+                           },
 "set_verification_retention_policy":
 { Args: { "p_reviewed_days": number,"p_unreviewed_days": number }; Returns: undefined
                            },
@@ -1427,6 +1697,9 @@ isOneToOne: false
 "submit_college_request":
 { Args: { "p_city": string,"p_name": string,"p_state": string,"p_website_url"?: string }; Returns: string
                            },
+"submit_opportunity_report":
+{ Args: { "p_description"?: string,"p_opportunity_id": string,"p_reason_code": string }; Returns: Json
+                           },
 "submit_organiser_opportunity_for_review":
 { Args: { "p_opportunity_id"?: string,"p_organisation_id": string,"p_payload"?: Json }; Returns: string
                            },
@@ -1435,6 +1708,12 @@ isOneToOne: false
                            },
 "submit_student_opportunity_json":
 { Args: { "p_payload": Json }; Returns: string
+                           },
+"triage_report":
+{ Args: { "p_assigned_to"?: string,"p_internal_note"?: string,"p_priority": string,"p_public_response"?: string,"p_report_id": string,"p_status": string }; Returns: undefined
+                           },
+"update_moderation_case":
+{ Args: { "p_assigned_to"?: string,"p_case_id": string,"p_priority": string,"p_resolution"?: string,"p_status": string }; Returns: undefined
                            },
 "update_organisation_profile":
 { Args: { "p_city": string,"p_description": string,"p_name": string,"p_organisation_id": string,"p_state": string,"p_website_url": string }; Returns: undefined

@@ -81,13 +81,18 @@ test("all implemented route groups reflow without horizontal overflow at five ta
         const route = routePattern === "/admin/students/__synthetic_student__"
           ? `/admin/students/${getSyntheticUserIdForTest(getLocalTestCredential("student_verified").email)}`
           : routePattern;
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const response = await page.goto(route, { waitUntil: "load" });
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator("body")).toBeVisible();
+      if (response && [404, 500].includes(response.status())) {
+        throw new Error(`${group.role} route ${route} returned HTTP ${response.status()}.`);
+      }
         for (const width of widths.filter((candidate) => !responsiveWidthFilter || candidate === responsiveWidthFilter)) {
           await page.setViewportSize({ width, height: 900 });
-          const response = await page.goto(route, { waitUntil: "domcontentloaded" });
-          await expect(page.locator("body")).toBeVisible();
-          if (response && [404, 500].includes(response.status())) {
-            throw new Error(`${group.role} route ${route} returned HTTP ${response.status()}.`);
-          }
+        await page.evaluate(() => new Promise<void>((resolve) => {
+          window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
+        }));
           const metrics = await page.evaluate(() => ({
             viewport: window.innerWidth,
             htmlClientWidth: document.documentElement.clientWidth,

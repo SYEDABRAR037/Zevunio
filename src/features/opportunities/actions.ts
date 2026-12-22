@@ -138,18 +138,23 @@ export async function submitOpportunityAction(_previous: OpportunityFormState, f
 }
 
 export async function reportOpportunityAction(_previous: OpportunityFormState, formData: FormData): Promise<OpportunityFormState> {
-  const { supabase, userId } = await requireOpportunityStudent("/dashboard");
+  const { supabase } = await requireOpportunityStudent("/dashboard");
   const opportunityId = value(formData, "opportunity_id");
   const reason = value(formData, "reason_code");
   const description = value(formData, "description");
-  const allowedReasons = new Set(["fake_opportunity", "incorrect_information", "broken_registration_link", "expired_opportunity", "suspicious_payment_request", "duplicate_listing", "misleading_eligibility", "other"]);
+  const allowedReasons = new Set(["fake_opportunity", "fraudulent_event", "suspicious_payment_request", "misleading_registration_fees", "incorrect_information", "broken_registration_link", "incorrect_eligibility", "expired_opportunity", "duplicate_listing", "impersonation", "inappropriate_content", "other"]);
   if (!isUuid(opportunityId) || !allowedReasons.has(reason) || description.length > 2000) return { error: "Choose a reason and keep the note under 2,000 characters." };
   const { data: visible } = await supabase.rpc("search_opportunities", { p_opportunity_id: opportunityId, p_page_size: 1 });
   if (!visible?.length) return { error: "This opportunity is no longer available to report." };
-  const { error } = await supabase.from("reports").insert({ reporter_id: userId, opportunity_id: opportunityId, reason_code: reason, description });
-  if (error?.code === "23505") return { message: "You already reported this concern. A reviewer can see the existing report." };
+  const { data, error } = await supabase.rpc("submit_opportunity_report", {
+    p_opportunity_id: opportunityId,
+    p_reason_code: reason,
+    p_description: description,
+  });
+  if (error?.message?.includes("reporting limit")) return { error: "You’ve reached the reporting limit for today. Please try again later." };
   if (error) return { error: "Your report could not be sent. Please try again." };
   revalidatePath(`/opportunities/${opportunityId}`);
+  if (data && typeof data === "object" && !Array.isArray(data) && data.duplicate === true) return { message: "You already reported this concern. A reviewer can see the existing report." };
   return { message: "Thank you. Your report was recorded. Submitting a report does not change the listing’s status." };
 }
 

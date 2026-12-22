@@ -19,7 +19,10 @@ function assert(condition, message) {
 async function uploadSyntheticImage(bucket, path, color) {
   const bytes = await sharp({ create: { width: 20, height: 20, channels: 3, background: color } }).jpeg().toBuffer();
   const { error } = await admin.storage.from(bucket).upload(path, bytes, { contentType: "image/jpeg", upsert: false, cacheControl: "0" });
-  if (error) throw new Error("Could not create a synthetic local Storage object.");
+  if (error) {
+    const code = typeof error.statusCode === "string" && /^[A-Z0-9_-]{1,32}$/i.test(error.statusCode) ? error.statusCode : "storage_upload_failed";
+    throw new Error(`Could not create a synthetic local Storage object (${code}).`);
+  }
 }
 
 async function assertObjectAbsent(bucket, path) {
@@ -54,7 +57,10 @@ async function reserveSyntheticUpload(kind, subjectId, actorId, uploadToken, pat
     ? { p_user_id: subjectId, p_upload_token: uploadToken, p_object_path: path }
     : { p_organisation_id: subjectId, p_actor_user_id: actorId, p_upload_token: uploadToken, p_object_path: path };
   const { error: reserveError } = await admin.rpc(reserveRpc, reserveArgs);
-  if (reserveError) throw new Error("Could not reserve a local synthetic verification upload.");
+  if (reserveError) {
+    const code = typeof reserveError.code === "string" && /^[A-Z0-9_-]{1,32}$/.test(reserveError.code) ? reserveError.code : "reservation_failed";
+    throw new Error(`Could not reserve a local synthetic verification upload (${code}).`);
+  }
   if (createObject) await uploadSyntheticImage(bucket, path, color);
   return { bucket, path };
 }
@@ -78,10 +84,13 @@ async function main() {
   const studentPathOne = `${studentId}/${randomUUID()}.jpg`;
   const studentPathTwo = `${studentId}/${randomUUID()}.jpg`;
   const studentPathThree = `${studentId}/${randomUUID()}.jpg`;
+  stage = "reserve and store first synthetic student upload";
   const studentDocumentOne = await reserveSyntheticUpload("student", studentId, null, randomUUID(), studentPathOne, "#7165e8");
   await markReservationStale("student", studentId);
+  stage = "reserve and store second synthetic student upload";
   const studentDocumentTwo = await reserveSyntheticUpload("student", studentId, null, randomUUID(), studentPathTwo, "#6655dd");
   await markReservationStale("student", studentId);
+  stage = "reserve third synthetic student upload without Storage object";
   const studentMissingObject = await reserveSyntheticUpload("student", studentId, null, randomUUID(), studentPathThree, "#5444cc", false);
   await markReservationStale("student", studentId);
 
