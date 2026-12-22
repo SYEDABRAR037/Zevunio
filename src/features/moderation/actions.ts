@@ -14,6 +14,24 @@ function uuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
+function reportReturnPath(value: string) {
+  try {
+    const url = new URL(value, "https://zevunio.local");
+    if (url.origin !== "https://zevunio.local" || url.pathname !== "/admin/reports" || url.search.length > 2048) {
+      return "/admin/reports";
+    }
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return "/admin/reports";
+  }
+}
+
+function reportOutcomePath(returnPath: string, key: "error" | "updated", value: string) {
+  const url = new URL(returnPath, "https://zevunio.local");
+  url.searchParams.set(key, value);
+  return `${url.pathname}${url.search}`;
+}
+
 export async function setOpportunityModerationStateAction(formData: FormData) {
   const { supabase } = await requireOpportunityReviewer("/admin/moderation");
   const id = text(formData, "opportunity_id");
@@ -57,6 +75,7 @@ export async function reviewOpportunityWorkflowAction(formData: FormData) {
 
 export async function triageReportAction(formData: FormData) {
   const { supabase } = await requireOpportunityReviewer("/admin/reports");
+  const returnPath = reportReturnPath(text(formData, "return_to"));
   const id = text(formData, "report_id");
   const status = text(formData, "status");
   const priority = text(formData, "priority");
@@ -66,7 +85,7 @@ export async function triageReportAction(formData: FormData) {
   if (!uuid(id) || !["new", "under_investigation", "awaiting_information", "escalated", "resolved", "dismissed"].includes(status)
       || !["low", "medium", "high", "critical"].includes(priority) || (assigned && !uuid(assigned))
       || publicResponse.length > 2000 || internalNote.length > 2000) {
-    redirect("/admin/reports?error=invalid");
+    redirect(reportOutcomePath(returnPath, "error", "invalid"));
   }
   const { error } = await supabase.rpc("triage_report", {
     p_report_id: id,
@@ -76,7 +95,34 @@ export async function triageReportAction(formData: FormData) {
     p_public_response: publicResponse || undefined,
     p_internal_note: internalNote || undefined,
   });
-  redirect(error ? "/admin/reports?error=save" : "/admin/reports?updated=1");
+  revalidatePath("/admin/reports");
+  redirect(reportOutcomePath(returnPath, error ? "error" : "updated", error ? "save" : "1"));
+}
+
+export async function reviewOpportunityDuplicateAction(formData: FormData) {
+  const { supabase } = await requireOpportunityReviewer("/admin/moderation");
+  const opportunityId = text(formData, "opportunity_id");
+  const candidateId = text(formData, "candidate_id");
+  const decision = text(formData, "decision");
+  const canonicalId = text(formData, "canonical_opportunity_id");
+  const note = text(formData, "note");
+  if (!uuid(opportunityId) || !uuid(candidateId) || opportunityId === candidateId
+    || !["dismissed", "confirmed_duplicate", "related_listing", "corrections_requested"].includes(decision)
+    || (canonicalId && ![opportunityId, candidateId].includes(canonicalId))
+    || (decision === "confirmed_duplicate" && !canonicalId) || note.length > 2000) {
+    redirect(`/admin/moderation/${opportunityId}?error=duplicate`);
+  }
+  const { error } = await supabase.rpc("review_opportunity_duplicate", {
+    p_opportunity_id: opportunityId,
+    p_candidate_id: candidateId,
+    p_action: decision,
+    p_canonical_opportunity_id: canonicalId || undefined,
+    p_note: note || undefined,
+  });
+  if (error) redirect(`/admin/moderation/${opportunityId}?error=duplicate`);
+  revalidatePath(`/admin/moderation/${opportunityId}`);
+  revalidatePath("/admin/moderation");
+  redirect(`/admin/moderation/${opportunityId}?duplicate=1`);
 }
 
 export async function createCaseFromReportAction(formData: FormData) {
@@ -207,4 +253,16 @@ export async function submitRestrictionAppealAction(formData: FormData) {
     ...(organisationId ? { p_organisation_id: organisationId } : {}),
   });
   redirect(error ? "/account/restricted?error=appeal" : "/account/restricted?appealed=1");
+}
+
+export async function setVerificationReviewerCapabilityAction(formData: FormData) {
+  const { supabase } = await requireAdministrator("/admin/verifications/reviewers");
+  const userId = text(formData, "user_id");
+  const enabled = text(formData, "enabled") === "true";
+  if (!uuid(userId)) redirect("/admin/verifications/reviewers?error=invalid");
+  const { error } = await supabase.rpc("set_verification_reviewer_capability", { p_user_id: userId, p_enabled: enabled });
+  if (error) redirect("/admin/verifications/reviewers?error=save");
+  revalidatePath("/admin/verifications/reviewers");
+  revalidatePath("/admin/verifications");
+  redirect("/admin/verifications/reviewers?updated=1");
 }

@@ -1,114 +1,137 @@
-# Phase 6 — Content moderation, trust and safety QA report
+# Phase 6 and 6.1 — Moderation, trust and local integration QA
 
 **Validation date:** 2026-12-22
 **Branch:** `feature/phase-6-content-moderation`
-**Base commit:** `cef0d1a5092ece6610bcf40c520ed162e6b64046`
-**Isolated QA project:** `ZevunioPhase41QA` (API `127.0.0.1:56321`, database `127.0.0.1:56322`, app `127.0.0.1:3300`)
-**Shared development project:** database port `54322`; not reset or changed during Phase 6 validation.
+**Isolated project:** `ZevunioPhase41QA` (Supabase API `127.0.0.1:56321`, database `127.0.0.1:56322`, test app `127.0.0.1:3300`, Mailpit `127.0.0.1:56324`)
+**Shared development project:** database `127.0.0.1:54322`; not reset, migrated or used for account-level testing.
 
-## Completion summary
+## Completion status
 
-| Sub-phase | Status | Evidence and limits |
+| Workstream | Status | Result |
 | --- | --- | --- |
-| 6A — Moderation architecture and permissions | Passed locally | Forward-only schema, current role checks, restricted tables/RPCs, self-review/conflict checks, RLS/grants and cross-account REST/pgTAP coverage. Existing platform roles remain moderator and administrator; a distinct verification-reviewer role is unresolved. |
-| 6B — Trust and Safety dashboard | Passed locally | `/admin` overview is exercised by the synthetic moderator and administrator browser journeys. |
-| 6C — Unified content review queue | Passed with limitation | `/admin/moderation` and listing review details work. Submission/revision workflows are retained. Search/filter/pagination breadth and a dedicated reviewer assignment picker are incomplete. |
-| 6D — Reports and investigations | Passed with limitation | `/admin/reports`, report triage, case creation, association and internal notes are exercised. Full search, category/priority/status/reviewer/date filters and pagination are incomplete; triage data is bounded. |
-| 6E — Duplicate and suspicious listing detection | Passed with limitation | Similar-listing candidates and deterministic risk signals are displayed as human-review aids. They do not make decisions or remove content. Side-by-side adjudication and a richer review/feedback workflow are incomplete. |
-| 6F — Organisation and account restrictions | Passed locally | Organisation/account restriction, active enforcement, separate lifting and current-state route/API gates are exercised. |
-| 6G — Appeals, audit and notifications | Passed with limitation | Appeal submission/decision, restricted audit display and trusted notification behavior are covered. Full appeal history/evidence UX and operational retention policy are incomplete. Audit records are not cryptographically immutable against privileged database owners. |
-| 6H — Automated QA and regression | Passed in isolated environment | Isolated runner completed 13/13 steps; details below. This validates local synthetic behavior, not production operations or the shared application/database. |
+| 6A — Moderation architecture and permissions | Passed in isolated local QA | Current moderator/administrator checks, scoped permissions, restricted workflow tables and RPC-only decisions are covered by database and API tests. Organisation membership does not confer platform moderation authority. |
+| 6B — Trust and Safety workspace | Passed in isolated local QA | The role-protected overview and organisation/account oversight paths were exercised in browser tests. |
+| 6C — Opportunity review queue | Passed in isolated local QA | Listing, student-submission and reviewer decision paths remain moderation-gated and conflict-checked. |
+| 6D — Reports and investigations | Passed in isolated local QA | Search/filter/sort/pagination, reviewer assignment, case creation and report association were exercised. Reviewer-only fields remain private. |
+| 6E — Duplicate and risk review | Passed in isolated local QA | Candidate comparisons and reviewer decisions are explicit human actions. No automatic merge, deletion or restriction occurs. |
+| 6F — Restrictions and enforcement | Passed in isolated local QA | Account and organisation restrictions, lifting, current-state route gates and discovery exclusion were exercised. |
+| 6G — Appeals, audit and notifications | Passed with documented limits | Decision context/history and audit views are restricted. Appeals do not automatically restore access. Audit rows are application-protected, not tamper-proof against privileged database owners. |
+| 6H — Regression and security validation | Passed in clean isolated QA | The final marker-protected runner completed 13/13 steps; the exact results are below. |
+| 6.1 — Local integration and reviewer capability | Passed in isolated local QA; shared integration blocked | Report management, duplicate review, appeal context and an administrator-assigned verification-reviewer capability passed tests. Shared owner-data migration is gated pending a legacy upgrade test and explicit approval for recovery and migration. |
 
-Phase 6 core workflows are implemented and the isolated regression suite is green. The limitations above remain product/operations work; this report does not claim every detailed UI requirement or production launch gate is complete.
+This is local synthetic validation, not shared-development integration or production approval.
 
-## Architecture and permission model
+## Implemented Phase 6.1 changes
 
-Migration `20261218000000_content_moderation_trust_safety.sql` adds a moderation state separate from event lifecycle, report triage and safe reporter-visible updates, and restricted records for platform restrictions, cases, case/report associations, case notes, moderation decisions and appeals. The schema uses current `moderator`/`administrator` roles for platform authority. Organisation membership is not a platform role. Sensitive tables have RLS and ordinary API access revoked; narrow RPCs re-check permissions. Security-definer routines use a fixed empty search path and qualified references.
+Forward-only migrations add the following:
 
-Current restrictions are evaluated at request time in server access helpers and database paths. Suspended/withdrawn opportunities are excluded from student discovery and related reads. Review decisions are transactional and row locked; conflicting/stale decisions fail instead of creating a second publication. Reports, duplicate candidates and risk signals never automatically establish misconduct or remove content. Reporter-facing updates are separate from confidential notes, and the report queue does not disclose reporter identity.
+- `20261218020000_report_management_and_duplicate_reviews.sql` adds indexed report queue filtering, safe reviewer directory/options, conflict checks and assignment history, plus an append-only human duplicate-review record. Duplicate decisions preserve both listings.
+- `20261218030000_verification_reviewer_capability_and_appeal_context.sql` adds a private, explicit verification-reviewer assignment. Administrators can grant or revoke the capability for current platform moderators; it is not automatically granted to moderators. Appeal review responses include the authorized decision context and history.
 
-The new `20261218010000_opportunity_search_page_sort_optimization.sql` migration preserves filters, counts, stable ordering and bounded pagination while removing the redundant full-result window sort in keyword search.
+The application adds or extends:
 
-## Validation results
+- `/admin/reports`: bounded report queue with search, reason/status/priority/reviewer/date filters, sorting, pagination, URL-backed filters and assignment. Return navigation is validated as same-origin and retains queue filters.
+- `/admin/cases/[id]`: eligible reviewer assignment and case context.
+- `/admin/moderation/[id]`: duplicate candidate comparison and human decision history.
+- `/admin/appeals`: authorized appeal context, decision and history.
+- `/admin/verifications/reviewers`: administrator-only grant/revoke for verification review.
 
-The final `npm run qa:isolated:test` run completed **13/13 runner steps**, with **zero failed steps**:
+Current database authority is rechecked by restricted RPCs and the server reviewer helper. Capability lookup failures are surfaced as access-data failures rather than being treated as an empty or unauthorized result. No service secret is exposed to browser code.
+
+## Final clean validation
+
+The final run followed `npm run qa:isolated:prepare`, after checking the independent marker for the dedicated disposable QA project. The command reset only database port `56322`, reapplied the complete migration chain and synthetic fixtures, then `npm run qa:isolated:test` completed **13/13 steps with zero failed steps**.
 
 | Check | Actual result |
 | --- | --- |
-| `npm run db:lint` | Passed; no database lint findings. |
-| `npm run db:test` | Passed: **309/309 pgTAP assertions** and **3/3 institution importer validation checks**. |
-| `npm run db:test:api` | Passed: **44/44 REST and Storage checks**. |
-| Academic catalog | Passed: **89** required active course codes, **14** higher-secondary streams, **301** general specialisations; **54** courses require a specialisation. |
-| Search matrix | Passed: **52/52** deterministic expected-result assertions, including pagination, invalid parameters and hidden lifecycle states. |
-| `npm run db:types` | Passed against the isolated local database; generated source types were synchronized. |
-| Retention integration | Passed: both integration checks, in the isolated environment only. |
-| `npm run lint` | Passed in the isolated full runner. |
-| `npm run typecheck` | Passed in the isolated full runner. |
-| `npm run build` | Passed with the existing `next build --webpack` configuration. |
-| `npm audit` | Passed in the isolated runner: **zero reported vulnerabilities**. A separate root audit attempt could not reach `registry.npmjs.org` because DNS/network access returned `ENOTFOUND`; the isolated audit used the copied lockfile/dependencies. |
-| Playwright | **35/35 passed** in the final full suite. Tests use isolated synthetic accounts. |
-| Browser diagnostics | No uncaught JavaScript page errors and no unexpected HTTP 5xx responses in the final suite. |
+| Database lint | Passed; no findings. |
+| pgTAP | **336/336 assertions passed** across four files. |
+| Institution importer validation | **3/3 passed.** |
+| REST and Storage authorization | **44/44 passed.** |
+| Academic catalog | Passed: 89 required active course codes, 14 higher-secondary streams and 301 specialisations. |
+| Search matrix | **52/52 exact-result assertions passed.** |
+| Generated database types | Passed against local disposable Supabase; `src/types/database.types.ts` updated. |
+| Retention integration | Both integration scenarios passed, including concurrent claims, confirmed Storage deletion, retry backoff and idempotent orphan cleanup. |
+| ESLint | Passed. |
+| Strict TypeScript | Passed. |
+| Production build | Passed with the existing webpack build command. |
+| Dependency audit | Passed; `npm audit` reported zero vulnerabilities. |
+| Playwright | **39/39 passed** in the clean final run. The suite exercised authentication, onboarding, profile states, discovery, report submission, moderation, reviewer capability, route/access checks, responsive views and automated accessibility scans. |
+| Performance | Completed at all five sizes without a timeout in the final clean run. Measurements and limits are below. |
 
-The full suite also includes the Phase 6 moderator/admin route and workflow tests, report privacy/triage, investigation case creation, organisation restrictions, appeals, audit access, and ordinary-student denial. Screenshots and the HTML report remain local and ignored by Git.
+The Playwright diagnostics assertions did not report an unexpected 5xx response or uncaught page exception in the final clean run. Axe was run on representative routes; this is not a screen-reader audit or a claim of full WCAG conformance.
 
-## Performance and search optimization
+## Opportunity performance observations
 
-Measurements below are from the final isolated loopback run, after warm-up, with seven timed requests per operation and scale. Values are milliseconds, median / p95. p95 is sensitive to a single outlier at this sample size; these synthetic local results are not a production capacity forecast.
+Measurements used the authenticated synthetic student, local loopback Supabase API, a warm-up plus seven timed requests for each operation at each size. The figures are median / p95 milliseconds. With seven samples, p95 is the maximum observation and is sensitive to local machine load.
 
-| Synthetic opportunities | Radar | Keyword search | Combined filters | Pagination | Details | Saved list | Dashboard bundle |
+| Synthetic opportunities | Radar | Keyword | Combined filters | Pagination | Details | Saved list | Dashboard bundle |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1,000 | 162.69 / 170.73 | 146.83 / 159.12 | 111.98 / 117.40 | 123.27 / 128.47 | 45.34 / 47.35 | 4.22 / 4.42 | 101.47 / 104.25 |
-| 5,000 | 168.75 / 176.46 | 167.82 / 179.42 | 127.50 / 138.52 | 144.86 / 171.93 | 43.42 / 46.76 | 4.42 / 5.21 | 150.28 / 173.69 |
-| 10,000 | 206.63 / 217.78 | 202.90 / 209.34 | 151.66 / 156.48 | 179.98 / 182.50 | 44.07 / 59.74 | 3.58 / 4.25 | 218.98 / 276.36 |
-| 25,000 | 253.03 / 283.78 | 265.30 / 755.88 | 175.61 / 188.49 | 302.86 / 309.97 | 42.61 / 45.33 | 3.44 / 4.08 | 452.70 / 494.77 |
-| 50,000 | 553.43 / 577.06 | 1,023.37 / 1,038.37 | 169.55 / 171.29 | 296.04 / 302.13 | 42.79 / 47.76 | 3.78 / 5.99 | 807.41 / 855.59 |
+| 1,000 | 165.36 / 190.25 | 146.37 / 158.72 | 115.81 / 151.98 | 123.55 / 136.75 | 44.38 / 50.79 | 4.05 / 4.45 | 101.91 / 105.36 |
+| 5,000 | 188.91 / 192.56 | 173.43 / 193.41 | 128.72 / 137.42 | 147.21 / 168.85 | 42.86 / 44.92 | 3.67 / 3.81 | 152.88 / 160.86 |
+| 10,000 | 219.08 / 230.81 | 208.10 / 216.63 | 153.38 / 159.34 | 187.73 / 200.49 | 42.75 / 43.70 | 3.74 / 4.12 | 216.09 / 256.63 |
+| 25,000 | 256.46 / 264.10 | 261.27 / 265.89 | 164.82 / 182.83 | 230.39 / 305.35 | 41.79 / 44.87 | 3.41 / 3.52 | 447.17 / 468.18 |
+| 50,000 | 546.29 / 563.75 | 1,057.36 / 1,086.54 | 261.50 / 279.14 | 324.85 / 533.62 | 44.33 / 58.39 | 3.48 / 3.57 | 810.55 / 833.21 |
 
-At 50,000 rows, the discovery query's `EXPLAIN (ANALYZE, BUFFERS)` execution was **73.816 ms**, and the recommendation RPC was **345.865 ms**. Radar p95 was **577.06 ms**, 15.7% higher than the prior reported Phase 5 measurement of 498.69 ms. Keyword p95 was **1,038.37 ms**, 46.2% higher than the prior reported Phase 5 measurement of 710.16 ms and 8.3% higher than the earlier Phase 6 run of 958.51 ms. The migration removes the redundant full-result window sort, but the measured end-to-end figures remain variable and do not demonstrate an improvement over the immediately preceding measurements. The final run did not time out. At 25k, keyword p95 was 755.88 ms. The 500 ms preferred Radar target is not met at 50k; the 1 s initial Radar target is met in this latest run, while keyword search slightly exceeds 1 s. More samples, controlled resource conditions and query telemetry are needed before treating these as service-level performance.
+At 50k, `EXPLAIN (ANALYZE, BUFFERS)` measured 74.315 ms for the representative authenticated discovery query and 356.015 ms for the recommendation RPC. These are database measurements; the table contains end-to-end API timings.
 
-## Defects found and fixed
+A comparable standalone run immediately before the clean suite measured 50k Radar p95 at 498.19 ms, keyword p95 at 999.43 ms, combined filters at 209.96 ms, pagination at 425.98 ms, detail at 49.07 ms, saved list at 8.43 ms and dashboard bundle at 904.21 ms. The clean-suite run therefore varied by +13.2% for Radar and +8.7% for keyword p95, among other operations. A prior performance attempt returned SQLSTATE `57014` for one authenticated pagination request at 50k; two subsequent complete performance runs did not reproduce the timeout.
 
-1. The first responsive route audit repeatedly navigated between destinations while changing viewport, causing a timing race. It now loads each role/route once and adjusts viewport dimensions without repeating navigation; the focused test and final suite passed.
-2. The admin student profile state test performed a second moderator/admin server-action login and could stall in the first full run. The profile-state cases were combined under one admin login. The final 35-test suite passed.
-3. Broad keyword search could intermittently hit a 50k-row statement timeout due to a redundant full-result window sort. The forward-only page-sort migration removes that work while preserving stable ordering and totals. Final 50k keyword p95 was 958.51 ms with no timeout in the final run; variability remains.
-4. Visual review found white Phase 6 action labels used with an undefined `bg-brand-midnight` token. The buttons now use the configured `bg-brand-ink` token, and the browser suite asserts the computed background and text colors. The updated dashboard screenshot confirms the dark button and white label.
-5. REST/Storage coverage was expanded for moderation RPC-only paths and protected report fields. Retention test errors now include redacted stage labels without exposing sensitive values.
+The 1-second initial Radar target was met in the final run; the preferred 500 ms Radar target was not. The keyword p95 was above 1 second in the final run. This local variability is **not accepted as a performance SLO**. Additional controlled measurements and production-like profiling are required before treating the tail-latency risk as closed. No authorization, RLS, eligibility, lifecycle or result-bound checks were weakened to improve measurements.
 
-No RLS policy, meaningful assertion, or verification/profile gate was weakened to achieve a pass.
+## Defects and corrections
 
-## Screenshots and reports
+1. Report triage returned users to the unfiltered queue and dropped page/filter state. The server action now validates a same-origin `/admin/reports` return path and preserves normalized queue parameters; browser regression passed.
+2. The verification reviewer directory needed a separate, explicit capability rather than implicitly giving identity-document access to every content moderator. The new private assignment table and current-state checks are administrator-controlled; the REST, pgTAP and browser tests passed.
+3. The report assignment and duplicate-decision tests now cover conflict checks, ordinary-user denial, persisted decisions and audit records. A unique E2E report description avoids colliding with another synthetic test.
+4. A rerun against previously used QA state produced synthetic fixture collisions in database/retention tests and browser failures from accumulated state. This was not treated as product success or failure. The dedicated QA project was re-prepared, and the clean full runner then passed all 13 steps.
 
-All paths below are under ignored `.qa/phase-4.1-isolated/project/` and are synthetic QA artifacts, not source-controlled assets:
+No RLS policy or meaningful security assertion was removed or weakened.
 
-- HTML report: `playwright-report/index.html`
-- Trust and Safety dashboard: `test-results/phase6-trust-safety-desktop.png` and `phase6-trust-safety-mobile.png`
-- Moderation queue/review: `test-results/phase6-moderation-queue.png`, `phase6-opportunity-review.png`
-- Reports and investigation: `test-results/phase6-reports.png`, `phase6-investigation-case.png`, `phase6-cases.png`
-- Organisation oversight/enforcement: `test-results/phase6-organisations.png`, `phase6-organisation-detail.png`, `phase6-organisation-restriction.png`
-- Appeals and audit: `test-results/phase6-appeals.png`, `phase6-audit.png`
-- Performance data: `.qa/phase-4.1-isolated/performance.json`
+## Evidence and local instructions
 
-No credentials, test passwords, personal data, identity evidence, private photos, browser traces or reports are staged.
+The synthetic HTML report, screenshots, traces, local credentials and performance JSON remain under the ignored path `.qa/phase-4.1-isolated/` and are not source-controlled. Representative screenshots include:
 
-## Data preservation and local environment status
+- `project/test-results/phase6-reports.png`
+- `project/test-results/phase6-investigation-case.png`
+- `project/test-results/phase6-cases.png`
+- `project/test-results/phase6-appeals.png`
+- `project/test-results/phase6-verification-reviewers.png`
+- `project/test-results/phase6-moderation-queue.png`
+- `project/test-results/phase6-trust-safety-mobile.png`
+- `project/playwright-report/index.html`
+- `performance.json`
 
-The isolated QA project was the only environment used for destructive preparation and stateful validation. The shared development DB at port `54322` was not reset or modified, and the owner's account, verification, profile and media were not opened or changed.
+Run the reusable QA sequence only for the disposable project:
 
-The shared local database is behind the source migration chain: `20261217000000` through `20261217110000` (Phase 5) and `20261218000000` / `20261218010000` (Phase 6) are missing. Since the prerequisite Phase 5 migrations are absent and owner data is present, this work did **not** apply the Phase 6 migrations to that shared database. It must be reconciled with a backup and reviewed forward migration plan before anyone uses the Phase 6 code against that database. The app at `127.0.0.1:3000` was not running at final check; a refused connection was observed. The synthetic isolated app at `127.0.0.1:3300` is the validated runtime when its QA stack is running.
+```sh
+npm run qa:isolated:start
+npm run qa:isolated:prepare
+npm run qa:isolated:test
+npm run qa:isolated:stop
+```
 
-## Partial scope and production blockers
+`prepare` is destructive only to the marker-verified QA database. Do not run `npm run db:reset` against shared database port `54322`.
 
-- Report queue search plus category, priority, status, reviewer and date filters/pagination are not complete.
-- Reviewer assignment is a UUID field rather than a validated user picker with a polished assignment/release workflow.
-- Similar-listing candidates are heuristic signals; there is no full side-by-side adjudication or safe merge interface.
-- Full appeal history/evidence presentation and operational reviewer escalation workflows remain incomplete.
-- Verification reviewer permissions are not split into a dedicated platform role; current authority is moderator/administrator and should be reviewed before production.
-- Community guidelines remain draft. Report/case/appeal retention windows, incident/escalation runbooks and reviewer staffing are unresolved.
-- No malware scanner is integrated. Production uploads, poster orphan cleanup, profile-photo retention, account erasure, backup deletion semantics, abuse monitoring/rate limits and hosted worker scheduling need operational/privacy review.
-- Audit records are restricted but not tamper-proof against privileged database owners.
-- Under-18 consent, safety, privacy and eligibility policy remains unresolved; the adult-only pilot restriction remains in place.
-- Automated browser accessibility checks are not a screen-reader or full WCAG audit. No assistive-technology session was performed.
-- No public deployment, paid services, production email, production database, real identity document, or real student photograph was used.
+## Data preservation and shared integration gate
 
-## Phase 7 readiness assessment
+The shared development DB was observed previously as applied through `20261216170000`. It is missing 16 repository migrations: twelve Phase 5 migrations (`20261217000000` through `20261217110000`) and four Phase 6/6.1 migrations (`20261218000000` through `20261218030000`). They depend on the full ordered Phase 5 chain. A fresh database migration chain passed in the isolated project; an upgrade from the shared Phase 4 schema has not been proven.
 
-The local codebase is ready to begin Phase 7 planning and implementation after the owner accepts the Phase 6 partials and reconciles the shared database migration chain. It is **not** a public production launch approval. Preserve Phase 7 notifications/reminders, Phase 7.1 referrals, Phase 8 mobile, Phase 9 launch, Phase 10 collaboration and Phase 11 networking as roadmap-only work until separately authorized.
+No reset, migration, data update, private profile read, credential change or media deletion was performed against the shared development DB. The clean QA prepare reset only the synthetic project. At final check, no app process was listening on `127.0.0.1:3000`; the validated app was started by Playwright on port `3300`.
+
+The repository recovery runbook requires owner approval before exporting private Auth/PostgreSQL and Storage state or applying potentially irreversible forward migrations. Storage bytes require separate recovery from SQL metadata. Approval must be requested only after a reviewed backup/migration operation is concrete. The legacy upgrade test and shared integration remain blocked until that gate is satisfied.
+
+## Remaining limits and readiness
+
+- Report/case/appeal retention periods, reviewer staffing, escalation, incident response and approved community guidelines need operational/privacy review.
+- No malware scanner or production upload intake is enabled. Poster orphan cleanup, profile-photo retention, account erasure and backup deletion procedures remain outstanding.
+- Audit history is protected from ordinary API users but is not cryptographically immutable from a privileged database owner.
+- Under-18 consent, safety and eligibility requirements remain unresolved; the provisional adult-only pilot policy remains.
+- Automated accessibility checks do not replace manual visual review or assistive-technology testing.
+- Opportunity performance is variable and has not received owner acceptance as an SLO.
+- Shared Phase 5/6/6.1 integration remains blocked by the missing migration chain, untested legacy upgrade and required owner approval.
+
+**Phase 6.1 local readiness:** passed for isolated synthetic development and review.
+**Shared development integration:** blocked pending the legacy upgrade test and owner-approved recovery/migration operation.
+**Public launch:** not approved.
+**Phase 7:** not started.

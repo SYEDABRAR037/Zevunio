@@ -1,19 +1,28 @@
 # Moderation permissions
 
-All authority comes from current `user_roles`, `organisation_members`, verification and restriction records. User metadata and client-submitted role values are not trusted. Server route checks complement PostgreSQL RLS and restricted RPC checks.
+## Capability boundaries
 
-| Capability | Anonymous | Student / organiser | Moderator | Administrator |
-| --- | --- | --- | --- | --- |
-| Read active protected opportunity discovery | No | Only a currently verified, complete student who passes academic eligibility | Only if also an eligible student | Only if also an eligible student |
-| Submit an opportunity report | No | Verified complete student only | Same student gate | Same student gate |
-| Read and triage report queue | No | No | Yes, excluding own report | Yes, excluding own report |
-| Review submission/revision queue | No | No | Yes, excluding own work and organisation | Yes, same conflict rule |
-| Create/manage investigation cases and private notes | No | No | Yes | Yes |
-| Suspend/restore/withdraw an opportunity | No | No | Yes, excluding own work and organisation | Yes, same conflict rule |
-| Apply/lift user or organisation restrictions | No | No | No | Yes; self-account restriction is rejected |
-| Review appeals | No | No | No | Yes; applicant and original decision-maker cannot decide |
-| Read restricted audit history | No | No | No | Yes |
+| Capability | Anonymous | Student / organiser | Content moderator | Verification reviewer | Administrator |
+| --- | --- | --- | --- | --- | --- |
+| Discover protected opportunities | Denied | Only current verified, complete students | Only when also eligible as a student | Only when also eligible as a student | Only when also eligible as a student |
+| Review reports, cases, submissions and duplicate candidates | Denied | Denied | Allowed when current and unrestricted | Denied unless also a content moderator | Allowed |
+| Read or decide student/organisation verification | Denied | Own safe status only | Denied by default | Allowed through live authorization | Allowed |
+| Read verification evidence | Denied | Denied | Denied by default | Authenticated server route after current permission check | Authenticated server route after current permission check |
+| Assign reviewer capabilities | Denied | Denied | Denied | Denied | Administrator-only capability RPC and route |
+| Apply platform restrictions | Denied | Denied | Existing restricted moderation actions | Denied unless also a content moderator | Allowed |
+| Read administrator student profiles or global audit | Denied | Denied | Denied | Denied unless also an administrator | Allowed through audited, restricted RPCs |
 
-Organisation membership grants only organisation-scoped capabilities. It never grants a platform moderation role. `organisation_access` blocks membership-gated workspace operations; `organisation_publish` blocks approval/publishing while preserving access to private drafts. `student_access` blocks discovery. `account_access` blocks platform role checks and protected operations immediately. Expiry is evaluated from database time on each request.
+The verification-reviewer capability is implemented by `private.verification_reviewer_assignments`. It is not a public role and is never sourced from Auth metadata. Only an existing moderator can be granted this additional capability; an administrator retains verification authority. Existing moderators receive no new capability automatically. This intentionally means verification reviewers retain their existing content-moderation role, while ordinary content moderators do not gain identity-evidence access.
 
-The project currently uses the `moderator` and `administrator` roles; it does not yet have a separate `verification_reviewer` role. Role provisioning remains an administrative/local bootstrap operation and is not available through public registration.
+`/admin/verifications/reviewers` and `public.set_verification_reviewer_capability` are administrator-only. Grants and revocations are recorded in `audit_logs`. Current capability and account restrictions are checked on each protected request; revoked access is not held in a long-lived client claim. The private assignment table is inaccessible to API roles.
+
+## Enforcement layers
+
+- Server routes use claims-validated identity and current database authorization.
+- Verification queue routes, evidence endpoints and decision RPCs use `private.can_review_verifications()`.
+- Verification-row RLS allows owners to read safe own status and explicit verification reviewers/admins to review; writes are reviewer-only.
+- Verification Storage has no direct browser Storage policies. Server-mediated upload and image response routes perform request-time authorization; the service secret remains server-only.
+- Content moderation RPCs continue to use current moderator/administrator checks, conflict rules and row locks.
+- Organisation membership never grants a platform moderation role.
+
+See [SECURITY.md](SECURITY.md) and [APPEALS.md](APPEALS.md) for evidence and appeal boundaries.

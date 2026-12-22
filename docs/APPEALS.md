@@ -1,7 +1,15 @@
-# Appeals and reconsideration
+# Appeals
 
-Students may appeal a restriction or a moderation decision attached to their account. An organisation owner/admin may appeal a restriction or decision attached to that organisation. Appeal creation derives the authenticated applicant and checks that the selected subject belongs to that applicant at request time. One active appeal is allowed per applicant and subject decision/restriction.
+## Current workflow
 
-Administrators review pending appeals through `/admin/appeals`. The RPC locks the appeal row, validates a public response, records a restricted internal note where supplied, appends decision and audit records, and emits an idempotent in-app notification. The applicant or original decision-maker cannot review an appeal. An overturned appeal does not itself restore access: verification and all active restrictions remain authoritative until separately changed by an authorised operation.
+Affected students and authorised organisation owners can submit an appeal for an eligible active restriction using a written explanation. `/admin/appeals` is administrator-only. The queue now shows the original moderation action, its student/organisation-visible reason and resulting state, the applicant's statement, submission and review timestamps, current appeal status, public outcome and permitted decision history.
 
-The current restricted-account screen confirms submission but does not yet provide a complete appeal-history timeline or appeal evidence attachments. Appeal retention, service levels, independent review requirements, accessibility accommodations and production communications need policy and privacy review.
+Internal reviewer rationale, reporter identity and identity-document paths are not part of the appeal response. A changed appeal outcome does not independently lift a separate active restriction. Review decisions use the restricted, current-role-checked workflow and preserve prior decisions.
+
+## Supporting evidence boundary
+
+Phase 6.1 accepts written explanation only. It does not accept appeal file uploads or arbitrary identity evidence, and it does not expose verification-document retrieval to appeal reviewers. If evidence upload is approved later, it needs a scoped private bucket/object policy, byte and content validation, malware-scanning decision, short-lived reviewer access, retention cleanup and a privacy-approved evidence policy before production use.
+
+## Unresolved policy
+
+Appeal response targets, reviewer independence, escalation, repeat appeals, evidence standards, retention/deletion periods, user notices and legal review remain draft operational decisions. Draft community guidance is in [COMMUNITY_GUIDELINES.md](COMMUNITY_GUIDELINES.md); it is not legal approval.

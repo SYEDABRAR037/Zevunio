@@ -121,11 +121,11 @@ function updateIsolatedSupabaseConfig() {
     else if (!String(pattern).includes("http")) throw new Error(`Could not safely relocate a Supabase config value: ${pattern}.`);
     pattern.lastIndex = 0;
   }
-  // The disposable synthetic browser suite performs more than 30 legitimate
-  // sign-ins within Supabase Auth's five-minute per-IP window. Raise only this
-  // copied QA project's request quota; the tracked local config and app policy
-  // remain unchanged, and no production environment consumes this setting.
-  const qaAuthRateLimit = config.replace(/("sign_in_sign_ups"\s*:\s*)30/, "$1 120");
+  // The full disposable browser suite performs many legitimate account and
+  // route-role sign-ins within Supabase Auth's five-minute per-IP window. Raise
+  // only this copied QA project's quota; tracked local and production policy
+  // remain unchanged and cannot consume this setting.
+  const qaAuthRateLimit = config.replace(/("sign_in_sign_ups"\s*:\s*)30/, "$1 300");
   if (qaAuthRateLimit === config) throw new Error("Could not configure the isolated synthetic Auth test quota.");
   config = qaAuthRateLimit;
   writeFileSync(configPath, config);

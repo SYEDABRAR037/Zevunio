@@ -152,8 +152,8 @@ select lives_ok(
   'an authorised moderator can triage a report'
 );
 select is(
-  (select reporter_update from public.admin_report_queue('', 'under_investigation', 'medium', 100, 0)
-    where report_id=(select id from public.reports where reporter_id='10000000-0000-4000-8000-000000000001' and reason_code='other' order by created_at desc limit 1)),
+  (select public.admin_report_queue('', 'under_investigation', 'medium', 'all', null, false, null, null, 'priority', 100, 0)
+    ->'items'->0->>'reporter_update'),
   'Synthetic public status update.',
   'the report queue returns the explicit reporter update separately from the confidential note'
 );

@@ -102,8 +102,8 @@ test("two verified accounts keep bookmarks isolated through browser and REST acc
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto(`/explore?q=${encodeURIComponent("Fictional Future Systems Hackathon")}`);
-  await page.getByRole("link", { name: listingTitle }).click();
-  await page.getByRole("button", { name: "Save opportunity" }).click();
+  await page.getByRole("link", { name: listingTitle, exact: true }).click();
+  await page.locator("article").getByRole("button", { name: "Save opportunity" }).click();
   await expect(page.getByRole("button", { name: "Remove from saved opportunities" })).toHaveAttribute("aria-pressed", "true");
   await page.goto("/saved");
   await expect(page.getByRole("link", { name: listingTitle, exact: true })).toBeVisible();
@@ -123,7 +123,7 @@ test("two verified accounts keep bookmarks isolated through browser and REST acc
     await expect(secondPage.getByRole("heading", { name: "No saved opportunities here" })).toBeVisible();
     await secondPage.goto(`/explore?q=${encodeURIComponent("Fictional Future Systems Hackathon")}`);
     await secondPage.getByRole("link", { name: listingTitle, exact: true }).click();
-    await secondPage.getByRole("button", { name: "Save opportunity" }).click();
+    await secondPage.locator("article").getByRole("button", { name: "Save opportunity" }).click();
     await expect(secondPage.getByRole("button", { name: "Remove from saved opportunities" })).toHaveAttribute("aria-pressed", "true");
     await secondPage.reload();
     await expect(secondPage.getByRole("button", { name: "Remove from saved opportunities" })).toHaveAttribute("aria-pressed", "true");

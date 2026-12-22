@@ -8,7 +8,7 @@ import type { Database } from "@/types/database.types";
 const mailpitUrl = process.env.ZEVUNIO_LOCAL_MAILPIT_URL ?? "http://127.0.0.1:54324";
 
 type LocalTestCredential = { email: string; password: string };
-type LocalTestCredentialLabel = "student_verified" | "student_other_verified" | "student_unverified" | "student_rejected" | "student_expired" | "student_revoked" | "organiser_verified" | "organiser_unverified" | "moderator" | "administrator";
+type LocalTestCredentialLabel = "student_verified" | "student_other_verified" | "student_unverified" | "student_rejected" | "student_expired" | "student_revoked" | "organiser_verified" | "organiser_unverified" | "moderator" | "content_moderator" | "administrator";
 
 export function getLocalTestCredential(label: LocalTestCredentialLabel): LocalTestCredential {
   assertQaMarkerWhenEnabled();

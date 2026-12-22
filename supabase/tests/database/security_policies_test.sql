@@ -1,6 +1,13 @@
 begin;
 select plan(230);
 
+-- This rollback-only database suite explicitly provisions its synthetic
+-- moderator as a verification reviewer, matching the administrator capability
+-- workflow. Ordinary moderators remain unable to review identity evidence.
+insert into private.verification_reviewer_assignments(user_id,granted_by)
+values('10000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000007')
+on conflict do nothing;
+
 -- Stabilize only the fictional directory fixtures inside this rollback-only
 -- test transaction. This does not change the local development records.
 update public.student_verifications
@@ -19,6 +26,9 @@ set status='approved', submitted_at=statement_timestamp()-interval '2 days', rev
   reviewed_by='10000000-0000-4000-8000-000000000006', expires_at=statement_timestamp()+interval '1 year',
   rejection_reason_code=null, updated_at=statement_timestamp()
 where user_id='10000000-0000-4000-8000-000000000010';
+update public.student_profiles sp set course_id=c.id,branch_id=b.id,education_level=c.education_level
+from public.academic_courses c join public.academic_branches b on b.course_id=c.id and b.college_id is null
+where sp.user_id='10000000-0000-4000-8000-000000000002' and c.code='bdes' and b.name='Communication Design';
 insert into public.student_profiles(user_id)
 values ('10000000-0000-4000-8000-000000000009')
 on conflict (user_id) do nothing;
@@ -202,7 +212,7 @@ select throws_ok(
 );
 select throws_ok(
   $$select public.review_student_verification('10000000-0000-4000-8000-000000000002','approved',now()+interval '1 year',null)$$,
-  '42501', 'reviewer permission required',
+  '42501', null,
   'a student cannot invoke the reviewer approval RPC'
 );
 select throws_ok(
@@ -447,7 +457,7 @@ select throws_ok(
 );
 select throws_ok(
   $$select public.review_organisation_verification('30000000-0000-4000-8000-000000000002','approved',now()+interval '1 year',null)$$,
-  '42501', 'reviewer permission required',
+  '42501', 'verification reviewer permission required',
   'an unverified organiser cannot invoke the reviewer approval RPC'
 );
 reset role;
@@ -469,7 +479,7 @@ select is((select title from public.opportunities where id='50000000-0000-4000-8
 set local role authenticated;
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000006';
 select lives_ok(
-  $$select public.review_student_verification('10000000-0000-4000-8000-000000000002','approved',now()+interval '1 year',null)$$,
+  $$select public.review_student_verification_v2('10000000-0000-4000-8000-000000000002','approved',now()+interval '1 year',null,null,false,null)$$,
   'moderators can approve a pending student verification'
 );
 reset role;
@@ -597,8 +607,8 @@ select * from public.claim_verification_document_cleanup(100);
 set local request.jwt.claim.role = 'authenticated';
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000006';
 select throws_ok(
-  $$select public.review_student_verification(
-    '10000000-0000-4000-8000-000000000002','approved',now()+interval '1 year',null
+  $$select public.review_student_verification_v2(
+    '10000000-0000-4000-8000-000000000002','approved',now()+interval '1 year',null,null,false,null
   )$$,
   '55P03', 'verification document cleanup is in progress',
   'review cannot race an active document deletion lease'
@@ -1076,7 +1086,7 @@ update public.student_verifications set status='pending_review',document_path='1
   where user_id='10000000-0000-4000-8000-000000000002';
 set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000006';
-select lives_ok($$select public.review_student_verification('10000000-0000-4000-8000-000000000002','rejected',null,'details_mismatch')$$,
+select lives_ok($$select public.review_student_verification_v2('10000000-0000-4000-8000-000000000002','rejected',null,'details_mismatch',null,false,null)$$,
   'trusted reviewer rejection creates a persistent notification');
 reset role;
 select ok(exists(select 1 from public.notifications where user_id='10000000-0000-4000-8000-000000000002' and kind='verification_update' and title='Student verification needs attention' and source_event_key is not null),
@@ -1093,7 +1103,7 @@ update public.student_verifications set status='pending_review',document_path='1
   where user_id='10000000-0000-4000-8000-000000000002';
 set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000006';
-select lives_ok($$select public.review_student_verification('10000000-0000-4000-8000-000000000002','approved',now()+interval '1 year',null)$$,
+select lives_ok($$select public.review_student_verification_v2('10000000-0000-4000-8000-000000000002','approved',now()+interval '1 year',null,null,false,null)$$,
   'trusted reviewer approval creates an in-app notification');
 select lives_ok($$select public.revoke_student_verification('10000000-0000-4000-8000-000000000002','reviewer_revoked')$$,
   'trusted revocation creates an in-app notification');

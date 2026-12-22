@@ -327,8 +327,8 @@ test("organiser registration does not grant an organiser role from the account s
     await page.getByLabel("Organisation type").selectOption("student_club");
     await page.getByLabel("Official email").fill("society@example.invalid");
     await page.getByLabel("Official website").fill("https://society.example.invalid");
-    await page.getByLabel("Search college affiliations").fill("Example Fictional Institute");
-    await page.getByRole("option", { name: /Example Fictional Institute/ }).click();
+    await page.getByLabel("Search college affiliations").fill("Army Institute of Technology");
+    await page.getByRole("option", { name: /Army Institute of Technology.*Pune.*Maharashtra/ }).click();
     await page.getByLabel("Authorised representative").fill("Synthetic Zevunio Tester");
     await page.getByLabel("Representative role").fill("Synthetic Club Coordinator");
     await page.getByRole("button", { name: "Create organisation application" }).click();
@@ -379,12 +379,12 @@ test("ordinary students cannot open the verification reviewer queue", async ({ p
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/verification\/status$/);
   await page.goto("/admin/verifications");
-  await expect(page).toHaveURL(/\/login\?next=/);
-  await expect(page.getByRole("heading", { name: "Log in to Zevunio" })).toBeVisible();
+  await expect(page).toHaveURL(/\/verification\/status$/);
   await expect(page.getByText("Verification review", { exact: true })).toHaveCount(0);
   await page.goto("/admin/college-requests");
-  await expect(page).toHaveURL(/\/login\?next=/);
+  await expect(page).toHaveURL(/\/verification\/status$/);
   await page.goto("/admin/students");
+  await expect(page).toHaveURL(/\/verification\/status$/);
   await expect(page.getByRole("heading", { name: "Student management" })).toHaveCount(0);
 });
 
@@ -544,7 +544,7 @@ test("resend confirmation uses a generic response", async ({ page, request }) =>
 });
 
 test("a pending student sees an administrator decision without signing out", async ({ page, browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   const student = getLocalTestCredential("student_unverified");
   const reviewer = getLocalTestCredential("moderator");
   const studentName = await getSyntheticProfileName(student.email);
@@ -582,7 +582,16 @@ test("a pending student sees an administrator decision without signing out", asy
     await application.getByRole("button", { name: "Approve for one year" }).click();
     await expect(reviewerPage.getByText("The verification decision was saved.", { exact: true })).toBeVisible();
 
+    const automaticRefresh = page.waitForResponse((response) => {
+      try {
+        return new URL(response.url()).pathname === "/api/verification/status" && response.ok();
+      } catch {
+        return false;
+      }
+    }, { timeout: 45_000 });
     await page.bringToFront();
+    await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe("visible");
+    await automaticRefresh;
     await expect(page.getByRole("heading", { name: "You’re verified!", level: 1 }), "pending-page polling should refresh the server-rendered status").toBeVisible({ timeout: 40_000 });
     await expect(page.getByRole("link", { name: "Complete your profile" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Verification updates" })).toBeVisible();

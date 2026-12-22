@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, AlertTriangle, Building2, ClipboardList, FileSearch, Scale, ShieldAlert, type LucideIcon } from "lucide-react";
+import { Activity, AlertTriangle, Building2, ClipboardList, FileSearch, Scale, ShieldAlert, ShieldCheck, type LucideIcon } from "lucide-react";
 
 type NavigationLink = readonly [href: string, label: string, icon: LucideIcon];
 
@@ -14,6 +14,7 @@ const reviewerLinks: readonly NavigationLink[] = [
 const administratorLinks: readonly NavigationLink[] = [
   ...reviewerLinks,
   ["/admin/appeals", "Appeals", Scale],
+  ["/admin/verifications/reviewers", "Verification reviewers", ShieldCheck],
   ["/admin/audit", "Audit history", Activity],
 ];
 

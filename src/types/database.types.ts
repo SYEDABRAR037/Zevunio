@@ -1413,7 +1413,7 @@ isOneToOne: false
                            },
 "admin_appeals_queue":
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_status"?: string }; Returns: {
-              "appeal_id": string,"applicant_id": string,"created_at": string,"decision_id": string,"explanation": string,"organisation_id": string,"restriction_id": string,"status": string
+              "appeal_id": string,"applicant_id": string,"created_at": string,"decision_history": Json,"decision_id": string,"explanation": string,"organisation_id": string,"original_context": Json,"public_response": string,"restriction_id": string,"reviewed_at": string,"status": string
             }[]
                            },
 "admin_audit_history":
@@ -1429,9 +1429,24 @@ isOneToOne: false
               "assigned_to": string,"case_id": string,"created_at": string,"opportunity_title": string,"organisation_name": string,"priority": string,"reference_code": string,"status": string,"summary": string,"title": string
             }[]
                            },
+"admin_case_reviewer_options":
+{ Args: { "p_case_id": string }; Returns: {
+              "display_name": string,"open_assigned_cases": number,"open_assigned_reports": number,"reviewer_id": string,"roles": (string)[]
+            }[]
+                           },
+"admin_content_reviewers":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "display_name": string,"open_assigned_cases": number,"open_assigned_reports": number,"reviewer_id": string,"roles": (string)[]
+            }[]
+                           },
 "admin_moderation_queue":
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_search"?: string,"p_status"?: string }; Returns: {
               "created_at": string,"host_name": string,"item_id": string,"opportunity_id": string,"priority": string,"source": string,"status": string,"title": string,"work_type": string
+            }[]
+                           },
+"admin_opportunity_duplicate_reviews":
+{ Args: { "p_opportunity_id": string }; Returns: {
+              "action": string,"candidate_id": string,"canonical_opportunity_id": string,"created_at": string,"note": string,"opportunity_id": string,"reviewer_name": string
             }[]
                            },
 "admin_organisation_directory":
@@ -1440,8 +1455,11 @@ isOneToOne: false
             }[]
                            },
 "admin_report_queue":
-{ Args: { "p_limit"?: number,"p_offset"?: number,"p_priority"?: string,"p_search"?: string,"p_status"?: string }; Returns: {
-              "assigned_to": string,"case_id": string,"created_at": string,"description": string,"opportunity_id": string,"opportunity_title": string,"organisation_id": string,"priority": string,"reason_code": string,"report_id": string,"reporter_update": string,"status": string
+{ Args: { "p_assigned_to"?: string,"p_from"?: string,"p_limit"?: number,"p_offset"?: number,"p_priority"?: string,"p_reason"?: string,"p_search"?: string,"p_sort"?: string,"p_status"?: string,"p_unassigned"?: boolean,"p_until"?: string }; Returns: Json
+                           },
+"admin_report_reviewer_options":
+{ Args: { "p_report_ids": (string)[] }; Returns: {
+              "display_name": string,"open_assigned_cases": number,"open_assigned_reports": number,"report_id": string,"reviewer_id": string,"roles": (string)[]
             }[]
                            },
 "admin_student_directory":
@@ -1462,6 +1480,11 @@ isOneToOne: false
                            },
 "admin_trust_safety_overview":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_verification_reviewer_directory":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "account_restricted": boolean,"display_name": string,"is_verification_reviewer": boolean,"reviewer_id": string
+            }[]
                            },
 "apply_platform_restriction":
 { Args: { "p_expires_at"?: string,"p_internal_reason"?: string,"p_organisation_id"?: string,"p_public_reason": string,"p_reason_code": string,"p_scope": string,"p_user_id"?: string }; Returns: string
@@ -1511,6 +1534,9 @@ isOneToOne: false
 { Args: { "p_email": string,"p_organisation_id": string,"p_permission": Database["public"]['Enums']["organisation_permission"] }; Returns: {
               "invitation_expires_at": string,"invitation_id": string,"invitation_token": string
             }[]
+                           },
+"current_user_can_review_verifications":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "duplicate_organiser_opportunity":
 { Args: { "p_organisation_id": string,"p_source_id": string }; Returns: string
@@ -1600,6 +1626,9 @@ isOneToOne: false
 "review_moderation_appeal":
 { Args: { "p_appeal_id": string,"p_decision": string,"p_internal_note"?: string,"p_public_response": string }; Returns: undefined
                            },
+"review_opportunity_duplicate":
+{ Args: { "p_action": string,"p_candidate_id": string,"p_canonical_opportunity_id"?: string,"p_note"?: string,"p_opportunity_id": string }; Returns: string
+                           },
 "review_opportunity_revision":
 { Args: { "p_approve": boolean,"p_feedback"?: string,"p_revision_id": string }; Returns: string
                            },
@@ -1684,6 +1713,9 @@ isOneToOne: false
                            },
 "set_verification_retention_policy":
 { Args: { "p_reviewed_days": number,"p_unreviewed_days": number }; Returns: undefined
+                           },
+"set_verification_reviewer_capability":
+{ Args: { "p_enabled": boolean,"p_user_id": string }; Returns: undefined
                            },
 "student_current_verification":
 { Args: Record<PropertyKey, never>; Returns: boolean

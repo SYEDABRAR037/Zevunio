@@ -7,6 +7,8 @@ Phase 6 adds a restricted trust and safety workspace for current platform modera
 - `/admin` shows bounded operational counts and a short redacted activity list.
 - `/admin/moderation` combines student submissions, organiser submissions and pending revisions. `/admin/moderation/[id]` shows listing details, duplicate candidates, risk indicators and available review actions.
 - `/admin/reports` supports report search, status and priority filtering, assignment, triage, and creating a linked investigation case.
+- `/admin/cases/[id]` supports assignment/reassignment/release with eligible reviewer options and assignment history.
+- `/admin/moderation/[id]` supports a side-by-side duplicate-candidate comparison and an explicit human decision history. Confirming a duplicate does not merge or delete either listing.
 - `/admin/cases` and `/admin/cases/[id]` support case status, priority, reviewer assignment, resolution notes and private case notes.
 - `/admin/organisations` and `/admin/organisations/[id]` show organisation verification, listing totals, reports and administrator-only restrictions.
 - `/admin/appeals` and `/admin/audit` are administrator-only.
@@ -22,6 +24,8 @@ Only a platform reviewer can change moderation state. A reviewer cannot act on a
 
 ## Audit and limitations
 
-Sensitive decisions are recorded in `moderation_decisions` and redacted `audit_logs` events. Direct application-role table writes are revoked. The audit stream is not cryptographically immutable: database owners and infrastructure administrators remain a trust boundary. Reviewer assignment currently uses a reviewer UUID in the compact forms; a searchable reviewer picker is future UI work. Moderation outcomes and report decisions do not constitute legal findings.
+Sensitive decisions are recorded in `moderation_decisions` and redacted `audit_logs` events. Direct application-role table writes are revoked. Reviewer controls use server-filtered reviewer options, and database functions recheck current permissions, restrictions and conflicts. The audit stream is not cryptographically immutable: database owners and infrastructure administrators remain a trust boundary. Duplicate outcomes remain human judgements and never merge or delete listings. Moderation outcomes and report decisions do not constitute legal findings.
 
-Review retention, reviewer training, escalation coverage, incident response, appeal service levels and production monitoring remain launch requirements. Automated checks and screenshots are recorded in `PHASE_6_QA_REPORT.md`.
+Phase 6.1 migrations `20261218020000_report_management_and_duplicate_reviews.sql` and `20261218030000_verification_reviewer_capability_and_appeal_context.sql` add report filtering/assignment history, private duplicate-review decisions, and an explicit verification-reviewer capability. Only an administrator may grant or revoke this capability to a current moderator; it does not grant verification access to all moderators. Verification reviewers do not receive extra account-restriction authority.
+
+The guidelines and operating rules in this document remain drafts, not legal or policy approval. Review retention, reviewer training, escalation coverage, incident response, appeal service levels and production monitoring remain launch requirements. Automated checks and screenshots are recorded in `PHASE_6_QA_REPORT.md`.

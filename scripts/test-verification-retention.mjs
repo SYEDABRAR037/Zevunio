@@ -21,7 +21,7 @@ async function uploadSyntheticImage(bucket, path, color) {
   const { error } = await admin.storage.from(bucket).upload(path, bytes, { contentType: "image/jpeg", upsert: false, cacheControl: "0" });
   if (error) {
     const code = typeof error.statusCode === "string" && /^[A-Z0-9_-]{1,32}$/i.test(error.statusCode) ? error.statusCode : "storage_upload_failed";
-    throw new Error(`Could not create a synthetic local Storage object (${code}).`);
+    throw Object.assign(new Error("Could not create a synthetic local Storage object."), { code });
   }
 }
 
@@ -59,7 +59,7 @@ async function reserveSyntheticUpload(kind, subjectId, actorId, uploadToken, pat
   const { error: reserveError } = await admin.rpc(reserveRpc, reserveArgs);
   if (reserveError) {
     const code = typeof reserveError.code === "string" && /^[A-Z0-9_-]{1,32}$/.test(reserveError.code) ? reserveError.code : "reservation_failed";
-    throw new Error(`Could not reserve a local synthetic verification upload (${code}).`);
+    throw Object.assign(new Error("Could not reserve a local synthetic verification upload."), { code });
   }
   if (createObject) await uploadSyntheticImage(bucket, path, color);
   return { bucket, path };

@@ -40,6 +40,7 @@ const accountFixtures = [
   { label: "organiser_verified", email: "zevunio.local.organiser@example.invalid", name: "Synthetic Verified Organiser" },
   { label: "organiser_unverified", email: "zevunio.local.organiser-pending@example.invalid", name: "Synthetic Unverified Organiser" },
   { label: "moderator", email: "zevunio.local.moderator@example.invalid", name: "Synthetic Moderator" },
+  { label: "content_moderator", email: "zevunio.local.content-moderator@example.invalid", name: "Synthetic Content Moderator" },
   { label: "administrator", email: "zevunio.local.admin@example.invalid", name: "Synthetic Administrator" },
 ];
 
@@ -82,14 +83,23 @@ const revokedStudentId = accountIds.student_revoked;
 const organiserId = accountIds.organiser_verified;
 const unverifiedOrganiserId = accountIds.organiser_unverified;
 const moderatorId = accountIds.moderator;
+const contentModeratorId = accountIds.content_moderator;
 const administratorId = accountIds.administrator;
-const ids = [studentId, otherStudentId, unverifiedStudentId, rejectedStudentId, expiredStudentId, revokedStudentId, organiserId, unverifiedOrganiserId, moderatorId, administratorId];
+const ids = [studentId, otherStudentId, unverifiedStudentId, rejectedStudentId, expiredStudentId, revokedStudentId, organiserId, unverifiedOrganiserId, moderatorId, contentModeratorId, administratorId];
 if (ids.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) throw new Error("Local Auth did not return valid synthetic account IDs.");
 
 runLocalSql(`
 insert into public.user_roles(user_id, role) values
   ('${moderatorId}', 'moderator'),
+  ('${contentModeratorId}', 'moderator'),
   ('${administratorId}', 'administrator');
+
+-- This disposable synthetic moderator is explicitly provisioned as a verification
+-- reviewer by the synthetic administrator for local browser and security tests.
+-- This does not grant verification access to any existing account.
+insert into private.verification_reviewer_assignments(user_id, granted_by)
+values ('${moderatorId}', '${administratorId}')
+on conflict (user_id) where revoked_at is null do nothing;
 
 insert into public.student_profiles(
   user_id, college_id, branch_id, academic_year, graduation_year,
