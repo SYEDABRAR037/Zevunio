@@ -1,5 +1,5 @@
 begin;
-select plan(37);
+select plan(46);
 
 select ok(
   has_function_privilege('authenticated','public.get_organisation_opportunity_summary(uuid)','execute')
@@ -34,6 +34,13 @@ select ok(
 select ok(
   not private.is_verified_organisation('30000000-0000-4000-8000-000000000099'),
   'a missing canonical organisation cannot receive verified status'
+);
+select ok(
+  position('public.organisations' in pg_get_functiondef('private.notify_organiser_verification_transition()'::regprocedure)) > 0
+  and position('if v_name is null then return new; end if;' in pg_get_functiondef('private.notify_organiser_verification_transition()'::regprocedure)) > 0
+  and position('from public.organisation_members m' in pg_get_functiondef('private.notify_organiser_verification_transition()'::regprocedure)) > 0
+  and position('m.organisation_id=new.organisation_id' in pg_get_functiondef('private.notify_organiser_verification_transition()'::regprocedure)) > 0,
+  'an orphan verification cannot send an organisation status notice without a canonical organisation and current members'
 );
 select ok(
   not private.is_organisation_member('30000000-0000-4000-8000-000000000099',array['owner','admin','publisher','editor','viewer']::public.organisation_permission[]),
@@ -89,6 +96,61 @@ select is(
   'new draft RPC permits an omitted opportunity ID but still validates a payload'
 );
 reset role;
+
+-- Model a pre-existing approved orphan in this rollback-only synthetic test.
+-- Replica mode is limited to the fixture insert so its normal FK is not weakened.
+set local session_replication_role = replica;
+insert into public.organiser_verifications(organisation_id,status,submitted_at,reviewed_at,expires_at)
+values('30000000-0000-4000-8000-000000000099','approved',statement_timestamp(),statement_timestamp(),
+       statement_timestamp()+interval '1 year');
+set local session_replication_role = origin;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000004';
+select ok(
+  not private.is_verified_organisation('30000000-0000-4000-8000-000000000099'),
+  'an approved orphan verification cannot grant verified organisation access'
+);
+select ok(
+  not private.is_organisation_member('30000000-0000-4000-8000-000000000099',array['owner','admin','publisher','editor','viewer']::public.organisation_permission[]),
+  'an approved orphan verification cannot grant membership or ownership'
+);
+select throws_ok(
+  $$select * from public.get_organisation_opportunity_summary('30000000-0000-4000-8000-000000000099')$$,
+  '42501', 'organisation membership required',
+  'an approved orphan verification cannot expose private organisation analytics'
+);
+select throws_ok(
+  $$select * from public.create_organisation_invitation('30000000-0000-4000-8000-000000000099','qa-invite@example.invalid','viewer'::public.organisation_permission)$$,
+  '42501', 'organisation owner or administrator required',
+  'an approved orphan verification cannot manage invitations'
+);
+select throws_ok(
+  $$select public.update_organisation_profile('30000000-0000-4000-8000-000000000099','Synthetic orphan organisation',null,'','Maharashtra','Pune')$$,
+  '42501', 'organisation owner or administrator required',
+  'an approved orphan verification cannot access organisation management'
+);
+select throws_ok(
+  $$select public.save_organiser_opportunity_draft_v2('30000000-0000-4000-8000-000000000099',null,'{"title":"Synthetic orphan draft"}'::jsonb)$$,
+  '42501', 'opportunity editor permission required',
+  'an approved orphan verification cannot publish or draft opportunities'
+);
+reset role;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select throws_ok(
+  $$select public.revoke_organisation_verification('30000000-0000-4000-8000-000000000099','synthetic_orphan_test')$$,
+  '23503', null,
+  'an orphan verification cannot be updated through the reviewer RPC while the canonical foreign key is unresolved'
+);
+reset role;
+select ok(
+  (select status='approved' from public.organiser_verifications where organisation_id='30000000-0000-4000-8000-000000000099')
+  and not exists(select 1 from public.notifications
+    where dedupe_key like 'organisation-verification:30000000-0000-4000-8000-000000000099:%'),
+  'the failed orphan transition preserves its status and emits no confidential organisation notification'
+);
 
 select ok(
   has_column_privilege('authenticated','public.organiser_verifications','official_email','select')
