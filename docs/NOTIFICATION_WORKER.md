@@ -18,6 +18,8 @@ Stop watch mode with Ctrl+C. A single cycle runs due in-app delivery, bounded pu
 
 The regular shared development project is not an automatic target. Manual running against it is deliberately refused. Do not enable a worker there without explicit environment-specific approval and recipient safeguards.
 
+After the 2026-12-23 local schema integration, this restriction still applies: the local app and Supabase API can run while the shared notification queue remains unprocessed. No worker was started against the owner's database. Run worker tests only through the marker-verified isolated QA scripts and synthetic `.invalid` mail recipients. There is no hosted scheduler or production SMTP configuration.
+
 ## Queue behavior
 
 Email claims use row locks with `SKIP LOCKED`, an opaque lease token and a two-minute lease. Expired leases are returned to pending. Failures retry at 30 seconds with exponential backoff capped at one hour; the sixth failed attempt becomes visible as permanently failed in worker status. In-app notifications are inserted idempotently with unique deduplication keys.

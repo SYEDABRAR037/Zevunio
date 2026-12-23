@@ -26,3 +26,7 @@ The local email worker supports opted-in student reminders, opportunity alerts a
 ## Privacy and retention
 
 Queue rows reference account and opportunity IDs and contain the minimum title/body/path needed for delivery. They do not contain verification images, raw identity information, reporter identities or internal notes. Notification and delivery-log retention is not automatically purged until an approved retention schedule and account-erasure workflow are defined. Backups may retain old records until their independent lifecycle ends.
+
+## Local integration status
+
+The five Phase 7 migrations are applied to the regular local database at `127.0.0.1:54322`; the migration ledger is at 50 with no pending migrations. Existing notification and preference rows were preserved by row-count comparison. Optional email and opportunity alerts remain off by default. The application and local Mailpit are available, but no delivery worker or scheduler was started against the shared database. Worker tests use the isolated synthetic QA project only. Local operation is not production email or reminder delivery.

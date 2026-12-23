@@ -73,16 +73,19 @@ No RLS policies or verification, profile-completion, eligibility, moderation or 
 
 ## Migration and integration status
 
-The disposable environment applied the complete migration chain, including the Phase 7 migrations:
+The five Phase 7 migrations were applied forward-only to the regular local database after explicit owner authorization. Supabase CLI confirmed the target was `127.0.0.1:54322`; the ledger now contains 50 applied migrations through `20261219040000`, with no pending migrations:
 
+- `20261219000000_require_canonical_organisation_for_verification.sql`
 - `20261219010000_notifications_and_delivery_queue.sql`
 - `20261219020000_notification_worker_rpc_and_digests.sql`
 - `20261219030000_organisation_and_operations_notifications.sql`
 - `20261219040000_discovery_query_optimisation.sql`
 
-The shared local development database was not changed. The CLI showed five pending migrations. An attempt to apply them with local-only `supabase migration up` was rejected by automatic approval review because it did not consider this transcript specific owner authorization for mutating the shared database containing owner data. Aggregate row counts for every public table and counts for every Storage bucket were unchanged across the rejected attempt. The owner must explicitly approve applying those five forward migrations to the regular local database before that integration can be completed. No remote database or paid resource was used.
+Before migration, a new encrypted recovery snapshot and isolated full restore rehearsal were completed. The read-only before/after comparison found no row-count changes in the 91 pre-existing public, private, Auth or Storage tables. The two new Phase 7 private tables (`notification_jobs` and `notification_alert_events`) are present and empty. The five existing notification rows and 19 preference rows remain. No reset, remote target, row-level inspection, account operation or Storage write was used. All four Storage buckets remain private and `storage.objects` retains RLS. Public/private schema lint passed; RLS was enabled on all 46 public tables, and the checked public/private `SECURITY DEFINER` routines all used an empty search path.
 
-The shared database's existing unmatched organiser-verification integrity issue was checked with aggregate-only queries: 44 rows have no canonical organisation, 25 are currently marked approved, and none has a matching organisation member, opportunity or invitation. The pre-Phase-7 shared helper returns true for the 25 approved orphan IDs, but this predicate does not itself create membership or ownership. Synthetic pgTAP coverage confirms that a missing canonical organisation cannot acquire membership, create an invitation, manage the organisation, create a listing/draft or read organisation analytics. The validated migration `20261219000000_require_canonical_organisation_for_verification.sql` closes the helper-level orphan case in the isolated project; the 44 shared rows were neither selected by ID nor changed. They remain unresolved data-quality debt pending the required shared migration approval.
+The forward migration suite was tested first against the separately marked synthetic Phase 6.1 legacy project at database port `56422`: all five migrations applied, all five pgTAP files passed **388/388 assertions**, and lint for `public,private` passed. No stateful suite was run against the shared database. The canonical-organisation guard fails closed for verification rows with no organisation; synthetic assertions cover membership, invitation, organisation changes, listing drafts and private analytics.
+
+Aggregate-only integrity checks still identify 44 `organiser_verifications` rows without a canonical organisation, including 25 approved statuses, and 150 `student_verifications` references without matching Auth users. No row IDs or contents were read, and no orphan rows were changed. Their origin is unknown. Preserve them for a separately authorized data-quality review. During the isolated recovery rehearsal, the two pre-existing broken foreign-key relationships required `NOT VALID` constraints in the disposable restore copy only; no shared constraints were changed.
 
 ## Evidence and limitations
 
@@ -90,7 +93,9 @@ The shared database's existing unmatched organiser-verification integrity issue 
 - Ignored notification benchmark: `.qa/phase-4.1-isolated/project/notification-performance.json`.
 - Ignored opportunity benchmark: `.qa/phase-4.1-isolated/performance.json`.
 - Playwright HTML report and screenshots: `.qa/phase-4.1-isolated/project/playwright-report/` and `.qa/phase-4.1-isolated/project/test-results/`.
-- The shared application at `127.0.0.1:3000` was not accepting connections at the final smoke-check, so regular-local browser availability remains blocked pending Phase 7 schema integration and app restart.
+- The regular local app is running at `http://127.0.0.1:3000`; landing and login returned HTTP 200. Anonymous `/dashboard` and `/notifications` requests redirected to login. Supabase Auth health and Mailpit returned HTTP 200. No owner account was signed in or changed. The local Edge Runtime container remains stopped; the current application uses the Auth, REST, Storage and Mailpit services, which responded successfully.
 - Screenshots, traces, local credentials, benchmark fixtures and Mailpit messages are local-only and excluded from Git.
+
+The owner-only encrypted snapshot is outside the repository at `~/Library/Application Support/Zevunio/Recovery/phase-7-20261223`; its manifest hashes, sizes and file modes were verified, and a full isolated restore matched all 91 pre-migration aggregate table counts and the Storage tree digest. The recovery container was stopped after validation. No worker was started against the shared database. The local worker remains restricted to marker-verified synthetic QA and `example.invalid` recipients; the app being available does not mean reminders are scheduled or email is delivered.
 
 Production still needs an approved notification retention and account-erasure policy, hosted scheduler/worker deployment, monitoring and alerting, provider configuration, delivery retry/duplicate handling review, email-template/content review, and production privacy/security review. The notification worker has no hosted schedule and local Mailpit is not production email infrastructure. The Phase 7.1 referral and Z Points feature remains roadmap-only.
