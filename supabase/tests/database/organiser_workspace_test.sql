@@ -1,5 +1,5 @@
 begin;
-select plan(27);
+select plan(37);
 
 select ok(
   has_function_privilege('authenticated','public.get_organisation_opportunity_summary(uuid)','execute')
@@ -22,6 +22,53 @@ reset role;
 
 set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000004';
+select ok(
+  (select position('public.organisations' in pg_get_functiondef('private.is_verified_organisation(uuid)'::regprocedure)) > 0
+     and position('public.organiser_verifications' in pg_get_functiondef('private.is_verified_organisation(uuid)'::regprocedure)) > 0),
+  'verified organisation status is joined to its canonical organisation row'
+);
+select ok(
+  private.is_verified_organisation('30000000-0000-4000-8000-000000000001'),
+  'an approved canonical synthetic organisation remains verified'
+);
+select ok(
+  not private.is_verified_organisation('30000000-0000-4000-8000-000000000099'),
+  'a missing canonical organisation cannot receive verified status'
+);
+select ok(
+  not private.is_organisation_member('30000000-0000-4000-8000-000000000099',array['owner','admin','publisher','editor','viewer']::public.organisation_permission[]),
+  'a missing organisation cannot create membership or ownership capability'
+);
+select throws_ok(
+  $$select * from public.get_organisation_opportunity_summary('30000000-0000-4000-8000-000000000099')$$,
+  '42501', 'organisation membership required',
+  'a missing organisation cannot expose private analytics'
+);
+select throws_ok(
+  $$select * from public.create_organisation_invitation('30000000-0000-4000-8000-000000000099','qa-invite@example.invalid','viewer'::public.organisation_permission)$$,
+  '42501', 'organisation owner or administrator required',
+  'a missing organisation cannot create invitations'
+);
+select throws_ok(
+  $$select public.update_organisation_profile('30000000-0000-4000-8000-000000000099','Synthetic missing organisation',null,'','Maharashtra','Pune')$$,
+  '42501', 'organisation owner or administrator required',
+  'a missing organisation cannot be managed or owned through the profile RPC'
+);
+select throws_ok(
+  $$select public.save_organiser_opportunity_draft_v2('30000000-0000-4000-8000-000000000099',null,'{"title":"Synthetic draft"}'::jsonb)$$,
+  '42501', 'opportunity editor permission required',
+  'a missing organisation cannot create an opportunity draft'
+);
+select is(
+  (select count(*)::integer from public.organisation_members where organisation_id='30000000-0000-4000-8000-000000000099'),
+  0,
+  'denied missing-organisation operations persist no membership or ownership'
+);
+select is(
+  (select count(*)::integer from public.opportunities where organisation_id='30000000-0000-4000-8000-000000000099'),
+  0,
+  'denied missing-organisation operations persist no listings'
+);
 select ok(
   (select total_count > 0 and published_count > 0
    from public.get_organisation_opportunity_summary('30000000-0000-4000-8000-000000000001')),
