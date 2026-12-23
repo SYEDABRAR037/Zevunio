@@ -1,5 +1,5 @@
 begin;
-select plan(52);
+select plan(60);
 
 select is(
   (select count(*)::integer from pg_tables where schemaname='public' and tablename=any(array[
@@ -263,6 +263,19 @@ reset role;
 
 set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+-- Keep this test transaction in a deterministic sole-administrator state.
+-- All changes are rolled back at the end of this pgTAP file.
+reset role;
+delete from public.user_roles
+where role='administrator' and user_id<>'10000000-0000-4000-8000-000000000007';
+insert into public.user_roles(user_id,role)
+values('10000000-0000-4000-8000-000000000007','administrator'),
+      ('10000000-0000-4000-8000-000000000004','organiser')
+on conflict do nothing;
+select is((select count(*)::integer from public.user_roles where role='administrator'),1,
+  'restriction regression fixture contains exactly one administrator');
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
 select lives_ok(
   $$select public.apply_platform_restriction('student_access','policy_review','Synthetic student access restriction','10000000-0000-4000-8000-000000000001')$$,
   'an administrator can apply a scoped, reasoned restriction'
@@ -312,6 +325,46 @@ set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 select ok(private.can_discover_opportunities(),'discovery access returns only after the independent restriction is lifted');
 reset role;
+
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select lives_ok(
+  $$select public.apply_platform_restriction('account_access','policy_review','Synthetic organiser access restriction','10000000-0000-4000-8000-000000000004')$$,
+  'the sole administrator can restrict an ordinary organiser account'
+);
+reset role;
+select is((select count(*)::integer from public.platform_restrictions
+  where subject_user_id='10000000-0000-4000-8000-000000000004' and scope='account_access' and lifted_at is null),1,
+  'the organiser restriction is persisted once');
+select is((select count(*)::integer from public.audit_logs
+  where action='trust.restriction_applied' and entity_id='10000000-0000-4000-8000-000000000004'),1,
+  'the organiser restriction creates its audit event');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
+select throws_ok(
+  $$select public.apply_platform_restriction('account_access','policy_review','Synthetic unauthorised organiser restriction','10000000-0000-4000-8000-000000000004')$$,
+  '42501','administrator and valid restriction details required',
+  'an ordinary student cannot restrict an organiser account'
+);
+reset role;
+select is((select count(*)::integer from public.platform_restrictions
+  where subject_user_id='10000000-0000-4000-8000-000000000004' and scope='account_access' and lifted_at is null),1,
+  'a denied restriction request leaves the existing organiser restriction unchanged');
+
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select throws_ok(
+  $$select public.apply_platform_restriction('account_access','policy_review','Synthetic last administrator self-restriction','10000000-0000-4000-8000-000000000007')$$,
+  '42501','administrator and valid restriction details required',
+  'the sole administrator cannot apply an account restriction to themself'
+);
+reset role;
+select ok(private.has_role('administrator') and not exists(
+  select 1 from public.platform_restrictions where subject_user_id='10000000-0000-4000-8000-000000000007'
+    and scope='account_access' and lifted_at is null),
+  'a denied self-restriction leaves the last administrator active');
 
 set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
