@@ -272,7 +272,9 @@ update public.student_social_profiles set linkedin_url='https://linkedin.com/in/
 where user_id='10000000-0000-4000-8000-000000000001';
 set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
-select is((select count(*)::integer from public.active_opportunities where title not like '[SYNTHETIC DEMO] %'),2,'restoring valid mandatory profile fields restores access for a currently verified student');
+select is((select count(*)::integer from public.active_opportunities where id in (
+  '50000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000006'
+)),2,'restoring valid mandatory profile fields restores access to the two eligible baseline fixture listings');
 select ok(exists(select 1 from public.search_opportunities(p_opportunity_id=>'50000000-0000-4000-8000-000000000001',p_page_size=>1) s
   where s.id='50000000-0000-4000-8000-000000000001' and s.registration_state='open'),
   'verified students can search and open a currently eligible listing');

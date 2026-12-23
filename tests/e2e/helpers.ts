@@ -64,9 +64,7 @@ function createLocalAdminClient() {
 
 function getSyntheticUserId(email: string, required = true) {
   if (!/^zevunio-\d+-\d+@example\.invalid$/.test(email)
-    && email !== "zevunio.local.student-pending@example.invalid"
-    && email !== "zevunio.local.student@example.invalid"
-    && email !== "zevunio.local.student-other@example.invalid") {
+    && !/^zevunio\.local\.(student|student-other|student-pending|student-rejected|student-expired|student-revoked|organiser|organiser-pending|moderator|content-moderator|admin)@example\.invalid$/.test(email)) {
     throw new Error("Database-backed test helpers accept synthetic example.invalid addresses only.");
   }
 

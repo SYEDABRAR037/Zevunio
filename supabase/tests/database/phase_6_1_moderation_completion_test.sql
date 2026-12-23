@@ -69,31 +69,34 @@ select is(public.current_user_can_review_verifications(),false,'revocation immed
 reset role;
 
 insert into public.reports(reporter_id,opportunity_id,reason_code,description)
-values('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','other','Phase 6.1 report filter fixture.');
+-- Keep this fixture's unique key distinct from the shared opportunity report
+-- used by security_policies_test.sql, because pg_prove may execute files in
+-- parallel transactions.
+values('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','incorrect_information','Phase 6.1 report filter fixture.');
 
 set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000006';
-select is((public.admin_report_queue('Phase 6.1 report filter fixture.','all','all','other',null,false,null,null,'newest',1,0)->>'total_count')::integer,1,
+select is((public.admin_report_queue('Phase 6.1 report filter fixture.','all','all','incorrect_information',null,false,null,null,'newest',1,0)->>'total_count')::integer,1,
   'report queue applies search and reason filters and returns a total independently of page size');
-select is(jsonb_array_length(public.admin_report_queue('Phase 6.1 report filter fixture.','all','all','other',null,false,null,null,'newest',1,0)->'items'),1,
+select is(jsonb_array_length(public.admin_report_queue('Phase 6.1 report filter fixture.','all','all','incorrect_information',null,false,null,null,'newest',1,0)->'items'),1,
   'report queue returns a bounded page of matching rows');
 select is(public.admin_report_queue('Phase 6.1 report filter fixture.','all','all','fake_opportunity',null,false,null,null,'newest',25,0)->>'total_count','0',
   'report category filters exclude nonmatching rows');
 select ok(exists(select 1 from public.admin_report_reviewer_options(
   array(select (item->>'report_id')::uuid from jsonb_array_elements(
-    public.admin_report_queue('Phase 6.1 report filter fixture.','all','all','other',null,false,null,null,'newest',1,0)->'items'
+    public.admin_report_queue('Phase 6.1 report filter fixture.','all','all','incorrect_information',null,false,null,null,'newest',1,0)->'items'
   ) as queue_item(item))) where reviewer_id='10000000-0000-4000-8000-000000000006'),
   'report reviewer options include active platform reviewers without an organisation conflict');
 select throws_ok(
   $$select public.triage_report((select (item->>'report_id')::uuid from jsonb_array_elements(
-    public.admin_report_queue('Phase 6.1 report filter fixture.','all','all','other',null,false,null,null,'newest',1,0)->'items'
+    public.admin_report_queue('Phase 6.1 report filter fixture.','all','all','incorrect_information',null,false,null,null,'newest',1,0)->'items'
   ) as queue_item(item) limit 1),'under_investigation','high','10000000-0000-4000-8000-000000000002',null,null)$$,
   '42501','assignment must target an active authorised platform reviewer',
   'report assignment rejects ordinary students at the database boundary'
 );
 select lives_ok(
   $$select public.triage_report((select (item->>'report_id')::uuid from jsonb_array_elements(
-    public.admin_report_queue('Phase 6.1 report filter fixture.','all','all','other',null,false,null,null,'newest',1,0)->'items'
+    public.admin_report_queue('Phase 6.1 report filter fixture.','all','all','incorrect_information',null,false,null,null,'newest',1,0)->'items'
   ) as queue_item(item) limit 1),'under_investigation','high','10000000-0000-4000-8000-000000000006',null,null)$$,
   'report triage can assign an eligible reviewer through the audited RPC'
 );

@@ -64,7 +64,7 @@ test("moderator reviews a listing, triages a report, creates a case and opens or
   await reportCard.getByRole("button", { name: "Save triage" }).click();
   await expect(page.getByRole("status")).toContainText("Report triage and reviewer assignment were saved and audited.");
 
-  const updatedReport = page.locator("article").filter({ hasText: "Synthetic report visibility and privacy check." }).first();
+  const updatedReport = page.locator("article").filter({ hasText: reportQueueRegressionText }).first();
   await updatedReport.getByRole("button", { name: "Create case and associate report" }).click();
   await expect(page).toHaveURL(/\/admin\/cases\/[0-9a-f-]+$/);
   await expect(page.getByRole("heading", { name: "Associated reports" })).toBeVisible();

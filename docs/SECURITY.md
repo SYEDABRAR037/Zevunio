@@ -169,3 +169,15 @@ Student reports are RPC-only, reason-validated, serialized against duplicate sub
 Phase 6.1 adds `private.verification_reviewer_assignments`. Only an administrator can grant or revoke the capability for an existing moderator. It is checked live by protected verification routes and decision functions, is not derived from user metadata, and is not automatically granted to existing moderators. Content-review authority does not imply identity-evidence access; verification authority does not add account-restriction privileges. The capability table has no direct API-role grants, and server reviewer document access continues to re-check current permission. Report filter return URLs are restricted to `/admin/reports` and cannot be used as open redirects.
 
 Duplicate detection and risk indicators are human-review aids, not fraud findings. Audit history is administrator-only but is not tamper-proof against privileged database owners. Production still requires approved moderation/appeal policy, retention/deletion windows, reviewer operational controls, incident response, abuse monitoring, privacy/legal review (including minors), production security testing and independent review.
+# Phase 7 notification controls
+
+- Notification insert remains unavailable to ordinary clients; trusted database triggers and procedures create messages.
+- Users can read and change only their own inbox read/archive fields and preference columns, with RLS.
+- Internal destinations are database-constrained to a single-slash relative path; clicking one still re-enters server route/RLS authorization.
+- Worker and queue tables are not in public API grants. Worker RPCs verify the service-role JWT claim. Definer routines pin an empty search path and use qualified names.
+- Opportunity reminders and personalized alerts use current verification, profile completion, active restriction, current publication/moderation state and reviewer-approved eligibility before sending. Alerts never use student-entered academic claims as eligibility.
+- Organisation verification notices go only to currently attached owner/admin members. Membership notices go only to the affected account. Escalated-case alerts are generic and go to current administrators/assigned moderators; exhausted-delivery alerts are generic and go only to current administrators. Removed members do not receive subsequent organisation activity.
+- Student reviewer emails are separated from content reviewer roles. Queue notices are aggregate and do not reveal applicant IDs, identity documents, reporter identity or confidential reviewer notes.
+- Optional email defaults off and is checked again immediately before dispatch. The local worker requires a disposable marker and rejects non-`example.invalid` recipients. SMTP message content is not logged.
+- Mailpit acceptance followed by a worker/database interruption is ambiguous; retry may duplicate the email. Delivery is at-least-once best effort rather than exactly once.
+- Notifications currently have no automated retention purge. An approved retention and account-erasure policy, backup lifecycle and production monitoring remain required.

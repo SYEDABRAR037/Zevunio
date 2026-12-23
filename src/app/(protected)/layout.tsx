@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Building2, ClipboardCheck, Compass, Settings2, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { LogoutButton } from "@/features/auth/logout-button";
+import { NotificationBell } from "@/features/notifications/notification-bell";
 import { requireAuthenticatedUser } from "@/features/auth/server/access";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export default async function ProtectedLayout({ children }: Readonly<{ children:
         <div className="mx-auto flex min-h-[72px] max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-8 lg:px-12">
           <BrandMark />
           <nav aria-label="Account navigation" className="flex flex-wrap items-center justify-end gap-0.5 sm:gap-1">
+            <NotificationBell />
             <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-brand-ink sm:px-3" href="/dashboard">
               <Compass aria-hidden="true" className="size-4" /><span className="sr-only sm:not-sr-only">Overview</span>
             </Link>

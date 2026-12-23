@@ -132,8 +132,10 @@ Phase 4 is a local implementation milestone. It does not complete organiser publ
 - Public launch readiness remains separate: privacy notices, retention/deletion, support, incident response, backups, release controls and operational security review are still required.
 - Complete legal/privacy review, under-18 policy, malware scanning decision, upload and account-erasure cleanup, and operational scheduling before real identity documents or profile photos are accepted.
 
-## Phase 7 — Mobile and community capabilities
+## Phase 8 — Mobile applications
 - Publish a stable, versioned shared-backend contract and Flutter clients for Android and iOS.
+
+## Phase 11 — Student networking and communities
 - Explore communities, networking and teammate discovery with explicit privacy and safety safeguards.
 
 ### Phase 7.1 — Referral system and Z Points (planned only)
@@ -152,6 +154,17 @@ See [OPEN_SOURCE_COLLABORATION.md](OPEN_SOURCE_COLLABORATION.md) for future proj
 
 Phase 6 and Phase 6.1 provide a local reviewer workspace for opportunity moderation, report triage/search/filtering, investigation cases, eligible reviewer assignment, organisation oversight, reversible suspension/withdrawal, account and organisation restrictions, duplicate comparison, appeals and administrator audit review. Duplicate matching and risk indicators inform human review only. Phase 6.1 adds a separately assigned verification-reviewer capability without automatically granting it to moderators. Detailed test status and unclosed integration gates are in [PHASE_6_QA_REPORT.md](PHASE_6_QA_REPORT.md).
 
-The 17-migration Phase 5/6/6.1 chain was applied forward-only to the regular local database after explicit owner authorization. The ledger is at `20261218040000`, and the app is available at `http://127.0.0.1:3000` against local Supabase `http://127.0.0.1:54321`. No shared reset occurred. A fresh isolated regression run passed all functional checks, including 39 browser tests; its performance step timed out on authenticated search at 50,000 synthetic opportunities, and a standalone retry timed out on keyword search at that scale. The 44 organiser-verification rows without matching organisations remain preserved for a separately authorized data-quality review. Phase 7 has not started, and this local integration does not imply production readiness.
+The 17-migration Phase 5/6/6.1 chain was applied forward-only to the regular local database after explicit owner authorization. The ledger is at `20261218040000`, and the app is available at `http://127.0.0.1:3000` against local Supabase `http://127.0.0.1:54321`. No shared reset occurred. The earlier isolated regression run passed functional checks including 39 browser tests but timed out on 50,000-row opportunity search; the subsequent Phase 4.2/Phase 7 isolated runs completed the 50,000-row benchmark. The 44 organiser-verification rows without matching organisations remain preserved for separately authorized data-quality review. Phase 7 migrations remain unapplied to the shared local database, and isolated validation does not imply production readiness.
 
-Community guidelines and operations rules remain draft-only in [COMMUNITY_GUIDELINES.md](COMMUNITY_GUIDELINES.md). Retention windows, staffing, appeal targets, escalation and incident response need operational approval. Keep Phase 7/7.1 notifications and referral requirements, Phase 8 mobile apps, Phase 9 production launch, Phase 10 collaboration and Phase 11 networking in their later phases.
+Community guidelines and operations rules remain draft-only in [COMMUNITY_GUIDELINES.md](COMMUNITY_GUIDELINES.md). Retention windows, staffing, appeal targets, escalation and incident response need operational approval. Keep Phase 7 notifications, Phase 7.1 referral requirements, Phase 8 mobile apps, Phase 9 production launch, Phase 10 collaboration and Phase 11 networking in their documented scope.
+# Phase 7 — Notifications and reminders
+
+Phase 7 implementation adds a database-backed inbox, preferences, deadline/event jobs, batched eligible new-opportunity alerts, review-queue signals, optional local Mailpit email and digest scheduling. The clean isolated suite passed 15/15 runner steps, 387 pgTAP assertions, 44 REST/Storage checks, five worker integration checks and 44 Playwright tests. The dedicated notification benchmark records seven samples per operation, with exact results in [PHASE_7_QA_REPORT.md](PHASE_7_QA_REPORT.md). The Phase 7 migration set has not been applied to the shared local database; the migration runbook's separate authorization gate remains outstanding. Local validation does not imply production readiness.
+
+## Phase 7.1 — Referral System and Z Points
+
+Preserve as a future feature only: unique shareable referral codes, verification/profile-qualified rewards, referral history, a points ledger, duplicate/self-referral prevention, fraud review, reversals and possible milestones. The proposed 100 Z Points remains provisional and has no cash value policy.
+
+## Later phases
+
+Preserve the established Phase 8 mobile applications, Phase 9 production readiness, Phase 10 Open Source Collaboration, and Phase 11 student communities and networking requirements. Native push remains future work.

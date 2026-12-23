@@ -1,4 +1,4 @@
-import { KeyRound, ShieldCheck } from "lucide-react";
+import { BellRing, KeyRound, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { requireAuthenticatedUser } from "@/features/auth/server/access";
 import { LogoutButton } from "@/features/auth/logout-button";
@@ -32,6 +32,13 @@ export default async function SettingsPage() {
             </div>
           </div>
           <Link className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-brand-ink hover:bg-slate-50" href="/forgot-password">Reset password</Link>
+        </div>
+        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex items-start gap-4">
+            <span className="grid size-10 place-items-center rounded-xl bg-violet-100 text-brand-primary-contrast"><BellRing aria-hidden="true" className="size-5" /></span>
+            <div><h2 className="font-semibold text-brand-ink">Notification preferences</h2><p className="mt-1 text-sm text-slate-500">Choose optional alerts, reminders and local email settings.</p></div>
+          </div>
+          <Link className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-brand-ink hover:bg-slate-50" href="/settings/notifications">Manage notifications</Link>
         </div>
         <div className="p-5 sm:hidden"><LogoutButton /></div>
       </div>

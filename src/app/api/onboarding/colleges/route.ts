@@ -13,7 +13,12 @@ export async function GET(request: NextRequest) {
   const requestedOffset = Number.parseInt(request.nextUrl.searchParams.get("offset") ?? "0", 10);
   const offset = Number.isInteger(requestedOffset) ? Math.max(0, Math.min(requestedOffset, 1000)) : 0;
   const { data, error } = await supabase.rpc("search_colleges", { p_query: query, p_limit: 12, p_offset: offset });
-  if (error) return NextResponse.json({ error: "We couldn’t search institutions right now. Try again." }, { status: 503, headers: privateResponseHeaders });
+  if (error) {
+    // Keep user search text and Supabase messages out of logs; the database
+    // error code is enough to distinguish query cancellation from auth issues.
+    console.error("Institution directory search RPC failed", { code: error.code ?? "unknown" });
+    return NextResponse.json({ error: "We couldn’t search institutions right now. Try again." }, { status: 503, headers: privateResponseHeaders });
+  }
 
   return NextResponse.json({ results: data ?? [], nextOffset: (data?.length ?? 0) === 12 ? offset + 12 : null }, { headers: privateResponseHeaders });
 }

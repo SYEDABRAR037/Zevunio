@@ -381,14 +381,14 @@ isOneToOne: false
                   ]
                 },"notification_preferences": {
                   Row: {
-                    "deadline_reminders_enabled": boolean,"email_enabled": boolean,"push_enabled": boolean,"reminder_lead_hours": (number)[],"updated_at": string,"user_id": string
+                    "deadline_reminders_enabled": boolean,"digest_frequency": string,"digest_last_checked_on": string | null,"email_deadline_reminders": boolean,"email_digests": boolean,"email_enabled": boolean,"email_event_reminders": boolean,"email_opportunity_alerts": boolean,"in_app_deadline_reminders": boolean,"in_app_event_reminders": boolean,"in_app_material_updates": boolean,"in_app_opportunity_alerts": boolean,"push_enabled": boolean,"quiet_hours_end": string | null,"quiet_hours_start": string | null,"reminder_lead_hours": (number)[],"timezone": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "deadline_reminders_enabled"?: boolean,"email_enabled"?: boolean,"push_enabled"?: boolean,"reminder_lead_hours"?: (number)[],"updated_at"?: string,"user_id": string
+                    "deadline_reminders_enabled"?: boolean,"digest_frequency"?: string,"digest_last_checked_on"?: string | null,"email_deadline_reminders"?: boolean,"email_digests"?: boolean,"email_enabled"?: boolean,"email_event_reminders"?: boolean,"email_opportunity_alerts"?: boolean,"in_app_deadline_reminders"?: boolean,"in_app_event_reminders"?: boolean,"in_app_material_updates"?: boolean,"in_app_opportunity_alerts"?: boolean,"push_enabled"?: boolean,"quiet_hours_end"?: string | null,"quiet_hours_start"?: string | null,"reminder_lead_hours"?: (number)[],"timezone"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "deadline_reminders_enabled"?: boolean,"email_enabled"?: boolean,"push_enabled"?: boolean,"reminder_lead_hours"?: (number)[],"updated_at"?: string,"user_id"?: string
+                    "deadline_reminders_enabled"?: boolean,"digest_frequency"?: string,"digest_last_checked_on"?: string | null,"email_deadline_reminders"?: boolean,"email_digests"?: boolean,"email_enabled"?: boolean,"email_event_reminders"?: boolean,"email_opportunity_alerts"?: boolean,"in_app_deadline_reminders"?: boolean,"in_app_event_reminders"?: boolean,"in_app_material_updates"?: boolean,"in_app_opportunity_alerts"?: boolean,"push_enabled"?: boolean,"quiet_hours_end"?: string | null,"quiet_hours_start"?: string | null,"reminder_lead_hours"?: (number)[],"timezone"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -401,14 +401,14 @@ isOneToOne: true
                   ]
                 },"notifications": {
                   Row: {
-                    "body": string,"created_at": string,"dedupe_key": string | null,"delivered_at": string | null,"id": string,"kind": string,"opportunity_id": string | null,"read_at": string | null,"scheduled_for": string | null,"source_event_key": string | null,"title": string,"user_id": string
+                    "archived_at": string | null,"body": string,"created_at": string,"dedupe_key": string | null,"delivered_at": string | null,"id": string,"kind": string,"opportunity_id": string | null,"read_at": string | null,"scheduled_for": string | null,"source_event_key": string | null,"target_path": string | null,"title": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"created_at"?: string,"dedupe_key"?: string | null,"delivered_at"?: string | null,"id"?: string,"kind": string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"source_event_key"?: string | null,"title": string,"user_id": string
+                    "archived_at"?: string | null,"body": string,"created_at"?: string,"dedupe_key"?: string | null,"delivered_at"?: string | null,"id"?: string,"kind": string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"source_event_key"?: string | null,"target_path"?: string | null,"title": string,"user_id": string
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"dedupe_key"?: string | null,"delivered_at"?: string | null,"id"?: string,"kind"?: string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"source_event_key"?: string | null,"title"?: string,"user_id"?: string
+                    "archived_at"?: string | null,"body"?: string,"created_at"?: string,"dedupe_key"?: string | null,"delivered_at"?: string | null,"id"?: string,"kind"?: string,"opportunity_id"?: string | null,"read_at"?: string | null,"scheduled_for"?: string | null,"source_event_key"?: string | null,"target_path"?: string | null,"title"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1569,6 +1569,29 @@ isOneToOne: false
             }[]
                            },
 "my_student_profile_details":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"notification_worker_claim_email":
+{ Args: { "p_limit"?: number }; Returns: {
+              "body": string,"claim_token": string,"job_id": string,"kind": string,"recipient_email": string,"target_path": string,"title": string
+            }[]
+                           },
+"notification_worker_defer_email_job":
+{ Args: { "p_claim_token": string,"p_job_id": string }; Returns: boolean
+                           },
+"notification_worker_finish_email":
+{ Args: { "p_claim_token": string,"p_error_code"?: string,"p_job_id": string,"p_success": boolean }; Returns: string
+                           },
+"notification_worker_process_alerts":
+{ Args: { "p_candidate_limit"?: number,"p_event_limit"?: number }; Returns: number
+                           },
+"notification_worker_process_in_app":
+{ Args: { "p_limit"?: number }; Returns: number
+                           },
+"notification_worker_queue_digests":
+{ Args: { "p_limit"?: number }; Returns: number
+                           },
+"notification_worker_status":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "opportunity_duplicate_candidates":

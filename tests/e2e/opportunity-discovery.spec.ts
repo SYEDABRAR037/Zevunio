@@ -201,6 +201,7 @@ test("student report is persisted once when repeated, and the listing stays visi
   await expect.poll(async () => (await readSyntheticOpportunityReportsAs("moderator", listingTitle)).length).toBe(1);
   await expect(page.getByRole("heading", { name: listingTitle })).toBeVisible();
 
+  await page.getByLabel("What should our reviewers check?").selectOption("broken_registration_link");
   await page.getByRole("button", { name: "Send report" }).click();
   await expect.poll(() => countSyntheticOpportunityReports(student.email, listingTitle, "broken_registration_link")).toBe(1);
   await expect(page.getByRole("heading", { name: listingTitle })).toBeVisible();

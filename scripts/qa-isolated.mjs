@@ -111,6 +111,7 @@ function updateIsolatedSupabaseConfig() {
     [/"port"\s*:\s*54329/, `"port": 56329`],
     [/"port"\s*:\s*54323/, `"port": ${QA_PORTS.studio}`],
     [/"port"\s*:\s*54324/, `"port": ${QA_PORTS.mailpit}`],
+    [/"smtp_port"\s*:\s*54325/, `"smtp_port": 56325`],
     [/"port"\s*:\s*54327/, `"port": ${QA_PORTS.analytics}`],
     [/"inspector_port"\s*:\s*8083/, `"inspector_port": 56328`],
     [/http:\/\/127\.0\.0\.1:3000/g, `http://127.0.0.1:${QA_PORTS.app}`],
@@ -263,7 +264,7 @@ async function runFullQa() {
     rmSync(artifactPath, { recursive: true, force: true });
   }
   const results = [];
-  for (const check of ["db:lint", "db:test", "db:test:api", "qa:isolated:academic-catalog", "qa:isolated:search-matrix", "db:types", "db:test:retention", "lint", "typecheck"]) {
+  for (const check of ["db:lint", "db:test", "db:test:api", "db:test:notifications", "db:benchmark:notifications", "qa:isolated:academic-catalog", "qa:isolated:search-matrix", "db:types", "db:test:retention", "lint", "typecheck"]) {
     await recordCheck(results, `npm run ${check}`, () => runPackage(check, env));
   }
   await recordCheck(results, "npm run build", () => runPackage("build", env));
@@ -289,7 +290,7 @@ async function stopIsolatedProject() {
 }
 
 function usage() {
-  return "Usage: node scripts/qa-isolated.mjs <start|prepare|browser|test|retention|performance|stop>";
+  return "Usage: node scripts/qa-isolated.mjs <start|prepare|browser|test|retention|notifications|notification-performance|performance|stop>";
 }
 
 async function main() {
@@ -321,12 +322,16 @@ async function main() {
   }
   else if (action === "test") await runFullQa();
   else if (action === "stop") await stopIsolatedProject();
-  else if (action === "retention" || action === "performance") {
+  else if (action === "retention" || action === "notifications" || action === "notification-performance" || action === "performance") {
     syncIsolatedSources();
     readMarker();
     const env = loadQaEnv();
     assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env });
-    runPackage(action === "retention" ? "db:test:retention" : "qa:performance", env);
+    const packageCommand = action === "retention" ? "db:test:retention"
+      : action === "notifications" ? "db:test:notifications"
+        : action === "notification-performance" ? "db:benchmark:notifications"
+          : "qa:performance";
+    runPackage(packageCommand, env);
   } else throw new Error(usage());
 }
 
