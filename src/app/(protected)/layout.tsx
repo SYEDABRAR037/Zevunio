@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building2, ClipboardCheck, Compass, Settings2, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { Building2, ClipboardCheck, Compass, Gift, Settings2, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { LogoutButton } from "@/features/auth/logout-button";
 import { NotificationBell } from "@/features/notifications/notification-bell";
@@ -16,6 +16,7 @@ export default async function ProtectedLayout({ children }: Readonly<{ children:
   const accountRestricted = restrictionError || Boolean(restrictions?.some(({ scope }) => scope === "account_access"));
   const isReviewer = !accountRestricted && (roles ?? []).some(({ role }) => role === "moderator" || role === "administrator");
   const isAdministrator = !accountRestricted && (roles ?? []).some(({ role }) => role === "administrator");
+  const isStudent = !accountRestricted && (roles ?? []).some(({ role }) => role === "student");
 
   return (
     <div className="min-h-screen bg-brand-background">
@@ -33,6 +34,9 @@ export default async function ProtectedLayout({ children }: Readonly<{ children:
             <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-brand-ink sm:px-3" href="/verification/status">
               <ShieldCheck aria-hidden="true" className="size-4" /><span className="sr-only sm:not-sr-only">Verification</span>
             </Link>
+            {isStudent && <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-brand-ink sm:px-3" href="/referrals">
+              <Gift aria-hidden="true" className="size-4" /><span className="sr-only sm:not-sr-only">Referrals</span>
+            </Link>}
             <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-brand-ink sm:px-3" href="/organiser/dashboard">
               <Building2 aria-hidden="true" className="size-4" /><span className="sr-only sm:not-sr-only">Organiser</span>
             </Link>
@@ -47,6 +51,9 @@ export default async function ProtectedLayout({ children }: Readonly<{ children:
             </Link>}
             {isAdministrator && <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-brand-ink sm:px-3" href="/admin/students">
               <UsersRound aria-hidden="true" className="size-4" /><span className="sr-only sm:not-sr-only">Students</span>
+            </Link>}
+            {isAdministrator && <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-brand-ink sm:px-3" href="/admin/referrals">
+              <Gift aria-hidden="true" className="size-4" /><span className="sr-only sm:not-sr-only">Referral administration</span>
             </Link>}
             <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-brand-ink sm:px-3" href="/settings">
               <Settings2 aria-hidden="true" className="size-4" /><span className="sr-only sm:not-sr-only">Settings</span>

@@ -22,6 +22,7 @@ type AuthFormProps = {
   accountType?: AccountType;
   nextPath?: string;
   initialEmail?: string;
+  initialReferralCode?: string;
   resendCooldownUntil?: string;
 };
 
@@ -86,9 +87,9 @@ function SubmitButton({ children, pending }: { children: string; pending: boolea
   );
 }
 
-export function AuthForm({ mode, accountType = "student", nextPath = "/dashboard", initialEmail = "", resendCooldownUntil = "" }: AuthFormProps) {
+export function AuthForm({ mode, accountType = "student", nextPath = "/dashboard", initialEmail = "", initialReferralCode = "", resendCooldownUntil = "" }: AuthFormProps) {
   if (mode === "signup") {
-    return <SignupForm accountType={accountType} initialEmail={initialEmail} />;
+    return <SignupForm accountType={accountType} initialEmail={initialEmail} initialReferralCode={initialReferralCode} />;
   }
 
   if (mode === "login") {
@@ -106,7 +107,7 @@ export function AuthForm({ mode, accountType = "student", nextPath = "/dashboard
   return <ResetPasswordForm />;
 }
 
-function SignupForm({ accountType, initialEmail }: { accountType: AccountType; initialEmail: string }) {
+function SignupForm({ accountType, initialEmail, initialReferralCode }: { accountType: AccountType; initialEmail: string; initialReferralCode: string }) {
   const [state, action, pending] = useActionState(signUpAction, initialState);
 
   return (
@@ -116,6 +117,7 @@ function SignupForm({ accountType, initialEmail }: { accountType: AccountType; i
       <Field autoComplete="email" defaultValue={initialEmail} label="Email address" name="email" placeholder="you@example.com" type="email" />
       <Field autoComplete="new-password" label="Password" minLength={12} name="password" placeholder="At least 12 characters" type="password" />
       <Field autoComplete="new-password" label="Confirm password" minLength={12} name="confirmPassword" placeholder="Enter the same password again" type="password" />
+      {accountType === "student" && <div className="grid gap-1.5"><label className="text-sm font-medium text-slate-700" htmlFor="referralCode">Referral code <span className="font-normal text-slate-500">(optional)</span></label><Input autoComplete="off" defaultValue={initialReferralCode} id="referralCode" maxLength={20} name="referralCode" placeholder="ZEV-…" spellCheck={false} /><p className="text-xs leading-5 text-slate-500">You can remove or change this code before creating your account. Code validity is checked securely during signup.</p></div>}
       <FormFeedback state={state} />
       <SubmitButton pending={pending}>Create account</SubmitButton>
       <p className="text-center text-xs leading-5 text-slate-500">

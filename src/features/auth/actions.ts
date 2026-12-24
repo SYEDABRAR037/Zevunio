@@ -49,6 +49,10 @@ export async function signUpAction(_previousState: AuthActionState, formData: Fo
   const email = readString(formData, "email").toLowerCase();
   const password = formData.get("password");
   const confirmPassword = formData.get("confirmPassword");
+  const submittedReferralCode = readString(formData, "referralCode").toUpperCase();
+  const referralCode = accountType === "student" && /^ZEV-[A-F0-9]{16}$/.test(submittedReferralCode)
+    ? submittedReferralCode
+    : "";
 
   if (fullName.length < 2 || fullName.length > 100) {
     return { error: "Enter your name using 2 to 100 characters." };
@@ -73,7 +77,10 @@ export async function signUpAction(_previousState: AuthActionState, formData: Fo
       email,
       password,
       options: {
-        data: { display_name: fullName },
+        // This is an untrusted referral hint only. The Auth INSERT trigger
+        // resolves it against a current code and stores immutable attribution;
+        // it never grants a role or changes account permissions.
+        data: { display_name: fullName, ...(referralCode ? { zevunio_referral_code: referralCode } : {}) },
         // Account type is used only as a post-confirmation route preference. The
         // database always provisions the baseline student role and never trusts it.
         emailRedirectTo: createAuthCallbackUrl(firstStep),

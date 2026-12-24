@@ -82,9 +82,11 @@ Production authentication and verification, actual ID-document collection, oppor
 - What moderation service levels and escalation paths are expected?
 - What privacy, consent and data residency requirements apply to launch regions?
 
-## Future Phase 7.1 referral system and Z Points
+## Phase 7.1 referral system and Z Points (implemented locally; shared migration pending)
 
-The referral system is approved for future planning only. It is not implemented in Phase 4. Proposed requirements include unique student codes and shareable links, referral history and pending/successful counts, reward transaction history, duplicate and self-referral prevention, fraud review and reward reversal. A referred student would become reward-eligible only after email confirmation, student ID approval and mandatory profile completion. Possible milestone rewards may be considered later. The proposed initial reward is 100 Z Points per successful referral, kept configurable and provisional. Points have no cash value unless a separately approved future rewards policy says otherwise.
+Eligible students can share a random referral code or link to the existing student signup route. New student accounts may be attributed at Auth account creation; later metadata changes cannot claim a referral. Qualification checks current email confirmation, student verification, reviewer-approved academic information, mandatory profile completion, adult-pilot acknowledgement, account restrictions and fraud state for both parties. The `/referrals` dashboard shows coarse progress and a database-derived balance; `/admin/referrals` provides restricted administrator search, review, reversal, code controls, policy versioning and reasoned adjustments. See [REFERRAL_SYSTEM.md](REFERRAL_SYSTEM.md).
+
+The versioned initial award is 100 Z Points per qualifying referral, provisional and without cash, transfer or redemption value. Awards and compensating fraud reversals use an append-oriented integer ledger. Milestones are progress only and do not promise prizes. Reinstatement is not currently supported. The implementation passed fresh isolated and synthetic legacy-upgrade QA; migration `20261220000000_referrals_and_z_points.sql` has not been applied to the regular development database. Privacy review, account erasure/retention policy, referral-specific abuse limits, reviewer operations and a future rewards policy remain open before production. See [PHASE_7_1_QA_REPORT.md](PHASE_7_1_QA_REPORT.md).
 
 ## Future Phase 10 open-source collaboration
 

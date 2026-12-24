@@ -955,6 +955,20 @@ isOneToOne: false
                   Relationships: [
 
                   ]
+                },"referral_reward_policies": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"effective_at": string,"id": string,"policy_label": string,"policy_reason": string,"reward_points": number,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"effective_at": string,"id"?: string,"policy_label": string,"policy_reason": string,"reward_points": number,"version": number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"effective_at"?: string,"id"?: string,"policy_label"?: string,"policy_reason"?: string,"reward_points"?: number,"version"?: number
+                  }
+                  Relationships: [
+
+                  ]
                 },"reports": {
                   Row: {
                     "assigned_to": string | null,"created_at": string,"description": string,"id": string,"opportunity_id": string | null,"priority": string,"reason_code": string,"reported_organisation_id": string | null,"reporter_id": string,"reporter_update": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"reviewer_feedback": string | null,"status": Database["public"]['Enums']["report_status"],"triage_status": string,"triaged_at": string | null,"triaged_by": string | null
@@ -1237,6 +1251,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"student_referral_codes": {
+                  Row: {
+                    "code": string,"created_at": string,"disabled_at": string | null,"disabled_by": string | null,"id": string,"owner_user_id": string,"replaced_by": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"created_at"?: string,"disabled_at"?: string | null,"disabled_by"?: string | null,"id"?: string,"owner_user_id": string,"replaced_by"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"disabled_at"?: string | null,"disabled_by"?: string | null,"id"?: string,"owner_user_id"?: string,"replaced_by"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_referral_codes_replaced_by_fkey"
+      columns: ["replaced_by"]
+isOneToOne: false
+      referencedRelation: "student_referral_codes"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"student_referrals": {
+                  Row: {
+                    "attributed_at": string,"code_id": string,"id": string,"qualified_at": string | null,"referred_user_id": string,"referrer_user_id": string,"rejected_at": string | null,"reversed_at": string | null,"review_reason": string | null,"review_status": string,"reviewed_at": string | null,"reviewed_by": string | null,"reward_policy_id": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attributed_at"?: string,"code_id": string,"id"?: string,"qualified_at"?: string | null,"referred_user_id": string,"referrer_user_id": string,"rejected_at"?: string | null,"reversed_at"?: string | null,"review_reason"?: string | null,"review_status"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"reward_policy_id"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "attributed_at"?: string,"code_id"?: string,"id"?: string,"qualified_at"?: string | null,"referred_user_id"?: string,"referrer_user_id"?: string,"rejected_at"?: string | null,"reversed_at"?: string | null,"review_reason"?: string | null,"review_status"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"reward_policy_id"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_referrals_code_id_fkey"
+      columns: ["code_id"]
+isOneToOne: false
+      referencedRelation: "student_referral_codes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_referrals_reward_policy_id_fkey"
+      columns: ["reward_policy_id"]
+isOneToOne: false
+      referencedRelation: "referral_reward_policies"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"student_social_profiles": {
                   Row: {
                     "achievements": (string)[],"created_at": string,"github_url": string | null,"instagram_url": string | null,"linkedin_url": string | null,"portfolio_url": string | null,"updated_at": string,"user_id": string
@@ -1290,6 +1350,38 @@ isOneToOne: true
                   }
                   Relationships: [
 
+                  ]
+                },"z_points_ledger": {
+                  Row: {
+                    "actor_user_id": string | null,"created_at": string,"id": string,"idempotency_key": string,"points_delta": number,"policy_id": string | null,"reason": string | null,"referral_id": string | null,"reversal_of": string | null,"student_user_id": string,"transaction_type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_user_id"?: string | null,"created_at"?: string,"id"?: string,"idempotency_key": string,"points_delta": number,"policy_id"?: string | null,"reason"?: string | null,"referral_id"?: string | null,"reversal_of"?: string | null,"student_user_id": string,"transaction_type": string
+                  }
+                  Update: {
+                    "actor_user_id"?: string | null,"created_at"?: string,"id"?: string,"idempotency_key"?: string,"points_delta"?: number,"policy_id"?: string | null,"reason"?: string | null,"referral_id"?: string | null,"reversal_of"?: string | null,"student_user_id"?: string,"transaction_type"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "z_points_ledger_policy_id_fkey"
+      columns: ["policy_id"]
+isOneToOne: false
+      referencedRelation: "referral_reward_policies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "z_points_ledger_referral_id_fkey"
+      columns: ["referral_id"]
+isOneToOne: false
+      referencedRelation: "student_referrals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "z_points_ledger_reversal_of_fkey"
+      columns: ["reversal_of"]
+isOneToOne: false
+      referencedRelation: "z_points_ledger"
+      referencedColumns: ["id"]
+    }
                   ]
                 }
           }
@@ -1411,6 +1503,9 @@ isOneToOne: false
 "add_moderation_case_note":
 { Args: { "p_body": string,"p_case_id": string }; Returns: string
                            },
+"admin_adjust_z_points":
+{ Args: { "p_idempotency_key": string,"p_points": number,"p_reason": string,"p_student_user_id": string }; Returns: string
+                           },
 "admin_appeals_queue":
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_status"?: string }; Returns: {
               "appeal_id": string,"applicant_id": string,"created_at": string,"decision_history": Json,"decision_id": string,"explanation": string,"organisation_id": string,"original_context": Json,"public_response": string,"restriction_id": string,"reviewed_at": string,"status": string
@@ -1439,6 +1534,12 @@ isOneToOne: false
               "display_name": string,"open_assigned_cases": number,"open_assigned_reports": number,"reviewer_id": string,"roles": (string)[]
             }[]
                            },
+"admin_create_referral_reward_policy":
+{ Args: { "p_effective_at": string,"p_label": string,"p_reason": string,"p_reward_points": number }; Returns: number
+                           },
+"admin_disable_referral_code":
+{ Args: { "p_code_id": string,"p_reason": string }; Returns: boolean
+                           },
 "admin_moderation_queue":
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_search"?: string,"p_status"?: string }; Returns: {
               "created_at": string,"host_name": string,"item_id": string,"opportunity_id": string,"priority": string,"source": string,"status": string,"title": string,"work_type": string
@@ -1454,6 +1555,19 @@ isOneToOne: false
               "active_members": number,"active_restrictions": number,"authority_status": Database["public"]['Enums']["verification_status"],"name": string,"open_reports": number,"organisation_id": string,"organisation_type": string,"pending_opportunities": number,"published_opportunities": number,"verification_status": Database["public"]['Enums']["verification_status"]
             }[]
                            },
+"admin_referral_ledger":
+{ Args: { "p_limit"?: number,"p_offset"?: number }; Returns: {
+              "actor_user_id": string,"points_delta": number,"reason": string,"referral_id": string,"student_name": string,"student_user_id": string,"transaction_at": string,"transaction_id": string,"transaction_type": string
+            }[]
+                           },
+"admin_referral_summary":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_referrals":
+{ Args: { "p_from"?: string,"p_limit"?: number,"p_offset"?: number,"p_search"?: string,"p_status"?: string,"p_to"?: string }; Returns: {
+              "attributed_at": string,"code": string,"code_id": string,"code_status": string,"points_reversed": number,"qualified_at": string,"referral_id": string,"referred_name": string,"referred_user_id": string,"referrer_name": string,"referrer_user_id": string,"review_status": string,"reward_points": number,"status": string
+            }[]
+                           },
 "admin_report_queue":
 { Args: { "p_assigned_to"?: string,"p_from"?: string,"p_limit"?: number,"p_offset"?: number,"p_priority"?: string,"p_reason"?: string,"p_search"?: string,"p_sort"?: string,"p_status"?: string,"p_unassigned"?: boolean,"p_until"?: string }; Returns: Json
                            },
@@ -1461,6 +1575,12 @@ isOneToOne: false
 { Args: { "p_report_ids": (string)[] }; Returns: {
               "display_name": string,"open_assigned_cases": number,"open_assigned_reports": number,"report_id": string,"reviewer_id": string,"roles": (string)[]
             }[]
+                           },
+"admin_review_referral":
+{ Args: { "p_decision": string,"p_reason": string,"p_referral_id": string }; Returns: boolean
+                           },
+"admin_rotate_referral_code":
+{ Args: { "p_code_id": string,"p_reason": string }; Returns: string
                            },
 "admin_student_directory":
 { Args: { "p_completion"?: string,"p_limit"?: number,"p_offset"?: number,"p_search"?: string,"p_status"?: string }; Returns: {
@@ -1568,8 +1688,26 @@ isOneToOne: false
               "created_at": string,"expires_at": string,"id": string,"organisation_id": string,"public_reason": string,"scope": string
             }[]
                            },
+"my_referral_code":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"my_referral_summary":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "attributed_count": number,"milestone_progress": Json,"pending_count": number,"points_balance": number,"referral_code": string,"rejected_count": number,"reversed_count": number,"successful_count": number
+            }[]
+                           },
+"my_referrals":
+{ Args: { "p_limit"?: number,"p_offset"?: number }; Returns: {
+              "attributed_at": string,"points_awarded": number,"progress": string,"qualified_at": string,"referral_id": string,"status": string
+            }[]
+                           },
 "my_student_profile_details":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"my_z_points_history":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_type"?: string }; Returns: {
+              "description": string,"points_delta": number,"referral_reference": string,"running_balance": number,"transaction_at": string,"transaction_id": string,"transaction_type": string
+            }[]
                            },
 "notification_worker_claim_email":
 { Args: { "p_limit"?: number }; Returns: {
@@ -1615,6 +1753,9 @@ isOneToOne: false
                            },
 "publish_organisation_opportunity":
 { Args: { "p_opportunity_id": string }; Returns: undefined
+                           },
+"reconcile_my_referrals":
+{ Args: { "p_limit"?: number }; Returns: number
                            },
 "record_opportunity_analytics":
 { Args: { "p_event_id": string,"p_metric": string,"p_opportunity_id": string }; Returns: boolean

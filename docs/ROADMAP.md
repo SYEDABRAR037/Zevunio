@@ -87,7 +87,7 @@ Before accepting real verification documents or enabling public student access, 
 - Reused the interest selector in onboarding and mandatory profile completion/editing, added Explore Everything, selection counts, search, selected-state chips and clear-all behavior. Database-derived profile completion accepts a valid interest, custom interest or Explore Everything without weakening any other requirement.
 - Updated the status page for pending, approved, rejected, expired and revoked states. Pending refresh uses live user-scoped no-store status data and visible-tab polling. Trusted verification decisions create redacted, deduplicated in-app notifications.
 - Migration `20261215080000_interests_preferences_and_status_updates.sql` adds five RLS-enabled application tables, safe reference data grants, owner-scoped preference RPC and notification transition trigger. Existing interest IDs and student selections remain stable. No referral schema or rewards code was added.
-- Phase 7.1 is reserved for a future referral system and Z Points. The proposed 100-point reward is provisional/configurable, subject to eligibility, fraud controls and a separately approved rewards policy.
+- Phase 3.3B originally recorded referral rewards as future work. Phase 7.1 now has a locally implemented, isolated-QA-validated feature branch; see the current Phase 7.1 section below. Its shared local migration remains gated on explicit owner authorization.
 
 **Phase 3.3B exit validation:** See [TESTING.md](TESTING.md) for actual local migration, 188 pgTAP, REST/Storage, retention, Playwright, lint/typecheck/build and audit outcomes. No hosted database, production email, real identity document, paid service or public deployment was used.
 
@@ -138,13 +138,10 @@ Phase 4 is a local implementation milestone. It does not complete organiser publ
 ## Phase 11 — Student networking and communities
 - Explore communities, networking and teammate discovery with explicit privacy and safety safeguards.
 
-### Phase 7.1 — Referral system and Z Points (planned only)
-- Generate unique student referral codes and shareable referral links.
-- Make referred accounts reward-eligible only after email confirmation, student ID verification and mandatory profile completion.
-- Provide referral history, pending/successful counts and point transaction history.
-- Prevent self-referrals and duplicate awards. Add fraud review, reversals and an audit trail before rewards are activated. Consider milestone rewards only after a separate policy review.
-- Proposed initial award is 100 Z Points for a successful referral. Keep the amount configurable and provisional. Points have no cash value unless an approved future rewards policy explicitly changes this.
-- No referral schema, UI, reward ledger or redemption system was added during Phase 4.
+### Phase 7.1 — Referral System and Z Points (implemented locally; shared migration pending)
+- Student-to-student code/link attribution at new Auth signup, server/database-validated qualification, current-account eligibility checks, student and administrator pages, versioned policy, restricted append-oriented ledger, human fraud review, reversal, code disable/rotation and in-app notices are implemented on the Phase 7.1 branch.
+- The initial 100-point policy is provisional; points have no cash, transfer or redemption value. Milestones are informational only. Reinstatement, a referral-specific rate limiter, QR codes and production abuse operations are not implemented.
+- Migration `20261220000000_referrals_and_z_points.sql` passed fresh isolated QA and a forward upgrade from a separate synthetic 50-migration Phase 7 fixture; it has not been applied to the regular local database. See [PHASE_7_1_QA_REPORT.md](PHASE_7_1_QA_REPORT.md) and the referral design documents.
 
 ## Phase 10 — Open Source and Project Collaboration Hub (documented only)
 
@@ -163,7 +160,9 @@ Phase 7 implementation adds a database-backed inbox, preferences, deadline/event
 
 ## Phase 7.1 — Referral System and Z Points
 
-Preserve as a future feature only: unique shareable referral codes, verification/profile-qualified rewards, referral history, a points ledger, duplicate/self-referral prevention, fraud review, reversals and possible milestones. The proposed 100 Z Points remains provisional and has no cash value policy.
+The feature is implemented on `feature/phase-7.1-referrals-and-z-points` and is validated in the marker-protected disposable QA project. It includes student referral links and signup attribution, eligibility-gated awards, a private Z Points ledger, admin review and adjustments, code disable/rotation, and informational milestones. The forward migration is not yet applied to the shared local database. See [PHASE_7_1_QA_REPORT.md](PHASE_7_1_QA_REPORT.md) and the supporting referral documents for the actual test status, limitations and required integration authorization.
+
+The initial 100 Z Points setting is provisional and configurable. Points currently have no cash value or redemption. Referral abuse operations, an approved reward policy, account-erasure rules and production monitoring remain open requirements.
 
 ## Later phases
 

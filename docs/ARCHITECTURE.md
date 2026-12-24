@@ -92,7 +92,7 @@ This is the current foundation structure. Add feature folders as workflows are i
 - Full report triage and moderation operations.
 - Push notifications, deadline reminders and scheduled delivery.
 - Android and iOS clients using the same authorization model.
-- Referral System and Z Points (Phase 7.1), documented only.
+- Referral System and Z Points (Phase 7.1), implemented on its feature branch; see the phase QA report for shared-local integration status.
 - Open Source Collaboration and Project Ideas (Phase 10), documented only.
 - Student networking, communities and teammate discovery (Phase 11), subject to separate privacy and safety design.
 - Retention operations, backup deletion guarantees and production reviewer controls still require launch engineering.
@@ -209,7 +209,7 @@ The shared interest directory is database-managed and grouped. The reusable `Int
 
 Verification status is rendered from live, user-scoped database rows. `/api/verification/status` is a private no-store endpoint used by the pending-state refresh component. Polling is limited to 30 seconds while visible and stops after the decision changes. Database status-transition triggers generate deduplicated and redacted in-app notifications. The organizer section is displayed only when the current account has an organization membership/application record. Student-specific status is shown for active student context, not just the baseline student role on an organizer-only account.
 
-Phase 3.3B adds five exposed RLS-enabled tables and updates generated Supabase types from the local schema. Referral and points functionality remains a roadmap item for Phase 7.1 and has no database or application implementation in this phase.
+Phase 3.3B adds five exposed RLS-enabled tables and updates generated Supabase types from the local schema. Referral and points functionality was out of scope for Phase 3.3B and was implemented later in Phase 7.1.
 
 ## Phase 4 student opportunity discovery
 
@@ -251,3 +251,11 @@ Verification-review access is a separately assigned capability in the non-expose
 Phase 7 reuses `public.notifications` and `public.notification_preferences`. Server pages use user-scoped Supabase SSR and the existing self policies. A separate `private.notification_jobs` outbox and `private.notification_alert_events` cursor queue are inaccessible to API users. Only narrowly granted public worker RPCs accept the service-role claim; each RPC uses SECURITY DEFINER with an empty search path. Alerts are expanded in batches and do not run a full synchronous student fan-out during publication. Additional trusted triggers notify current organisation members and platform operators without placing evidence, invitation tokens or moderation notes in payloads.
 
 Reminder delivery rechecks bookmark ownership, active publication/moderation state, registration deadline, organisation verification, current student verification, account restrictions, mandatory profile completion and verified academic eligibility. Local email is sent only by `scripts/notification-worker.mjs` through the QA Mailpit SMTP endpoint. It fails closed without the independent disposable marker, fixed ports and synthetic recipient domain. No hosted scheduler or production email service exists.
+
+## Phase 7.1 referral architecture
+
+Referral UI and sharing actions live in `src/features/referrals`; pages are `/referrals` and `/admin/referrals`. Student calls use the user-scoped Supabase SSR client and current access helpers. Administrator actions call narrow administrator-checked RPCs; referral feature code does not use the service key.
+
+The signup action accepts an optional, well-formed code as untrusted Auth metadata. A database Auth insert trigger resolves that hint and records single-level attribution atomically. Qualification uses live Auth, roles, verification, reviewer-approved academic snapshots, mandatory profile completion and account restrictions. Trusted lifecycle triggers attempt qualification; the bounded `reconcile_my_referrals` RPC retries the current eligible student's pending referrals when an expiry timestamp changes eligibility without causing a row update. Award, referral transition and deduplicated in-app notices are transactional. The configured trusted origin is used for signup links.
+
+Migration `20261220000000_referrals_and_z_points.sql` passed fresh isolated QA and a forward upgrade from a separate synthetic 50-migration Phase 7 baseline. It has not been applied to the shared local database. No referral worker or production delivery channel is configured. See [REFERRAL_SYSTEM.md](REFERRAL_SYSTEM.md) and [PHASE_7_1_QA_REPORT.md](PHASE_7_1_QA_REPORT.md).
