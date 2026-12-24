@@ -82,7 +82,7 @@ Production authentication and verification, actual ID-document collection, oppor
 - What moderation service levels and escalation paths are expected?
 - What privacy, consent and data residency requirements apply to launch regions?
 
-## Phase 7.1 referral system and Z Points (implemented locally; shared migration pending)
+## Phase 7.1 referral system and Z Points (implemented and integrated locally)
 
 Eligible students can share a random referral code or link to the existing student signup route. New student accounts may be attributed at Auth account creation; later metadata changes cannot claim a referral. Qualification checks current email confirmation, student verification, reviewer-approved academic information, mandatory profile completion, adult-pilot acknowledgement, account restrictions and fraud state for both parties. The `/referrals` dashboard shows coarse progress and a database-derived balance; `/admin/referrals` provides restricted administrator search, review, reversal, code controls, policy versioning and reasoned adjustments. See [REFERRAL_SYSTEM.md](REFERRAL_SYSTEM.md).
 

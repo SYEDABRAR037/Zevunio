@@ -1,5 +1,5 @@
 begin;
-select plan(57);
+select plan(60);
 
 select ok((select relrowsecurity from pg_class where oid='public.referral_reward_policies'::regclass)
   and (select relrowsecurity from pg_class where oid='public.student_referral_codes'::regclass)
@@ -37,6 +37,31 @@ select ok(not has_function_privilege('anon','public.my_referral_code()','execute
   and not has_function_privilege('anon','public.reconcile_my_referrals(integer)','execute')
   and not has_function_privilege('authenticated','private.attribute_new_referral(uuid,text)','execute'),
   'code creation is authenticated and internal attribution cannot be called by clients');
+
+-- Model a pre-existing approved verification orphan in this rollback-only synthetic test.
+-- The missing Auth user must not qualify or gain a referral code or points.
+set local session_replication_role = replica;
+insert into public.student_verifications(user_id,status,submitted_at,reviewed_at,expires_at)
+values('10000000-0000-4000-8000-000000000099','approved',statement_timestamp(),statement_timestamp(),
+       statement_timestamp()+interval '1 year');
+set local session_replication_role = origin;
+select ok(not exists(select 1 from auth.users where id='10000000-0000-4000-8000-000000000099')
+  and not private.referral_account_is_eligible('10000000-0000-4000-8000-000000000099'),
+  'an approved verification without a matching Auth account is not referral-eligible');
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000099';
+select throws_ok($$select public.my_referral_code()$$,'42501',null,
+  'an orphan verification cannot receive a referral code');
+reset role;
+select is((select count(*)::integer from public.student_referral_codes
+    where owner_user_id='10000000-0000-4000-8000-000000000099')
+  +(select count(*)::integer from public.student_referrals
+    where referrer_user_id='10000000-0000-4000-8000-000000000099'
+       or referred_user_id='10000000-0000-4000-8000-000000000099')
+  +(select count(*)::integer from public.z_points_ledger
+    where student_user_id='10000000-0000-4000-8000-000000000099'),0,
+  'the orphan Auth identity receives no code, attribution or Z Points');
 
 create temporary table phase71_state (code text, referral_id uuid, code_id uuid);
 grant select, insert, update on phase71_state to authenticated;

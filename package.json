@@ -19,7 +19,7 @@
     "db:maintenance": "node scripts/verification-maintenance.mjs",
     "db:maintenance:watch": "node scripts/verification-maintenance.mjs --watch",
     "db:test:retention": "node scripts/test-verification-retention.mjs",
-    "db:types": "supabase gen types typescript --schema public > src/types/database.types.ts && node scripts/normalize-database-types.mjs",
+    "db:types": "node scripts/generate-database-types.mjs",
     "db:seed:opportunities": "node scripts/seed-local-synthetic-opportunities.mjs",
     "notification:worker": "node scripts/notification-worker.mjs",
     "notification:worker:once": "node scripts/notification-worker.mjs --once",

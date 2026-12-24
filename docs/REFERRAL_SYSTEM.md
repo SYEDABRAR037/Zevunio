@@ -8,6 +8,8 @@ An eligible student receives a stable random `ZEV-` code containing 16 uppercase
 
 The link targets the existing `/signup/student?ref=...` route. The form pre-fills an editable referral-code field. It does not reveal the referrer's identity. A syntactically invalid, unknown or inactive code does not prevent ordinary account registration. There is no public code lookup endpoint.
 
+The owner-authorized local integration applied migration `20261220000000_referrals_and_z_points.sql` to the regular database at `127.0.0.1:54322`. The migration ledger is at version 51 with no pending migrations. The referral dashboard is `/referrals`, administrator management is `/admin/referrals`, and local signup links follow `http://127.0.0.1:3000/signup/student?ref=ZEV-<16 uppercase hexadecimal characters>`. The version-1 100-point policy is present; no existing account has received a code, referral attribution or points. Anonymous requests to both protected referral routes redirect to login. No shared account was authenticated for this integration.
+
 ## Attribution
 
 The signup action sends a well-formed code only as untrusted Auth user metadata. A database trigger resolves the code against an active row at Auth user insertion and records the association transactionally. The trigger grants no roles. Referral attribution is accepted only for a newly created student-role account created after the first policy became effective and within the narrow signup-time check; existing accounts cannot claim codes later. Unique constraints allow one referrer per new account. Self-referrals and recursive cycles are rejected. Changing Auth metadata after signup cannot change attribution.

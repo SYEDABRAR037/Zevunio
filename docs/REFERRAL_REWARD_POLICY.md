@@ -13,3 +13,7 @@ Award issuance requires a new student account attributed at signup, confirmed em
 ## Policy changes and unresolved decisions
 
 Policy versions and effective times are database-backed and administrator-controlled. A policy must be effective in the future when created. There is no policy endpoint for students and no production rewards policy. Before launch, approve terms, tax/accounting treatment if applicable, geographic restrictions, abuse/appeal handling, reversal and reinstatement rules, user notice requirements, retention, account-erasure behavior and whether any future reward has value. Do not activate redemption in a later phase without a separate approved policy.
+
+## Local initialization status
+
+The owner-authorized local migration created the version-1 policy row at 100 points. The policy amount is configurable by future append-only versions. The code, referral and ledger tables remained empty after integration, so no existing account received a retroactive reward.
