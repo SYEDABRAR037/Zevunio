@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseRequestContext } from "@/lib/supabase/request-auth";
+import type { SupabaseRequestContext } from "@/lib/supabase/request-auth";
 import { MAX_VERIFICATION_IMAGE_BYTES, sanitizeVerificationImage, VerificationImageError } from "@/features/verification/image-validation";
 import { verificationUploadsEnabled } from "@/features/verification/local-only";
 
@@ -21,7 +22,7 @@ function isUploadFile(value: FormDataEntryValue | null): value is File {
   return value !== null && typeof value !== "string" && typeof value.arrayBuffer === "function";
 }
 
-async function readUpload(request: Request): Promise<{ userId: string; file: File } | UploadResult> {
+async function readUpload(request: Request): Promise<{ userId: string; file: File; supabase: SupabaseRequestContext["supabase"] } | UploadResult> {
   const contentLength = Number(request.headers.get("content-length"));
   if (!Number.isSafeInteger(contentLength) || contentLength <= 0) {
     return { status: 411, message: "Please submit one image file." };
@@ -30,10 +31,9 @@ async function readUpload(request: Request): Promise<{ userId: string; file: Fil
     return { status: 413, message: "The image must be 5 MB or smaller." };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.getUser();
-  const userId = data.user?.id;
-  if (error || typeof userId !== "string") return { status: 401, message: "Sign in to submit verification." };
+  const context = await createSupabaseRequestContext(request);
+  const userId = context?.userId;
+  if (!context || typeof userId !== "string") return { status: 401, message: "Sign in to submit verification." };
 
   let formData: FormData;
   try {
@@ -44,7 +44,7 @@ async function readUpload(request: Request): Promise<{ userId: string; file: Fil
   const file = formData.get("document");
   if (!isUploadFile(file) || file.size === 0) return { status: 400, message: "Choose a valid image file." };
   if (file.size > MAX_VERIFICATION_IMAGE_BYTES) return { status: 413, message: "The image must be 5 MB or smaller." };
-  return { userId, file };
+  return { userId, file, supabase: context.supabase };
 }
 
 async function cleanupObject(admin: ReturnType<typeof createSupabaseAdminClient>, bucket: string, path: string) {
@@ -126,7 +126,7 @@ export async function submitOrganisationVerificationImage(request: Request, orga
   const parsed = await readUpload(request);
   if ("status" in parsed) return jsonResponse(parsed);
 
-  const userSupabase = await createSupabaseServerClient();
+  const userSupabase = parsed.supabase;
   const { data: membership, error: membershipError } = await userSupabase.from("organisation_members")
     .select("permission").eq("organisation_id", organisationId).eq("user_id", parsed.userId).maybeSingle();
   if (membershipError || !membership || !["owner", "admin"].includes(membership.permission)) {

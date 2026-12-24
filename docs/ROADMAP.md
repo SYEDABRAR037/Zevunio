@@ -167,3 +167,7 @@ The initial 100 Z Points setting is provisional and configurable. Points current
 ## Later phases
 
 Preserve the established Phase 8 mobile applications, Phase 9 production readiness, Phase 10 Open Source Collaboration, and Phase 11 student communities and networking requirements. Native push remains future work.
+
+## Phase 8 — Flutter Android and iOS
+
+The Flutter student app is implemented in `apps/mobile` and shares the existing Supabase backend. The Android ARM64 debug APK compiles; device runtime tests remain pending because no emulator/device is registered. iOS Simulator work is pending the owner's Xcode installation and first-launch setup. Production signing, live media intake, push and store release stay in Phase 9. See [PHASE_8_QA_REPORT.md](PHASE_8_QA_REPORT.md).

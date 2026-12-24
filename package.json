@@ -25,6 +25,8 @@
     "notification:worker:once": "node scripts/notification-worker.mjs --once",
     "notification:worker:watch": "node scripts/notification-worker.mjs --watch",
     "notification:worker:status": "node scripts/notification-worker.mjs --status",
+    "mobile:run": "node scripts/mobile-run.mjs",
+    "mobile:icons": "node scripts/generate-mobile-icons.mjs",
     "db:test:notifications": "node scripts/test-notification-worker.mjs",
     "db:benchmark:notifications": "node scripts/test-notification-performance.mjs",
     "db:import:institutions": "node scripts/import-institution-directory.mjs",

@@ -1,0 +1,78 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zevunio_mobile/config/app_config.dart';
+import 'package:zevunio_mobile/data/models.dart';
+
+void main() {
+  group('mobile environment guard', () {
+    test('accepts only the marked local QA endpoint shape', () {
+      const config = AppConfig(
+        environment: 'qa',
+        supabaseUrl: 'http://127.0.0.1:56321',
+        publishableKey: 'sb_publishable_qa_placeholder',
+        siteOrigin: 'http://127.0.0.1:3300',
+      );
+
+      expect(config.configurationProblem, isNull);
+    });
+
+    test('rejects privileged credentials in client configuration', () {
+      const config = AppConfig(
+        environment: 'qa',
+        supabaseUrl: 'http://127.0.0.1:56321',
+        publishableKey: 'sb_secret_never_in_a_mobile_client',
+        siteOrigin: 'http://127.0.0.1:3300',
+      );
+
+      expect(config.configurationProblem, contains('privileged'));
+    });
+
+    test('rejects non-local hosts and ports in isolated QA mode', () {
+      const config = AppConfig(
+        environment: 'qa',
+        supabaseUrl: 'http://10.0.0.4:56321',
+        publishableKey: 'sb_publishable_qa_placeholder',
+        siteOrigin: 'http://127.0.0.1:3300',
+      );
+
+      expect(config.configurationProblem, contains('reserved local QA'));
+    });
+  });
+
+  group('nullable API contract handling', () {
+    test('normalizes nullable collections to safe empty values', () {
+      expect(jsonRows(null), isEmpty);
+      expect(
+        jsonRows([
+          null,
+          {'id': 'one'},
+        ]),
+        [
+          {'id': 'one'},
+        ],
+      );
+      expect(jsonMap(null), isEmpty);
+    });
+
+    test('keeps invalid and synthetic registration destinations disabled', () {
+      final synthetic = Opportunity.fromJson({
+        'id': 'fictional',
+        'title': 'Synthetic event',
+        'registration_url': 'https://example.invalid/register',
+        'registration_state': 'open',
+        'reasons': null,
+        'eligibility_instructions': null,
+      });
+      final unsafe = Opportunity.fromJson({
+        'id': 'unsafe',
+        'title': 'Unsafe event',
+        'registration_url': 'javascript:alert(1)',
+        'registration_state': 'open',
+      });
+
+      expect(synthetic.registrationOpen, isFalse);
+      expect(synthetic.reasons, isEmpty);
+      expect(synthetic.eligibility, isEmpty);
+      expect(unsafe.registrationOpen, isFalse);
+    });
+  });
+}

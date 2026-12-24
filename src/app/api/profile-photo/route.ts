@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseRequestContext } from "@/lib/supabase/request-auth";
 import { MAX_PROFILE_PHOTO_BYTES, ProfilePhotoError, sanitizeProfilePhoto } from "@/features/profile/image-validation";
 import { verificationUploadsEnabled } from "@/features/verification/local-only";
 
@@ -13,24 +13,22 @@ function noStoreHeaders(contentType = "application/json") {
   return { "Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff", "Content-Type": contentType };
 }
 
-async function authenticatedContext() {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
-  if (error || typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId)) return null;
-  return { supabase, userId };
+async function authenticatedContext(request: Request) {
+  const context = await createSupabaseRequestContext(request);
+  if (!context || !/^[0-9a-f-]{36}$/i.test(context.userId)) return null;
+  return context;
 }
 
 export async function POST(request: Request) {
   if (!verificationUploadsEnabled()) return new NextResponse(null, { status: 404, headers: noStoreHeaders() });
   const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
   const requestOrigin = request.headers.get("origin");
-  if (!configuredOrigin || !requestOrigin || requestOrigin !== new URL(configuredOrigin).origin) {
+  if (!request.headers.has("authorization") && (!configuredOrigin || !requestOrigin || requestOrigin !== new URL(configuredOrigin).origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403, headers: noStoreHeaders() });
   }
   const length = Number(request.headers.get("content-length") ?? 0);
   if (length > MAX_PROFILE_PHOTO_BYTES + 32_768) return NextResponse.json({ error: "Choose an image smaller than 5 MB." }, { status: 413, headers: noStoreHeaders() });
-  const context = await authenticatedContext();
+  const context = await authenticatedContext(request);
   if (!context) return NextResponse.json({ error: "Sign in to upload a profile photo." }, { status: 401, headers: noStoreHeaders() });
   const [{ data: roles }, { data: verification }, { data: student }] = await Promise.all([
     context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
@@ -82,10 +80,10 @@ export async function DELETE(request: Request) {
   if (!verificationUploadsEnabled()) return new NextResponse(null, { status: 404, headers: noStoreHeaders() });
   const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
   const requestOrigin = request.headers.get("origin");
-  if (!configuredOrigin || !requestOrigin || requestOrigin !== new URL(configuredOrigin).origin) {
+  if (!request.headers.has("authorization") && (!configuredOrigin || !requestOrigin || requestOrigin !== new URL(configuredOrigin).origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403, headers: noStoreHeaders() });
   }
-  const context = await authenticatedContext();
+  const context = await authenticatedContext(request);
   if (!context) return NextResponse.json({ error: "Sign in to update your profile photo." }, { status: 401, headers: noStoreHeaders() });
 
   const [{ data: roles }, { data: verification }, { data: student }] = await Promise.all([
@@ -122,7 +120,7 @@ export async function DELETE(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const context = await authenticatedContext();
+  const context = await authenticatedContext(request);
   if (!context) return new NextResponse(null, { status: 401, headers: noStoreHeaders() });
   const requestedUser = new URL(request.url).searchParams.get("userId");
   const targetUser = requestedUser || context.userId;

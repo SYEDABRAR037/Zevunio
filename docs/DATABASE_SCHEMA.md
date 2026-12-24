@@ -255,3 +255,7 @@ Two non-exposed private tables hold operational state: `private.notification_job
 All timestamps are `timestamptz`; configured timezone affects digest hour and quiet-hour delivery only. Opportunity open/closed and access predicates use database time.
 
 The complete migration chain and notification policies passed in the isolated QA environment; 387 pgTAP and 44 REST/Storage assertions/checks passed. Phase 7 migration integration was not run against the shared local database; see [PHASE_7_QA_REPORT.md](PHASE_7_QA_REPORT.md).
+
+## Mobile client
+
+Phase 8 added no migrations, tables, views, policies or database functions. The Flutter client calls existing user-scoped Supabase RPCs and RLS-protected tables. Native image uploads use existing Next.js server routes. See [MOBILE_API_CONTRACT.md](MOBILE_API_CONTRACT.md).
