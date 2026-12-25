@@ -133,7 +133,7 @@ Phase 4 is a local implementation milestone. It does not complete organiser publ
 - Complete legal/privacy review, under-18 policy, malware scanning decision, upload and account-erasure cleanup, and operational scheduling before real identity documents or profile photos are accepted.
 
 ## Phase 8 — Mobile applications
-- Publish a stable, versioned shared-backend contract and Flutter clients for Android and iOS.
+- Flutter Android and iOS client source and the shared-backend contract are implemented. Android local runtime validation is in progress; full iOS simulator validation awaits Xcode. Public release gates remain in Phase 9.
 
 ## Phase 11 — Student networking and communities
 - Explore communities, networking and teammate discovery with explicit privacy and safety safeguards.
@@ -170,4 +170,4 @@ Preserve the established Phase 8 mobile applications, Phase 9 production readine
 
 ## Phase 8 — Flutter Android and iOS
 
-The Flutter student app is implemented in `apps/mobile` and shares the existing Supabase backend. The Android ARM64 debug APK compiles; device runtime tests remain pending because no emulator/device is registered. iOS Simulator work is pending the owner's Xcode installation and first-launch setup. Production signing, live media intake, push and store release stay in Phase 9. See [PHASE_8_QA_REPORT.md](PHASE_8_QA_REPORT.md).
+The Flutter student app in `apps/mobile` shares the existing Supabase backend. Phase 8.1 installed and launched the QA Android APK on a Pixel 7-profile Android 16/API 36 ARM64 emulator and passed one authenticated native integration scenario, with 13 Flutter tests and a clean analyzer. Full Xcode is still missing, so iOS Simulator compilation and runtime remain blocked. The full isolated web/backend runner was 14/15 because one directory-search browser request timed out under suite load; its focused retry passed. Phase 8.1 is not cross-platform complete. Production signing, live media intake, push and store release stay in Phase 9. See [PHASE_8_QA_REPORT.md](PHASE_8_QA_REPORT.md).

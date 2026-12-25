@@ -11,6 +11,20 @@ List<Map<String, dynamic>> jsonRows(Object? value) => value is List
 String stringValue(Object? value, [String fallback = '']) =>
     value is String ? value : fallback;
 
+Uri? safeExternalHttpsUri(Object? value) {
+  if (value is! String) return null;
+  final uri = Uri.tryParse(value.trim());
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty) {
+    return null;
+  }
+  final host = uri.host.toLowerCase().replaceFirst(RegExp(r'\.+$'), '');
+  if (host == 'invalid' || host.endsWith('.invalid')) return null;
+  return uri;
+}
+
 class AccessState {
   const AccessState({
     required this.role,
@@ -85,8 +99,7 @@ class Opportunity {
   final bool verifiedHost;
   bool get registrationOpen =>
       registrationState == 'open' &&
-      Uri.tryParse(registrationUrl)?.scheme == 'https' &&
-      Uri.tryParse(registrationUrl)?.host.endsWith('.invalid') != true;
+      safeExternalHttpsUri(registrationUrl) != null;
   String get locationLabel => format == 'online'
       ? 'Online'
       : [

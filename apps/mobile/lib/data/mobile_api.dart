@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -50,6 +51,41 @@ class MobileUploadApi {
       _upload('/api/verification/student', image, 'document');
   Future<String> uploadProfilePhoto(XFile image) =>
       _upload('/api/profile-photo', image, 'file');
+
+  Future<Uint8List?> loadProfilePhoto() async {
+    final session = auth.currentSession;
+    if (session == null) {
+      throw const AuthException('Sign in again to view your profile photo.');
+    }
+    final request =
+        http.Request('GET', Uri.parse('${config.siteOrigin}/api/profile-photo'))
+          ..followRedirects = false
+          ..headers.addAll({
+            'Authorization': 'Bearer ${session.accessToken}',
+            'Cache-Control': 'no-store',
+            'Accept': 'image/jpeg',
+          });
+    final client = http.Client();
+    try {
+      final response = await client
+          .send(request)
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode == 404) return null;
+      final bytes = await response.stream.toBytes().timeout(
+        const Duration(seconds: 20),
+      );
+      if (response.statusCode != 200 ||
+          !(response.headers['content-type'] ?? '').startsWith('image/jpeg') ||
+          bytes.isEmpty) {
+        throw const MobileUploadException(
+          'The private profile photo could not be loaded.',
+        );
+      }
+      return Uint8List.fromList(bytes);
+    } finally {
+      client.close();
+    }
+  }
 }
 
 class MobileUploadException implements Exception {

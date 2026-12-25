@@ -669,12 +669,8 @@ class _OpportunityDetailScreenState extends State<OpportunityDetailScreen> {
 }
 
 Future<void> _openExternal(BuildContext context, String value) async {
-  final uri = Uri.tryParse(value);
-  if (uri == null ||
-      uri.scheme != 'https' ||
-      uri.userInfo.isNotEmpty ||
-      uri.host.isEmpty ||
-      uri.host.endsWith('.invalid')) {
+  final uri = safeExternalHttpsUri(value);
+  if (uri == null) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(

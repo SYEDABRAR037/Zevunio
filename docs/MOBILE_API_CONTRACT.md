@@ -34,11 +34,12 @@ Search uses `search_opportunities` with bounded page sizes and offsets. The app 
 - Success: HTTP 201 with `{ "saved": true }`.
 - Production: disabled until production photo intake is approved.
 
-### `GET /api/profile-photo?userId=<uuid>`
+### `GET /api/profile-photo`
 
 - Auth: verified Supabase identity and the existing authorized-photo-path RPC.
-- Returns a private JPEG with `Cache-Control: private, no-store` or a not-found response.
-- Cross-account profile photos remain unavailable unless the same existing policy authorizes them.
+- The route derives the current user from the verified bearer token and accepts no client-supplied user ID.
+- Returns the caller's private JPEG with `Cache-Control: private, no-store` or a not-found response.
+- Cross-account profile photos remain unavailable.
 
 ### `DELETE /api/profile-photo`
 
@@ -47,3 +48,5 @@ Search uses `search_opportunities` with bounded page sizes and offsets. The app 
 - Profile completion is re-evaluated after deletion.
 
 These are existing endpoints with narrowly added verified bearer-token transport support. No database migration or endpoint that accepts client authority was added.
+
+For outbound event registration, the mobile client permits only parsed HTTPS URLs with a non-empty host, no user-info credentials and no `.invalid` host (including a trailing-dot variant). It presents the destination hostname before handing the URL to the system browser. This client guard supplements the server/database URL validation; it does not establish that the host is verified.

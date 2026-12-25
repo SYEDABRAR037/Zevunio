@@ -110,20 +110,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
 class SupabaseName {
   static String get current {
-    final user = SupabaseName._user;
+    final user = _readCurrentUser();
     final display = user?.userMetadata?['display_name'];
     if (display is String && display.trim().isNotEmpty) {
       return display.trim().split(' ').first;
     }
     return user?.email?.split('@').first ?? 'student';
   }
-
-  static final _user = _currentUser;
 }
 
 // Kept as a small adapter to avoid including email addresses in UI state logs.
 // The UI uses only the first name provided in the student's auth metadata.
-final _currentUser = _readCurrentUser();
 dynamic _readCurrentUser() {
   try {
     return Supabase.instance.client.auth.currentUser;

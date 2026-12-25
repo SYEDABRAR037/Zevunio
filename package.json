@@ -26,6 +26,7 @@
     "notification:worker:watch": "node scripts/notification-worker.mjs --watch",
     "notification:worker:status": "node scripts/notification-worker.mjs --status",
     "mobile:run": "node scripts/mobile-run.mjs",
+    "mobile:qa:integration": "node scripts/mobile-qa-integration.mjs",
     "mobile:icons": "node scripts/generate-mobile-icons.mjs",
     "db:test:notifications": "node scripts/test-notification-worker.mjs",
     "db:benchmark:notifications": "node scripts/test-notification-performance.mjs",

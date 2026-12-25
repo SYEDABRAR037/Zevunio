@@ -2,7 +2,42 @@
 
 Validation completed on 2026-12-24 UTC against the marker-protected `ZevunioPhase41QA` project. This report distinguishes compiled source and browser/API coverage from device runtime coverage.
 
-## Summary
+## Phase 8.1 runtime validation update — 2026-12-25
+
+This dated update supersedes the historical Android and iOS runtime rows below. Phase 8.1 is **partially validated**: the native Android development flow ran on an ARM64 API 36 emulator, while iOS remains blocked by the missing full Xcode installation.
+
+| Area | Phase 8.1 result |
+| --- | --- |
+| Android environment | Pixel 7 profile AVD `ZevunioPhase81Pixel`, Google APIs ARM64 Android 16/API 36; ADB device `emulator-5554`; Flutter recognized the device. |
+| Android APK | Built, installed, and launched. `adb install -r` returned `Success`; `am start -W` returned `Status: ok`, `LaunchState: COLD`, `TotalTime: 8974 ms` (one debug-emulator observation, not a percentile). |
+| Android integration | One real-device integration scenario passed against the isolated API and Next.js app: wrong-password feedback then successful login, authenticated Radar, Explore results, opportunity details and action controls, Saved, Notifications, notification preferences, referral and points-history screens, serialized secure-session persistence, private profile-photo retrieval, skills display, logout and cross-account profile isolation. The run read screens and account data; it did not mutate notification, referral, profile or bookmark records. |
+| Flutter checks | 13/13 unit/widget/contract tests passed; `flutter analyze --no-pub` reported no issues. |
+| Browser/database regression | Clean full isolated runner passed 14/15 steps. 457 pgTAP, 3 importer, 44 REST/Storage, 5 notification, 52 search-matrix and 2 retention checks passed. One of 47 Playwright cases failed once with an institution-search RPC statement timeout (`57014`); a clean focused rerun passed 1/1. This remains a full-suite load/timeout limitation, not a clean 15/15 result. |
+| Web quality | Root lint, strict TypeScript, webpack build and `npm audit` passed after the mobile changes; `npm audit` found zero vulnerabilities. |
+| iOS | Blocked. `xcode-select -p` still points to Command Line Tools, `xcodebuild` requires full Xcode, no Simulator runtime exists, and CocoaPods is absent. No iOS build or runtime test was produced. |
+| Data preservation | Only the marker-verified disposable QA DB on port 56322 was prepared/reset. The regular DB on 54322 and the owner's account were not accessed or modified. No migration was added. |
+
+The full-run timeout occurred in the unverified-student institution search test while the browser suite was under load. The API returned HTTP 503 after PostgreSQL reported `57014`; the same scenario passed in a clean focused rerun. No schema or access-policy change was made from this single transient result.
+
+### Android artifacts and screenshots
+
+- APK: `apps/mobile/build/app/outputs/flutter-apk/app-debug.apk` (ignored local QA artifact, built with the isolated QA endpoint and public client key).
+- Actual native screenshots: `.qa/phase-4.1-isolated/native-evidence/android/` (ignored): `launcher.png`, `standalone-launch.png`, `welcome.png`, `login.png`, `opportunity-radar.png`, `explore.png`, `opportunity-details.png`, `saved.png`, `notifications.png`, `notification-preferences.png`, `referrals.png`, `points-history.png`, `student-profile.png`, and `account-switched-profile.png`.
+- The Android app was installed and launched on the AVD. The integration test did not submit documents, register accounts, change profiles, or create opportunity data. It used the existing synthetic verified accounts and read their synthetic profile data.
+
+### Defects found and corrected
+
+1. `SecureSessionStorage.accessToken()` returned the extracted raw JWT, but Supabase Flutter's recovery path passes this value to `recoverSession()`, which expects the serialized session JSON. On a later process startup this raised a `FormatException` and discarded session restoration. The store now returns only a validated serialized session record and clears malformed values; unit tests cover both valid records and raw/incomplete values. The Android integration now verifies the serialized record after login.
+2. The mobile model enabled registration for credential-bearing or trailing-dot `.invalid` URLs even though the click handler later rejected some of them. A shared HTTPS destination validator now rejects credentials, empty hosts, and normalised `.invalid` hosts before enabling the action. Contract tests cover these cases.
+3. The mobile QA wrapper checked the Supabase marker but not whether the isolated Next.js API was listening on port 3300. A missing app server produced a profile error during native testing. The wrapper now performs a bounded HTTP 200 preflight and prints the exact start command on failure.
+
+### Remaining Phase 8.1 limitations
+
+The native test does not cover registration/confirmation, password reset, academic onboarding, ID upload, profile completion, filter combinations, bookmark mutation, notification mutation, referral attribution or reward mutation, or web/mobile synchronization. It opened implemented Explore, detail, Saved, Notifications, preferences, referral and points screens with real backend reads. After the integration run, ADB installed the normal QA APK and cold-launched it; the app restored a signed-in synthetic student and rendered that student's private profile. This is one observed cold-start restoration, backed by the session serialization unit and on-device persistence assertion, not a repeated lifecycle matrix. TalkBack and VoiceOver were unavailable. Debug startup logged skipped frames on this emulator; this is not a release performance measurement. iOS, cross-platform synchronization, device accessibility and the remaining native workflows are not run.
+
+**Readiness:** Android local development is ready for continued emulator work. Phase 8.1 is not complete across platforms; iOS needs full Xcode and an available simulator runtime. Phase 9 and public production/store readiness have not started.
+
+## Phase 8 baseline summary (2026-12-24)
 
 | Area | Result |
 | --- | --- |
@@ -17,7 +52,7 @@ Validation completed on 2026-12-24 UTC against the marker-protected `ZevunioPhas
 | Android | ARM64 debug APK compiled with isolated QA public configuration. No Android emulator or physical device was available for installation or launch. |
 | iOS | Blocked because full Xcode and CocoaPods are not installed. No simulator build or device test ran. |
 
-## Toolchain and environment
+## Toolchain and environment at the Phase 8 baseline
 
 - macOS 15.8.3 on Apple Silicon ARM64
 - Flutter 3.44.2 stable and Dart 3.12.2
@@ -44,7 +79,7 @@ The app uses the existing Supabase Auth, PostgreSQL and Storage service. Student
 
 No database migrations were added or applied. Mobile features reuse existing RPCs, tables and server routes.
 
-## Test results
+## Test results at the Phase 8 baseline
 
 The final clean runner summary is stored locally at `.qa/phase-4.1-isolated/qa-summary.json`. Its 15 successful steps were database lint, database tests, REST/Storage tests, notification integration, notification performance, academic catalog validation, search matrix, type generation, retention integration, lint, typecheck, webpack build, npm audit, Playwright and authenticated opportunity performance.
 
@@ -107,7 +142,7 @@ Measurements are local loopback API timings. Each operation had one uncounted wa
 
 At 50,000 rows, the authenticated recommendation RPC plan was a `Function Scan` with 348.452 ms measured database execution and 25,983 shared buffer hits. The discovery text query plan took 11.520 ms and recorded zero shared reads. Opportunity Radar p95 was 19.7% lower than the immediately preceding 601.65 ms measurement. It was 7.4% above the earlier 449.51 ms measurement, showing local-run variability. The final full run met the proposed 500 ms Radar p95 target. Keyword search remained just over one second at p95.
 
-## Android artifact and iOS blocker
+## Android artifact and iOS blocker at the Phase 8 baseline
 
 The final debug APK was built with the QA marker, the QA project's public publishable key and Android Emulator host mappings. It is local and ignored by Git.
 
@@ -137,6 +172,6 @@ To proceed with iOS after the owner's Xcode installation, select the full develo
 4. Mobile upload requests could not use the web-only cookie context. The server now validates Supabase bearer tokens and keeps data operations user-scoped. The Playwright API contract covers invalid and valid synthetic bearer requests.
 5. The first clean-run attempt exposed accumulated synthetic QA rows. Re-preparing only the disposable environment restored fixture isolation and the final full suite passed.
 
-## Readiness
+## Readiness at the Phase 8 baseline
 
 Android source, Flutter tests and a development APK are ready for emulator runtime validation once an ARM64 image or device is available. Android device readiness is not established. iOS development remains blocked by Xcode setup. Phase 8 is not fully validated for mobile release, Phase 9 has not started, and no production or store-readiness claim is made.

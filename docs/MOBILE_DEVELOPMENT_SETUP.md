@@ -2,7 +2,9 @@
 
 ## Verified environment
 
-Validation used Flutter 3.44.2 stable, Dart 3.12.2, macOS 15.8.3 ARM64, Android SDK 37.0.0, Java 25.0.1 and Android Build Tools 37.0.0. Android licenses are accepted. No emulator or physical Android device was registered during this run. Full Xcode was unavailable during validation. The owner stated they will install Xcode and complete first launch setup. CocoaPods was also absent when `flutter doctor -v` ran.
+Validated toolchain: Flutter 3.44.2 stable, Dart 3.12.2, macOS 15.8.3 ARM64, Android SDK/Build Tools 37.0.0, emulator 36.6.11, Java 25.0.1. Android licenses are accepted. The booted `ZevunioPhase81Pixel` AVD uses a Pixel 7 profile, Google APIs ARM64 system image, Android 16/API 36, and appears as `emulator-5554` in ADB and Flutter. `flutter doctor -v` confirms Android is ready.
+
+Full Xcode is still not installed. The active Apple developer directory is `/Library/Developer/CommandLineTools`; `xcodebuild` reports that full Xcode is required, and CocoaPods is absent. The owner previously said they would install and configure Xcode, but the current machine check still shows the iOS toolchain blocked.
 
 ## Existing regular local backend
 
@@ -32,7 +34,12 @@ npm --prefix .qa/phase-4.1-isolated/project run start -- --hostname 127.0.0.1 --
 npm run mobile:run -- qa android
 # Or after Xcode is configured
 npm run mobile:run -- qa ios
+
+# Run the repeatable Android integration scenario after the QA app is listening.
+npm run mobile:qa:integration
 ```
+
+The native QA wrapper verifies the marker, local synthetic account file, online Android emulator and HTTP 200 response from port 3300. It writes credentials temporarily to an ignored Dart test support file and restores its placeholder in a `finally` block. It never prints the password. The Android emulator reaches host services through `10.0.2.2`.
 
 `npm run qa:isolated:prepare` destructively resets only the separately marked disposable QA project and reseeds synthetic records. Never use it against the regular project at port 54322. Do not copy credentials from `.qa` into documentation or source control.
 
@@ -49,4 +56,4 @@ flutter emulators
 flutter build apk --debug --target-platform android-arm64
 ```
 
-Use `flutter run` through the guarded helper after an emulator is installed. iOS Simulator builds and SPM/CocoaPods plugin integration must be validated after Xcode's first-launch/license setup. Do not run a production or release build with local URLs or test credentials.
+Launch the current AVD with `flutter emulators --launch ZevunioPhase81Pixel`. The tested APK path is `apps/mobile/build/app/outputs/flutter-apk/app-debug.apk`; actual installation and launch commands are in `docs/MOBILE_BUILD_AND_RELEASE.md`. iOS Simulator builds and SPM/CocoaPods plugin integration must be validated after full Xcode installation, first-launch setup and simulator runtime installation. Do not run a production or release build with local URLs or test credentials.

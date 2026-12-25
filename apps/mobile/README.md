@@ -16,6 +16,8 @@ Start the desired local backend first. Then use `npm run mobile:run -- <local|qa
 
 For isolated QA, the Next.js app must also be running from `.qa/phase-4.1-isolated/project` on port 3300. Start or prepare that disposable project only through the documented guarded scripts.
 
+After booting the marker-verified QA services and starting the QA app, `npm run mobile:qa:integration` runs the Android native synthetic login, protected Radar, Explore, detail, Saved, notification, preferences, referral, points, profile/photo and account-switch scenario. The helper checks the QA marker, synthetic `.invalid` credentials, online emulator and port 3300 before running. It restores its temporary test credential source file after the run. The integration command does not reset the regular database.
+
 See [mobile development setup](../../docs/MOBILE_DEVELOPMENT_SETUP.md) for exact commands, simulator setup and safe environment rules.
 
 The native app icon and launch image use the Zevunio compass mark. Regenerate platform raster assets from `apps/mobile/assets/zevunio_app_icon.svg` with `npm run mobile:icons` at the repository root.
@@ -30,5 +32,7 @@ flutter analyze
 flutter test
 flutter build apk --debug --target-platform android-arm64
 ```
+
+Phase 8.1 passed 13 Flutter tests and one Android emulator integration scenario. See [mobile testing](../../docs/MOBILE_TESTING.md) and the dated [Phase 8 QA report](../../docs/PHASE_8_QA_REPORT.md) for actual coverage and the remaining iOS blocker.
 
 Device-level integration tests require a running emulator or authorized test device. Do not use real student documents or production credentials.

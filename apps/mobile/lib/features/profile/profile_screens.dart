@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,13 @@ import '../../config/app_config.dart';
 import '../../data/mobile_api.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
+
+String _profileSkillLabel(Map<String, dynamic> item) {
+  final custom = stringValue(item['custom_skill_name']).trim();
+  if (custom.isNotEmpty) return custom;
+  final catalogSkill = jsonMap(item['skill']);
+  return stringValue(catalogSkill['name'], 'Skill unavailable');
+}
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({required this.repository, super.key});
@@ -51,7 +59,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .maybeSingle(),
       client
           .from('student_profile_skills')
-          .select('skill_id,custom_skill_name')
+          .select(
+            'skill_id,custom_skill_name,skill:skills!student_profile_skills_skill_id_fkey(name)',
+          )
           .eq('user_id', id),
       client.from('student_interests').select('interest_id').eq('user_id', id),
       client.from('student_custom_interests').select('name').eq('user_id', id),
@@ -64,6 +74,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .select('explore_everything,all_opportunity_types')
           .eq('user_id', id)
           .maybeSingle(),
+      MobileUploadApi(client.auth, AppConfig.fromBuild).loadProfilePhoto(),
     ]);
     final completion = jsonMap(results[2]);
     final status = jsonMap(results[3]);
@@ -82,6 +93,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       'types': jsonRows(results[8]),
       'preference': jsonMap(results[9]),
       'selected_interests': interestIds,
+      'photo': results[10] as Uint8List?,
     };
   }
 
@@ -105,9 +117,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final social = jsonMap(data['social']);
       final details = jsonMap(data['details']);
       final skills = jsonRows(data['skills']);
+      final skillLabels = skills.map(_profileSkillLabel).toList();
       final interests = jsonRows(data['interests']);
       final custom = jsonRows(data['custom_interests']);
       final types = jsonRows(data['types']);
+      final photo = data['photo'] as Uint8List?;
       return ListView(
         padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
         children: [
@@ -125,15 +139,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
               padding: const EdgeInsets.all(18),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: const Color(0xFFECE9FF),
-                    child: Text(
-                      _initials(name),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF594EC1),
-                      ),
+                  Semantics(
+                    image: true,
+                    label: 'Profile photo of $name',
+                    child: CircleAvatar(
+                      radius: 28,
+                      backgroundColor: const Color(0xFFECE9FF),
+                      backgroundImage: photo == null
+                          ? null
+                          : MemoryImage(photo),
+                      child: photo == null
+                          ? Text(
+                              _initials(name),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF594EC1),
+                              ),
+                            )
+                          : null,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -182,21 +205,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _InfoRow(label: 'About me', value: details['bio'] as String),
           _InfoRow(
             label: 'Skills',
-            value:
-                skills
-                    .map(
-                      (item) => item['custom_skill_name'] ?? item['skill_id'],
-                    )
-                    .whereType<Object>()
-                    .join(', ')
-                    .isEmpty
+            value: skillLabels.isEmpty
                 ? 'No skills added yet'
-                : skills
-                      .map(
-                        (item) => item['custom_skill_name'] ?? item['skill_id'],
-                      )
-                      .whereType<Object>()
-                      .join(', '),
+                : skillLabels.join(', '),
           ),
           _InfoRow(
             label: 'Interests',

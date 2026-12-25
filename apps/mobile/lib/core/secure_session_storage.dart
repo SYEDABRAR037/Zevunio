@@ -3,6 +3,21 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+String? recoverableSessionString(Object? storedValue) {
+  if (storedValue is! String) return null;
+  try {
+    final decoded = jsonDecode(storedValue);
+    if (decoded is Map<String, dynamic> &&
+        decoded['access_token'] is String &&
+        decoded['refresh_token'] is String) {
+      return storedValue;
+    }
+  } on FormatException {
+    return null;
+  }
+  return null;
+}
+
 /// Supabase session and PKCE state are stored using platform-protected storage.
 class SecureSessionStorage extends LocalStorage implements GotrueAsyncStorage {
   SecureSessionStorage({this._namespace = 'zevunio.auth'});
@@ -25,15 +40,8 @@ class SecureSessionStorage extends LocalStorage implements GotrueAsyncStorage {
   Future<String?> accessToken() async {
     final session = await _storage.read(key: _sessionKey);
     if (session == null) return null;
-    try {
-      final decoded = jsonDecode(session);
-      if (decoded is Map<String, dynamic> &&
-          decoded['access_token'] is String) {
-        return decoded['access_token'] as String;
-      }
-    } on FormatException {
-      await removePersistedSession();
-    }
+    if (recoverableSessionString(session) != null) return session;
+    await removePersistedSession();
     return null;
   }
 

@@ -8,7 +8,16 @@ The validated Android development artifact was built for ARM64 with the public p
 
 `apps/mobile/build/app/outputs/flutter-apk/app-debug.apk`
 
-The APK is ignored and must not be committed. The build used Flutter 3.44.2, Dart 3.12.2, Android SDK 37.0.0, Java 25.0.1 and Gradle 9.1.0. It targets `10.0.2.2:56321` for Supabase and `10.0.2.2:3300` for the QA web API. No Android emulator image or attached device was available, so install, launch, authentication and runtime connectivity were not validated.
+The APK is ignored and must not be committed. The build used Flutter 3.44.2, Dart 3.12.2, Android SDK 37.0.0, Java 25.0.1 and Gradle 9.1.0. It targets `10.0.2.2:56321` for Supabase and `10.0.2.2:3300` for the QA web API. Phase 8.1 installed and launched this APK on the `ZevunioPhase81Pixel` Pixel 7-profile AVD (Android 16/API 36, ARM64). The integration test exercised synthetic login, protected Radar and profile reads, session storage, photo retrieval and account switching. `adb shell am start -W` returned an 8,974 ms cold-start observation on the debug emulator; this single sample is not a percentile or a production-device guarantee.
+
+Install and open the built APK on the booted emulator:
+
+```sh
+adb -s emulator-5554 install -r apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
+adb -s emulator-5554 shell am start -W -n com.zevunio.mobile.dev/com.zevunio.mobile.dev.MainActivity
+```
+
+The integration run and standalone install/launch are distinct checks: Flutter drive performed the real authenticated test journey, and ADB then installed/launched the APK as a normal app. Debug builds may log skipped frames during first startup and keyboard animation.
 
 To build again from `apps/mobile`:
 
@@ -24,7 +33,7 @@ The local QA key is public by design, but keep the ignored APK local because it 
 
 ## iOS
 
-iOS Simulator build is blocked because full Xcode is not installed and the active developer directory is `/Library/Developer/CommandLineTools`. `xcodebuild` cannot run and Flutter cannot enumerate an iOS Simulator runtime. The owner has said they will install Xcode and complete first-launch setup. After that, run `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`, accept the Xcode license and first-launch prompts, install a simulator runtime in Xcode, then validate Flutter and CocoaPods before building. No IPA, code signing or store upload has been produced.
+iOS Simulator build remains blocked because full Xcode is not installed and the active developer directory is `/Library/Developer/CommandLineTools`. `xcodebuild` cannot run, Flutter Doctor reports incomplete Xcode, CocoaPods is absent, and no Simulator runtime is available. The owner earlier indicated they would install Xcode, but the latest check still shows this blocker. After Xcode is installed, select its developer directory, complete first-launch/license setup, install a simulator runtime, install/validate CocoaPods as needed, and rerun Flutter Doctor. No iOS app bundle, IPA, code signing or store upload has been produced.
 
 ## Release gates
 

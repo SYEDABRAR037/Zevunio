@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zevunio_mobile/config/app_config.dart';
+import 'package:zevunio_mobile/core/secure_session_storage.dart';
 import 'package:zevunio_mobile/data/models.dart';
 
 void main() {
@@ -73,6 +76,81 @@ void main() {
       expect(synthetic.reasons, isEmpty);
       expect(synthetic.eligibility, isEmpty);
       expect(unsafe.registrationOpen, isFalse);
+    });
+
+    test('rejects credential-bearing and obfuscated synthetic HTTPS hosts', () {
+      expect(
+        safeExternalHttpsUri('https://student:secret@events.example/register'),
+        isNull,
+      );
+      expect(
+        safeExternalHttpsUri('https://events.example.invalid./register'),
+        isNull,
+      );
+      expect(safeExternalHttpsUri('https://example.invalid/register'), isNull);
+      expect(safeExternalHttpsUri('http://events.example/register'), isNull);
+      expect(
+        safeExternalHttpsUri('https://events.example/register')?.host,
+        'events.example',
+      );
+    });
+  });
+
+  group('protected session persistence', () {
+    test('returns the serialized session required by Supabase recovery', () {
+      final serialized = jsonEncode({
+        'access_token': 'synthetic-access-token',
+        'refresh_token': 'synthetic-refresh-token',
+      });
+
+      expect(recoverableSessionString(serialized), serialized);
+    });
+
+    test('rejects raw JWTs and incomplete session records', () {
+      expect(
+        recoverableSessionString('eyJhbGciOiJFUzI1NiJ9.synthetic.jwt'),
+        isNull,
+      );
+      expect(
+        recoverableSessionString(jsonEncode({'access_token': 'synthetic'})),
+        isNull,
+      );
+    });
+  });
+
+  group('protected student access projection', () {
+    AccessState state({
+      String role = 'student',
+      bool restricted = false,
+      bool verified = true,
+      bool profileComplete = true,
+    }) => AccessState(
+      role: role,
+      restricted: restricted,
+      hasAcademicProfile: true,
+      verified: verified,
+      profileComplete: profileComplete,
+      completion: const {},
+      verification: const {},
+    );
+
+    test('allows a current verified student with a complete profile', () {
+      expect(state().canDiscover, isTrue);
+    });
+
+    test('blocks pending, revoked, expired and restricted account states', () {
+      expect(state(verified: false).canDiscover, isFalse);
+      expect(state(restricted: true).canDiscover, isFalse);
+    });
+
+    test('does not grant student discovery to organiser or admin roles', () {
+      expect(state(role: 'organiser').canDiscover, isFalse);
+      expect(state(role: 'administrator').canDiscover, isFalse);
+      expect(state(role: 'moderator').canDiscover, isFalse);
+    });
+
+    test('keeps incomplete profiles outside protected discovery', () {
+      expect(state(profileComplete: false).canDiscover, isFalse);
     });
   });
 }
