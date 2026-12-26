@@ -263,3 +263,35 @@ To proceed with iOS after the owner's Xcode installation, select the full develo
 ## Readiness at the Phase 8 baseline
 
 Android source, Flutter tests and a development APK are ready for emulator runtime validation once an ARM64 image or device is available. Android device readiness is not established. iOS development remains blocked by Xcode setup. Phase 8 is not fully validated for mobile release, Phase 9 has not started, and no production or store-readiness claim is made.
+
+## Phase 8.1 focused continuation — storage and performance hold (2026-12-26)
+
+This continuation performed read-only environment, source, migration-ledger and isolated-database inspection. It did not run a new native, full-suite or 50,000-row benchmark, remove caches, reset a database, apply a migration, or inspect the owner's account.
+
+The current loopback smoke check received connection-refused from both `127.0.0.1:3000` and `127.0.0.1:3300`. Neither web process was started in this continuation. The earlier port-3000 HTTP 200 result remains historical and does not describe current availability.
+
+### Storage and runtime environment
+
+- `/System/Volumes/Data` measured 228 GiB total, 200 GiB used, 6.0 GiB available, and 98% capacity. The host is still too constrained for an Xcode download and a complete resource-heavy regression run.
+- The host's read-only memory-pressure report showed 47% system-wide free memory. The Zevunio Pixel 7-profile Android 16/API 36 AVD was already running and appeared as `emulator-5554` through an explicitly authorized read-only ADB listing. No emulator was started, stopped or wiped.
+- Full Xcode remains absent. The active developer directory is `/Library/Developer/CommandLineTools`; `xcodebuild` reports that Xcode is required, `simctl` is unavailable, and CocoaPods is not installed. No iOS Simulator build or runtime test ran.
+- The targeted audit found regenerable or re-downloadable space candidates, including the npm cache (about 12 GiB), isolated QA-copy Flutter `.dart_tool` and `build` directories (about 2.0 GiB combined), and Gradle caches (about 5.0 GiB combined). The Android SDK image/AVD, root APK/builds, running app builds, Docker images and persistent volumes were excluded from cleanup. No cleanup was performed. Owner approval for the narrowly identified npm-cache and isolated QA Flutter-cache options is still required before deleting them.
+
+### Authenticated 50,000-opportunity keyword timeout
+
+- The benchmark source defines the failing request as `search_opportunities(p_query => 'performance discovery fixture', p_sort => 'recent', p_page_size => 12, p_offset => 0)`, with other filters at their defaults. It uses a synthetic authenticated verified student, one warm-up, then seven measured requests per operation.
+- The isolated database role setting is an 8-second `statement_timeout` for `authenticated`. The observed failure was PostgreSQL `57014` (`canceling statement due to statement timeout`) at 50,000 rows. The runner stopped that scale's sequence and removed the clearly labelled synthetic performance rows in its `finally` cleanup.
+- The inserted benchmark titles and descriptions intentionally contain the same phrase, so the query is a broad, non-selective match at 50,000 rows. `search_opportunities` combines indexed full-text matching with category/type/host and correlated interest/skill name matches, filters through the current invoker discovery view and RLS, computes an exact `count(*) over()` and ranks/sorts the complete matching set before pagination. Those correctness and authorization gates were not changed.
+- The table has a GIN index on `search_document`, a trigram index on lowercased opportunity titles, and opportunity-first indexes on interest and skill relationships. These facts do not establish which paths the failed 50,000-row request used.
+- No actual inner SQL plan for the failing request was captured. The benchmark throws on the failed RPC before its later `EXPLAIN ANALYZE` calls, and then cleans up the 50,000-row fixture. The current isolated database therefore has 61 opportunities, so a post-cleanup plan cannot represent the failed scale. Host CPU, memory and disk contention were not sampled during that historical request. Contention is plausible but unproven. The exact plan and root bottleneck remain unresolved.
+- The last completed scale in the failed run was 25,000 opportunities. Keyword search measured a 717.07 ms median and 812.26 ms p95 across seven samples. No comparable new 50,000-row timing was produced. No index or query change was made on speculation, and no timeout was increased.
+
+### Institution search and migration ledger
+
+- The prior isolated institution-directory search result remains 17/17 passed. This continuation did not rerun that suite. The candidate-prefilter migration preserves the existing substring/fuzzy candidate predicates and RLS policy shape in the migration source.
+- A read-only `supabase migration list` against the shared local database at `127.0.0.1:54322` found one pending migration: `20261225070000_institution_search_candidate_prefilter.sql`. No application or database change was made there. It remains unapplied until explicit owner authorization.
+- Before any later shared-local application, obtain a fresh encrypted recovery snapshot and verify its integrity, capture before-state aggregate checks without exporting private rows, confirm the target is the regular local port 54322, apply only the named migration, then verify the final ledger and preserved counts/buckets. The previously stored snapshot predates this pending migration and is not treated as a substitute for a fresh pre-change snapshot.
+
+### Native-flow status for this continuation
+
+No Android or iOS integration target was rerun in this continuation. Previously reported Android tests remain historical evidence only: six independent Android scenarios passed before this continuation, while device confirmation/recovery callbacks, the full course/branch journey, native ID upload and reviewer completion, full mandatory-profile completion, referral qualification/reversal, and complete web/Android synchronization still lack end-to-end evidence. The AVD is online, but additional builds and the full suite are held until storage is improved with owner-approved cleanup. iOS remains blocked by missing Xcode and Simulator tooling. Phase 8.1 is not complete; Phase 9 has not started.

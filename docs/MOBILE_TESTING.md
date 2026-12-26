@@ -33,3 +33,13 @@ No iOS Simulator or iOS plugin integration test ran because full Xcode and Cocoa
 The native screenshots are local and ignored under `.qa/phase-4.1-isolated/native-evidence/android/`. Automated widget tests do not establish full WCAG compliance or substitute for VoiceOver/TalkBack testing; neither TalkBack nor VoiceOver was exercised.
 
 The latest clean isolated runner passed 14/15 after marker-verified QA preparation. It passed all 47 Playwright tests within the run. The 50,000-opportunity authenticated keyword-search benchmark remains unresolved with PostgreSQL `57014`. All other runner steps passed. A separate 17/17 institution-directory search run passed with p50 281.9 ms and p95 435.0 ms. See `docs/PHASE_8_QA_REPORT.md` for measured performance and exact results.
+
+## Focused continuation check — 2026-12-26
+
+No native integration or full regression tests were rerun in this continuation because the host had 6.0 GiB free at 98% disk capacity and the owner-approved cleanup request is pending. The Android AVD was already online and visible to ADB. Prior six-scenario Android results remain historical and do not cover native email-confirmation/password-reset callbacks, native image upload plus reviewer approval, full profile completion, referral qualification/reversal, or complete web/Android synchronization. Full Xcode, `simctl`, iOS Simulator runtime and CocoaPods remain unavailable.
+
+The current smoke check received connection-refused on both local app ports 3000 and 3300. Browser-backed synchronization and admin-review checks therefore could not be started; the earlier successful app smoke check is historical.
+
+The authenticated opportunity keyword request uses `performance discovery fixture`, `recent`, page size 12 and offset 0. The `authenticated` database role has an 8-second statement timeout. At 50,000 matching synthetic rows, the last full runner received PostgreSQL `57014`. Since the benchmark cleans its fixtures in `finally`, no actual 50k inner plan remains available. The last completed scale in that failed run was 25,000 rows, with 717.07 ms median and 812.26 ms p95. The isolated QA database was confirmed back at its 61-opportunity baseline after cleanup. No performance fix or timeout increase was made.
+
+The read-only storage audit identified 12 GiB of npm cache and approximately 2.0 GiB of isolated QA-copy Flutter build/cache directories as possible, explicitly scoped cleanup candidates. Nothing was deleted. Use the separate owner approval response before cleanup or resource-heavy tests. Xcode downloads remain blocked until storage is adequate.

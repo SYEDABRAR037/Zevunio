@@ -38,3 +38,5 @@ iOS Simulator build remains blocked because full Xcode is not installed and the 
 ## Release gates
 
 Production app identifiers, Apple/Google signing, store accounts, legal/privacy review, production endpoint configuration, hosted email/push and live media intake are intentionally not configured. A development debug build is not production-ready.
+
+On 2026-12-26, a fresh disk check measured 6.0 GiB available and 98% volume capacity. `xcodebuild -version` still reports that full Xcode is required, `xcrun simctl` is unavailable and no `pod` executable is installed. No download or installation was attempted. Defer Xcode until the owner approves a safe, explicitly scoped cache cleanup and there is sufficient free space for Xcode and a Simulator runtime.

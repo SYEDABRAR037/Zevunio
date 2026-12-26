@@ -57,3 +57,7 @@ flutter build apk --debug --target-platform android-arm64
 ```
 
 Launch the current AVD with `flutter emulators --launch ZevunioPhase81Pixel`. The tested APK path is `apps/mobile/build/app/outputs/flutter-apk/app-debug.apk`; actual installation and launch commands are in `docs/MOBILE_BUILD_AND_RELEASE.md`. iOS Simulator builds and SPM/CocoaPods plugin integration must be validated after full Xcode installation, first-launch setup and simulator runtime installation. Do not run a production or release build with local URLs or test credentials.
+
+### Current storage gate (2026-12-26)
+
+The latest read-only check found 6.0 GiB available on a 228 GiB data volume at 98% capacity. This is insufficient for downloading full Xcode and is a reason to defer the complete native regression suite. The read-only audit found a 12 GiB npm content cache and about 2.0 GiB of copied isolated-QA Flutter `.dart_tool` and `build` artifacts as possible cleanup candidates. No cleanup was performed. Obtain the owner's explicit choice before removing either named cache. Preserve the Android SDK image, `ZevunioPhase81Pixel` AVD, root application builds, Docker volumes and recovery snapshots. Do not run broad Docker prune commands.
