@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -10,7 +10,7 @@ if (process.env.ZEVUNIO_QA_MODE === "1") {
 }
 
 const importer = resolve(process.cwd(), "scripts/import-institution-directory.mjs");
-const csvPath = resolve(process.cwd(), "supabase/reference-data/institutions.csv");
+const privateCuratedCsvPath = resolve(process.cwd(), "supabase/reference-data/institutions.csv");
 const nationalCsvPath = resolve(process.cwd(), "supabase/reference-data/wikidata-institutions-2026-12-15.csv");
 const tempDirectory = mkdtempSync(join(tmpdir(), "zevunio-directory-test-"));
 
@@ -39,33 +39,46 @@ function queryLocalDatabase(sql) {
 }
 
 try {
-  const source = readFileSync(csvPath, "utf8");
-  writeFileSync(join(tempDirectory, "duplicates.csv"), `${source}${source.slice(source.indexOf("\n") + 1)}`);
+  if (existsSync(privateCuratedCsvPath)) {
+    const privateSource = readFileSync(privateCuratedCsvPath, "utf8");
+    writeFileSync(join(tempDirectory, "private-duplicates.csv"), `${privateSource.trimEnd()}\n${privateSource.slice(privateSource.indexOf("\n") + 1).trimEnd()}\n`);
+    const privateDuplicateRun = runImporter("--dry-run", "--file", join(tempDirectory, "private-duplicates.csv"));
+    assert.notEqual(privateDuplicateRun.status, 0, "duplicate private curated rows must be rejected before database access");
+    assert.match(privateDuplicateRun.stderr, /duplicates an institution name and location|duplicates an AISHE code|duplicates a verified alias/);
+    process.stdout.write("PASS duplicate private curated rows are rejected in dry-run validation\n");
+
+    const privateFirstRun = runImporter("--file", "supabase/reference-data/institutions.csv");
+    assert.equal(privateFirstRun.status, 0, privateFirstRun.stderr || "first private curated import failed");
+    const privateFirst = JSON.parse(privateFirstRun.stdout).databaseResult;
+    const privateSecondRun = runImporter("--file", "supabase/reference-data/institutions.csv");
+    assert.equal(privateSecondRun.status, 0, privateSecondRun.stderr || "repeat private curated import failed");
+    const privateSecond = JSON.parse(privateSecondRun.stdout).databaseResult;
+    assert.equal(privateFirst.records, 2);
+    assert.equal(privateSecond.records, 2);
+    assert.equal(privateSecond.inserted, 0, "a repeat private import must not insert duplicate institutions");
+    assert.equal(privateSecond.updated, 2, "a repeat private import must update the same source records idempotently");
+
+    const persisted = queryLocalDatabase(`
+      select
+        (select count(*) from public.colleges where source_license_status='permission-review-required'),
+        (select count(*) from public.college_aliases a join public.colleges c on c.id=a.college_id
+          where c.source_license_status='permission-review-required'),
+        (select count(*) from public.colleges c where c.source_license_status='permission-review-required'
+          and c.affiliating_university_id is not null)
+    `).split("|").map(Number);
+    assert.deepEqual(persisted, [2, 1, 1], "private curated rows, alias and affiliation metadata must persist exactly once");
+    process.stdout.write("PASS private curated import idempotency and provenance/alias/affiliation assertions\n");
+  } else {
+    process.stdout.write("SKIP private curated import assertions because the permission-review dataset is excluded from this snapshot\n");
+  }
+
+  const source = readFileSync(nationalCsvPath, "utf8");
+  const firstDataRow = source.slice(source.indexOf("\n") + 1).split(/\r?\n/, 1)[0];
+  writeFileSync(join(tempDirectory, "duplicates.csv"), `${source.trimEnd()}\n${firstDataRow}\n`);
   const duplicateRun = runImporter("--dry-run", "--file", join(tempDirectory, "duplicates.csv"));
   assert.notEqual(duplicateRun.status, 0, "duplicate source rows must be rejected before database access");
-  assert.match(duplicateRun.stderr, /duplicates an institution name and location|duplicates an AISHE code|duplicates a verified alias/);
-  process.stdout.write("PASS duplicate institution rows are rejected in dry-run validation\n");
-
-  const firstRun = runImporter();
-  assert.equal(firstRun.status, 0, firstRun.stderr || "first local directory import failed");
-  const first = JSON.parse(firstRun.stdout).databaseResult;
-  const secondRun = runImporter();
-  assert.equal(secondRun.status, 0, secondRun.stderr || "repeat local directory import failed");
-  const second = JSON.parse(secondRun.stdout).databaseResult;
-  assert.equal(first.records, 2);
-  assert.equal(second.records, 2);
-  assert.equal(second.inserted, 0, "a repeat import must not insert duplicate institutions");
-  assert.equal(second.updated, 2, "a repeat import must update the two same source records idempotently");
-
-  const persisted = queryLocalDatabase(`
-    select
-      (select count(*) from public.colleges where aishe_code='C-42054'),
-      (select count(*) from public.college_aliases where lower(alias)='ait'),
-      (select count(*) from public.colleges ait join public.colleges university on university.id=ait.affiliating_university_id
-        where ait.name='Army Institute of Technology' and university.name='Savitribai Phule Pune University')
-  `).split("|").map(Number);
-  assert.deepEqual(persisted, [1, 1, 1], "the AISHE code, alias and reviewed university relationship must persist exactly once");
-  process.stdout.write("PASS repeated import is idempotent and preserves the verified alias and affiliation\n");
+  assert.match(duplicateRun.stderr, /duplicates Wikidata item/);
+  process.stdout.write("PASS duplicate Wikidata source rows are rejected in dry-run validation\n");
 
   const nationalDryRun = runImporter("--dry-run", "--file", nationalCsvPath);
   assert.equal(nationalDryRun.status, 0, nationalDryRun.stderr || "national source dry-run failed");
@@ -76,12 +89,12 @@ try {
   assert.equal(nationalDryRunReport.licenseReviewRequired, false, "CC0 records do not require a license grant");
   assert.equal(nationalDryRunReport.provenanceReviewRequired, true, "Wikidata records remain unverified reference data");
 
-  const nationalFirstRun = runImporter("--file", nationalCsvPath);
+  const nationalFirstRun = runImporter();
   assert.equal(nationalFirstRun.status, 0, nationalFirstRun.stderr || "first national snapshot import failed");
   const nationalFirst = JSON.parse(nationalFirstRun.stdout).databaseResult;
   assert.equal(nationalFirst.records, 26281);
   assert.equal(nationalFirst.inserted + nationalFirst.updated, 26281);
-  const nationalSecondRun = runImporter("--file", nationalCsvPath);
+  const nationalSecondRun = runImporter();
   assert.equal(nationalSecondRun.status, 0, nationalSecondRun.stderr || "repeat national snapshot import failed");
   const nationalSecond = JSON.parse(nationalSecondRun.stdout).databaseResult;
   assert.equal(nationalSecond.records, 26281);

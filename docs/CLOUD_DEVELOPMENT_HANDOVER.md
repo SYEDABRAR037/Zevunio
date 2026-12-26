@@ -1,0 +1,98 @@
+# Zevunio cloud development handover
+
+## Source of truth
+
+- Repository: `SYEDABRAR037/Zevunio` (keep private)
+- Development branch: `feature/phase-8-flutter-mobile-app`
+- Base commit when this handover was prepared: `b1f63dc9c18dce4bae7201dd0790492fd6fa4157`
+- Start new work from the latest verified commit on that feature branch. Do not start from an older `main` branch, merge into `main`, or rewrite history without owner approval.
+- The live GitHub check found eight branches and confirmed that each remote branch matched its local branch tip before this synchronization commit. Recheck the feature branch after pushing the new commit.
+
+The synchronization commit following the base commit is expected to include `.gitignore` hardening, the public-safe CC0 institution import default and tests, sanitized setup notes, the root README, the public data-source note, this handover, and the snapshot manifest. It does not include private credentials, local databases, recovery material, or generated artifacts. Confirm the actual commit tree after push.
+
+## Product and architecture
+
+Zevunio is a verified-student opportunity discovery platform. The web application uses Next.js App Router, TypeScript, Tailwind CSS, and Supabase SSR clients. PostgreSQL migrations define application tables, RLS, authorization helpers, verification workflows, opportunity discovery, moderation, notifications, and referrals. The Flutter client in `apps/mobile` uses the same backend and current database authorization. Student discovery depends on current reviewer-approved verification, mandatory profile completion, academic snapshots, and RLS.
+
+The regular local Supabase project is the owner’s shared development environment. Its API and database use ports `54321` and `54322`. The isolated synthetic QA project uses API/database ports `56321` and `56322`, with its web application on `3300`. A loopback URL alone does not prove that a target is disposable. Stateful QA must verify the independent project marker and use the guarded `qa:isolated:*` commands.
+
+Do not use production credentials, real student documents, real profile photographs, personal data, or paid services in cloud development. Never expose `SUPABASE_SECRET_KEY` to browser or Flutter builds. Use a local synthetic project or an explicitly authorized isolated environment.
+
+## Repository and migration state
+
+There are 52 tracked migration files. The migration runbook records 51 applied migrations in the regular local database through `20261220000000_referrals_and_z_points.sql`. The sole recorded pending migration is `20261225070000_institution_search_candidate_prefilter.sql`. It was validated in isolation and must not be applied during cloud setup or without separate explicit authorization. The live database ledger could not be queried in this handover because the Docker socket was unavailable to this session.
+
+The regular database has owner-created accounts and private data. Never reset it. Known historical integrity limitations include 44 organiser-verification references without a matching organisation and 150 student-verification references without a matching Auth user. Their origin is unresolved. Do not repair, inspect private row contents, or use these records in fixtures without separate authorization.
+
+During this handover, Docker CLI `29.8.0` could not connect to the expected daemon socket, so live containers and bind mounts were not inspected. No service was restarted. The Flutter version check could not complete because the SDK attempted a cache write denied by the environment. Treat documented Flutter/Dart versions below as the last recorded baseline rather than a fresh check.
+
+Current public institution setup defaults to the dated Wikidata CC0 snapshot. Rows remain supplementary and unverified. The private repository also retains a curated two-record CSV whose redistribution permission is unresolved. Keep it in the private repository and database, but omit it from any public snapshot.
+
+## Phase status
+
+- Phases 1–7.1 are integrated into the regular local environment. Phase 10 Open Source Collaboration and Phase 11 Student Networking requirements remain documented in the product and roadmap files.
+- Phase 8 Flutter implementation is present on this feature branch.
+- Phase 8.1 is only partially validated. The last reported baseline includes 457 pgTAP assertions, 44 REST/Storage checks, 13 Flutter tests, six Android integration scenarios, and 47 Playwright tests. The isolated runner passed 14 of 15 steps.
+- Android authentication callbacks have been validated. Additional native student journeys, verification/profile workflows, referrals, and complete web/mobile synchronization remain untested.
+- The authenticated 50,000-opportunity keyword search still times out with PostgreSQL SQLSTATE `57014` in the last reported performance run.
+- iOS compilation and simulator testing remain blocked by unavailable full Xcode. Android and iOS store publishing, signing, production push, and production deployment have not been done.
+- Phase 9 has not started. Production readiness has not been established.
+- A dedicated Gitleaks scan and the public-distribution dependency/asset licensing review remain outstanding. Keep this repository private.
+
+These are the last supplied validation results, not tests run by the cloud environment. Re-run only in a marker-verified synthetic environment and report actual results. A read-only check on 2026-12-26 showed about 2.8 GiB free at 99% disk usage, after an earlier report of about 2.2 GiB. Free space is volatile. No cleanup or full QA run was performed during handover.
+
+## Local-only files and recovery
+
+`.env.local` and `.local-test-credentials.json` are ignored, owner-only local files. Do not commit or copy them into cloud. Generate a separate cloud-local environment from `.env.example` and local service output. The private synthetic test credential file is not included in Git.
+
+The local synthetic credential file currently exists in the project folder. Its recovery-snapshot coverage was not established, so deleting the folder could lose that exact credential set. Do not regenerate it against the shared database as part of cloud setup.
+
+The latest recovery snapshot described in the runbook is `phase-7.1-20261224T061242Z`, stored outside the repository. It contains encrypted database, globals, Storage, and restore-configuration artifacts. Its restore rehearsal and integrity checks were documented for that snapshot date. The runbook says it predates the pending institution-search migration and a fresh snapshot is required before any shared-database change. Whether the current database, Storage, and local configuration have changed since that snapshot is unverified. Do not delete the local checkout on the basis of this runbook alone.
+
+Recovery material and its separate key are outside Git. Do not upload them to GitHub, Codex Cloud, or a cloud development environment. Database and Storage recovery are coupled and must be handled under the existing recovery runbook.
+
+## Toolchain and setup
+
+The project uses `package-lock.json` with lockfile version 3 and npm scripts. The local Node/npm versions observed during handover were Node `22.23.3` and npm `10.9.9`. `package.json` does not declare an `engines` field. Use Node 22 and npm 10 as the documented working baseline unless compatibility testing justifies an update.
+
+The mobile README documents Flutter `3.44.2` stable and Dart `3.12.2`. The current CLI version query could not complete because Flutter attempted to write its SDK cache in a location denied by the environment. Treat those as the last documented versions, not a fresh machine check. Preserve `apps/mobile/pubspec.lock`.
+
+For a fresh cloud checkout:
+
+1. Select the private `SYEDABRAR037/Zevunio` repository and `feature/phase-8-flutter-mobile-app` branch.
+2. Confirm `git status` and the branch commit before changes. Read `AGENTS.md` and this handover.
+3. Install web dependencies with `npm ci` in the cloud workspace. Do not install dependencies or build artifacts on the nearly full Mac for this handover.
+4. For web development, create cloud-local environment values from `.env.example`. Use only local synthetic Supabase values. Never paste production or personal credentials into the repository or chat.
+5. If Flutter is supported, install the documented Flutter/Dart baseline, then run the Flutter checks below. Do not assume Android emulation or Xcode is available.
+6. Do not configure a hosted database or production backend.
+
+## Supported checks by capability
+
+These commands are candidates for a cloud workspace and have not been executed there:
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm run build
+npm audit
+```
+
+The web build uses the existing webpack configuration. Some runtime paths require Supabase environment values even when static checks do not.
+
+When Flutter is available:
+
+```sh
+cd apps/mobile
+flutter pub get
+flutter analyze
+flutter test
+```
+
+Database lint, pgTAP, REST/Storage, retention, importer, and stateful Playwright suites require local Supabase/Docker, synthetic fixtures, and the applicable marker safeguards. `qa:isolated:prepare` resets only its separate disposable QA project. Never aim it at the shared database. The full QA runner may require substantial CPU, memory, and disk.
+
+Android integration requires Android SDK tools and a running emulator or authorized test device. iOS builds and simulator tests require macOS and full Xcode. Browser Playwright tests require supported browser binaries. If a cloud environment lacks any of these, record them as blocked rather than passed.
+
+## Immediate continuation point
+
+After the owner-authorized private branch commit is pushed and its remote hash is verified, start Codex Cloud from the latest `feature/phase-8-flutter-mobile-app` commit. First verify the branch and required source/lockfiles. Run `npm ci`, then lint, strict typecheck, webpack build, and `npm audit` if the cloud environment supports them. Run Flutter analyze/unit tests if Flutter is present. Keep database tests disabled until a marker-verified disposable Supabase environment is available. Do not apply the pending migration, access the owner’s local database, begin Phase 9, or claim iOS/native workflows are complete.

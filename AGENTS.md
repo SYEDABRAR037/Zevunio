@@ -237,3 +237,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Keep the exact opportunity search benchmark failure visible: 50k authenticated keyword search returned PostgreSQL `57014` with the existing eight-second authenticated statement timeout. No inner 50k plan is retained and no speculative query/index or timeout change has been made. Phase 8.1 remains incomplete and Phase 9 has not started.
 
 - The sandboxed `npm audit` attempt failed to resolve the registry; a read-only retry with approved network access completed with zero reported npm vulnerabilities. This does not audit Dart/native dependencies.
+
+## Cloud development handover
+
+- Read `docs/CLOUD_DEVELOPMENT_HANDOVER.md` before starting work in a fresh cloud checkout. Continue from the latest verified `feature/phase-8-flutter-mobile-app` commit, not an older `main` branch.
+- Cloud setup must remain portable and use only synthetic data. Never upload `.env.local`, local test credentials, recovery snapshots, database volumes, private Storage objects, or student evidence.
+- The regular database has 51 migrations recorded as applied and one known pending migration, `20261225070000_institution_search_candidate_prefilter.sql`. Do not apply it during cloud setup or without separate explicit authorization.
+- Docker, Android emulation, and iOS/Xcode availability must be checked in the actual cloud environment. Do not treat local machine validation or prior partial Android results as cloud/native completion.
+- The repository remains private and has no owner-approved software license. The public snapshot manifest is preparatory and does not authorize public visibility or redistribution.

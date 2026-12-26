@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 const fileArgumentIndex = process.argv.indexOf("--file");
 const csvPath = fileArgumentIndex >= 0 && process.argv[fileArgumentIndex + 1]
   ? resolve(process.cwd(), process.argv[fileArgumentIndex + 1])
-  : resolve(process.cwd(), "supabase/reference-data/institutions.csv");
+  : resolve(process.cwd(), "supabase/reference-data/wikidata-institutions-2026-12-15.csv");
 if (process.env.ZEVUNIO_QA_MODE === "1") {
   const { assertIsolatedQaEnvironment } = await import("./qa-isolated-env.mjs");
   assertIsolatedQaEnvironment({ projectRoot: process.cwd(), requireServices: true });
