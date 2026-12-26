@@ -7,7 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "npm run db:import:institutions && npm run db:bootstrap:test-users && playwright test",
     "db:bootstrap:test-users": "node scripts/bootstrap-local-test-users.mjs",
     "db:start": "supabase start",

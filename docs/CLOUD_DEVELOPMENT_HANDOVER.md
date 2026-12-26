@@ -96,3 +96,25 @@ Android integration requires Android SDK tools and a running emulator or authori
 ## Immediate continuation point
 
 After the owner-authorized private branch commit is pushed and its remote hash is verified, start Codex Cloud from the latest `feature/phase-8-flutter-mobile-app` commit. First verify the branch and required source/lockfiles. Run `npm ci`, then lint, strict typecheck, webpack build, and `npm audit` if the cloud environment supports them. Run Flutter analyze/unit tests if Flutter is present. Keep database tests disabled until a marker-verified disposable Supabase environment is available. Do not apply the pending migration, access the owner’s local database, begin Phase 9, or claim iOS/native workflows are complete.
+
+## Codex Cloud validation on 2026-12-26
+
+The current cloud task checked out commit `e8e7fb2d7e557fd2625173095a393149fda6a8a4`, which matched `origin/feature/phase-8-flutter-mobile-app`. The local branch is named `work`; do not replace this commit with `main`. The active Cloud environment configuration was revision 4 when these checks ran. Its enforced restricted network policy allowed the Flutter archive host `storage.googleapis.com`, but not the Supabase CLI’s `public.ecr.aws` image registry.
+
+The clean checkout had no `.env.local`, local synthetic credential file, database dump, existing Docker container, Docker image, or Supabase/Postgres runtime variables. Docker was the cloud-local rootless daemon. The isolated QA runner created its independent disposable marker for project `ZevunioPhase41QA`, with API/database ports 56321/56322 and app port 3300. It did not use ports 54321/54322 or any hosted project.
+
+Application validation completed on this checkout:
+
+- `npx next typegen` generated the route types that define `PageProps<"/signup/student">`; `npm run typecheck` then passed. The package script now runs `next typegen && tsc --noEmit`, retaining strict TypeScript checking.
+- `npm run lint` passed.
+- `npm run build` passed with the existing webpack configuration.
+- Flutter 3.44.2 stable / Dart 3.12.2 was downloaded from the official Flutter archive and verified against its SHA-256 from the official release metadata. `flutter pub get` passed without changing `apps/mobile/pubspec.lock`; `flutter analyze` reported no issues; `flutter test` passed all 13 tests.
+- This Linux cloud image has no Android SDK, ADB, or emulator. It has no Xcode or iOS simulator. No device runtime tests were performed.
+
+Flutter and Dart require writable workspace state paths in this managed sandbox. Use `XDG_CONFIG_HOME=/workspace/.config`, `PUB_CACHE=/workspace/.pub-cache`, and `ANALYZER_STATE_LOCATION_OVERRIDE=/workspace/.dartServer`. Supabase CLI state uses `SUPABASE_HOME=/workspace/.supabase`. npm cache can use `/workspace/.npm-cache`. Do not redirect `$HOME` or place these caches in the checkout.
+
+The isolated Supabase startup pulled its pinned GHCR images, then failed while the daemon requested `https://public.ecr.aws/v2/` and received HTTP 403. The guarded QA start did not reach a verified running stack. `qa:isolated:prepare` was not run, so application migrations (including `20261225070000_institution_search_candidate_prefilter.sql`) were not applied and database/API/importer/notification/referral/retention/performance tests were not run. Docker reported no containers or local volumes after the failed startup. The regular project and hosted services were not contacted.
+
+A new configuration draft adds `public.ecr.aws` while retaining the Flutter archive hostname and corrects the Flutter checksum field to the official `sha256` release property. It also saves the writable state paths above. The draft requires user review and publication before retrying the guarded QA start. At the last disk check, the Docker image cache used about 5.3 GB and only about 2.6 GB remained free; check free space before retrying the full suite on this rootless VFS daemon.
+
+The 50,000-opportunity benchmark was not rerun in this cloud session. The prior documented authenticated keyword-search timeout remains unresolved; no RLS, eligibility, query, or timeout policy was weakened. Resume after the network draft is published, confirm storage capacity, run `npm run qa:isolated:start`, then `npm run qa:isolated:test`. The full guarded runner prepares and resets only the marked synthetic project before applying its migrations and running its supported checks.
