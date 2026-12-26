@@ -4,7 +4,7 @@
 
 Validated toolchain: Flutter 3.44.2 stable, Dart 3.12.2, macOS 15.8.3 ARM64, Android SDK/Build Tools 37.0.0, emulator 36.6.11, Java 25.0.1. Android licenses are accepted. The booted `ZevunioPhase81Pixel` AVD uses a Pixel 7 profile, Google APIs ARM64 system image, Android 16/API 36, and appears as `emulator-5554` in ADB and Flutter. `flutter doctor -v` confirms Android is ready.
 
-Full Xcode is still not installed. The active Apple developer directory is `/Library/Developer/CommandLineTools`; `xcodebuild` reports that full Xcode is required, and CocoaPods is absent. The owner previously said they would install and configure Xcode, but the current machine check still shows the iOS toolchain blocked.
+Full Xcode is still not installed. The active Apple developer directory is `/Library/Developer/CommandLineTools`; `xcodebuild` reports that full Xcode is required, and no Simulator runtime is available. macOS is 15.8.3 and the latest filesystem check showed about 4 GiB available. Apple's Xcode requirements identify Xcode 26.3 as compatible with macOS Sequoia 15.6 or later, so this OS meets that version's minimum. No Xcode installation or cache deletion was attempted because available space is limited. The project has no Podfile or installed CocoaPods. Its generated Flutter plugin metadata says Swift Package Manager is disabled, although several resolved iOS plugins ship package manifests and the generated Xcode project references Flutter's generated plugin package. Dependency resolution cannot be determined or validated without Xcode. After Xcode installation, first try Flutter's supported Swift Package Manager integration for every resolved plugin. If the dependency set cannot resolve there, use the plugin-supported CocoaPods path. Do not install redundant package managers before that validation. Do not automatically upgrade macOS or delete Docker, Supabase or personal files to create space. See [Apple Xcode system requirements](https://developer.apple.com/xcode/system-requirements) and [Flutter iOS setup](https://docs.flutter.dev/platform-integration/ios/setup).
 
 ## Existing regular local backend
 
@@ -39,9 +39,9 @@ npm run mobile:run -- qa ios
 npm run mobile:qa:integration
 ```
 
-The native QA wrapper verifies the marker, local synthetic account file, online Android emulator and HTTP 200 response from port 3300. It writes credentials temporarily to an ignored Dart test support file and restores its placeholder in a `finally` block. It never prints the password. The Android emulator reaches host services through `10.0.2.2`.
+The native QA wrapper verifies the marker, local synthetic account file, online Android emulator and HTTP 200 response from port 3300. It writes credentials temporarily to an ignored Dart test support file and always restores a known placeholder-only source in a `finally` block. It never prints the password. The Android emulator reaches host services through `10.0.2.2`. Six separate integration targets run so a failed scenario does not prevent later scenarios. The registration target uses only a fresh `example.invalid` account and checks delivery through isolated Mailpit on port 56324. The onboarding target resets only the named synthetic account's unsubmitted onboarding rows, and refuses to alter a record with submitted or reviewed verification history.
 
-`npm run qa:isolated:prepare` destructively resets only the separately marked disposable QA project and reseeds synthetic records. Never use it against the regular project at port 54322. Do not copy credentials from `.qa` into documentation or source control.
+`npm run qa:isolated:prepare` destructively resets only the separately marked disposable QA project and reseeds synthetic records. `npm run qa:isolated:test` now performs the same guarded preparation before its full run. Never use either against the regular project at port 54322. Do not copy credentials from `.qa` into documentation or source control.
 
 ## Flutter checks
 

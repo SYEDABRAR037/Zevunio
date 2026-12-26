@@ -33,6 +33,7 @@ if (
 const accountFixtures = [
   { label: "student_verified", email: "zevunio.local.student@example.invalid", name: "Synthetic Verified Student" },
   { label: "student_other_verified", email: "zevunio.local.student-other@example.invalid", name: "Synthetic Other Verified Student" },
+  { label: "student_needs_onboarding", email: "zevunio.local.student-onboarding@example.invalid", name: "Synthetic Onboarding Student" },
   { label: "student_unverified", email: "zevunio.local.student-pending@example.invalid", name: "Synthetic Unverified Student" },
   { label: "student_rejected", email: "zevunio.local.student-rejected@example.invalid", name: "Synthetic Rejected Student" },
   { label: "student_expired", email: "zevunio.local.student-expired@example.invalid", name: "Synthetic Expired Student" },
@@ -76,6 +77,7 @@ for (const fixture of accountFixtures) {
 
 const studentId = accountIds.student_verified;
 const otherStudentId = accountIds.student_other_verified;
+const onboardingStudentId = accountIds.student_needs_onboarding;
 const unverifiedStudentId = accountIds.student_unverified;
 const rejectedStudentId = accountIds.student_rejected;
 const expiredStudentId = accountIds.student_expired;
@@ -85,7 +87,7 @@ const unverifiedOrganiserId = accountIds.organiser_unverified;
 const moderatorId = accountIds.moderator;
 const contentModeratorId = accountIds.content_moderator;
 const administratorId = accountIds.administrator;
-const ids = [studentId, otherStudentId, unverifiedStudentId, rejectedStudentId, expiredStudentId, revokedStudentId, organiserId, unverifiedOrganiserId, moderatorId, contentModeratorId, administratorId];
+const ids = [studentId, otherStudentId, onboardingStudentId, unverifiedStudentId, rejectedStudentId, expiredStudentId, revokedStudentId, organiserId, unverifiedOrganiserId, moderatorId, contentModeratorId, administratorId];
 if (ids.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) throw new Error("Local Auth did not return valid synthetic account IDs.");
 
 runLocalSql(`

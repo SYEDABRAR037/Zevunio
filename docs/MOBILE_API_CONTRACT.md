@@ -49,4 +49,6 @@ Search uses `search_opportunities` with bounded page sizes and offsets. The app 
 
 These are existing endpoints with narrowly added verified bearer-token transport support. No database migration or endpoint that accepts client authority was added.
 
+The Android native QA has six passing independent targets. They cover selected bearer-authenticated profile/media reads, protected opportunity access, account switching, bookmark mutation, notification preference/read changes, moderation-gated student submission, duplicate report idempotency, signup validation and confirmation receipt through isolated Mailpit, and a custom-institution/Class 11 onboarding write verified from persisted backend state. Onboarding keeps claims unverified. The native suite does not complete an email callback or password reset, exercise verification uploads, cover every synchronization path or validate iOS. The database and REST/Storage suites remain the broader authorization coverage.
+
 For outbound event registration, the mobile client permits only parsed HTTPS URLs with a non-empty host, no user-info credentials and no `.invalid` host (including a trailing-dot variant). It presents the destination hostname before handing the URL to the system browser. This client guard supplements the server/database URL validation; it does not establish that the host is verified.

@@ -8,7 +8,7 @@ The validated Android development artifact was built for ARM64 with the public p
 
 `apps/mobile/build/app/outputs/flutter-apk/app-debug.apk`
 
-The APK is ignored and must not be committed. The build used Flutter 3.44.2, Dart 3.12.2, Android SDK 37.0.0, Java 25.0.1 and Gradle 9.1.0. It targets `10.0.2.2:56321` for Supabase and `10.0.2.2:3300` for the QA web API. Phase 8.1 installed and launched this APK on the `ZevunioPhase81Pixel` Pixel 7-profile AVD (Android 16/API 36, ARM64). The integration test exercised synthetic login, protected Radar and profile reads, session storage, photo retrieval and account switching. `adb shell am start -W` returned an 8,974 ms cold-start observation on the debug emulator; this single sample is not a percentile or a production-device guarantee.
+The APK is ignored and must not be committed. The build used Flutter 3.44.2, Dart 3.12.2, Android SDK 37.0.0, Java 25.0.1 and Gradle 9.1.0. It targets `10.0.2.2:56321` for Supabase and `10.0.2.2:3300` for the QA web API. Phase 8.1 installed and launched this APK on the `ZevunioPhase81Pixel` Pixel 7-profile AVD (Android 16/API 36, ARM64). All six native integration targets passed in a final sequential run. The onboarding scenario persisted a custom institution and Class 11 claim while confirming the student remained unverified. A final host-level ADB check confirmed the native main activity resumed and captured `phase-8-1-continuation-runtime.png` in the ignored evidence directory. Earlier debug-emulator start samples were five cold starts at 5,240–6,418 ms (median 5,992 ms) and five warm foreground resumes at 139–930 ms (median 409 ms). These small samples are from a software-rendered emulator, not release-mode or production-device estimates.
 
 Install and open the built APK on the booted emulator:
 
@@ -17,7 +17,7 @@ adb -s emulator-5554 install -r apps/mobile/build/app/outputs/flutter-apk/app-de
 adb -s emulator-5554 shell am start -W -n com.zevunio.mobile.dev/com.zevunio.mobile.dev.MainActivity
 ```
 
-The integration run and standalone install/launch are distinct checks: Flutter drive performed the real authenticated test journey, and ADB then installed/launched the APK as a normal app. Debug builds may log skipped frames during first startup and keyboard animation.
+The integration run and standalone install/launch are distinct checks: Flutter integration_test performed the authenticated test journeys, and ADB installed/launched the APK as a normal app. Debug builds may log skipped frames during first startup and keyboard animation. This AVD was resource constrained and used software rendering, so its frame performance is not representative of a release build or physical device.
 
 To build again from `apps/mobile`:
 
@@ -33,7 +33,7 @@ The local QA key is public by design, but keep the ignored APK local because it 
 
 ## iOS
 
-iOS Simulator build remains blocked because full Xcode is not installed and the active developer directory is `/Library/Developer/CommandLineTools`. `xcodebuild` cannot run, Flutter Doctor reports incomplete Xcode, CocoaPods is absent, and no Simulator runtime is available. The owner earlier indicated they would install Xcode, but the latest check still shows this blocker. After Xcode is installed, select its developer directory, complete first-launch/license setup, install a simulator runtime, install/validate CocoaPods as needed, and rerun Flutter Doctor. No iOS app bundle, IPA, code signing or store upload has been produced.
+iOS Simulator build remains blocked because full Xcode is not installed and the active developer directory is `/Library/Developer/CommandLineTools`. `xcodebuild` cannot run, Flutter Doctor reports incomplete Xcode, no Simulator runtime is available, and current disk space is about 4 GiB. macOS 15.8.3 meets Apple's published Xcode 26.3 minimum of macOS 15.6. The project has no Podfile, CocoaPods is absent, and generated plugin metadata currently reports Swift Package Manager disabled. Several resolved native plugins have Swift package manifests, but the complete plugin dependency graph has not been resolved. After Xcode is installed, enable and validate the supported Flutter Swift Package Manager path first. Add CocoaPods only if that graph cannot resolve all plugins. Then complete Xcode first-launch/license setup, install a Simulator runtime, resolve native dependencies and rerun Flutter Doctor. No iOS app bundle, IPA, code signing or store upload has been produced.
 
 ## Release gates
 

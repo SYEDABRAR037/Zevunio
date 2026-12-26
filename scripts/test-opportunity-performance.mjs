@@ -32,7 +32,9 @@ if (!/^[0-9a-f-]{36}$/i.test(studentId)) throw new Error("The synthetic performa
 const adminClient = createClient(apiUrl, secretKey, { auth: { autoRefreshToken: false, persistSession: false } });
 const perfTitlePrefix = "[QA PERF SYNTHETIC] ";
 const repeated = 7;
-const targetSizes = [1_000, 5_000, 10_000, 25_000, 50_000];
+const diagnose50kOnly = process.argv.includes("--diagnose-50k");
+const diagnoseProgressive50k = process.argv.includes("--diagnose-progressive-50k");
+const targetSizes = diagnose50kOnly ? [50_000] : [1_000, 5_000, 10_000, 25_000, 50_000];
 const scenarios = [
   ["authenticated_radar", { p_sort: "recommended", p_page_size: 12, p_offset: 0 }],
   ["keyword_search", { p_query: "performance discovery fixture", p_sort: "recent", p_page_size: 12, p_offset: 0 }],
@@ -88,11 +90,15 @@ function addSyntheticOpportunities(count) {
     ) t on true;
   `;
   runSql(sql);
+  // Refresh planner statistics at every scale boundary so each recorded size
+  // includes current estimates after the disposable table grows in batches.
+  runSql("analyze public.opportunities;");
 }
 
 function explainDiscoveryPlan() {
   const sql = `begin;
     set local role authenticated;
+    set local statement_timeout='0';
     select set_config('request.jwt.claim.sub','${studentId}',true);
     select set_config('request.jwt.claim.role','authenticated',true);
     select set_config('request.jwt.claims','{"sub":"${studentId}","role":"authenticated","aud":"authenticated"}',true);
@@ -141,6 +147,37 @@ function explainAuthenticatedRpcPlan() {
   const planStart = raw.indexOf("[");
   const planEnd = raw.lastIndexOf("]");
   if (planStart < 0 || planEnd < planStart) throw new Error("The authenticated recommendation RPC plan could not be captured.");
+  const explain = JSON.parse(raw.slice(planStart, planEnd + 1))[0];
+  return {
+    executionMs: explain["Execution Time"],
+    planningMs: explain["Planning Time"],
+    planRows: explain.Plan["Plan Rows"],
+    actualRows: explain.Plan["Actual Rows"],
+    rootNode: explain.Plan["Node Type"],
+    sharedHitBlocks: explain.Plan["Shared Hit Blocks"] ?? 0,
+    sharedReadBlocks: explain.Plan["Shared Read Blocks"] ?? 0,
+  };
+}
+
+function explainAuthenticatedPaginationPlan() {
+  const sql = `begin;
+    set local role authenticated;
+    set local statement_timeout='0';
+    select set_config('request.jwt.claim.sub','${studentId}',true);
+    select set_config('request.jwt.claim.role','authenticated',true);
+    select set_config('request.jwt.claims','{"sub":"${studentId}","role":"authenticated","aud":"authenticated"}',true);
+    explain (analyze,buffers,format json)
+      select id,title,total_count from public.search_opportunities(p_sort=>'recent',p_page_size=>12,p_offset=>240);
+    rollback;`;
+  const raw = execFileSync("docker", ["exec", QA_CONTAINER, "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-Atq", "-c", sql], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, SUPABASE_TELEMETRY_DISABLED: "true" },
+    maxBuffer: 2 * 1024 * 1024,
+  }).trim();
+  const planStart = raw.indexOf("[");
+  const planEnd = raw.lastIndexOf("]");
+  if (planStart < 0 || planEnd < planStart) throw new Error("The authenticated pagination query plan could not be captured.");
   const explain = JSON.parse(raw.slice(planStart, planEnd + 1))[0];
   return {
     executionMs: explain["Execution Time"],
@@ -237,6 +274,29 @@ async function main() {
         if (bookmarkError) throw new Error("Could not create the isolated synthetic saved-opportunity fixture.");
         bookmarkCreated = true;
       }
+
+      if (diagnose50kOnly || (diagnoseProgressive50k && target === 50_000)) {
+        const apiObservations = {};
+        for (const [name, args] of [scenarios[0], scenarios[1], scenarios[3]]) {
+          try {
+            apiObservations[name] = await measureRpc(`diagnostic ${name}`, args, true);
+          } catch (error) {
+            apiObservations[name] = {
+              failed: true,
+              message: error instanceof Error ? error.message : "The diagnostic API request failed.",
+            };
+          }
+        }
+        process.stdout.write(`${JSON.stringify({
+          totalOpportunities: actualCount,
+          apiObservations,
+          authenticatedRecommendationRpcPlan: explainAuthenticatedRpcPlan(),
+          authenticatedPaginationRpcPlan: explainAuthenticatedPaginationPlan(),
+          diagnosticOnly: true,
+        })}\n`);
+        continue;
+      }
+      if (diagnoseProgressive50k) continue;
 
       const operations = {};
       for (const [name, args] of scenarios) operations[name] = await measureRpc(name, args, true);

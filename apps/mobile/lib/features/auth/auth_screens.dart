@@ -383,19 +383,8 @@ class _EmailConfirmationScreenState extends State<EmailConfirmationScreen> {
         setState(() {
           _status =
               'If a confirmation is available for this address, it will arrive shortly.';
-          _seconds = 60;
         });
       }
-      _timer?.cancel();
-      _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (!mounted) return;
-        if (_seconds <= 1) {
-          timer.cancel();
-          setState(() => _seconds = 0);
-        } else {
-          setState(() => _seconds--);
-        }
-      });
     } on AuthException {
       if (mounted) {
         setState(
@@ -411,7 +400,22 @@ class _EmailConfirmationScreenState extends State<EmailConfirmationScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) {
+        _timer?.cancel();
+        setState(() {
+          _sending = false;
+          _seconds = 60;
+        });
+        _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+          if (!mounted) return;
+          if (_seconds <= 1) {
+            timer.cancel();
+            setState(() => _seconds = 0);
+          } else {
+            setState(() => _seconds--);
+          }
+        });
+      }
     }
   }
 

@@ -16,7 +16,7 @@ Start the desired local backend first. Then use `npm run mobile:run -- <local|qa
 
 For isolated QA, the Next.js app must also be running from `.qa/phase-4.1-isolated/project` on port 3300. Start or prepare that disposable project only through the documented guarded scripts.
 
-After booting the marker-verified QA services and starting the QA app, `npm run mobile:qa:integration` runs the Android native synthetic login, protected Radar, Explore, detail, Saved, notification, preferences, referral, points, profile/photo and account-switch scenario. The helper checks the QA marker, synthetic `.invalid` credentials, online emulator and port 3300 before running. It restores its temporary test credential source file after the run. The integration command does not reset the regular database.
+After booting the marker-verified QA services and starting the QA app, `npm run mobile:qa:integration` runs six independent Android scenarios. They cover protected discovery/profile reads and account switching, a rejected-student gate, bookmark and notification mutations, a pending student submission with duplicate report protection, registration validation with a Mailpit receipt, and native custom-institution/Class 11 onboarding with persisted unverified claims. The helper checks the QA marker, synthetic `.invalid` credentials, online emulator and port 3300 before running. It always restores placeholder-only Dart credentials after the run. Its onboarding setup only clears that named synthetic account's unsubmitted profile and `not_submitted` placeholder, and refuses if review history exists. The integration command does not reset the regular database.
 
 See [mobile development setup](../../docs/MOBILE_DEVELOPMENT_SETUP.md) for exact commands, simulator setup and safe environment rules.
 
@@ -33,6 +33,6 @@ flutter test
 flutter build apk --debug --target-platform android-arm64
 ```
 
-Phase 8.1 passed 13 Flutter tests and one Android emulator integration scenario. See [mobile testing](../../docs/MOBILE_TESTING.md) and the dated [Phase 8 QA report](../../docs/PHASE_8_QA_REPORT.md) for actual coverage and the remaining iOS blocker.
+Phase 8.1 has 13 passing Flutter unit/widget/contract tests and 6/6 Android emulator integration targets. A fresh isolated runner passed 14/15 steps, including 457 pgTAP, 44 REST/Storage, 47 Playwright and all application checks. Its authenticated opportunity keyword benchmark still timed out at 50,000 rows with PostgreSQL `57014`. Full Xcode remains unavailable and current disk space is about 4 GiB. See [mobile testing](../../docs/MOBILE_TESTING.md) and the dated [Phase 8 QA report](../../docs/PHASE_8_QA_REPORT.md) for actual coverage and limitations.
 
 Device-level integration tests require a running emulator or authorized test device. Do not use real student documents or production credentials.

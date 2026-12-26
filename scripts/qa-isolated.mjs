@@ -34,9 +34,9 @@ function run(binary, args, { cwd = projectRoot, env = process.env, quiet = false
   return result;
 }
 
-function runPackage(script, env = loadQaEnv()) {
+function runPackage(script, env = loadQaEnv(), args = []) {
   say(`\n$ npm run ${script}`);
-  run("npm", ["run", script], { cwd: projectRoot, env });
+  run("npm", ["run", script, ...(args.length ? ["--", ...args] : [])], { cwd: projectRoot, env });
 }
 
 function runNpx(args, env = loadQaEnv()) {
@@ -198,10 +198,27 @@ function processEnvironment(marker, status = {}) {
   return { ...process.env, ...parseEnvFile(content), SUPABASE_TELEMETRY_DISABLED: "true" };
 }
 
+function restApiIsHealthy() {
+  try {
+    const httpStatus = execFileSync("curl", [
+      "--silent", "--show-error", "--max-time", "3", "--output", "/dev/null", "--write-out", "%{http_code}",
+      `http://127.0.0.1:${QA_PORTS.api}/rest/v1/`,
+    ], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const statusCode = Number(httpStatus);
+    return Number.isInteger(statusCode) && statusCode >= 200 && statusCode < 500;
+  } catch {
+    return false;
+  }
+}
+
 function statusIsRunning() {
   try {
     run("npx", ["supabase", "status", "--workdir", projectRoot, "--output", "env"], { quiet: true });
-    return true;
+    // `supabase status` can succeed while one container is stopped. In
+    // particular, PostgREST can exit after `db reset` while Kong and the
+    // database are still running. Check the endpoint the QA suite actually
+    // uses before treating the stack as ready.
+    return restApiIsHealthy();
   } catch {
     return false;
   }
@@ -230,6 +247,19 @@ function startSupabase(marker) {
   if (!statusIsRunning()) {
     say(`Starting isolated Supabase project ${QA_PROJECT_ID} on its reserved QA ports.`);
     run("npx", ["supabase", "start", "--workdir", projectRoot, "--log-level", "error"], { quiet: true });
+    if (!restApiIsHealthy()) {
+      // The CLI may regard the remaining containers as running and leave a
+      // cleanly-exited PostgREST container stopped. Start only this project's
+      // known PostgREST container, then fail closed if its loopback route is
+      // still unhealthy.
+      try {
+        run("docker", ["start", `supabase_rest_${QA_PROJECT_ID}`], { quiet: true });
+      } catch {
+        // The health check below provides the actionable failure without
+        // surfacing container configuration or environment values.
+      }
+    }
+    if (!restApiIsHealthy()) throw new Error("The isolated PostgREST service did not become healthy on its reserved loopback port.");
   }
   const env = writeEnvironmentFromStatus(marker);
   assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env });
@@ -244,6 +274,9 @@ async function prepare() {
   say(`Resetting only the marked disposable database ${QA_PROJECT_ID} at port ${QA_PORTS.database}.`);
   run("npx", ["supabase", "db", "reset", "--workdir", projectRoot, "--yes"], { env });
   assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env });
+  // Database reset can stop PostgREST while leaving Kong and PostgreSQL
+  // healthy. Recheck and restore the API before any REST-backed import or test.
+  startSupabase(marker);
   runPackage("db:import:institutions", env);
   runPackage("db:import:institutions:national", env);
   runPackage("db:seed:opportunities", env);
@@ -252,8 +285,13 @@ async function prepare() {
 }
 
 async function runFullQa() {
-  syncIsolatedSources();
-  readMarker();
+  // A complete regression run must start from a known state. Browser and
+  // retention scenarios intentionally create persistent history, so merely
+  // reusing the marked project's current database makes later runs depend on
+  // which scenarios were run previously. prepare() verifies the independent
+  // project marker before resetting only this disposable QA database, then
+  // reloads synthetic fixtures and credentials.
+  await prepare();
   let env = loadQaEnv();
   assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env });
   for (const artifactDirectory of ["test-results", "playwright-report"]) {
@@ -331,7 +369,7 @@ async function main() {
       : action === "notifications" ? "db:test:notifications"
         : action === "notification-performance" ? "db:benchmark:notifications"
           : "qa:performance";
-    runPackage(packageCommand, env);
+    runPackage(packageCommand, env, action === "performance" ? process.argv.slice(3) : []);
   } else throw new Error(usage());
 }
 

@@ -13,3 +13,11 @@
 - Theme preference and the protected Supabase session are persisted locally. Profile and discovery data are not cached across accounts; the image cache is cleared on sign-out. Android integration checked that switching from one synthetic student to another no longer displayed the first student's name or photo state.
 
 Remaining launch requirements include independent security review, under-18 consent/safety policy, production push/email, image scanning, photo/document deletion and backup policy, account erasure, hosted workers, store signing and accessibility testing with assistive technology.
+
+## Phase 8.1 continuation checks
+
+The six Android integration scenarios used synthetic accounts from the owner-only `.qa/phase-4.1-isolated/project/.local-test-credentials.json` file and actual isolated backend state. The test wrapper temporarily writes credentials to `integration_test/qa_credentials.dart`, redacts them from captured process output and restores a known placeholder-only file in `finally`. Tracked Dart source must contain placeholders only. The onboarding scenario's database cleanup is scoped to one named synthetic account and refuses to proceed if a verification was submitted or reviewed. The current bearer, RLS, profile-photo and verification storage boundaries remain unchanged.
+
+The fifth Android target checks enumeration-safe duplicate signup, creates a unique synthetic `example.invalid` account, verifies confirmation UI and isolated Mailpit delivery through the host alias, and checks generic resend and password-recovery feedback. The resend cooldown now begins after any completed attempt, including auth and transport failures, so repeated requests are locally throttled even when the provider rejects a request. The user is not signed in by email confirmation, and no reset link is followed. Mailpit is available only to the isolated local QA project. The integration wrapper redacts the configured QA publishable key and synthetic passwords and restores placeholder source after each run.
+
+No native identity document upload, profile-photo upload, email delivery to a real address, production push, signed release, or iOS runtime was tested. The isolated QA database is disposable. Never point the mobile integration wrapper at the regular local account database.

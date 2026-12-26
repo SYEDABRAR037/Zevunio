@@ -323,7 +323,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 controller: _collegeQuery,
                 onChanged: (value) {
                   _college = null;
-                  _otherInstitution = false;
+                  // Keep manual mode active while the student types its
+                  // institution name. Selecting a directory result below
+                  // explicitly switches back to a canonical institution.
                   _searchCollege(value);
                 },
                 decoration: InputDecoration(
@@ -376,6 +378,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   initialValue: _institutionType.isEmpty
                       ? null
                       : _institutionType,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Institution type *',
                   ),
@@ -402,6 +405,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: _state.isEmpty ? null : _state,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'State or union territory *',
                   ),
@@ -433,6 +437,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _yearChoice.isEmpty ? null : _yearChoice,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Current class or academic year *',
                 ),

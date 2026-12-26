@@ -1,8 +1,96 @@
 # Phase 8 QA report
 
-Validation completed on 2026-12-24 UTC against the marker-protected `ZevunioPhase41QA` project. This report distinguishes compiled source and browser/API coverage from device runtime coverage.
+Baseline validation was completed on 2026-12-24 UTC, with Phase 8.1 continuation results refreshed on 2026-12-26 against the marker-protected `ZevunioPhase41QA` project. This report distinguishes compiled source and browser/API coverage from device runtime coverage.
 
-## Phase 8.1 runtime validation update — 2026-12-25
+## Phase 8.1 continuation results — 2026-12-26
+
+This is the newest Phase 8.1 status and supersedes earlier runtime rows in this report. All six independent Android integration targets passed in one sequential run on the Pixel 7-profile AVD. The latest clean isolated runner passed 14/15 steps, including all 47 Playwright tests. Its only failure was the authenticated 50,000-row keyword-search benchmark, which returned PostgreSQL `57014`. The earlier institution search timeout was corrected by a forward-only candidate-prefilter migration and the latest institution/search checks passed. Android integration evidence does not cover every approved native workflow, and iOS remains unavailable because full Xcode is not installed. Phase 8.1 remains incomplete.
+
+| Area | Actual result |
+| --- | --- |
+| Android toolchain | Flutter 3.44.2, Dart 3.12.2, Android SDK/Build Tools 37.0.0, emulator 36.6.11, Java 25.0.1. The `ZevunioPhase81Pixel` Pixel 7-profile AVD booted as Android 16/API 36, Google APIs ARM64, ADB `emulator-5554`. |
+| Android install and launch | The ARM64 debug APK built and installed. ADB confirmed `com.zevunio.mobile.dev/.MainActivity` as the resumed foreground activity and captured an actual 1080×2400 native landing screen at `.qa/phase-4.1-isolated/native-evidence/android/phase-8-1-continuation-runtime.png`. No app crash marker was found. An earlier `adb am start -W` call was blocked by the sandbox's ADB socket restriction. The host-level ADB retry confirmed the app process and foreground activity. Exact APK path is `apps/mobile/build/app/outputs/flutter-apk/app-debug.apk`. |
+| Android integration | All 6/6 independent native targets passed in `.qa/phase-4.1-isolated/mobile-integration-final-suite.log`: runtime, access gate, mutations, submission/report, registration/auth and onboarding. The new onboarding journey selected a custom institution, Maharashtra, Class 11 and Science, enabled Explore Everything and the adult-pilot acknowledgement, saved through the normal UI, then checked persisted unverified academic claims and denied discovery. It also asserted exactly six standard year/class options. Existing targets cover protected Radar/Explore/details/profile/photo reads, account switching, rejected-student access denial, bookmark and notification mutations, pending submission and duplicate-report protection, and signup validation, confirmation UI, Mailpit receipt, resend cooldown and generic recovery feedback. The suite does not exercise all course/year combinations or all verification/profile/referral workflows. |
+| Android lifecycle timing | Five cold debug-emulator `am start -W` samples: 6,311, 5,992, 5,955, 6,418 and 5,240 ms (median 5,992 ms; range 5,240–6,418 ms). Five warm foreground resume samples: 930, 699, 154, 409 and 139 ms (median 409 ms; range 139–930 ms). A five-sample tail percentile is not meaningful. Debug/software-rendered AVD results are not production-device estimates. |
+| Flutter checks | `flutter analyze` found no issues. `flutter test` passed 13/13 unit/widget/contract tests. |
+| Institution search | 17/17 authenticated directory searches passed. Median 281.9 ms, p95 and maximum 435.0 ms in the sequential loopback run. Tested Army Institute of Technology, AIT, Pune, IIT Bombay/Madras/Hyderabad, Delhi University, VIT, Anna University, Andhra University and JNTU variants. This is separate from the opportunity keyword-search timeout. |
+| Full isolated suite | 14/15 runner steps passed: DB lint, 457 pgTAP, 3 institution-importer checks, 44 REST/Storage checks, 5 notification checks, 8 notification benchmark operations, academic catalogue validation, 52 search assertions, type generation, 2 retention checks, lint, strict typecheck, webpack build, npm audit and Playwright 47/47. Only the opportunity performance matrix failed at 50,000 rows when keyword search returned `57014`. The latest Playwright run itself passed in the full runner. |
+| npm audit | Passed with zero reported vulnerabilities in the JavaScript lockfile. This says nothing about Dart or native dependency CVEs. |
+| iOS | Blocked. Fresh `flutter doctor -v` reports incomplete Xcode. Active developer directory is `/Library/Developer/CommandLineTools`; `xcodebuild` requires full Xcode and `xcrun simctl` is unavailable. No Simulator runtime or CocoaPods is installed. The current filesystem check showed about 4 GiB available, so no Xcode installation was attempted. No iOS build, install, runtime test, synchronization check or screenshot exists. |
+| Data and shared site | State-changing QA ran only against the marker-protected project `ZevunioPhase41QA` at database port 56322. No regular database reset, owner-account access or owner-data change occurred. No migration was applied to the regular database. The regular website landing page at `http://127.0.0.1:3000/` returned HTTP 200 during this check. |
+| Dart advisory review | `flutter pub get --offline` resolved the existing lockfile without reporting a package advisory. Current Flutter package advisories for `image_picker_android` and `shared_preferences_android` list patched versions 0.8.12+18 and 2.3.4. The lockfile contains 0.8.13+26 and 2.5.5. `file_selector_android` is absent. Neither OSV Scanner nor Trivy is installed, so this is a targeted advisory review rather than a comprehensive vulnerability scan. |
+
+### Android scenario detail
+
+The integration wrapper runs each scenario separately so one failure does not skip later checks.
+
+| Scenario | Result and persisted evidence |
+| --- | --- |
+| `qa_runtime_test.dart` | Passed synthetic sign-in, protected discovery reads, opportunity detail, profile and private-photo retrieval, secure session record persistence and account switching without showing the prior account's name. |
+| `qa_access_gate_test.dart` | Passed. Rejected synthetic student remained outside Opportunity Radar and protected search. |
+| `qa_mutations_test.dart` | Passed. Bookmark state changed and was restored. Notification preference changed and was restored. A notification was marked read, mark-all-read updated unread count, and the synthetic row was restored for test isolation. |
+| `qa_submission_report_test.dart` | Passed. A fictional student submission persisted as `pending_review` and remained undiscoverable. Repeating the same report returned the existing report and did not create a second one. |
+| `qa_auth_registration_test.dart` | Passed in a focused Android run after fixing resend cooldown behavior. Invalid fields did not display success. Duplicate registration stayed generic. A fresh `example.invalid` signup opened confirmation, its message was found in isolated Mailpit, resend feedback stayed generic and entered a disabled 60-second cooldown, and password-recovery feedback did not disclose account existence. The test did not open an email callback, reset a password or finish onboarding. |
+| `qa_onboarding_test.dart` | Passed. Saved a custom synthetic junior-college claim through native onboarding, chose Class 11 and Science, persisted location and Explore Everything, and confirmed database state remained unverified with no canonical college or verified academic snapshot. The six visible class/year labels were asserted. |
+
+This is useful native runtime evidence, not complete native workflow coverage. Existing screens alone are not counted as workflow validation. Remaining Android coverage includes opening confirmation and recovery links, completing password reset, full academic-level/course/specialisation journeys, draft restoration, native ID picker and upload, reviewer approval/rejection/resubmission, profile-photo upload and edit, invalid/expired callbacks, full notification preference/archive synchronization, referral attribution and qualification/reversal, and the complete web/mobile synchronization matrix. Admin-only and organiser-only account handling is not fully exercised on Android. iOS has no native coverage because its toolchain is unavailable.
+
+### Native implementation completeness inventory
+
+| Area | Current evidence | Assessment |
+| --- | --- | --- |
+| Authentication | Native sign-in, invalid password followed by successful recovery, duplicate registration handling, fresh registration, confirmation UI, Mailpit delivery, resend cooldown and generic recovery messaging passed. | Implemented and partially runtime-tested. Email callback, password reset completion, app restart/session restoration, deep-link cold/warm delivery and restricted/admin/organiser role cases remain untested. |
+| Academic onboarding | Native custom institution, state, Class 11/Science, Explore Everything and adult-pilot acknowledgement saved. Persisted student claims remain unverified. | Implemented and partially runtime-tested. Class 12, all undergraduate years, broad course/branch choices, other stream/custom course, editing draft after restart and full preference matrix remain untested. |
+| Student verification | Native status UI, image picker and bearer upload code are present. | Workflow implementation is present, but native picker, permissions, actual upload validation, reviewer decisions, resubmission, expiry and revocation were not exercised on Android. |
+| Mandatory profile | Read-only profile data and private profile-photo retrieval work in the tested session. | Profile completion/edit controls and photo upload are present, but save/validation/recompletion and loss-of-access mutation workflows remain untested on device. |
+| Discovery and opportunity mutations | Authenticated Radar/dashboard RPC, directory lookup, Explore, detail, saved-list read, bookmark toggle, student submission and duplicate report behavior passed against persisted QA state. | Partially runtime-tested. Search/filter combinations, pagination mutation paths, cancellation/suspension visibility, full report categories and cross-account synchronization are not complete native coverage. |
+| Notifications | Inbox read, mark-read, mark-all-read and preference save/restore were exercised against persisted QA rows. | Partially runtime-tested. Archive, safe destination handling and web/mobile synchronization remain untested. |
+| Referrals and points | Referral and points screens were opened and rendered. | Screen-level evidence only. Attribution, qualification, reward ledger, reversal and duplicate award prevention were not exercised on native. |
+| iOS | No full Xcode, Simulator runtime or native build. | Blocked before compilation and runtime testing. |
+
+### Native defect fixed
+
+The mobile resend handler started its local cooldown only when Supabase accepted a resend request. A provider rate-limit/error response returned generic text but left the button immediately active, allowing rapid repeated requests. The screen now starts the 60-second cooldown in the `finally` path after every completed attempt. The new Android auth scenario verifies that the response remains generic and the button is disabled with a countdown after a resend attempt.
+
+### Opportunity search and performance
+
+The former institution-search timeout and the current opportunity benchmark timeout are different cases. The forward-only migration `20261225070000_institution_search_candidate_prefilter.sql` changes `search_colleges` to materialize bounded matching candidate IDs before expensive relevance scoring and changes RLS policies to evaluate current role helpers once per statement. Search grants and the same live RLS checks remain. The migration was applied only in the disposable QA project as part of the reset migration chain. It was not applied to the regular local database.
+
+After a fresh migration-chain reset, the institution search test passed 17/17 at p50 281.9 ms and p95 435.0 ms. The clean Playwright run passed the prior timeout scenario as part of 47/47. These results do not establish that the 50,000-opportunity search matrix is healthy.
+
+A read-only authenticated `EXPLAIN (ANALYZE, BUFFERS)` of `search_colleges('Pune', 12, 0)` after the full suite showed a `Function Scan` at 396.983 ms, with 31,920 shared-buffer hits and 5,474 shared-buffer reads. PostgreSQL does not expose the SQL function's inner CTE plan in this top-level `Function Scan`, so the measurement is function-level rather than proof of a particular inner index path. The 17-request API loop had p50 281.9 ms and p95 435.0 ms.
+
+The latest full opportunity benchmark used seven samples per operation and the exact authenticated call `search_opportunities(p_query => 'performance discovery fixture', p_sort => 'recent', p_page_size => 12, p_offset => 0)`. Keyword-search p95 was 163.68 ms at 1,000 rows, 203.73 ms at 5,000, 691.60 ms at 10,000 and 812.26 ms at 25,000. At 50,000, the API returned PostgreSQL `57014` (`canceling statement due to statement timeout`) before the scale's result bundle was written. The search predicate combines the indexed opportunity search document with category, type, host, interest and skill text alternatives under `OR`; the API exposes only a top-level function scan, so the exact inner planner bottleneck is not proven. A previous standalone 50,000-row diagnostic completed with a different workload sequence, so the sequence-dependent timeout remains a real reproducible risk. No timeout was raised and no RLS, eligibility or publication gate was removed.
+
+The final complete performance-matrix run recorded seven requests per operation at each completed scale. The 50,000-row stage timed out at the API boundary on keyword search with PostgreSQL error `57014` before results could be recorded. The matrix removed its synthetic performance rows and bookmark.
+
+| Rows | Radar median/p95 ms | Keyword median/p95 ms | Combined filters median/p95 ms | Pagination median/p95 ms | Detail median/p95 ms | Saved median/p95 ms | Dashboard bundle median/p95 ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 194.40 / 212.29 | 155.62 / 163.68 | 109.18 / 120.99 | 110.32 / 122.40 | 51.73 / 53.85 | 4.65 / 5.62 | 108.01 / 120.44 |
+| 5,000 | 210.37 / 375.16 | 164.55 / 203.73 | 126.38 / 142.44 | 142.26 / 195.36 | 51.93 / 59.30 | 6.87 / 9.51 | 153.57 / 164.09 |
+| 10,000 | 220.69 / 340.55 | 645.20 / 691.60 | 115.19 / 134.54 | 163.33 / 189.79 | 69.23 / 96.89 | 4.23 / 5.94 | 236.28 / 278.22 |
+| 25,000 | 317.75 / 428.02 | 717.07 / 812.26 | 156.80 / 190.25 | 264.68 / 304.25 | 57.91 / 107.31 | 4.24 / 6.43 | 471.92 / 611.56 |
+| 50,000 full matrix | Not recorded | Timed out with `57014` | Not recorded | Not recorded | Not recorded | Not recorded | Not recorded |
+
+Seven-sample standalone diagnostics in the same isolated QA environment did complete at 50,000 rows, but their workload was not equivalent to the full scale-by-scale matrix. The direct-batch diagnostic observed Radar median/p95 398.94/475.24 ms, keyword 405.30/448.96 ms and pagination 339.15/350.06 ms. A progressive-insert diagnostic observed 339.26/362.17 ms, 346.59/351.01 ms and 277.60/303.13 ms respectively. These samples show the same-size operations can complete in isolation. They do not clear the reproducible full-matrix timeout or prove the proposed target is met under the full sequence.
+
+Earlier measurements are not an equivalent before/after comparison because workload sequence and resource contention varied. The current full matrix still times out at 50,000 rows. The current 50,000-row Radar p95 is therefore unavailable, and the proposed 1-second target is not verified for this run. Treat previous standalone 50,000-row diagnostic values as non-equivalent observations rather than validated improvements.
+
+At 25,000 rows, the latest authenticated recommendation `Function Scan` plan recorded 235.404 ms and 18,553 shared buffer hits. The latest 50,000-row plan from the separate diagnostic was 386.801 ms with 114,000+ shared hits. Instrumentation shows an authenticated set-based function scan remains the main Radar database cost, while keyword filtering degrades sharply after 10,000 rows. The precise cause of the sequence-dependent timeout is not established. Planner statistics are refreshed after each inserted scale, so stale statistics alone are not demonstrated as the root cause. Do not increase timeouts or remove eligibility/RLS checks to mask this issue.
+
+### Screenshot and trace evidence
+
+Actual Android screenshots are local ignored QA artifacts under `.qa/phase-4.1-isolated/native-evidence/android/`. They include login, launcher, Radar, Explore, opportunity details, Saved, notifications, notification preferences, referrals, points history, student profile, account switching, verification gate, submission entry/form/pending state, report confirmation, onboarding class/year and institution-type selectors, and `phase-8-1-continuation-runtime.png` captured from the foreground native landing page. They use synthetic data. The Playwright HTML report and browser artifacts are local under `.qa/phase-4.1-isolated/project/playwright-report/` and `test-results/`. Do not commit these artifacts.
+
+The emulator reported low available host memory relative to its configured requirement and used software rendering. Android debug logs contained skipped frames and long frames. The earlier 8,974 ms cold-start value is one debug-emulator observation. There is no repeated startup distribution, profile/release-mode result or production-device benchmark. No TalkBack or VoiceOver run was available.
+
+### Disposition
+
+The native session-restore and safe HTTPS destination fixes remain covered. The integration wrapper now always restores placeholder-only Dart credential source, including after an interrupted previous run. No generated synthetic account password is left in tracked Dart source. Full Xcode 26.3 is compatible with this machine's macOS 15.8.3 according to Apple's minimum OS requirement, but it is not installed. Available disk space was approximately 10 GiB at the check and was not changed. iOS setup still needs full Xcode installation, initial setup/license acceptance and a Simulator runtime.
+
+**Phase 8.1 completion:** incomplete. Six Android integration targets and native app foreground launch passed, but deeper auth callbacks, verification upload/review, profile mutations, referral qualification, complete synchronization and iOS workflows remain untested. iOS is blocked by missing Xcode and low available disk space. The full 50,000-row performance acceptance is unresolved. **Phase 9 is not ready and has not started.**
+
+## Earlier Phase 8.1 runtime validation update — 2026-12-25 (superseded)
 
 This dated update supersedes the historical Android and iOS runtime rows below. Phase 8.1 is **partially validated**: the native Android development flow ran on an ARM64 API 36 emulator, while iOS remains blocked by the missing full Xcode installation.
 
@@ -12,10 +100,10 @@ This dated update supersedes the historical Android and iOS runtime rows below. 
 | Android APK | Built, installed, and launched. `adb install -r` returned `Success`; `am start -W` returned `Status: ok`, `LaunchState: COLD`, `TotalTime: 8974 ms` (one debug-emulator observation, not a percentile). |
 | Android integration | One real-device integration scenario passed against the isolated API and Next.js app: wrong-password feedback then successful login, authenticated Radar, Explore results, opportunity details and action controls, Saved, Notifications, notification preferences, referral and points-history screens, serialized secure-session persistence, private profile-photo retrieval, skills display, logout and cross-account profile isolation. The run read screens and account data; it did not mutate notification, referral, profile or bookmark records. |
 | Flutter checks | 13/13 unit/widget/contract tests passed; `flutter analyze --no-pub` reported no issues. |
-| Browser/database regression | Clean full isolated runner passed 14/15 steps. 457 pgTAP, 3 importer, 44 REST/Storage, 5 notification, 52 search-matrix and 2 retention checks passed. One of 47 Playwright cases failed once with an institution-search RPC statement timeout (`57014`); a clean focused rerun passed 1/1. This remains a full-suite load/timeout limitation, not a clean 15/15 result. |
+| Browser/database regression at that point | The full isolated runner passed 14/15 steps. One of 47 Playwright cases failed once with an institution-search RPC statement timeout (`57014`); its focused rerun passed 1/1. The forward-only institution candidate-prefilter migration and later 47/47 rerun are documented in the newest section above. |
 | Web quality | Root lint, strict TypeScript, webpack build and `npm audit` passed after the mobile changes; `npm audit` found zero vulnerabilities. |
 | iOS | Blocked. `xcode-select -p` still points to Command Line Tools, `xcodebuild` requires full Xcode, no Simulator runtime exists, and CocoaPods is absent. No iOS build or runtime test was produced. |
-| Data preservation | Only the marker-verified disposable QA DB on port 56322 was prepared/reset. The regular DB on 54322 and the owner's account were not accessed or modified. No migration was added. |
+| Data preservation at that point | Only the marker-verified disposable QA DB on port 56322 was prepared/reset. The regular DB on 54322 and the owner's account were not accessed or modified. A later continuation added and validated the forward-only institution search migration in isolated QA only; it was not applied to the regular DB. |
 
 The full-run timeout occurred in the unverified-student institution search test while the browser suite was under load. The API returned HTTP 503 after PostgreSQL reported `57014`; the same scenario passed in a clean focused rerun. No schema or access-policy change was made from this single transient result.
 
