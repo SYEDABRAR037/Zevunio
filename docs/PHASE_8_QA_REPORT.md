@@ -268,7 +268,7 @@ Android source, Flutter tests and a development APK are ready for emulator runti
 
 This continuation performed read-only environment, source, migration-ledger and isolated-database inspection. It did not run a new native, full-suite or 50,000-row benchmark, remove caches, reset a database, apply a migration, or inspect the owner's account.
 
-The current loopback smoke check received connection-refused from both `127.0.0.1:3000` and `127.0.0.1:3300`. Neither web process was started in this continuation. The earlier port-3000 HTTP 200 result remains historical and does not describe current availability.
+The first loopback check received connection-refused from both `127.0.0.1:3000` and `127.0.0.1:3300`. A later final read-only check returned HTTP 200 from both ports. Neither web process was started by this continuation. These root-page checks do not establish authenticated workflow or synchronization coverage.
 
 ### Storage and runtime environment
 
