@@ -82,7 +82,7 @@ export function assertIsolatedQaEnvironment({ projectRoot = process.cwd(), requi
       cwd: root,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...env, SUPABASE_TELEMETRY_DISABLED: "true" },
+      env: { ...env, SUPABASE_TELEMETRY_DISABLED: "1" },
       maxBuffer: 2 * 1024 * 1024,
     });
     const status = readEnvOutput(output);

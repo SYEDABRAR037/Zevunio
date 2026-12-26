@@ -1,4 +1,4 @@
-import { chmodSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { assertIsolatedQaEnvironment, QA_CONTAINER, QA_PORTS, QA_PROJECT_ID } from './qa-isolated-env.mjs';
@@ -10,7 +10,7 @@ const projectRoot = resolve(qaRoot, 'project');
 const markerPath = resolve(qaRoot, '.zevunio-disposable.json');
 const envPath = resolve(projectRoot, '.env.local');
 const credentialsPath = resolve(projectRoot, '.local-test-credentials.json');
-const generatedCredentialsPath = resolve(root, 'apps/mobile/integration_test/qa_credentials.dart');
+const mobileDefinesPath = resolve(qaRoot, '.mobile-integration-defines.json');
 const adbPath = resolve(process.env.ANDROID_HOME || `${process.env.HOME}/Library/Android/sdk`, 'platform-tools/adb');
 
 function fail(message) {
@@ -70,6 +70,9 @@ if (marker.disposable !== true || marker.markerVersion !== 1 || marker.projectId
   fail('The independent disposable QA marker did not match the reserved project and ports.');
 }
 assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env });
+// A prior interrupted run may have left this ignored test-only define file.
+// Remove only this exact file after the disposable QA marker is verified.
+if (existsSync(mobileDefinesPath)) unlinkSync(mobileDefinesPath);
 try {
   const response = await fetch(`http://127.0.0.1:${QA_PORTS.app}/`, {
     signal: AbortSignal.timeout(3000),
@@ -112,20 +115,26 @@ const requestedDeviceId = process.argv.slice(2).find((argument) => !argument.sta
 const deviceId = requestedDeviceId || devices[0];
 if (!deviceId || !devices.includes(deviceId)) fail('No ready Android emulator was found. Run adb devices and wait for device state.');
 
-const placeholderCredentials = `// Placeholder values only. The guarded integration wrapper inserts ephemeral
-// synthetic credentials for a marker-verified run and restores this file.\nconst qaStudentEmail = 'runner-required@example.invalid';\nconst qaStudentPassword = 'not-a-real-qa-password';\nconst qaSecondStudentEmail = 'second-runner-required@example.invalid';\nconst qaSecondStudentPassword = 'not-a-real-second-qa-password';\nconst qaOnboardingEmail = 'onboarding-runner-required@example.invalid';\nconst qaOnboardingPassword = 'not-a-real-onboarding-qa-password';\nconst qaRejectedEmail = 'rejected-runner-required@example.invalid';\nconst qaRejectedPassword = 'not-a-real-rejected-qa-password';\n`;
-const dartLiteral = (value) => JSON.stringify(value);
-const qaSource = `// Synthetic credentials are generated only for a marker-verified local QA run.\nconst qaStudentEmail = ${dartLiteral(student.email)};\nconst qaStudentPassword = ${dartLiteral(student.password)};\nconst qaSecondStudentEmail = ${dartLiteral(secondStudent.email)};\nconst qaSecondStudentPassword = ${dartLiteral(secondStudent.password)};\nconst qaOnboardingEmail = ${dartLiteral(onboardingStudent.email)};\nconst qaOnboardingPassword = ${dartLiteral(onboardingStudent.password)};\nconst qaRejectedEmail = ${dartLiteral(rejectedStudent.email)};\nconst qaRejectedPassword = ${dartLiteral(rejectedStudent.password)};\n`;
+const availableTargets = ['qa_runtime_test.dart', 'qa_mutations_test.dart', 'qa_submission_report_test.dart', 'qa_access_gate_test.dart', 'qa_auth_registration_test.dart', 'qa_onboarding_test.dart'];
+const requestedTargets = process.argv.find((argument) => argument.startsWith('--only='))?.slice('--only='.length).split(',').filter(Boolean);
+const targets = requestedTargets ?? availableTargets;
+if (targets.length === 0 || targets.some((target) => !availableTargets.includes(target))) {
+  fail(`Choose one or more known native scenarios with --only=${availableTargets.join(',')}.`);
+}
+const mobileDefines = JSON.stringify({
+  QA_STUDENT_EMAIL: student.email,
+  QA_STUDENT_PASSWORD: student.password,
+  QA_SECOND_STUDENT_EMAIL: secondStudent.email,
+  QA_SECOND_STUDENT_PASSWORD: secondStudent.password,
+  QA_ONBOARDING_EMAIL: onboardingStudent.email,
+  QA_ONBOARDING_PASSWORD: onboardingStudent.password,
+  QA_REJECTED_EMAIL: rejectedStudent.email,
+  QA_REJECTED_PASSWORD: rejectedStudent.password,
+});
 let exitCode = 1;
 try {
-  writeFileSync(generatedCredentialsPath, qaSource, { mode: 0o600 });
-  chmodSync(generatedCredentialsPath, 0o600);
-  const availableTargets = ['qa_runtime_test.dart', 'qa_mutations_test.dart', 'qa_submission_report_test.dart', 'qa_access_gate_test.dart', 'qa_auth_registration_test.dart', 'qa_onboarding_test.dart'];
-  const requestedTargets = process.argv.find((argument) => argument.startsWith('--only='))?.slice('--only='.length).split(',').filter(Boolean);
-  const targets = requestedTargets ?? availableTargets;
-  if (targets.length === 0 || targets.some((target) => !availableTargets.includes(target))) {
-    fail(`Choose one or more known native scenarios with --only=${availableTargets.join(',')}.`);
-  }
+  writeFileSync(mobileDefinesPath, mobileDefines, { mode: 0o600 });
+  chmodSync(mobileDefinesPath, 0o600);
   const redact = (value) => {
     let output = String(value ?? '');
     for (const secret of [student.email, student.password, secondStudent.email, secondStudent.password, onboardingStudent.email, onboardingStudent.password, rejectedStudent.email, rejectedStudent.password, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY]) {
@@ -142,6 +151,7 @@ try {
       `--dart-define=SUPABASE_URL=http://10.0.2.2:${QA_PORTS.api}`,
       `--dart-define=SUPABASE_PUBLISHABLE_KEY=${env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}`,
       `--dart-define=ZEVUNIO_SITE_ORIGIN=http://10.0.2.2:${QA_PORTS.app}`,
+      `--dart-define-from-file=${mobileDefinesPath}`,
     ];
     console.log(`\n[Android QA] ${target}`);
     try {
@@ -167,7 +177,6 @@ try {
   if (output.trim()) process.stderr.write(output);
   exitCode = typeof error?.status === 'number' ? error.status : 1;
 } finally {
-  writeFileSync(generatedCredentialsPath, placeholderCredentials, { mode: 0o600 });
-  chmodSync(generatedCredentialsPath, 0o644);
+  if (existsSync(mobileDefinesPath)) unlinkSync(mobileDefinesPath);
 }
 process.exitCode = exitCode;

@@ -572,8 +572,19 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         UserAttributes(password: _password.text),
       );
       if (mounted) {
-        await Supabase.instance.client.auth.signOut();
-        if (mounted) context.go('/login');
+        // Supabase clears the in-memory session before awaiting secure storage
+        // and remote revocation. Navigate once cleanup starts so a slow
+        // platform channel cannot strand the reset form.
+        final signOutRequest = Supabase.instance.client.auth.signOut();
+        context.go('/login');
+        try {
+          await signOutRequest.timeout(const Duration(seconds: 8));
+        } on AuthException {
+          // A remote revocation error must not strand the user after the
+          // password has changed and local cleanup has started.
+        } on TimeoutException {
+          // Keep reset completion bounded if secure storage or Auth stalls.
+        }
       }
     } on AuthException {
       if (mounted) {

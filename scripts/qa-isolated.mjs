@@ -129,6 +129,12 @@ function updateIsolatedSupabaseConfig() {
   const qaAuthRateLimit = config.replace(/("sign_in_sign_ups"\s*:\s*)30/, "$1 300");
   if (qaAuthRateLimit === config) throw new Error("Could not configure the isolated synthetic Auth test quota.");
   config = qaAuthRateLimit;
+  // This value is raised only in the copied disposable QA project so mobile
+  // integration can exercise signup, resend and recovery through Mailpit.
+  // Tracked local and production email limits remain unchanged.
+  const qaEmailRateLimit = config.replace(/("email_sent"\s*:\s*)2/, "$1 30");
+  if (qaEmailRateLimit === config) throw new Error("Could not configure the isolated Mailpit email test quota.");
+  config = qaEmailRateLimit;
   writeFileSync(configPath, config);
 }
 

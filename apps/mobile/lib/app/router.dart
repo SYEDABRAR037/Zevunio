@@ -27,7 +27,8 @@ class AuthRouterRefresh extends ChangeNotifier {
       if (state.event == AuthChangeEvent.passwordRecovery) {
         passwordRecoveryActive = true;
       }
-      if (state.event == AuthChangeEvent.signedOut) {
+      if (state.event == AuthChangeEvent.userUpdated ||
+          state.event == AuthChangeEvent.signedOut) {
         passwordRecoveryActive = false;
       }
       notifyListeners();
@@ -53,7 +54,16 @@ GoRouter createRouter(ZevunioRepository repository) {
           Supabase.instance.client.auth.currentSession != null;
       final path = state.uri.path;
       if (refresh.passwordRecoveryActive && path != '/reset-password') {
-        return '/reset-password';
+        if (!authenticated && (path == '/login' || path == '/welcome')) {
+          // Leaving recovery for ordinary sign-in is safe and also handles a
+          // just-cleared local session before the signedOut stream is handled.
+          refresh.passwordRecoveryActive = false;
+        } else {
+          return '/reset-password';
+        }
+      }
+      if (path == '/callback') {
+        return authenticated ? '/gate' : '/welcome';
       }
       final authPath =
           path == '/welcome' ||
@@ -67,6 +77,7 @@ GoRouter createRouter(ZevunioRepository repository) {
           (path == '/welcome' ||
               path == '/login' ||
               path == '/signup' ||
+              path == '/email-confirmation' ||
               path == '/forgot-password')) {
         return '/gate';
       }
@@ -110,6 +121,17 @@ GoRouter createRouter(ZevunioRepository repository) {
       GoRoute(
         path: '/reset-password',
         builder: (_, _) => const ResetPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/callback',
+        redirect: (_, _) {
+          if (refresh.passwordRecoveryActive) return '/reset-password';
+          return Supabase.instance.client.auth.currentSession == null
+              ? '/welcome'
+              : '/gate';
+        },
+        builder: (_, _) =>
+            const Scaffold(body: Center(child: CircularProgressIndicator())),
       ),
       GoRoute(
         path: '/gate',

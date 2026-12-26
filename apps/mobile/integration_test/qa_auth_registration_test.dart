@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:zevunio_mobile/main.dart' as app;
 
 import 'qa_credentials.dart';
@@ -50,11 +51,134 @@ Future<bool> _mailpitReceived(String email) async {
   }
 }
 
+Future<Uri?> _mailpitAuthLink(String email, String expectedType) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+  try {
+    for (var attempt = 0; attempt < 24; attempt++) {
+      final searchUri = Uri(
+        scheme: 'http',
+        host: '10.0.2.2',
+        port: 56324,
+        path: '/api/v1/search',
+        queryParameters: {'query': email, 'kind': 'to'},
+      );
+      final searchRequest = await client.getUrl(searchUri);
+      final searchResponse = await searchRequest.close();
+      if (searchResponse.statusCode == HttpStatus.ok) {
+        final payload = jsonDecode(
+          await searchResponse.transform(utf8.decoder).join(),
+        );
+        final messages = payload is Map<String, dynamic>
+            ? payload['messages']
+            : null;
+        if (messages is List) {
+          final ordered = messages.whereType<Map<String, dynamic>>().toList()
+            ..sort((first, second) {
+              final firstDate = DateTime.tryParse(
+                first['Created'] as String? ?? '',
+              );
+              final secondDate = DateTime.tryParse(
+                second['Created'] as String? ?? '',
+              );
+              return (secondDate ?? DateTime(1970)).compareTo(
+                firstDate ?? DateTime(1970),
+              );
+            });
+          for (final message in ordered) {
+            final recipients = message['To'];
+            final isRecipient =
+                recipients is List &&
+                recipients.any(
+                  (recipient) =>
+                      recipient is Map<String, dynamic> &&
+                      recipient['Address'] == email,
+                );
+            final messageId = message['ID'];
+            if (!isRecipient || messageId is! String) continue;
+
+            final detailUri = Uri(
+              scheme: 'http',
+              host: '10.0.2.2',
+              port: 56324,
+              path: '/api/v1/message/$messageId',
+            );
+            final detailRequest = await client.getUrl(detailUri);
+            final detailResponse = await detailRequest.close();
+            if (detailResponse.statusCode != HttpStatus.ok) continue;
+            final detail = jsonDecode(
+              await detailResponse.transform(utf8.decoder).join(),
+            );
+            if (detail is! Map<String, dynamic>) continue;
+            final content = '${detail['Text'] ?? ''} ${detail['HTML'] ?? ''}';
+            final matches = RegExp(
+              r'https?://[^\s<>"\x27]+',
+            ).allMatches(content);
+            for (final match in matches) {
+              final raw = match.group(0);
+              if (raw == null) continue;
+              final candidate = Uri.tryParse(
+                raw.replaceAll('&amp;', '&').replaceAll('&#38;', '&'),
+              );
+              if (candidate == null ||
+                  candidate.scheme != 'http' ||
+                  candidate.host != '127.0.0.1' ||
+                  candidate.port != 56321 ||
+                  candidate.path != '/auth/v1/verify' ||
+                  candidate.queryParameters['type'] != expectedType ||
+                  candidate.queryParameters['token'].isNullOrEmpty ||
+                  candidate.queryParameters['redirect_to'] !=
+                      'zevunio-dev://auth/callback') {
+                continue;
+              }
+              return candidate.replace(host: '10.0.2.2');
+            }
+          }
+        }
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    return null;
+  } finally {
+    client.close(force: true);
+  }
+}
+
+/// Consumes the local Supabase one-time email link without opening a browser.
+/// Supabase returns a redirect to the registered native callback scheme. The
+/// callback is then opened through Android's URI dispatcher so the real app
+/// deep-link handler and stored PKCE verifier are exercised.
+Future<Uri?> _resolveNativeCallback(Uri verifyLink) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  try {
+    final request = await client.getUrl(verifyLink);
+    request.followRedirects = false;
+    request.maxRedirects = 0;
+    final response = await request.close();
+    final location = response.headers.value(HttpHeaders.locationHeader);
+    await response.drain<void>();
+    if (response.statusCode < 300 || response.statusCode >= 400) return null;
+    final callback = location == null ? null : Uri.tryParse(location);
+    if (callback == null ||
+        callback.scheme != 'zevunio-dev' ||
+        callback.host != 'auth' ||
+        callback.path != '/callback') {
+      return null;
+    }
+    return callback;
+  } finally {
+    client.close(force: true);
+  }
+}
+
+extension on String? {
+  bool get isNullOrEmpty => this == null || this!.isEmpty;
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'Android registration validation, confirmation and local Mailpit flow',
+    'Android registration, native confirmation and password recovery callbacks',
     (tester) async {
       await app.main();
       await tester.pump();
@@ -128,12 +252,32 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
       await settleQaUi(tester, 90);
 
+      if (find.text('Check your email.').evaluate().isEmpty) {
+        final visibleLabels = tester
+            .widgetList<Text>(find.byType(Text))
+            .map((widget) => widget.data?.trim() ?? '')
+            .where((label) => label.isNotEmpty && !label.contains('@'))
+            .take(30)
+            .toList();
+        debugPrint(
+          'Fresh signup diagnostic: session=${Supabase.instance.client.auth.currentSession != null}, '
+          'textFields=${find.byType(TextFormField).evaluate().length}, '
+          'labels=${visibleLabels.join(' | ')}',
+        );
+      }
+
       expect(find.text('Check your email.'), findsOneWidget);
       expect(find.text(email), findsOneWidget);
       expect(find.text('Correct email address'), findsOneWidget);
       expect(find.text('Back to sign in'), findsOneWidget);
       expect(find.textContaining('port 56324 (isolated QA)'), findsOneWidget);
       expect(await _mailpitReceived(email), isTrue);
+      final deliveredConfirmation = await _mailpitAuthLink(email, 'signup');
+      expect(deliveredConfirmation, isNotNull);
+      expect(
+        deliveredConfirmation?.queryParameters['redirect_to'],
+        'zevunio-dev://auth/callback',
+      );
       await captureQaScreen(tester, 'registration-confirmation');
 
       await tester.tap(
@@ -178,12 +322,59 @@ void main() {
         tester.widget<FilledButton>(find.byType(FilledButton).first).onPressed,
         isNull,
       );
-      await tester.tap(find.text('Back to sign in'));
+      final confirmationLink = await _mailpitAuthLink(email, 'signup');
+      expect(confirmationLink, isNotNull);
+      final confirmationCallback = await _resolveNativeCallback(
+        confirmationLink!,
+      );
+      expect(confirmationCallback, isNotNull);
+      expect(
+        await launchUrl(
+          confirmationCallback!,
+          mode: LaunchMode.externalApplication,
+        ),
+        isTrue,
+      );
+      var onboardingRendered = false;
+      for (var attempt = 0; attempt < 120; attempt++) {
+        await tester.pump(const Duration(milliseconds: 250));
+        final user = Supabase.instance.client.auth.currentUser;
+        onboardingRendered = find
+            .text('Build your student profile')
+            .evaluate()
+            .isNotEmpty;
+        final onboardingLoadError = find
+            .text('Academic options are unavailable. Try again while online.')
+            .evaluate()
+            .isNotEmpty;
+        if (user?.email == email &&
+            user?.emailConfirmedAt != null &&
+            (onboardingRendered || onboardingLoadError)) {
+          break;
+        }
+      }
+      final confirmedUser = Supabase.instance.client.auth.currentUser;
+      expect(confirmedUser?.email, email);
+      expect(confirmedUser?.emailConfirmedAt, isNotNull);
+      final renderedLabels = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((widget) => widget.data?.trim() ?? '')
+          .where((label) => label.isNotEmpty && !label.contains('@'))
+          .take(24)
+          .join(' | ');
+      debugPrint('Native confirmation rendered labels: $renderedLabels');
+      expect(onboardingRendered, isTrue);
+      expect(find.text('Build your student profile'), findsOneWidget);
+      await captureQaScreen(tester, 'registration-confirmed-onboarding');
+
+      await Supabase.instance.client.auth.signOut();
+      await settleQaUi(tester, 15);
+      await tester.tap(find.text('Sign in'));
       await settleQaUi(tester, 15);
       await tester.tap(find.text('Forgot password?'));
       await settleQaUi(tester, 15);
       fields = find.byType(TextFormField);
-      await tester.enterText(fields.first, qaStudentEmail);
+      await tester.enterText(fields.first, email);
       await tester.tap(find.text('Send reset instructions'));
       await settleQaUi(tester, 30);
       expect(
@@ -192,6 +383,45 @@ void main() {
         ),
         findsOneWidget,
       );
+      final recoveryLink = await _mailpitAuthLink(email, 'recovery');
+      expect(recoveryLink, isNotNull);
+      final recoveryCallback = await _resolveNativeCallback(recoveryLink!);
+      expect(recoveryCallback, isNotNull);
+      expect(
+        await launchUrl(
+          recoveryCallback!,
+          mode: LaunchMode.externalApplication,
+        ),
+        isTrue,
+      );
+      for (var attempt = 0; attempt < 120; attempt++) {
+        await tester.pump(const Duration(milliseconds: 250));
+        if (find.text('Choose a new password').evaluate().isNotEmpty) break;
+      }
+      expect(find.text('Choose a new password'), findsOneWidget);
+      final updatedPassword = '${qaStudentPassword}2';
+      final resetFields = find.byType(TextField);
+      await tester.enterText(resetFields.at(0), updatedPassword);
+      await tester.enterText(resetFields.at(1), updatedPassword);
+      await tester.tap(find.widgetWithText(FilledButton, 'Update password'));
+      await settleQaUi(tester, 60);
+      final resetLabels = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((widget) => widget.data?.trim() ?? '')
+          .where((label) => label.isNotEmpty && !label.contains('@'))
+          .take(24)
+          .join(' | ');
+      debugPrint(
+        'Password reset outcome: session=${Supabase.instance.client.auth.currentSession != null}; labels=$resetLabels',
+      );
+      expect(find.text('Welcome back'), findsOneWidget);
+      fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), email);
+      await tester.enterText(fields.at(1), updatedPassword);
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await settleQaUi(tester, 60);
+      expect(Supabase.instance.client.auth.currentUser?.email, email);
+      expect(find.text('Build your student profile'), findsOneWidget);
     },
     timeout: const Timeout(Duration(minutes: 4)),
   );
