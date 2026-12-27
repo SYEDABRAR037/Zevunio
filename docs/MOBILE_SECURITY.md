@@ -45,3 +45,7 @@ No native identity document upload, profile-photo upload, email delivery to a re
 ## Focused continuation — 2026-12-26
 
 No authorization, Storage policy, client credential, or database behavior was changed during the storage/performance investigation. Read-only migration inspection found `20261225070000_institution_search_candidate_prefilter.sql` pending on the regular local database; it remains unapplied and does not change mobile authorization. The only stateful QA evidence remains the prior marker-protected synthetic runs. The current pass did not run a mobile security regression because disk capacity was 98% and cleanup approval is pending. Do not infer that the untested native callback, image upload, profile completion, referral or synchronization flows passed.
+
+### Verification status read failure behavior
+
+The mobile verification screen now fails closed at the UI boundary when the initial status request fails. It displays retry guidance and offers no document-upload control until the current database-backed status has loaded. A later refresh failure preserves the previously loaded status. This UI behavior does not replace server-side upload lifecycle checks, Auth verification, or Storage policies. Three widget regressions cover initial failure, retry, and later-refresh failure. Flutter analysis and the full 16-test Flutter suite passed in the local source checkout.

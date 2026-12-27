@@ -73,3 +73,9 @@ An attempt to run all six Android targets sequentially passed `qa_runtime_test.d
 The QA wrapper no longer writes synthetic credentials into tracked Dart source. It uses an ignored mode-0600 JSON define file under `.qa/phase-4.1-isolated/`, removes it after normal completion, and clears that exact stale path after the disposable marker is verified on the next run. A forced termination can leave the ignored file until that next guarded invocation. The latest focused auth run completed normally and left no define file behind.
 
 The sandboxed `npm audit` attempt was blocked because DNS resolution for `registry.npmjs.org` failed. A read-only retry with approved network access completed and reported zero vulnerabilities in the npm dependency tree. This does not audit Dart/native dependencies.
+
+## Source-level verification status regression — 2026-12-26
+
+The student verification screen now distinguishes a successfully loaded `not_submitted` state from an unavailable status response. An initial status-read failure shows a retry state and does not offer image upload. If a later refresh fails after a status was loaded, the last trusted status remains visible with an error notice.
+
+The focused `verification_screen_test.dart` suite passed 3/3 widget tests for initial failure, successful retry, and preservation of an already-loaded status after a later refresh failure. `flutter analyze` passed, and the full Flutter unit/widget/contract suite passed 16/16. These checks ran in the local source checkout. No database, API, Android runtime, iOS, or cross-platform synchronization test ran during this source-only correction.

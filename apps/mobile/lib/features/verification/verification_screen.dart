@@ -4,7 +4,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/brand_mark.dart';
 import '../../config/app_config.dart';
@@ -27,6 +26,7 @@ class _VerificationScreenState extends State<VerificationScreen>
   String? _message;
   XFile? _picked;
   Timer? _poll;
+  bool _statusLoaded = false;
   @override
   void initState() {
     super.initState();
@@ -35,6 +35,7 @@ class _VerificationScreenState extends State<VerificationScreen>
     _poll = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          _statusLoaded &&
           _status == 'pending_review') {
         _refresh();
       }
@@ -68,16 +69,11 @@ class _VerificationScreenState extends State<VerificationScreen>
 
   Future<void> _refresh() async {
     try {
-      final row = await Supabase.instance.client
-          .from('student_verifications')
-          .select(
-            'status,submitted_at,reviewed_at,expires_at,rejection_reason_code',
-          )
-          .eq('user_id', Supabase.instance.client.auth.currentUser!.id)
-          .maybeSingle();
+      final row = await widget.repository.verificationStatus();
       if (mounted) {
         setState(() {
-          _verification = row ?? {};
+          _verification = row;
+          _statusLoaded = true;
           _error = null;
         });
       }
@@ -125,7 +121,7 @@ class _VerificationScreenState extends State<VerificationScreen>
     });
     try {
       final response = await MobileUploadApi(
-        Supabase.instance.client.auth,
+        widget.repository.client.auth,
         AppConfig.fromBuild,
       ).uploadVerification(image);
       if (!mounted) return;
@@ -154,6 +150,7 @@ class _VerificationScreenState extends State<VerificationScreen>
       if (snapshot.connectionState != ConnectionState.done) {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
+      if (!_statusLoaded) return _statusUnavailable(context);
       return Scaffold(
         appBar: AppBar(
           leading: IconButton(
@@ -237,6 +234,51 @@ class _VerificationScreenState extends State<VerificationScreen>
       );
     },
   );
+
+  Widget _statusUnavailable(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      leading: IconButton(
+        tooltip: 'Back',
+        onPressed: () => context.go('/gate'),
+        icon: const Icon(Icons.arrow_back),
+      ),
+      title: const Text('Student verification'),
+    ),
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off_outlined, size: 44),
+              const SizedBox(height: 14),
+              Text(
+                'Verification status unavailable',
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'We could not confirm your current status. Try again while online before submitting or resubmitting an image.',
+                textAlign: TextAlign.center,
+              ),
+              if (_error != null) _Notice(text: _error!, error: true),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _refresh,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry status'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
   String get _heading => switch (_status) {
     'pending_review' => 'You’re almost there!',
     'approved' => 'You’re verified!',

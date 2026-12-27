@@ -70,6 +70,19 @@ class ZevunioRepository {
     );
   }
 
+  Future<Map<String, dynamic>> verificationStatus() async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) throw const AuthException('Sign in to continue.');
+    final row = await client
+        .from('student_verifications')
+        .select(
+          'status,submitted_at,reviewed_at,expires_at,rejection_reason_code',
+        )
+        .eq('user_id', userId)
+        .maybeSingle();
+    return jsonMap(row);
+  }
+
   Future<List<Opportunity>> dashboard() async {
     final result = await client.rpc('get_opportunity_dashboard');
     return jsonRows(result).map(Opportunity.fromJson).toList();
