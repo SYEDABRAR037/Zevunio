@@ -32,6 +32,19 @@ No iOS Simulator or iOS plugin integration test ran because full Xcode and Cocoa
 
 The native screenshots are local and ignored under `.qa/phase-4.1-isolated/native-evidence/android/`. Automated widget tests do not establish full WCAG compliance or substitute for VoiceOver/TalkBack testing; neither TalkBack nor VoiceOver was exercised.
 
+## Verification and profile regressions — 2026-12-27
+
+The complete Flutter suite now passes 36/36 tests after adding verification stale-state and account-switch coverage and mandatory profile editor preservation and retry coverage. Run from `apps/mobile`:
+
+```sh
+flutter analyze
+flutter test --no-pub
+```
+
+The new photo success/failure widget cases inject synthetic picker/upload callbacks and use a fake repository. They validate form behavior, not the native picker, API upload, private Storage, or persisted completion. The verification widget tests also use a fake repository. They are not live backend evidence.
+
+No live native or backend integration ran in the 2026-12-27 continuation. The local API, Mailpit and QA web endpoints were unavailable, and `adb` was not present in the active shell. Existing native integration targets are still separate. Do not report a complete student journey, reviewer approval, revocation, or referral qualification as passed until one isolated end-to-end run verifies persisted state through both Android and the web administrator workflow. See `docs/PHASE_8_QA_REPORT.md` for the current disposition.
+
 The latest clean isolated runner passed 14/15 after marker-verified QA preparation. It passed all 47 Playwright tests within the run. The 50,000-opportunity authenticated keyword-search benchmark remains unresolved with PostgreSQL `57014`. All other runner steps passed. A separate 17/17 institution-directory search run passed with p50 281.9 ms and p95 435.0 ms. See `docs/PHASE_8_QA_REPORT.md` for measured performance and exact results.
 
 ## Focused continuation check — 2026-12-26

@@ -22,22 +22,37 @@ class _VerificationScreenState extends State<VerificationScreen>
   late Future<void> _load;
   Map<String, dynamic> _verification = {};
   bool _uploading = false;
+  bool _refreshing = false;
+  bool _statusStale = false;
   String? _error;
   String? _message;
   XFile? _picked;
   Timer? _poll;
   bool _statusLoaded = false;
+  String? _activeUserId;
+  String? _statusUserId;
+  String? _refreshUserId;
+  int _refreshGeneration = 0;
+  Future<void>? _refreshFuture;
+  StreamSubscription<String?>? _authSubscription;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _activeUserId = widget.repository.currentUserId;
+    _authSubscription = widget.repository.currentUserIdChanges.listen(
+      _handleAccountChange,
+    );
     _load = _refresh();
     _poll = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
           _statusLoaded &&
+          !_statusStale &&
+          !_refreshing &&
           _status == 'pending_review') {
-        _refresh();
+        unawaited(_refresh());
       }
     });
   }
@@ -46,12 +61,38 @@ class _VerificationScreenState extends State<VerificationScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
+    _refreshGeneration++;
+    unawaited(_authSubscription?.cancel());
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
+    if (state == AppLifecycleState.resumed && _statusLoaded) {
+      unawaited(_refresh());
+    }
+  }
+
+  void _handleAccountChange(String? userId) {
+    if (!mounted || userId == _activeUserId) return;
+    _activeUserId = userId;
+    _refreshGeneration++;
+    _refreshFuture = null;
+    _refreshUserId = null;
+    setState(() {
+      _verification = {};
+      _statusLoaded = false;
+      _statusStale = false;
+      _refreshing = false;
+      _statusUserId = null;
+      _picked = null;
+      _message = null;
+      _error = userId == null ? 'Sign in to continue.' : null;
+    });
+    final nextLoad = userId == null ? Future<void>.value() : _refresh();
+    setState(() {
+      _load = nextLoad;
+    });
   }
 
   String get _status {
@@ -67,24 +108,97 @@ class _VerificationScreenState extends State<VerificationScreen>
     return raw as String? ?? 'not_submitted';
   }
 
-  Future<void> _refresh() async {
-    try {
-      final row = await widget.repository.verificationStatus();
+  bool get _actionsEnabled =>
+      _statusLoaded &&
+      !_statusStale &&
+      !_refreshing &&
+      _statusUserId == widget.repository.currentUserId;
+
+  Future<void> _refresh() {
+    final userId = widget.repository.currentUserId;
+    if (userId == null) {
+      _refreshGeneration++;
+      _refreshFuture = null;
+      _refreshUserId = null;
       if (mounted) {
+        setState(() {
+          _refreshing = false;
+          _statusStale = _statusLoaded;
+          _error = 'Sign in to continue.';
+        });
+      }
+      return Future<void>.value();
+    }
+    if (_refreshFuture != null && _refreshUserId == userId) {
+      return _refreshFuture!;
+    }
+
+    final generation = ++_refreshGeneration;
+    if (mounted) {
+      setState(() {
+        _refreshing = true;
+        _statusStale = _statusLoaded;
+        _error = null;
+      });
+    }
+    final request = _loadCurrentStatus(userId, generation).whenComplete(() {
+      if (!mounted || generation != _refreshGeneration) return;
+      setState(() => _refreshing = false);
+      _refreshFuture = null;
+      _refreshUserId = null;
+    });
+    _refreshFuture = request;
+    _refreshUserId = userId;
+    return request;
+  }
+
+  Future<void> _loadCurrentStatus(String userId, int generation) async {
+    try {
+      final row = _validateStatus(await widget.repository.verificationStatus());
+      if (mounted &&
+          generation == _refreshGeneration &&
+          widget.repository.currentUserId == userId) {
         setState(() {
           _verification = row;
           _statusLoaded = true;
+          _statusStale = false;
+          _statusUserId = userId;
           _error = null;
         });
       }
     } catch (_) {
-      if (mounted) {
-        setState(
-          () => _error =
-              'Current verification status is unavailable. Try refreshing while online.',
-        );
+      if (mounted && generation == _refreshGeneration) {
+        setState(() {
+          _statusStale = _statusLoaded;
+          _error =
+              'Current verification status is unavailable. Try refreshing while online.';
+        });
       }
     }
+  }
+
+  Map<String, dynamic> _validateStatus(Map<String, dynamic> row) {
+    if (row.isEmpty) return const {'status': 'not_submitted'};
+    final status = row['status'];
+    const allowed = {
+      'not_submitted',
+      'pending_review',
+      'approved',
+      'rejected',
+      'expired',
+      'revoked',
+      'reverification_required',
+    };
+    if (status is! String || !allowed.contains(status)) {
+      throw const FormatException('Verification status response is invalid.');
+    }
+    for (final key in const ['submitted_at', 'reviewed_at', 'expires_at']) {
+      final value = row[key];
+      if (value != null && value is! String) {
+        throw const FormatException('Verification status response is invalid.');
+      }
+    }
+    return row;
   }
 
   Future<void> _choose() async {
@@ -113,7 +227,7 @@ class _VerificationScreenState extends State<VerificationScreen>
 
   Future<void> _submit() async {
     final image = _picked;
-    if (image == null || _uploading) return;
+    if (image == null || _uploading || !_actionsEnabled) return;
     setState(() {
       _uploading = true;
       _error = null;
@@ -124,7 +238,7 @@ class _VerificationScreenState extends State<VerificationScreen>
         widget.repository.client.auth,
         AppConfig.fromBuild,
       ).uploadVerification(image);
-      if (!mounted) return;
+      if (!mounted || widget.repository.currentUserId != _statusUserId) return;
       setState(() {
         _message = response;
         _picked = null;
@@ -179,13 +293,34 @@ class _VerificationScreenState extends State<VerificationScreen>
                 status: _status,
                 submittedAt: _verification['submitted_at'] as String?,
               ),
-              if (_status == 'pending_review') ...[
-                const SizedBox(height: 18),
-                FilledButton.icon(
-                  onPressed: _refresh,
+              if (_refreshing) ...[
+                const SizedBox(height: 14),
+                const LinearProgressIndicator(),
+                const SizedBox(height: 8),
+                const Text('Checking the current verification status…'),
+              ],
+              if (_statusStale) ...[
+                const SizedBox(height: 12),
+                if (_error != null) _Notice(text: _error!, error: true),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _refreshing ? null : _refresh,
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Check verification status'),
+                  label: const Text('Retry status check'),
                 ),
+              ] else ...[
+                const SizedBox(height: 18),
+                OutlinedButton.icon(
+                  onPressed: _refreshing ? null : _refresh,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(
+                    _status == 'pending_review'
+                        ? 'Check verification status'
+                        : 'Refresh verification status',
+                  ),
+                ),
+              ],
+              if (_status == 'pending_review') ...[
                 const SizedBox(height: 8),
                 const Text(
                   'A reviewer will check your student affiliation. No review time is guaranteed.',
@@ -197,24 +332,33 @@ class _VerificationScreenState extends State<VerificationScreen>
                   'Reason: ${_verification['rejection_reason_code'] ?? 'Please review the submitted details'}',
                 ),
                 const SizedBox(height: 12),
-                _uploadForm(context),
+                _uploadForm(context, enabled: _actionsEnabled),
               ],
               if (_status == 'not_submitted' ||
                   _status == 'expired' ||
-                  _status == 'revoked') ...[
+                  _status == 'revoked' ||
+                  _status == 'reverification_required') ...[
                 const SizedBox(height: 18),
-                _uploadForm(context),
+                _uploadForm(context, enabled: _actionsEnabled),
               ],
               if (_status == 'approved') ...[
                 const SizedBox(height: 18),
                 FutureBuilder(
                   future: widget.repository.accessState(),
                   builder: (context, access) {
+                    if (access.hasError) {
+                      return const Text(
+                        'Current access could not be confirmed. Refresh the verification status before continuing.',
+                      );
+                    }
                     if (!access.hasData) return const LinearProgressIndicator();
                     final complete = access.data!.profileComplete;
                     return FilledButton(
-                      onPressed: () =>
-                          context.go(complete ? '/home' : '/profile/complete'),
+                      onPressed: !_actionsEnabled || !access.data!.verified
+                          ? null
+                          : () => context.go(
+                              complete ? '/home' : '/profile/complete',
+                            ),
                       child: Text(
                         complete
                             ? 'Continue to dashboard'
@@ -224,7 +368,8 @@ class _VerificationScreenState extends State<VerificationScreen>
                   },
                 ),
               ],
-              if (_error != null) _Notice(text: _error!, error: true),
+              if (_error != null && !_statusStale)
+                _Notice(text: _error!, error: true),
               if (_message != null) _Notice(text: _message!, error: false),
               const SizedBox(height: 18),
               const _PrivacyNote(),
@@ -265,10 +410,14 @@ class _VerificationScreenState extends State<VerificationScreen>
                 'We could not confirm your current status. Try again while online before submitting or resubmitting an image.',
                 textAlign: TextAlign.center,
               ),
+              if (_refreshing) ...[
+                const SizedBox(height: 16),
+                const CircularProgressIndicator(),
+              ],
               if (_error != null) _Notice(text: _error!, error: true),
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: _refresh,
+                onPressed: _refreshing ? null : _refresh,
                 icon: const Icon(Icons.refresh),
                 label: const Text('Retry status'),
               ),
@@ -285,6 +434,7 @@ class _VerificationScreenState extends State<VerificationScreen>
     'rejected' => 'Your verification needs attention',
     'expired' => 'Your verification has expired',
     'revoked' => 'Verification access is no longer active',
+    'reverification_required' => 'Updated verification is required',
     _ => 'Verify your student affiliation',
   };
   String get _messageForStatus => switch (_status) {
@@ -298,14 +448,16 @@ class _VerificationScreenState extends State<VerificationScreen>
       'A current approval is required to use protected student features. Submit updated evidence for review.',
     'revoked' =>
       'Protected student features are unavailable while verification is revoked. Contact Zevunio support for permitted next steps.',
+    'reverification_required' =>
+      'Your academic information changed. Submit updated student evidence for review before using protected student features.',
     _ =>
       'Submit a clear image of a current institution-issued student ID. Aadhaar is not accepted.',
   };
-  Widget _uploadForm(BuildContext context) => Column(
+  Widget _uploadForm(BuildContext context, {required bool enabled}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       OutlinedButton.icon(
-        onPressed: _uploading ? null : _choose,
+        onPressed: !enabled || _uploading ? null : _choose,
         icon: const Icon(Icons.photo_outlined),
         label: Text(
           _picked == null
@@ -336,7 +488,7 @@ class _VerificationScreenState extends State<VerificationScreen>
         ),
       const SizedBox(height: 12),
       FilledButton(
-        onPressed: _picked == null || _uploading ? null : _submit,
+        onPressed: !enabled || _picked == null || _uploading ? null : _submit,
         child: _uploading
             ? const CircularProgressIndicator(color: Colors.white)
             : const Text('Submit for review'),

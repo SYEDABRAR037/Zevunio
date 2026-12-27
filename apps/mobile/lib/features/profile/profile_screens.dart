@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -18,6 +19,46 @@ String _profileSkillLabel(Map<String, dynamic> item) {
   final catalogSkill = jsonMap(item['skill']);
   return stringValue(catalogSkill['name'], 'Skill unavailable');
 }
+
+bool isValidRequiredSocialProfileUrl(String value, String platform) {
+  final url = value.trim();
+  if (url.contains(RegExp(r'\s|[?#]'))) return false;
+  final pattern = switch (platform) {
+    'linkedin' => RegExp(
+      r'^https://(www\.)?linkedin\.com/in/[a-z0-9][a-z0-9-]{1,99}/?$',
+      caseSensitive: false,
+    ),
+    'instagram' => RegExp(
+      r'^https://(www\.)?instagram\.com/[a-z0-9._]{1,30}/?$',
+      caseSensitive: false,
+    ),
+    'github' => RegExp(
+      r'^https://(www\.)?github\.com/[a-z0-9-]{1,39}/?$',
+      caseSensitive: false,
+    ),
+    _ => null,
+  };
+  if (pattern == null || !pattern.hasMatch(url)) return false;
+  final handle = url.split('/').where((part) => part.isNotEmpty).last;
+  return !const {
+    'username',
+    'yourname',
+    'example',
+    'placeholder',
+    'your-user',
+    'test',
+    'null',
+    'na',
+    'n-a',
+    'profile',
+  }.contains(handle.toLowerCase());
+}
+
+List<String> _multilineValues(String value) => value
+    .split('\n')
+    .map((item) => item.trim())
+    .where((item) => item.isNotEmpty)
+    .toList(growable: false);
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({required this.repository, super.key});
@@ -105,7 +146,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         return const Center(child: CircularProgressIndicator());
       }
       if (snapshot.hasError) {
-        return _ProfileError(onRetry: () => setState(() => _future = _load()));
+        return _ProfileError(
+          onRetry: () {
+            final retry = _load();
+            setState(() {
+              _future = retry;
+            });
+          },
+        );
       }
       final data = snapshot.data!;
       final name = stringValue(
@@ -324,8 +372,15 @@ class _ProfileError extends StatelessWidget {
 }
 
 class ProfileCompletionScreen extends StatefulWidget {
-  const ProfileCompletionScreen({required this.repository, super.key});
+  const ProfileCompletionScreen({
+    required this.repository,
+    this.pickPhoto,
+    this.uploadPhoto,
+    super.key,
+  });
   final ZevunioRepository repository;
+  final Future<XFile?> Function()? pickPhoto;
+  final Future<String> Function(XFile image)? uploadPhoto;
   @override
   State<ProfileCompletionScreen> createState() =>
       _ProfileCompletionScreenState();
@@ -339,6 +394,8 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
   final _github = TextEditingController();
   final _portfolio = TextEditingController();
   final _customSkill = TextEditingController();
+  final _customInterests = TextEditingController();
+  final _achievements = TextEditingController();
   late Future<void> _load;
   List<Map<String, dynamic>> _skills = [];
   List<Map<String, dynamic>> _interests = [];
@@ -351,17 +408,53 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
   bool _saving = false;
   String? _error;
   double _progress = 0;
+  String? _loadedUserId;
+  String? _activeUserId;
+  StreamSubscription<String?>? _authSubscription;
   @override
   void initState() {
     super.initState();
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = widget.repository.client.auth.currentUser;
+    _activeUserId = widget.repository.currentUserId;
     final meta = user?.userMetadata?['display_name'];
     _name.text = meta is String ? meta : '';
+    _authSubscription = widget.repository.currentUserIdChanges.listen(
+      _handleAccountChange,
+    );
     _load = _initialize();
+  }
+
+  void _handleAccountChange(String? userId) {
+    if (!mounted || userId == _activeUserId) return;
+    _activeUserId = userId;
+    setState(() {
+      _loadedUserId = null;
+      _hasPhoto = false;
+      _photo = null;
+      _progress = 0;
+      _error = null;
+      _name.clear();
+      _bio.clear();
+      _linkedin.clear();
+      _instagram.clear();
+      _github.clear();
+      _portfolio.clear();
+      _customSkill.clear();
+      _customInterests.clear();
+      _achievements.clear();
+      _selectedSkills.clear();
+      _selectedInterests.clear();
+      _selectedTypes.clear();
+      _explore = false;
+      _load = userId == null
+          ? Future<void>.error(const AuthException('Sign in to continue.'))
+          : _initialize();
+    });
   }
 
   @override
   void dispose() {
+    unawaited(_authSubscription?.cancel());
     for (final controller in [
       _name,
       _bio,
@@ -370,6 +463,8 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
       _github,
       _portfolio,
       _customSkill,
+      _customInterests,
+      _achievements,
     ]) {
       controller.dispose();
     }
@@ -377,49 +472,44 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
   }
 
   Future<void> _initialize() async {
-    final id = widget.repository.client.auth.currentUser!.id;
-    final results = await Future.wait<dynamic>([
-      widget.repository.taxonomy('skills'),
-      widget.repository.taxonomy('interests'),
-      widget.repository.profileDetails(),
-      widget.repository.client.rpc('student_profile_completion'),
-      widget.repository.client
-          .from('student_profile_skills')
-          .select('skill_id,custom_skill_name')
-          .eq('user_id', id),
-      widget.repository.client
-          .from('student_interests')
-          .select('interest_id')
-          .eq('user_id', id),
-      widget.repository.client
-          .from('student_opportunity_preferences')
-          .select('opportunity_type_id')
-          .eq('user_id', id),
-      widget.repository.client
-          .from('student_discovery_preferences')
-          .select('explore_everything')
-          .eq('user_id', id)
-          .maybeSingle(),
-      widget.repository.client
-          .from('profiles')
-          .select('display_name')
-          .eq('user_id', id)
-          .maybeSingle(),
-    ]);
+    final id = widget.repository.currentUserId;
+    if (id == null) throw const AuthException('Sign in to continue.');
+    final data = await widget.repository.profileEditorData();
     if (!mounted) return;
-    final details = jsonMap(results[2]);
-    final completion = jsonMap(results[3]);
-    final skillRows = jsonRows(results[4]);
-    final interestRows = jsonRows(results[5]);
-    final typeRows = jsonRows(results[6]);
-    final preference = jsonMap(results[7]);
+    if (widget.repository.currentUserId != id) {
+      throw const AuthException('Account changed while loading your profile.');
+    }
+    final details = jsonMap(data['details']);
+    final completion = jsonMap(data['completion']);
+    final social = jsonMap(data['social']);
+    final skillRows = jsonRows(data['skills']);
+    final interestRows = jsonRows(data['interests']);
+    final customInterestRows = jsonRows(data['custom_interests']);
+    final typeRows = jsonRows(data['opportunity_types']);
+    final preference = jsonMap(data['preferences']);
+    final achievements = social['achievements'];
     setState(() {
-      _skills = results[0] as List<Map<String, dynamic>>;
-      _interests = results[1] as List<Map<String, dynamic>>;
+      _loadedUserId = id;
+      _skills = jsonRows(data['skills_catalog']);
+      _interests = jsonRows(data['interests_catalog']);
       _hasPhoto = details['photo_available'] == true;
       _progress = (completion['percentage'] as num?)?.toDouble() ?? 0;
       _bio.text = stringValue(details['bio']);
-      _name.text = stringValue(jsonMap(results[8])['display_name'], _name.text);
+      _name.text = stringValue(
+        jsonMap(data['profile'])['display_name'],
+        _name.text,
+      );
+      _linkedin.text = stringValue(social['linkedin_url']);
+      _instagram.text = stringValue(social['instagram_url']);
+      _github.text = stringValue(social['github_url']);
+      _portfolio.text = stringValue(social['portfolio_url']);
+      _customInterests.text = customInterestRows
+          .map((row) => stringValue(row['name']))
+          .where((value) => value.isNotEmpty)
+          .join('\n');
+      _achievements.text = achievements is List
+          ? achievements.whereType<String>().join('\n')
+          : '';
       for (final row in skillRows) {
         if (row['skill_id'] is String) {
           _selectedSkills.add(row['skill_id'] as String);
@@ -444,33 +534,51 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
 
   Future<void> _pickPhoto() async {
     try {
-      final photo = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 4096,
-        maxHeight: 4096,
-        imageQuality: 90,
-      );
-      if (photo != null) setState(() => _photo = photo);
+      final photo = widget.pickPhoto == null
+          ? await ImagePicker().pickImage(
+              source: ImageSource.gallery,
+              maxWidth: 4096,
+              maxHeight: 4096,
+              imageQuality: 90,
+            )
+          : await widget.pickPhoto!();
+      if (photo != null && mounted) setState(() => _photo = photo);
     } catch (_) {
-      setState(
-        () => _error =
-            'Photo access was unavailable. Check your device permissions.',
-      );
+      if (mounted) {
+        setState(
+          () => _error =
+              'Photo access was unavailable. Check your device permissions.',
+        );
+      }
     }
   }
 
   Future<void> _save() async {
     if (_saving) return;
-    if (_bio.text.trim().length < 20 ||
-        _selectedSkills.isEmpty && _customSkill.text.trim().isEmpty ||
-        _selectedInterests.isEmpty && !_explore ||
-        _linkedin.text.trim().isEmpty ||
-        _instagram.text.trim().isEmpty ||
-        _github.text.trim().isEmpty ||
-        !_hasPhoto && _photo == null) {
+    final userId = _loadedUserId;
+    if (userId == null || widget.repository.currentUserId != userId) {
       setState(
         () => _error =
-            'Complete every required field, including a photo, 20-character biography, one skill, an interest preference and all three social links.',
+            'Your account changed. Reopen profile completion before saving.',
+      );
+      return;
+    }
+    final customInterests = _multilineValues(_customInterests.text);
+    final achievements = _multilineValues(_achievements.text);
+    if (_bio.text.trim().length < 20 ||
+        _selectedSkills.isEmpty && _customSkill.text.trim().isEmpty ||
+        _selectedInterests.isEmpty && customInterests.isEmpty && !_explore ||
+        !isValidRequiredSocialProfileUrl(_linkedin.text, 'linkedin') ||
+        !isValidRequiredSocialProfileUrl(_instagram.text, 'instagram') ||
+        !isValidRequiredSocialProfileUrl(_github.text, 'github') ||
+        !_hasPhoto && _photo == null ||
+        customInterests.length > 20 ||
+        customInterests.any((value) => value.length < 2 || value.length > 80) ||
+        achievements.length > 10 ||
+        achievements.any((value) => value.length > 200)) {
+      setState(
+        () => _error =
+            'Complete every required field with valid HTTPS social profile links. Custom interests are limited to 20 entries and achievements to 10 entries of 200 characters or fewer.',
       );
       return;
     }
@@ -480,11 +588,19 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
     });
     try {
       if (_photo != null) {
-        await MobileUploadApi(
-          Supabase.instance.client.auth,
-          AppConfig.fromBuild,
-        ).uploadProfilePhoto(_photo!);
+        if (widget.uploadPhoto == null) {
+          await MobileUploadApi(
+            widget.repository.client.auth,
+            AppConfig.fromBuild,
+          ).uploadProfilePhoto(_photo!);
+        } else {
+          await widget.uploadPhoto!(_photo!);
+        }
+        if (!mounted || widget.repository.currentUserId != userId) return;
         _hasPhoto = true;
+      }
+      if (widget.repository.currentUserId != userId) {
+        throw const AuthException('Account changed while saving your profile.');
       }
       await widget.repository.saveProfile(
         name: _name.text.trim(),
@@ -500,11 +616,14 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
             ? []
             : [_customSkill.text.trim()],
         interests: _selectedInterests.toList(),
+        customInterests: customInterests,
+        achievements: achievements,
         exploreEverything: _explore,
         opportunityTypes: _selectedTypes.toList(),
       );
+      if (!mounted || widget.repository.currentUserId != userId) return;
       final state = await widget.repository.accessState();
-      if (!mounted) return;
+      if (!mounted || widget.repository.currentUserId != userId) return;
       if (state.profileComplete && state.verified) {
         context.go('/home');
       } else {
@@ -531,6 +650,16 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      if (snapshot.hasError) {
+        return _ProfileError(
+          onRetry: () {
+            final retry = _initialize();
+            setState(() {
+              _load = retry;
+            });
+          },
+        );
       }
       return Scaffold(
         appBar: AppBar(
@@ -655,6 +784,15 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
               value: _explore,
               onChanged: (value) => setState(() => _explore = value),
             ),
+            TextField(
+              controller: _customInterests,
+              minLines: 1,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Custom interests (optional)',
+                hintText: 'Enter one interest per line',
+              ),
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: _linkedin,
@@ -686,6 +824,16 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
               keyboardType: TextInputType.url,
               decoration: const InputDecoration(
                 labelText: 'Portfolio (optional)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _achievements,
+              minLines: 1,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'Achievements (optional)',
+                hintText: 'Enter one achievement per line',
               ),
             ),
             if (_error != null)

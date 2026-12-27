@@ -6,6 +6,11 @@ class ZevunioRepository {
   ZevunioRepository(this.client);
   final SupabaseClient client;
 
+  String? get currentUserId => client.auth.currentUser?.id;
+
+  Stream<String?> get currentUserIdChanges =>
+      client.auth.onAuthStateChange.map((_) => currentUserId).distinct();
+
   Future<AccessState> accessState() async {
     final user = client.auth.currentUser;
     if (user == null) throw const AuthException('Sign in to continue.');
@@ -71,16 +76,112 @@ class ZevunioRepository {
   }
 
   Future<Map<String, dynamic>> verificationStatus() async {
-    final userId = client.auth.currentUser?.id;
+    final userId = currentUserId;
     if (userId == null) throw const AuthException('Sign in to continue.');
-    final row = await client
-        .from('student_verifications')
-        .select(
-          'status,submitted_at,reviewed_at,expires_at,rejection_reason_code',
-        )
-        .eq('user_id', userId)
-        .maybeSingle();
-    return jsonMap(row);
+    final results = await Future.wait<dynamic>([
+      client
+          .from('student_verifications')
+          .select(
+            'status,submitted_at,reviewed_at,expires_at,rejection_reason_code',
+          )
+          .eq('user_id', userId)
+          .maybeSingle(),
+      client
+          .from('student_profiles')
+          .select('academic_reverification_required_at')
+          .eq('user_id', userId)
+          .maybeSingle(),
+    ]);
+    if (currentUserId != userId) {
+      throw const AuthException('Account changed while checking status.');
+    }
+    final verificationRow = results[0];
+    final studentRow = results[1];
+    if (verificationRow != null && verificationRow is! Map ||
+        studentRow != null && studentRow is! Map) {
+      throw const FormatException('Verification status response is invalid.');
+    }
+    final verification = jsonMap(verificationRow);
+    final student = jsonMap(studentRow);
+    final rawStatus = verification['status'];
+    const validStatuses = {
+      'not_submitted',
+      'pending_review',
+      'approved',
+      'rejected',
+      'expired',
+      'revoked',
+    };
+    if (verification.isNotEmpty &&
+        (rawStatus is! String || !validStatuses.contains(rawStatus))) {
+      throw const FormatException('Verification status response is invalid.');
+    }
+    final status = student['academic_reverification_required_at'] != null
+        ? 'reverification_required'
+        : rawStatus is String
+        ? rawStatus
+        : 'not_submitted';
+    return {...verification, 'status': status};
+  }
+
+  Future<Map<String, dynamic>> profileEditorData() async {
+    final userId = currentUserId;
+    if (userId == null) throw const AuthException('Sign in to continue.');
+    final results = await Future.wait<dynamic>([
+      taxonomy('skills'),
+      taxonomy('interests'),
+      profileDetails(),
+      client.rpc('student_profile_completion'),
+      client
+          .from('student_profile_skills')
+          .select('skill_id,custom_skill_name')
+          .eq('user_id', userId),
+      client
+          .from('student_interests')
+          .select('interest_id')
+          .eq('user_id', userId),
+      client
+          .from('student_custom_interests')
+          .select('name')
+          .eq('user_id', userId),
+      client
+          .from('student_opportunity_preferences')
+          .select('opportunity_type_id')
+          .eq('user_id', userId),
+      client
+          .from('student_discovery_preferences')
+          .select('explore_everything,all_opportunity_types')
+          .eq('user_id', userId)
+          .maybeSingle(),
+      client
+          .from('profiles')
+          .select('display_name')
+          .eq('user_id', userId)
+          .maybeSingle(),
+      client
+          .from('student_social_profiles')
+          .select(
+            'linkedin_url,instagram_url,github_url,portfolio_url,achievements',
+          )
+          .eq('user_id', userId)
+          .maybeSingle(),
+    ]);
+    if (currentUserId != userId) {
+      throw const AuthException('Account changed while loading your profile.');
+    }
+    return {
+      'skills_catalog': jsonRows(results[0]),
+      'interests_catalog': jsonRows(results[1]),
+      'details': jsonMap(results[2]),
+      'completion': jsonMap(results[3]),
+      'skills': jsonRows(results[4]),
+      'interests': jsonRows(results[5]),
+      'custom_interests': jsonRows(results[6]),
+      'opportunity_types': jsonRows(results[7]),
+      'preferences': jsonMap(results[8]),
+      'profile': jsonMap(results[9]),
+      'social': jsonMap(results[10]),
+    };
   }
 
   Future<List<Opportunity>> dashboard() async {
@@ -277,6 +378,8 @@ class ZevunioRepository {
     required List<String> skills,
     required List<String> customSkills,
     required List<String> interests,
+    required List<String> customInterests,
+    required List<String> achievements,
     required bool exploreEverything,
     required List<String> opportunityTypes,
   }) async {
@@ -289,7 +392,7 @@ class ZevunioRepository {
         'p_instagram_url': instagram,
         'p_github_url': github,
         'p_portfolio_url': portfolio,
-        'p_achievements': <String>[],
+        'p_achievements': achievements,
         'p_skill_ids': skills,
         'p_custom_skills': customSkills,
         'p_interest_ids': interests,
@@ -299,7 +402,7 @@ class ZevunioRepository {
       'save_student_discovery_preferences',
       params: {
         'p_interest_ids': interests,
-        'p_custom_interests': <String>[],
+        'p_custom_interests': customInterests,
         'p_explore_everything': exploreEverything,
         'p_opportunity_type_ids': opportunityTypes,
         'p_require_interest': true,

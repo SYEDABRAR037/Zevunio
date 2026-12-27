@@ -342,3 +342,32 @@ The initial mobile verification status request previously caught backend errors 
 The screen now exposes a retry state without upload controls until a status request succeeds. A later refresh failure keeps the last loaded status visible and displays the network error. Status reads now use the shared repository client rather than a global Supabase singleton. No database authorization or upload policy changed.
 
 Validation ran in the local source checkout. The focused widget regression suite passed 3/3. `flutter analyze` passed. The complete Flutter unit/widget/contract suite passed 16/16. Cloud runtime access was unavailable from this chat, and the local checkout remained one documentation/build commit behind the remote while this report was prepared. No live database, Android runtime, iOS, backend, or web/mobile synchronization tests ran. Phase 8.1 remains incomplete.
+
+## Student verification and profile continuation — 2026-12-27
+
+### Corrections
+
+- A verification refresh error could leave the previously loaded state on screen. Status-dependent submission and navigation actions were still present and could appear usable. The screen now models initial loading, current status, refresh in progress, stale status, and unavailable status separately. It retains the last confirmed status for explanation, disables all status-dependent actions until a successful current refresh, provides retry, coalesces same-account refreshes, discards old-generation responses, and clears prior status when the authenticated account changes. The repository validates returned status values and checks the current user again after reading verification and academic re-verification state. Database policies and storage authorization were not changed.
+- The mandatory profile editor did not preload required social URLs or optional portfolio and achievements. Saving sent an empty achievements array and omitted custom interests, so editing could lose existing values. The editor now reads and resubmits these fields, validates required HTTPS social profile URLs, and keeps existing profile-completion requirements. It shows a retry state when its initial data load fails.
+- A profile editor could retain a prior account's draft in a mounted screen after an account switch. It now clears the in-memory controllers, photo selection, selection sets, and completion state on an auth identity change, then loads the new account's data. Save checks also compare the current identity before and after uploads and database calls.
+
+### Local automated validation
+
+| Check | Result | Scope |
+|---|---:|---|
+| `dart format` | Passed | Five touched Dart source/test files were formatted. |
+| `flutter analyze` | Passed, no issues | `apps/mobile` source. |
+| `flutter test --no-pub` | Passed, 36/36 | Unit, widget, and contract tests. The suite includes verification failure/retry/stale states, malformed responses, account switches, out-of-order and overlapping requests, profile field preservation, required-field and URL validation, synthetic photo upload success/failure, profile load retry, and profile account switching. |
+| Database/API, Android/iOS integration, native image picker, reviewer approval/revocation, referral qualification, persisted cross-platform sync | Not run | No local API or Mailpit endpoint was responding, `adb` was unavailable in this shell, and the available Cloud environments had no execution tool in this session. |
+
+The profile photo upload success/failure assertions use injected synthetic callbacks and a fake repository. They validate client screen behavior only. They do not establish that a real image was uploaded, that Storage accepted it, or that profile completion was persisted. Likewise, verification screen regressions use a fake repository. They do not replace live API tests.
+
+### Integration journey status
+
+The existing integration targets remain separate. `qa_auth_registration_test.dart` covers native registration and local email callbacks, while `qa_onboarding_test.dart` covers a synthetic academic onboarding case. A single end-to-end native journey that includes real image selection/upload, an approval through the web administrator UI, profile completion, website recognition, and subsequent revocation has not been implemented or run. The backend and app endpoints at `127.0.0.1:56321`, `:56324`, and `:3300` were unavailable when checked. No approval was simulated in client state and no account was touched. Referral qualification and its 100-point ledger award remain untested in this continuation.
+
+### Environment and disposition
+
+At the read-only check, the data volume showed about 33 GiB available. Ports `3000`, `3300`, `54321`, `56321`, and `56324` did not respond, and `adb` was not on the shell path. Cloud environment configurations were listed as runnable, but this session exposed no Cloud execution tool. Only lightweight formatting, analysis, and Flutter tests were run. No app build, emulator launch, database reset, migration, or live account operation occurred.
+
+No database migration was required. The previously unresolved authenticated 50,000-opportunity keyword-search timeout and pending migration status are unchanged. Phase 8.1 remains incomplete. Phase 9 has not started.
