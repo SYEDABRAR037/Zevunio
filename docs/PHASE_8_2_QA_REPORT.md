@@ -87,7 +87,7 @@ Phase 8.1 remains incomplete. Phase 9 has not started.
 
 ### Workspace and preservation
 
-- Validation continued in the owner-authorized new local checkout `/Users/syedabrarahmed/Developer/Zevunio-Development` on `feature/phase-8-flutter-mobile-app`, based on `71c4e83952b68678b580b9f62e2fd96d0a7c6344`. The original Desktop checkout and recovery archives were left untouched.
+- Validation continued in the owner-authorized new local checkout on `feature/phase-8-flutter-mobile-app`, based on `71c4e83952b68678b580b9f62e2fd96d0a7c6344`. The original Desktop checkout and recovery archives were left untouched.
 - Only the marker-verified synthetic `ZevunioPhase41QA` environment was used for stateful tests. Its app/API/database/Mailpit ports were 3300/56321/56322/56324. No reset or prepare ran. No shared database call targeted port 54322. No owner account or private profile was accessed.
 - The new local workspace had about 14 GiB free before the final checks. No cleanup was performed.
 
