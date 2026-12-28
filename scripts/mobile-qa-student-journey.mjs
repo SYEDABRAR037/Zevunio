@@ -2,7 +2,8 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, statSync,
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { assertIsolatedQaEnvironment, QA_CONTAINER, QA_PORTS, QA_PROJECT_ID } from './qa-isolated-env.mjs';
 
 const root = process.cwd();
@@ -19,6 +20,7 @@ const evidenceRoot = resolve(qaRoot, 'native-evidence');
 const webEvidenceRoot = resolve(evidenceRoot, 'web');
 const mobileEvidenceRoot = resolve(evidenceRoot, 'android');
 const baseUrl = `http://127.0.0.1:${QA_PORTS.app}`;
+const execFileAsync = promisify(execFile);
 
 function fail(message) {
   throw new Error(message);
@@ -32,6 +34,41 @@ function parseEnv(source) {
     if (split > 0) result[line.slice(0, split)] = line.slice(split + 1).replace(/^"|"$/g, '');
   }
   return result;
+}
+
+function readVerifiedQaEnvironment() {
+  let marker;
+  let env;
+  try {
+    marker = JSON.parse(readFileSync(markerPath, 'utf8'));
+    env = { ...process.env, ...parseEnv(readFileSync(envPath, 'utf8')) };
+  } catch {
+    fail('The independent disposable QA marker or local environment file is unavailable.');
+  }
+  if (marker.disposable !== true || marker.markerVersion !== 1 || marker.projectId !== QA_PROJECT_ID ||
+      marker.databaseContainer !== QA_CONTAINER || marker.ports?.api !== QA_PORTS.api ||
+      marker.ports?.database !== QA_PORTS.database || marker.ports?.app !== QA_PORTS.app) {
+    fail('Independent disposable-project marker did not match the reserved ZevunioPhase41QA services.');
+  }
+  assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env });
+  return env;
+}
+
+function assertDeviceReady(deviceId) {
+  if (!deviceId || !existsSync(adbPath)) fail('A ready Android emulator and ADB are required.');
+  try {
+    const deviceList = execFileSync(adbPath, ['devices'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 10_000,
+    });
+    if (!new RegExp(`^${deviceId}\\s+device(?:\\s|$)`, 'm').test(deviceList)) {
+      fail('The requested Android device is not ready in ADB.');
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message === 'The requested Android device is not ready in ADB.') throw error;
+    fail('ADB device readiness check timed out or failed.');
+  }
 }
 
 function sleep(ms, signal) {
@@ -151,15 +188,31 @@ async function login(page, email, password) {
   await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 30_000 });
 }
 
-function runAdb(deviceId, args, options = {}) {
-  return execFileSync(adbPath, ['-s', deviceId, ...args], {
-    encoding: options.encoding ?? 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    maxBuffer: 8 * 1024 * 1024,
-  });
+async function runAdb(deviceId, args, { encoding = 'utf8', timeoutMs = 12_000, signal } = {}) {
+  if (signal?.aborted) fail('ADB operation cancelled after another journey stage failed.');
+  const commandArgs = deviceId ? ['-s', deviceId, ...args] : args;
+  const label = args.slice(0, 2).map((part) => String(part).split(/\s+/)[0]).join(' ');
+  try {
+    const { stdout } = await execFileAsync(adbPath, commandArgs, {
+      encoding,
+      timeout: timeoutMs,
+      maxBuffer: 8 * 1024 * 1024,
+      signal,
+      windowsHide: true,
+    });
+    return stdout;
+  } catch (error) {
+    if (error?.name === 'AbortError' || signal?.aborted) {
+      fail(`ADB ${label} was cancelled after another journey stage failed.`);
+    }
+    if (error?.code === 'ETIMEDOUT' || error?.killed) {
+      fail(`ADB ${label} timed out after ${timeoutMs} ms.`);
+    }
+    fail(`ADB ${label} failed with exit ${error?.code ?? 'unknown'}.`);
+  }
 }
 
-function prepareJourneyFlutterWorkspace() {
+function prepareJourneyFlutterWorkspace(integrationTarget = 'qa_student_journey_test.dart') {
   mkdirSync(journeyFlutterRoot, { recursive: true });
   const trackedFiles = execFileSync('git', ['ls-files', '-z', 'apps/mobile'], {
     cwd: root,
@@ -184,9 +237,10 @@ function prepareJourneyFlutterWorkspace() {
     copyFileSync(sourcePath, destinationPath);
   }
   // This test is new and intentionally remains untracked until reviewed.
-  const journeyTestPath = resolve(root, 'apps/mobile/integration_test/qa_student_journey_test.dart');
-  if (!existsSync(journeyTestPath)) fail('The dedicated synthetic student journey test is missing.');
-  const journeyDestination = resolve(journeyFlutterRoot, 'integration_test/qa_student_journey_test.dart');
+  if (!/^[a-z0-9_]+\.dart$/.test(integrationTarget)) fail('The requested native integration target name is invalid.');
+  const journeyTestPath = resolve(root, 'apps/mobile/integration_test', integrationTarget);
+  if (!existsSync(journeyTestPath)) fail(`The native integration target ${integrationTarget} is missing.`);
+  const journeyDestination = resolve(journeyFlutterRoot, 'integration_test', integrationTarget);
   mkdirSync(dirname(journeyDestination), { recursive: true });
   if (!existsSync(journeyDestination) ||
       !readFileSync(journeyDestination).equals(readFileSync(journeyTestPath))) {
@@ -216,74 +270,269 @@ async function writeSyntheticImage(filePath, label, profile = false) {
   await sharp(svg).png().toFile(filePath);
 }
 
-async function makeImageAvailable(deviceId, imagePath, basename) {
-  const destination = `/sdcard/Pictures/ZevunioSynthetic/${basename}`;
-  runAdb(deviceId, ['shell', 'mkdir', '-p', '/sdcard/Pictures/ZevunioSynthetic']);
-  runAdb(deviceId, ['push', imagePath, destination]);
-  runAdb(deviceId, [
+function decodeXmlAttribute(value) {
+  return value
+    .replaceAll('&quot;', '"')
+    .replaceAll('&apos;', "'")
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+}
+
+function parsePickerNodes(xml) {
+  return [...xml.matchAll(/<node\b([^>]*?)\/?\s*>/g)].map((match) => {
+    const attributes = Object.fromEntries(
+      [...match[1].matchAll(/([a-zA-Z-]+)="([^"]*)"/g)]
+        .map((attribute) => [attribute[1], decodeXmlAttribute(attribute[2])]),
+    );
+    const bounds = attributes.bounds?.match(/^\[(\d+),(\d+)\]\[(\d+),(\d+)\]$/);
+    return {
+      text: attributes.text ?? '',
+      description: attributes['content-desc'] ?? '',
+      className: attributes.class ?? '',
+      clickable: attributes.clickable === 'true',
+      bounds: bounds ? bounds.slice(1).map(Number) : null,
+    };
+  });
+}
+
+function nodeCenter(node) {
+  if (!node.bounds) return null;
+  const [left, top, right, bottom] = node.bounds;
+  if (right <= left || bottom <= top) return null;
+  return { x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2) };
+}
+
+function uniqueNode(nodes, predicate, label) {
+  const matching = nodes.filter((node) => predicate(node) && nodeCenter(node));
+  const clickable = matching.filter((node) => node.clickable);
+  const source = clickable.length > 0 ? clickable : matching;
+  const byBounds = new Map(source.map((node) => [node.bounds.join(','), node]));
+  if (byBounds.size !== 1) {
+    fail(`The Android picker did not expose one unique accessible ${label} target.`);
+  }
+  return [...byBounds.values()][0];
+}
+
+async function currentForeground(deviceId, signal) {
+  const activities = await runAdb(deviceId, ['shell', 'dumpsys', 'activity', 'activities'], {
+    timeoutMs: 12_000,
+    signal,
+  });
+  const activityLine = activities.split(/\r?\n/).find((line) =>
+    /topResumedActivity=|ResumedActivity:|mResumedActivity:/.test(line));
+  const component = activityLine?.match(/\bu\d+\s+([^\s}]+)/)?.[1] ?? null;
+  const windows = await runAdb(deviceId, ['shell', 'dumpsys', 'window', 'windows'], {
+    timeoutMs: 12_000,
+    signal,
+  });
+  const focusLine = windows.split(/\r?\n/).find((line) =>
+    /mCurrentFocus=Window|mFocusedApp=/.test(line)) ?? '';
+  if (/AppNotRespondingDialog|AnrDialog|Application Not Responding/i.test(focusLine)) {
+    fail('Android ANR dialog detected in the current focused window.');
+  }
+  return { activityLine: activityLine ?? '', component, focusLine };
+}
+
+function isPickerComponent(component) {
+  if (!component) return false;
+  const packageName = component.split('/')[0];
+  return new Set([
+    'com.google.android.photopicker',
+    'com.google.android.providers.media.module',
+    'com.android.providers.media',
+  ]).has(packageName);
+}
+
+function isZevunioComponent(component) {
+  return component?.startsWith('com.zevunio.mobile.dev/') ?? false;
+}
+
+async function readPickerNodes(deviceId, signal) {
+  await runAdb(deviceId, ['shell', 'uiautomator', 'dump', '/sdcard/zevunio-picker-window.xml'], {
+    timeoutMs: 15_000,
+    signal,
+  });
+  const xml = await runAdb(deviceId, ['exec-out', 'cat', '/sdcard/zevunio-picker-window.xml'], {
+    timeoutMs: 8_000,
+    signal,
+  });
+  if (/System UI.{0,50}(?:isn.t|is not) responding|Process system isn.t responding/i.test(xml)) {
+    fail('Android System UI ANR dialog detected in the current picker window.');
+  }
+  return parsePickerNodes(xml);
+}
+
+async function tapAccessibleNode(deviceId, node, signal) {
+  const center = nodeCenter(node);
+  if (!center) fail('The selected Android accessibility node has no valid on-screen bounds.');
+  await runAdb(deviceId, ['shell', 'input', 'tap', String(center.x), String(center.y)], {
+    timeoutMs: 8_000,
+    signal,
+  });
+}
+
+async function waitForIndexedFixture(deviceId, albumName, fileName, signal) {
+  const relativePath = `Pictures/${albumName}/`;
+  const where = `_display_name='${fileName}'`;
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const escapedWhere = where.replaceAll("'", "\\'");
+    const command = `content query --uri content://media/external/images/media --projection _id:_display_name:relative_path --where ${escapedWhere}`;
+    const rows = await runAdb(deviceId, ['shell', command], { timeoutMs: 8_000, signal });
+    const exactRows = rows.split(/\r?\n/).filter((row) =>
+      row.startsWith('Row:') && row.includes(`_display_name=${fileName}`) && row.includes(`relative_path=${relativePath}`));
+    if (exactRows.length === 1) return;
+    if (exactRows.length > 1) fail('MediaStore returned duplicate rows for one synthetic picker fixture.');
+    await sleep(400, signal);
+  }
+  fail('MediaStore did not index the exact synthetic image in its isolated picker album.');
+}
+
+async function makeImageAvailable(deviceId, imagePath, albumName, fileName, signal) {
+  if (!/^[A-Za-z0-9_-]+$/.test(albumName) || !/^zevunio-[A-Za-z0-9_-]+\.png$/.test(fileName)) {
+    fail('Synthetic picker fixture names did not match the safe naming rules.');
+  }
+  const destination = `/sdcard/Pictures/${albumName}/${fileName}`;
+  await runAdb(deviceId, ['shell', 'mkdir', '-p', `/sdcard/Pictures/${albumName}`], { timeoutMs: 8_000, signal });
+  await runAdb(deviceId, ['push', imagePath, destination], { timeoutMs: 15_000, signal });
+  await runAdb(deviceId, [
     'shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
     '-d', `file://${destination}`,
-  ]);
-  await sleep(900);
+  ], { timeoutMs: 12_000, signal });
+  await waitForIndexedFixture(deviceId, albumName, fileName, signal);
 }
 
-function pickerIsForeground(deviceId) {
-  const state = runAdb(deviceId, ['shell', 'dumpsys', 'activity', 'activities']);
-  return /com\.google\.android\.providers\.media\.module|com\.android\.providers\.media|PhotoPicker/i.test(state);
-}
-
-async function selectSyntheticPickerItem(deviceId, imagePath, fileName, signal) {
-  await makeImageAvailable(deviceId, imagePath, fileName);
-  const deadline = Date.now() + 45_000;
-  while (Date.now() < deadline && !pickerIsForeground(deviceId)) await sleep(350, signal);
-  if (!pickerIsForeground(deviceId)) fail('Native Android photo picker did not become the foreground activity.');
-
-  let selectedBounds = null;
+async function capturePickerDiagnostics(deviceId, label) {
+  const safeLabel = label.replace(/[^a-z0-9-]/gi, '-').slice(0, 48);
+  const screenshotPath = resolve(mobileEvidenceRoot, `picker-${safeLabel}.png`);
+  const metadataPath = resolve(mobileEvidenceRoot, `picker-${safeLabel}.json`);
+  let foreground = { activityLine: '', component: null, focusLine: '' };
   try {
-    runAdb(deviceId, ['shell', 'uiautomator', 'dump', '/sdcard/zevunio-picker-window.xml']);
-    const xml = runAdb(deviceId, ['exec-out', 'cat', '/sdcard/zevunio-picker-window.xml']);
-    const nodes = [...xml.matchAll(/<node\b([^>]+)>/g)].map((match) => match[1]);
-    const candidates = nodes.flatMap((attrs) => {
-      const className = attrs.match(/class="([^"]+)"/)?.[1] ?? '';
-      const resource = attrs.match(/resource-id="([^"]+)"/)?.[1] ?? '';
-      const content = attrs.match(/content-desc="([^"]*)"/)?.[1] ?? '';
-      const bounds = attrs.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-      if (!bounds) return [];
-      const [, left, top, right, bottom] = bounds.map(Number);
-      const width = right - left;
-      const height = bottom - top;
-      const likelyPhoto = /image|photo|thumbnail|media/i.test(`${className} ${resource} ${content}`);
-      if (!likelyPhoto || width < 80 || height < 80 || width > 900 || height > 900) return [];
-      return [{ x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), top }];
-    }).sort((first, second) => first.top - second.top);
-    selectedBounds = candidates[0] ?? null;
+    foreground = await currentForeground(deviceId);
   } catch {
-    selectedBounds = null;
+    foreground = { activityLine: 'unavailable', component: null, focusLine: 'unavailable' };
   }
-  // The synthetic image is inserted immediately before each picker request,
-  // so it is the first item in Android's Recent gallery if accessibility nodes
-  // do not expose a semantic thumbnail target.
-  const target = selectedBounds ?? { x: 170, y: 570 };
-  runAdb(deviceId, ['shell', 'input', 'tap', String(target.x), String(target.y)]);
-  const returnDeadline = Date.now() + 20_000;
-  while (Date.now() < returnDeadline) {
-    const activity = runAdb(deviceId, ['shell', 'dumpsys', 'activity', 'activities']);
-    if (/com\.zevunio\.mobile\.dev/i.test(activity) && !pickerIsForeground(deviceId)) return;
+  try {
+    const image = await runAdb(deviceId, ['exec-out', 'screencap', '-p'], {
+      encoding: 'buffer',
+      timeoutMs: 10_000,
+    });
+    writeFileSync(screenshotPath, image);
+  } catch {
+    // The JSON diagnostic below remains useful when the emulator is not responsive enough to capture a frame.
+  }
+  writeFileSync(metadataPath, JSON.stringify({
+    capturedAt: new Date().toISOString(),
+    deviceId,
+    currentComponent: foreground.component,
+    currentWindowFocus: foreground.focusLine,
+    stage: safeLabel,
+  }, null, 2), { mode: 0o600 });
+}
+
+async function waitForPickerForeground(deviceId, signal, timeoutMs = 90_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const foreground = await currentForeground(deviceId, signal);
+    if (isPickerComponent(foreground.component)) return;
     await sleep(300, signal);
   }
-  fail('The Android photo picker did not return to Zevunio after selecting the synthetic image.');
+  fail('The current resumed Android activity did not become the native photo picker.');
 }
 
-function runFlutter(deviceId, definesPath, env, secrets) {
+async function selectSyntheticPickerItem(deviceId, albumName, fileName, signal) {
+  try {
+    await waitForPickerForeground(deviceId, signal);
+    let nodes = await readPickerNodes(deviceId, signal);
+    const albumVisible = () => nodes.some((node) => node.text === albumName || node.description === albumName);
+    if (!albumVisible()) {
+      const albumsTab = uniqueNode(nodes, (node) => node.text === 'Albums' || node.description === 'Albums', 'Albums tab');
+      await tapAccessibleNode(deviceId, albumsTab, signal);
+      const albumDeadline = Date.now() + 20_000;
+      while (Date.now() < albumDeadline) {
+        const foreground = await currentForeground(deviceId, signal);
+        if (!isPickerComponent(foreground.component)) fail('The Android photo picker closed before the synthetic album appeared.');
+        nodes = await readPickerNodes(deviceId, signal);
+        if (albumVisible()) break;
+        await sleep(300, signal);
+      }
+      if (!albumVisible()) fail('The indexed synthetic album did not appear in the Android picker Albums view.');
+    }
+    const albumNode = uniqueNode(nodes, (node) => node.text === albumName || node.description === albumName, 'synthetic album');
+    await tapAccessibleNode(deviceId, albumNode, signal);
+
+    const mediaDeadline = Date.now() + 20_000;
+    let imageTarget;
+    while (Date.now() < mediaDeadline) {
+      const foreground = await currentForeground(deviceId, signal);
+      if (!isPickerComponent(foreground.component)) fail('The Android photo picker closed before its synthetic image was selected.');
+      nodes = await readPickerNodes(deviceId, signal);
+      const exactName = nodes.filter((node) => node.text === fileName || node.description === fileName);
+      if (exactName.length > 0) {
+        imageTarget = uniqueNode(nodes, (node) => node.text === fileName || node.description === fileName, 'named synthetic image');
+        break;
+      }
+      const thumbnails = nodes.filter((node) => {
+        if (!node.clickable || !nodeCenter(node) || !node.bounds) return false;
+        const [left, top, right, bottom] = node.bounds;
+        const width = right - left;
+        const height = bottom - top;
+        return width >= 100 && height >= 100 && width <= 900 && height <= 900 &&
+          /imageview|thumbnail|photo/i.test(`${node.className} ${node.description}`);
+      });
+      const byBounds = new Map(thumbnails.map((node) => [node.bounds.join(','), node]));
+      if (byBounds.size === 1) {
+        imageTarget = [...byBounds.values()][0];
+        break;
+      }
+      await sleep(300, signal);
+    }
+    if (!imageTarget) fail('The picker did not expose one verified accessible target for the sole image in the synthetic album.');
+    await tapAccessibleNode(deviceId, imageTarget, signal);
+
+    const returnDeadline = Date.now() + 20_000;
+    let confirmationTapped = false;
+    while (Date.now() < returnDeadline) {
+      const foreground = await currentForeground(deviceId, signal);
+      if (isZevunioComponent(foreground.component)) return;
+      if (!isPickerComponent(foreground.component)) {
+        fail('The native picker left the expected application and picker activities.');
+      }
+      nodes = await readPickerNodes(deviceId, signal);
+      if (!confirmationTapped) {
+        const actions = nodes.filter((node) =>
+          node.clickable && /^(Add(?: \(\d+\))?|Select|Done|Use photo)$/i.test(node.text || node.description) && nodeCenter(node));
+        const uniqueActions = new Map(actions.map((node) => [node.bounds.join(','), node]));
+        if (uniqueActions.size === 1) {
+          confirmationTapped = true;
+          await tapAccessibleNode(deviceId, [...uniqueActions.values()][0], signal);
+        }
+      }
+      await sleep(300, signal);
+    }
+    fail('The native picker did not return to Zevunio after the verified synthetic image selection.');
+  } catch (error) {
+    await capturePickerDiagnostics(deviceId, 'selection-failed').catch(() => {});
+    throw error;
+  }
+}
+
+function runFlutter(deviceId, definesPath, env, secrets, { target = 'qa_student_journey_test.dart', extraDefines = [] } = {}) {
   const args = [
     'drive', '--driver=integration_test/qa_driver.dart',
-    '--target=integration_test/qa_student_journey_test.dart', '-d', deviceId,
-    '--dart-define=ZEVUNIO_ENV=qa',
-    `--dart-define=SUPABASE_URL=http://10.0.2.2:${QA_PORTS.api}`,
-    `--dart-define=SUPABASE_PUBLISHABLE_KEY=${env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}`,
-    `--dart-define=ZEVUNIO_SITE_ORIGIN=http://10.0.2.2:${QA_PORTS.app}`,
-    `--dart-define-from-file=${definesPath}`,
+    `--target=integration_test/${target}`, '-d', deviceId,
   ];
+  if (env?.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+    args.push(
+      '--dart-define=ZEVUNIO_ENV=qa',
+      `--dart-define=SUPABASE_URL=http://10.0.2.2:${QA_PORTS.api}`,
+      `--dart-define=SUPABASE_PUBLISHABLE_KEY=${env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}`,
+      `--dart-define=ZEVUNIO_SITE_ORIGIN=http://10.0.2.2:${QA_PORTS.app}`,
+    );
+  }
+  if (definesPath) args.push(`--dart-define-from-file=${definesPath}`);
+  args.push(...extraDefines);
   const child = spawn('flutter', args, {
     cwd: journeyFlutterRoot,
     env: {
@@ -340,14 +589,7 @@ function runFlutter(deviceId, definesPath, env, secrets) {
 }
 
 export async function runStudentJourney({ deviceId }) {
-  const marker = JSON.parse(readFileSync(markerPath, 'utf8'));
-  const env = { ...process.env, ...parseEnv(readFileSync(envPath, 'utf8')) };
-  if (marker.disposable !== true || marker.markerVersion !== 1 || marker.projectId !== QA_PROJECT_ID ||
-      marker.databaseContainer !== QA_CONTAINER || marker.ports?.api !== QA_PORTS.api ||
-      marker.ports?.database !== QA_PORTS.database || marker.ports?.app !== QA_PORTS.app) {
-    fail('Independent disposable-project marker did not match the reserved ZevunioPhase41QA services.');
-  }
-  assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env });
+  const env = readVerifiedQaEnvironment();
   // Build only from a disposable source copy under ignored QA state. Flutter
   // has no supported per-drive build-dir flag, and the existing APK in the
   // working tree may be cloud-dataless. This keeps Flutter away from it.
@@ -366,9 +608,7 @@ export async function runStudentJourney({ deviceId }) {
   }
   const appResponse = await fetch(`${baseUrl}/`, { signal: AbortSignal.timeout(3000), redirect: 'manual' });
   if (appResponse.status !== 200) fail(`Isolated web application did not return HTTP 200 on port ${QA_PORTS.app}.`);
-  if (!deviceId || !existsSync(adbPath)) fail('A ready Android emulator and ADB are required.');
-  const deviceList = execFileSync(adbPath, ['devices'], { encoding: 'utf8' });
-  if (!new RegExp(`^${deviceId}\\s+device(?:\\s|$)`, 'm').test(deviceList)) fail('The requested Android device is not ready in ADB.');
+  assertDeviceReady(deviceId);
 
   mkdirSync(webEvidenceRoot, { recursive: true });
   mkdirSync(mobileEvidenceRoot, { recursive: true });
@@ -380,8 +620,14 @@ export async function runStudentJourney({ deviceId }) {
   const coordinator = await startCoordinator(coordinatorToken, new Map());
   const verificationImage = resolve(evidenceRoot, `journey-document-${runId}.png`);
   const profileImage = resolve(evidenceRoot, `journey-avatar-${runId}.png`);
+  const verificationAlbum = `ZevunioQA-${runId}-verification`;
+  const profileAlbum = `ZevunioQA-${runId}-profile`;
+  const verificationFileName = `zevunio-verification-${runId}.png`;
+  const profileFileName = `zevunio-profile-${runId}.png`;
   await writeSyntheticImage(verificationImage, 'FICTIONAL / NO PERSONAL DATA');
   await writeSyntheticImage(profileImage, 'SYNTHETIC PROFILE ART', true);
+  await makeImageAvailable(deviceId, verificationImage, verificationAlbum, verificationFileName);
+  await makeImageAvailable(deviceId, profileImage, profileAlbum, profileFileName);
   const defines = JSON.stringify({
     QA_JOURNEY_EMAIL: journeyEmail,
     QA_JOURNEY_PASSWORD: journeyPassword,
@@ -542,10 +788,10 @@ export async function runStudentJourney({ deviceId }) {
       // app is installed and opens its native picker. Keep that initial build
       // allowance consistent with the registration-stage bound.
       await waitForStage(coordinator, 'verification_picker_open', { timeoutMs: 15 * 60_000, signal: cancellation.signal });
-      await selectSyntheticPickerItem(deviceId, verificationImage, `zevunio-verification-${runId}.png`, cancellation.signal);
+      await selectSyntheticPickerItem(deviceId, verificationAlbum, verificationFileName, cancellation.signal);
       coordinator.stages.add('verification_photo_selected');
       await waitForStage(coordinator, 'profile_picker_open', { timeoutMs: 8 * 60_000, signal: cancellation.signal });
-      await selectSyntheticPickerItem(deviceId, profileImage, `zevunio-profile-${runId}.png`, cancellation.signal);
+      await selectSyntheticPickerItem(deviceId, profileAlbum, profileFileName, cancellation.signal);
       coordinator.stages.add('profile_photo_selected');
     })();
 
@@ -574,5 +820,55 @@ export async function runStudentJourney({ deviceId }) {
     coordinator.server.close();
     if (browser) await browser.close().catch(() => {});
     if (existsSync(definesPath)) unlinkSync(definesPath);
+  }
+}
+
+export async function runPhotoPickerSmoke({ deviceId, repetitions = 3 }) {
+  if (!Number.isInteger(repetitions) || repetitions < 1 || repetitions > 3) {
+    fail('Picker smoke repetition count must be between one and three.');
+  }
+  readVerifiedQaEnvironment();
+  assertDeviceReady(deviceId);
+  mkdirSync(mobileEvidenceRoot, { recursive: true });
+  const runId = `${Date.now()}-${randomBytes(3).toString('hex')}`;
+  const fixtures = [];
+  for (let index = 1; index <= repetitions; index++) {
+    const albumName = `ZevunioPickerSmoke-${runId}-${index}`;
+    const fileName = `zevunio-picker-${runId}-${index}.png`;
+    const imagePath = resolve(evidenceRoot, `${fileName}`);
+    await writeSyntheticImage(imagePath, `FICTIONAL / PICKER SMOKE ${index}`);
+    await makeImageAvailable(deviceId, imagePath, albumName, fileName);
+    fixtures.push({ albumName, fileName });
+  }
+
+  prepareJourneyFlutterWorkspace('qa_picker_smoke_test.dart');
+  const mobileRun = runFlutter(
+    deviceId,
+    null,
+    null,
+    [],
+    {
+      target: 'qa_picker_smoke_test.dart',
+      extraDefines: [`--dart-define=QA_PICKER_EXPECTED_NAMES=${fixtures.map((fixture) => fixture.fileName).join(',')}`],
+    },
+  );
+  const cancellation = new AbortController();
+  try {
+    const selectionFlow = (async () => {
+      for (const fixture of fixtures) {
+        await selectSyntheticPickerItem(deviceId, fixture.albumName, fixture.fileName, cancellation.signal);
+      }
+    })();
+    await Promise.all([mobileRun.completion, selectionFlow]);
+    process.stdout.write(`PASS: actual Android photo picker selected and previewed ${repetitions} unique synthetic images without uploading them.\n`);
+    process.stdout.write(`Synthetic picker evidence directory: ${mobileEvidenceRoot}\n`);
+    return { passed: repetitions };
+  } catch (error) {
+    cancellation.abort();
+    mobileRun.stop();
+    throw error;
+  } finally {
+    cancellation.abort();
+    mobileRun.stop();
   }
 }

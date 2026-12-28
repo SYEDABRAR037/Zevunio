@@ -12,6 +12,16 @@ The runner built and installed an arm64-only APK from an ignored source-copy wor
 
 Earlier repository-wide `npm run lint` and targeted ESLint invocations stalled without progress. No web application source changed in this work. iOS, assistive-technology and 50,000-opportunity search limitations remain unchanged.
 
+## Android picker recovery continuation — 2026-12-28
+
+The existing `ZevunioPhase81Pixel` AVD was cold-booted with `-no-snapshot-load`; its data was not wiped. Android reported boot complete and initially reported no ANR since that boot. The AVD is Android 16/API 36 Google APIs ARM64, emulator 36.6.11.0. Its config specifies 2 GiB RAM and disables GPU acceleration. Emulator startup increased guest RAM to 2560 MiB and reported 4596 MiB host memory available against 5120 MiB for hardware rendering, selecting SwiftShader/llvmpipe software rendering. The host has 16 GiB physical RAM and had 22–25 GiB free disk during this continuation. This resource/renderer condition is a plausible contributor to UI stalls. The clean shutdown emitted a `glTexImage2D` error and a context-restore error, adding evidence of renderer instability without proving it caused the picker ANR. The precise ANR cause is unknown. Existing ANR log entries were older and did not provide a current picker stack.
+
+The runner now reads only the current resumed activity/current focus, checks for ANR dialogs, applies per-ADB-command timeouts with abort support, prepares images before opening the picker, waits for exact MediaStore rows, and chooses only a semantic album/image accessibility target. The blind coordinate fallback was removed. A shell quoting defect in the first MediaStore filter attempt was corrected after a read-only exact-file query.
+
+`npm run mobile:qa:picker-smoke` built and installed its isolated APK, indexed three synthetic fixtures, and started the actual Android picker screen. The first selection did not complete. The runner detected the Android System UI ANR in the picker UI and stopped. Result: **0/3 image preview cycles passed**. No document was uploaded. Android became unresponsive to the final diagnostic screenshot command, so the latest failure has redacted JSON state at `.qa/phase-4.1-isolated/native-evidence/android/picker-selection-failed.json`; the earlier captured ANR screen remains at `.qa/phase-4.1-isolated/native-evidence/android/journey-verification-picker-failure.png`. The emulator was then stopped with SIGINT and saved its normal boot snapshot without wiping data. No profile picker, verification, admin review, referral, or full student journey was attempted after this smoke failure.
+
+The project code and all 36 Flutter unit/widget/contract tests passed static validation in this continuation. The dedicated native smoke remains blocked by AVD System UI responsiveness. Do not keep rerunning it on this AVD. Use an authorized physical Android device or a stable emulator/runtime with reliable graphics support. The independent full student journey was not resumed because its prerequisite picker smoke failed.
+
 ## Flutter tests
 
 Run from `apps/mobile`:
