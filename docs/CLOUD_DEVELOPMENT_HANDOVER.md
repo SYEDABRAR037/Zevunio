@@ -166,3 +166,11 @@ Validation on isolated QA passed database lint, 457 pgTAP, 44 REST/Storage, 52 o
 The final plan was extracted from the same diagnostic run's retained local PostgreSQL logs after a bounded log tail proved too short. It was recovered without another 50k load. The diagnostic helper now reads the complete recent log window under a 60-second/128 MiB bound and verifies cleanup postconditions.
 
 Phase 8.1 remains incomplete because native verification/profile workflows, iOS runtime and other mobile acceptance items remain outstanding. The backend keyword timeout did not recur in the final matrix, but performance variability remains open. No Phase 9 work has started.
+
+## Phase 8.2 application validation handover — 2026-12-28, updated
+
+The recovered implementation is being validated in `/Users/syedabrarahmed/Developer/Zevunio-Development` on `feature/phase-8-flutter-mobile-app`, based on `71c4e83952b68678b580b9f62e2fd96d0a7c6344`. The original Desktop workspace and its recovery archives remain untouched. The existing disposable QA project was preserved, and migrations through `20261228070000_revision_decision_notification_owner.sql` were applied only to that project. Shared database port `54322` was not migrated, reset or accessed.
+
+The new local dependency install enabled successful `npm run lint`, `npm run typecheck`, `npm run build` (webpack) and `npm audit` (zero vulnerabilities). Direct rollback-only execution of all nine current pgTAP files passed 484/484. Isolated DB lint passed, REST/Storage passed 46/46, the communication unit suite passed 4/4, the database-backed Mailpit/WhatsApp mock integration passed, and six focused browser tests passed. `supabase test db` itself remains blocked against the old preserved QA checkout by File Provider I/O errors, and its persistent fixture count was corrected in source to use deterministic seeded IDs. Do not reset QA to address that CLI/checkout limitation.
+
+Phase 8.2 browser validation is complete for the tested local review and communication workflows. Real email/WhatsApp providers, phone verification, hosted scheduling, retention and public launch controls remain disabled or deferred. Phase 9 has not started.

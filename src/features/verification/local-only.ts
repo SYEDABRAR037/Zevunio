@@ -1,7 +1,7 @@
 import "server-only";
 
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { resolve, sep } from "node:path";
 
 const QA_PROJECT_ID = "ZevunioPhase41QA";
 const QA_PORTS = { api: 56321, database: 56322, app: 3300 } as const;
@@ -46,9 +46,25 @@ function isMarkedIsolatedQaEnvironment(projectRoot: string) {
  * its fixed project, database container and ports.
  */
 export function verificationUploadsEnabled() {
-  const projectRoot = resolve(process.cwd());
+  const checkoutRoot = resolve(process.cwd());
+  const configuredRoot = process.env.ZEVUNIO_QA_PROJECT_ROOT;
+  const externalQaRoot = process.env.ZEVUNIO_QA_EXTERNAL_ROOT === "1";
+  const projectRoot = process.env.ZEVUNIO_QA_MODE === "1" && configuredRoot
+    ? resolve(configuredRoot)
+    : checkoutRoot;
+  const expectedExternalSuffix = `${sep}.qa${sep}phase-4.1-isolated${sep}project`;
+  let projectRootMatchesConfiguration = projectRoot === checkoutRoot;
+  if (externalQaRoot) {
+    try {
+      projectRootMatchesConfiguration = projectRoot.endsWith(expectedExternalSuffix)
+        && existsSync(projectRoot)
+        && realpathSync(projectRoot) === projectRoot;
+    } catch {
+      projectRootMatchesConfiguration = false;
+    }
+  }
   const productionMode = process.env.NODE_ENV === "production";
-  const markedQaEnvironment = isMarkedIsolatedQaEnvironment(projectRoot);
+  const markedQaEnvironment = projectRootMatchesConfiguration && isMarkedIsolatedQaEnvironment(projectRoot);
   if (productionMode && !markedQaEnvironment) return false;
   const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!configuredUrl) return false;

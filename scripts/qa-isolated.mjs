@@ -311,7 +311,7 @@ async function runFullQa() {
     rmSync(artifactPath, { recursive: true, force: true });
   }
   const results = [];
-  for (const check of ["db:lint", "db:test", "db:test:api", "db:test:notifications", "db:benchmark:notifications", "qa:isolated:academic-catalog", "qa:isolated:search-matrix", "db:types", "db:test:retention", "lint", "typecheck"]) {
+  for (const check of ["qa:isolated:db-lint", "qa:isolated:db-test", "db:test:api", "db:test:notifications", "db:benchmark:notifications", "qa:isolated:academic-catalog", "qa:isolated:search-matrix", "qa:isolated:db-types", "db:test:retention", "lint", "typecheck"]) {
     await recordCheck(results, `npm run ${check}`, () => runPackage(check, env));
   }
   await recordCheck(results, "npm run build", () => runPackage("build", env));

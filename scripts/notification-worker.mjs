@@ -2,8 +2,11 @@ import nextEnv from "@next/env";
 import { createClient } from "@supabase/supabase-js";
 import { connect } from "node:net";
 import { createInterface } from "node:readline";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
+import { buildReviewEmail } from "./lib/review-email-templates.mjs";
+import { createWhatsAppProvider } from "./lib/whatsapp-provider.mjs";
 
 const qaProjectRoot = process.env.ZEVUNIO_QA_PROJECT_ROOT ?? join(process.cwd(), ".qa", "phase-4.1-isolated", "project");
 nextEnv.loadEnvConfig(qaProjectRoot, true);
@@ -25,7 +28,7 @@ function escapeHtml(value) {
   return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
-async function smtpSend({ to, subject, text, path }) {
+async function smtpSend({ to, subject, text, html, path }) {
   if (!to.toLowerCase().endsWith("@example.invalid")) throw new Error("recipient_not_synthetic");
   const smtpHost = "127.0.0.1";
   const smtpPort = Number(process.env.ZEVUNIO_QA_SMTP_PORT ?? "56325");
@@ -66,18 +69,29 @@ async function smtpSend({ to, subject, text, path }) {
     await command("MAIL FROM:<notifications@example.invalid>", [250]);
     await command(`RCPT TO:<${to}>`, [250, 251]);
     await command("DATA", [354]);
-    const absolutePath = new URL(path, appUrl).toString();
-    const safeText = escapeHtml(text).replaceAll("\n", "<br>");
-    const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#111322"><main style="max-width:560px;margin:32px auto;padding:24px"><p style="color:#7165E8;font-weight:700">Zevunio</p><h1>${escapeHtml(subject)}</h1><p>${safeText}</p><p><a href="${escapeHtml(absolutePath)}">Open in Zevunio</a></p><p style="font-size:12px;color:#5b6173">This local preview was captured by Mailpit. This is an optional opportunity update.</p></main></body></html>`;
+    const absolutePath = new URL(path ?? "/explore", appUrl).toString();
+    const safeSubject = String(subject).replace(/[\r\n\u0000-\u001f\u007f]/g, " ").slice(0, 160);
+    const plain = html ? text : `${text}\n\nOpen Zevunio: ${absolutePath}`;
+    const htmlContent = html ?? `<!doctype html><html lang="en"><body style="font-family:Arial,sans-serif;color:#111322"><main style="max-width:560px;margin:32px auto;padding:24px"><p style="color:#7165E8;font-weight:700">Zevunio</p><h1>${escapeHtml(safeSubject)}</h1><p>${escapeHtml(text).replaceAll("\n", "<br>")}</p><p><a href="${escapeHtml(absolutePath)}">Open in Zevunio</a></p></main></body></html>`;
+    const boundary = `zevunio-${randomUUID()}`;
     const body = [
       "From: Zevunio <notifications@example.invalid>",
       `To: <${to}>`,
-      `Subject: ${subject.replace(/[\r\n]/g, " ").slice(0, 160)}`,
+      `Subject: ${safeSubject}`,
       "MIME-Version: 1.0",
+      `Content-Type: multipart/alternative; boundary="${boundary}"`,
+      "",
+      `--${boundary}`,
+      'Content-Type: text/plain; charset="utf-8"',
+      "Content-Transfer-Encoding: 8bit",
+      "",
+      plain,
+      `--${boundary}`,
       'Content-Type: text/html; charset="utf-8"',
       "Content-Transfer-Encoding: 8bit",
       "",
-      html,
+      htmlContent,
+      `--${boundary}--`,
     ].map((line) => line.startsWith(".") ? `.${line}` : line).join("\r\n");
     socket.write(body + "\r\n.\r\n");
     const code = await reply();
@@ -89,8 +103,11 @@ async function smtpSend({ to, subject, text, path }) {
   }
 }
 
-async function processCycle() {
-  const totals = { inApp: 0, alertEvents: 0, emailDelivered: 0, emailRetried: 0, emailFailed: 0, emailCancelled: 0 };
+async function processCycle({ reviewOnly = false } = {}) {
+  const totals = { inApp: 0, alertEvents: 0, emailDelivered: 0, emailRetried: 0, emailFailed: 0, emailCancelled: 0,
+    reviewEmailDelivered: 0, reviewEmailRetried: 0, reviewEmailFailed: 0,
+    whatsappMockDelivered: 0, whatsappRetried: 0, whatsappFailed: 0, whatsappSuppressed: 0, reviewSummaries: 0 };
+  if (!reviewOnly) {
   const inApp = await client.rpc("notification_worker_process_in_app", { p_limit: 100 });
   if (inApp.error) throw new Error("in_app_delivery_rpc_failed");
   totals.inApp = inApp.data ?? 0;
@@ -100,6 +117,9 @@ async function processCycle() {
   totals.alertEvents = events.data ?? 0;
   const digests = await client.rpc("notification_worker_queue_digests", { p_limit: 100 });
   if (digests.error) throw new Error("digest_schedule_failed");
+  const reviewSummaries = await client.rpc("notification_worker_queue_review_summaries");
+  if (reviewSummaries.error) throw new Error("review_summary_queue_failed");
+  totals.reviewSummaries = reviewSummaries.data ?? 0;
 
   const claimed = await client.rpc("notification_worker_claim_email", { p_limit: 25 });
   if (claimed.error) throw new Error("email_claim_failed");
@@ -124,6 +144,53 @@ async function processCycle() {
       else totals.emailRetried += 1;
     }
   }
+  }
+
+  const reviewEmail = await client.rpc("notification_worker_claim_review_communications", { p_channel: "review_email", p_limit: 25 });
+  if (reviewEmail.error) throw new Error("review_email_claim_failed");
+  for (const job of reviewEmail.data ?? []) {
+    try {
+      const rendered = buildReviewEmail({ subject: job.title, body: job.body, targetPath: job.target_path, appOrigin: appUrl.toString(), templateKey: job.template_key });
+      await smtpSend({ to: job.recipient_email, ...rendered });
+      const result = await client.rpc("notification_worker_finish_review_communication", {
+        p_job_id: job.job_id, p_claim_token: job.claim_token, p_result: "delivered", p_provider_message_id: `mailpit-${job.job_id}`, p_error_code: null,
+      });
+      if (result.error) throw new Error("review_email_completion_failed");
+      totals.reviewEmailDelivered += 1;
+    } catch (error) {
+      const permanent = ["review_email_template_invalid", "review_email_origin_not_qa", "review_email_target_invalid", "recipient_not_synthetic"].includes(error?.message);
+      const code = permanent ? (error?.message === "recipient_not_synthetic" ? "recipient_not_synthetic" : "review_email_configuration_invalid") : "local_smtp_failed";
+      const result = await client.rpc("notification_worker_finish_review_communication", {
+        p_job_id: job.job_id, p_claim_token: job.claim_token, p_result: permanent ? "permanent_failure" : "retryable_failure", p_error_code: code,
+      });
+      if (result.error) totals.reviewEmailFailed += 1;
+      else if (result.data === "failed") totals.reviewEmailFailed += 1;
+      else totals.reviewEmailRetried += 1;
+    }
+  }
+
+  const whatsapp = await client.rpc("notification_worker_claim_review_communications", { p_channel: "whatsapp", p_limit: 25 });
+  if (whatsapp.error) throw new Error("whatsapp_claim_failed");
+  const provider = createWhatsAppProvider({ mode: process.env.ZEVUNIO_QA_WHATSAPP_PROVIDER ?? "disabled", isolatedQaVerified: true });
+  for (const job of whatsapp.data ?? []) {
+    try {
+      const result = await provider.sendTemplate({ recipientPhone: job.recipient_phone, templateKey: job.template_key, language: "en" });
+      const outcome = result.status === "delivered" ? "delivered" : result.status === "accepted" ? "accepted" : "configuration_required";
+      const completion = await client.rpc("notification_worker_finish_review_communication", {
+        p_job_id: job.job_id, p_claim_token: job.claim_token, p_result: outcome, p_provider_message_id: result.providerMessageId ?? null,
+        p_error_code: null,
+      });
+      if (completion.error) throw new Error("whatsapp_completion_failed");
+      if (completion.data === "delivered") totals.whatsappMockDelivered += 1;
+      else totals.whatsappSuppressed += 1;
+    } catch {
+      const completion = await client.rpc("notification_worker_finish_review_communication", {
+        p_job_id: job.job_id, p_claim_token: job.claim_token, p_result: "retryable_failure", p_error_code: "whatsapp_provider_temporary_failure",
+      });
+      if (completion.error || completion.data === "failed") totals.whatsappFailed += 1;
+      else totals.whatsappRetried += 1;
+    }
+  }
   return totals;
 }
 
@@ -144,13 +211,14 @@ async function main() {
       await new Promise((resolve) => setTimeout(resolve, interval));
     }
   }
-  process.stdout.write(JSON.stringify(await processCycle()) + "\n");
+  process.stdout.write(JSON.stringify(await processCycle({ reviewOnly: process.argv.includes("--review-only") })) + "\n");
 }
 
 main().catch((error) => {
   const safeCodes = new Set([
     "worker_status_failed", "in_app_delivery_rpc_failed", "alert_fanout_failed", "digest_schedule_failed",
     "email_claim_failed", "email_quiet_hours_check_failed", "email_completion_failed", "notification_worker_refused",
+    "review_summary_queue_failed", "review_email_claim_failed", "review_email_completion_failed", "whatsapp_claim_failed", "whatsapp_completion_failed",
   ]);
   const failureCode = safeCodes.has(error?.message) ? error.message : "unexpected_worker_failure";
   process.stderr.write(`Notification worker refused or failed its isolated local operation (${failureCode}). Check the QA marker and Mailpit service.\n`);

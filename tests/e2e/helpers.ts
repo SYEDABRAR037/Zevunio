@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { resolve, sep } from "node:path";
 import type { APIRequestContext } from "@playwright/test";
 import type { Database } from "@/types/database.types";
 
@@ -12,7 +12,7 @@ type LocalTestCredentialLabel = "student_verified" | "student_other_verified" | 
 
 export function getLocalTestCredential(label: LocalTestCredentialLabel): LocalTestCredential {
   assertQaMarkerWhenEnabled();
-  const credentialsPath = resolve(process.cwd(), ".local-test-credentials.json");
+  const credentialsPath = resolve(getQaProjectRoot(), ".local-test-credentials.json");
   if ((statSync(credentialsPath).mode & 0o777) !== 0o600) throw new Error("Local role-test credentials must have owner-only file permissions.");
   const credentials = JSON.parse(readFileSync(credentialsPath, "utf8")) as Record<string, Partial<LocalTestCredential>>;
   const credential = credentials[label];
@@ -37,7 +37,7 @@ function getLocalSupabaseUrl() {
 }
 
 function assertQaMarkerWhenEnabled() {
-  const root = resolve(process.cwd());
+  const root = getQaProjectRoot();
   const expectedMarker = resolve(root, "..", ".zevunio-disposable.json");
   if (process.env.ZEVUNIO_QA_PROJECT_ROOT !== root || process.env.ZEVUNIO_QA_PROJECT_ID !== "ZevunioPhase41QA"
     || process.env.ZEVUNIO_QA_MARKER_PATH !== expectedMarker || !existsSync(expectedMarker)) {
@@ -50,6 +50,23 @@ function assertQaMarkerWhenEnabled() {
     || marker.ports?.api !== 56321 || marker.ports?.database !== 56322 || marker.ports?.app !== 3300) {
     throw new Error("The isolated browser test marker failed validation.");
   }
+}
+
+function getQaProjectRoot() {
+  if (process.env.ZEVUNIO_QA_MODE !== "1") return resolve(process.cwd());
+  const configuredRoot = process.env.ZEVUNIO_QA_PROJECT_ROOT;
+  if (!configuredRoot) throw new Error("Browser tests refuse to run without an isolated QA project root.");
+  const root = resolve(configuredRoot);
+  const external = process.env.ZEVUNIO_QA_EXTERNAL_ROOT === "1";
+  if (external) {
+    const expectedSuffix = `${sep}.qa${sep}phase-4.1-isolated${sep}project`;
+    if (!root.endsWith(expectedSuffix) || !existsSync(root) || realpathSync(root) !== root) {
+      throw new Error("Browser tests refuse an unchecked or symlinked external QA root.");
+    }
+  } else if (root !== resolve(process.cwd())) {
+    throw new Error("Browser tests refuse a QA project outside the current checkout without explicit external-root authorization.");
+  }
+  return root;
 }
 
 function createLocalAdminClient() {

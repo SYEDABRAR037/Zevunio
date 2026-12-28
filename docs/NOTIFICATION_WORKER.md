@@ -31,3 +31,7 @@ Personalized publication alerts use a cursor and process at most 100 matching ca
 ## Production work still required
 
 A hosted scheduler, monitoring/alerting, dead-letter review, production SMTP, deliverability and unsubscribe compliance, push delivery, service-key rotation, rate controls and an operational incident runbook require separate production design. No hosted jobs or paid services are configured.
+
+## Phase 8.2 review outbox lanes
+
+The worker now has separate service-only claim paths for the private review_email and whatsapp lanes. The review email path is restricted to confirmed synthetic example.invalid recipients in the marker-verified QA environment and writes multipart plain-text/HTML messages to local Mailpit. Review email configuration errors fail permanently, while transport failures receive bounded backoff. The WhatsApp mock requires the QA marker and performs no network calls. The Meta-compatible provider mode remains disabled and returns configuration-required. Provider acceptance is distinct from confirmed delivery. See `ORGANISER_REVIEW_COMMUNICATIONS.md` for local setup and `PHASE_8_2_QA_REPORT.md` for executed checks and blocked application validation.

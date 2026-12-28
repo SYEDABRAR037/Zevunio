@@ -36,7 +36,7 @@ test("new organiser completes confirmation and can create each database-supporte
 });
 
 test("verified organisation owner sees scoped metrics, manages a draft and creates a Mailpit invitation", async ({ page, request }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const owner = getLocalTestCredential("organiser_verified");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/login?next=%2Forganiser%2Fdashboard");
@@ -180,6 +180,9 @@ test("verified organisation owner sees scoped metrics, manages a draft and creat
   await page.getByRole("button", { name: "Submit for review" }).click();
   await expect(page).toHaveURL(/\/organiser\/opportunities\?submitted=1$/);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Your opportunity was sent for independent review." })).toBeVisible();
+  await page.goto("/notifications");
+  await expect(page.getByRole("listitem").first().getByRole("heading", { name: "We received your event submission" })).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.goto("/login?next=%2Fadmin%2Forganiser-opportunities");
@@ -189,8 +192,83 @@ test("verified organisation owner sees scoped metrics, manages a draft and creat
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/admin\/organiser-opportunities$/);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await page.goto("/notifications");
+  await expect(page.getByRole("heading", { name: `New event awaiting approval — ${title}` })).toBeVisible();
+  await page.goto("/admin/organiser-opportunities");
   await page.screenshot({ path: "test-results/phase5-publication-review.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
-  await page.getByRole("button", { name: "Approve and publish" }).click();
+  const currentListing = page.locator("li").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(currentListing).toHaveCount(1);
+  const firstFeedback = "Please clarify the event schedule and identify the organising team on the source page.";
+  await currentListing.getByLabel("Organiser-visible feedback").fill(firstFeedback);
+  await currentListing.getByRole("button", { name: "Request changes" }).click();
+  await expect(page).toHaveURL(/\/admin\/organiser-opportunities\?reviewed=1$/);
+  await expect(page.getByRole("status").filter({ hasText: "The review decision was recorded." })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/login?next=%2Forganiser%2Fopportunities");
+  await page.getByLabel("Email address").fill(owner.email);
+  await page.getByLabel("Password", { exact: true }).fill(owner.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/organiser\/opportunities$/);
+  await page.goto("/notifications");
+  await expect(page.getByRole("heading", { name: `Action required: update your event submission — ${title}` })).toBeVisible();
+  const resubmitAfterFeedback = async (feedback: string) => {
+    await page.goto("/organiser/opportunities");
+    const rejectedListing = page.locator("li").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+    await expect(rejectedListing).toHaveCount(1);
+    await expect(rejectedListing.getByText("rejected", { exact: true })).toBeVisible();
+    await expect(rejectedListing.getByText(feedback, { exact: false })).toBeVisible();
+    await rejectedListing.getByRole("link", { name: "Edit draft" }).click();
+    await expect(page.getByRole("heading", { name: "Edit draft" })).toBeVisible();
+    await expect(page.getByLabel("Opportunity title")).toHaveValue(title);
+    for (let step = 0; step < 5; step += 1) await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Step 6 of 6: Preview and submit" })).toBeVisible();
+    await page.getByRole("button", { name: "Submit for review" }).click();
+    await expect(page).toHaveURL(/\/organiser\/opportunities\?submitted=1$/);
+    await expect(page.getByRole("status").filter({ hasText: "Your opportunity was sent for independent review." })).toBeVisible();
+  };
+  await resubmitAfterFeedback(firstFeedback);
+  await page.goto("/notifications");
+  await expect(page.getByRole("listitem").first().getByRole("heading", { name: "We received your event submission" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/login?next=%2Fadmin%2Forganiser-opportunities");
+  await page.getByLabel("Email address").fill(administrator.email);
+  await page.getByLabel("Password", { exact: true }).fill(administrator.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/admin\/organiser-opportunities$/);
+  await page.goto("/notifications");
+  await expect(page.getByRole("heading", { name: `Updated event awaiting review — ${title}` }).first()).toBeVisible();
+  await page.goto("/admin/organiser-opportunities");
+  const resubmittedListing = page.locator("li").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(resubmittedListing).toHaveCount(1);
+  const rejectionFeedback = "The official event source still does not identify the event dates clearly.";
+  await resubmittedListing.getByLabel("Organiser-visible feedback").fill(rejectionFeedback);
+  await resubmittedListing.getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/organiser-opportunities\?reviewed=1$/);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/login?next=%2Forganiser%2Fopportunities");
+  await page.getByLabel("Email address").fill(owner.email);
+  await page.getByLabel("Password", { exact: true }).fill(owner.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/organiser\/opportunities$/);
+  await page.goto("/notifications");
+  await expect(page.getByRole("heading", { name: `Update on your Zevunio event submission — ${title}` })).toBeVisible();
+  await resubmitAfterFeedback(rejectionFeedback);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/login?next=%2Fadmin%2Forganiser-opportunities");
+  await page.getByLabel("Email address").fill(administrator.email);
+  await page.getByLabel("Password", { exact: true }).fill(administrator.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/admin\/organiser-opportunities$/);
+  await page.goto("/notifications");
+  await expect(page.getByRole("heading", { name: `Updated event awaiting review — ${title}` }).first()).toBeVisible();
+  await page.goto("/admin/organiser-opportunities");
+  const finalListing = page.locator("li").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(finalListing).toHaveCount(1);
+  await finalListing.getByRole("button", { name: "Approve and publish" }).click();
   await expect(page).toHaveURL(/\/admin\/organiser-opportunities\?reviewed=1$/);
   await expect(page.getByRole("status").filter({ hasText: "The review decision was recorded." })).toBeVisible();
 
@@ -214,4 +292,47 @@ test("verified organisation owner sees scoped metrics, manages a draft and creat
   await page.goto("/organiser/opportunities");
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect(page.getByText("published", { exact: true }).last()).toBeVisible();
+  await page.goto("/notifications");
+  await expect(page.getByRole("heading", { name: `Your event has been approved and published — ${title}` })).toBeVisible();
+
+  await page.goto("/organiser/opportunities");
+  const publishedListing = page.locator("li").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(publishedListing).toHaveCount(1);
+  await publishedListing.getByRole("link", { name: "Propose update" }).click();
+  await expect(page.getByRole("heading", { name: "Propose an update" })).toBeVisible();
+  const revisedDescription = "A fictional organiser draft used only to validate the private draft workflow in the disposable Zevunio QA project. Approved revision details are synthetic.";
+  await page.getByLabel("Description", { exact: true }).fill(revisedDescription);
+  for (let step = 0; step < 3; step += 1) await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Step 4 of 4: Preview and submit" })).toBeVisible();
+  await page.getByRole("button", { name: "Submit revision for review" }).click();
+  await expect(page).toHaveURL(/\/organiser\/opportunities\?revisionSubmitted=1$/);
+  await page.goto("/notifications");
+  await expect(page.getByRole("heading", { name: "Event revision submitted" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/login?next=%2Fadmin%2Forganiser-opportunities");
+  await page.getByLabel("Email address").fill(administrator.email);
+  await page.getByLabel("Password", { exact: true }).fill(administrator.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/admin\/organiser-opportunities$/);
+  await page.goto("/notifications");
+  await expect(page.getByRole("heading", { name: `Published event revision awaiting review — ${title}` })).toBeVisible();
+  await page.goto("/admin/organiser-opportunities");
+  const revisionListing = page.locator("li").filter({ hasText: title }).filter({ hasText: "Revision pending" });
+  await expect(revisionListing).toHaveCount(1);
+  await expect(revisionListing.getByText(revisedDescription, { exact: true })).toBeVisible();
+  await revisionListing.getByRole("button", { name: "Approve update" }).click();
+  await expect(page).toHaveURL(/\/admin\/organiser-opportunities\?reviewed=1$/);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/login?next=%2Forganiser%2Fopportunities");
+  await page.getByLabel("Email address").fill(owner.email);
+  await page.getByLabel("Password", { exact: true }).fill(owner.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/organiser\/opportunities$/);
+  await page.goto("/notifications");
+  await expect(page.getByRole("heading", { name: `Your published event revision was approved — ${title}` })).toBeVisible();
+  await page.goto(`/organiser/opportunities/${opportunityId}/edit`);
+  await expect(page.getByRole("heading", { name: "Propose an update" })).toBeVisible();
+  await expect(page.getByLabel("Description", { exact: true })).toHaveValue(revisedDescription);
 });

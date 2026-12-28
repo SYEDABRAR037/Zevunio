@@ -5,6 +5,7 @@ const safePaths = new Set([
   "/onboarding/student",
   "/onboarding/organiser",
   "/organiser/dashboard",
+  "/organiser/opportunities",
   "/verification/status",
   "/admin/verifications",
   "/admin/organiser-opportunities",

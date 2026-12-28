@@ -609,14 +609,14 @@ isOneToOne: false
                   ]
                 },"opportunity_moderation_history": {
                   Row: {
-                    "created_at": string,"decision": string,"feedback": string | null,"id": string,"opportunity_id": string,"organisation_id": string,"reviewer_id": string | null
+                    "created_at": string,"decision": string,"feedback": string | null,"id": string,"opportunity_id": string,"organisation_id": string,"related_revision_id": string | null,"reviewer_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"decision": string,"feedback"?: string | null,"id"?: string,"opportunity_id": string,"organisation_id": string,"reviewer_id"?: string | null
+                    "created_at"?: string,"decision": string,"feedback"?: string | null,"id"?: string,"opportunity_id": string,"organisation_id": string,"related_revision_id"?: string | null,"reviewer_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"decision"?: string,"feedback"?: string | null,"id"?: string,"opportunity_id"?: string,"organisation_id"?: string,"reviewer_id"?: string | null
+                    "created_at"?: string,"decision"?: string,"feedback"?: string | null,"id"?: string,"opportunity_id"?: string,"organisation_id"?: string,"related_revision_id"?: string | null,"reviewer_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -649,18 +649,24 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "organisations"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "opportunity_moderation_history_related_revision_id_fkey"
+      columns: ["related_revision_id"]
+isOneToOne: false
+      referencedRelation: "opportunity_revisions"
+      referencedColumns: ["id"]
     }
                   ]
                 },"opportunity_revisions": {
                   Row: {
-                    "base_updated_at": string,"created_at": string,"id": string,"opportunity_id": string,"organisation_id": string,"proposed_by": string,"proposed_content": NonNullable<Json>,"reviewed_at": string | null,"reviewed_by": string | null,"reviewer_feedback": string | null,"status": string
+                    "base_updated_at": string,"created_at": string,"decision_kind": string | null,"id": string,"opportunity_id": string,"organisation_id": string,"proposed_by": string,"proposed_content": NonNullable<Json>,"reviewed_at": string | null,"reviewed_by": string | null,"reviewer_feedback": string | null,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "base_updated_at": string,"created_at"?: string,"id"?: string,"opportunity_id": string,"organisation_id": string,"proposed_by": string,"proposed_content": NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"reviewer_feedback"?: string | null,"status"?: string
+                    "base_updated_at": string,"created_at"?: string,"decision_kind"?: string | null,"id"?: string,"opportunity_id": string,"organisation_id": string,"proposed_by": string,"proposed_content": NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"reviewer_feedback"?: string | null,"status"?: string
                   }
                   Update: {
-                    "base_updated_at"?: string,"created_at"?: string,"id"?: string,"opportunity_id"?: string,"organisation_id"?: string,"proposed_by"?: string,"proposed_content"?: NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"reviewer_feedback"?: string | null,"status"?: string
+                    "base_updated_at"?: string,"created_at"?: string,"decision_kind"?: string | null,"id"?: string,"opportunity_id"?: string,"organisation_id"?: string,"proposed_by"?: string,"proposed_content"?: NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"reviewer_feedback"?: string | null,"status"?: string
                   }
                   Relationships: [
                     {
@@ -1655,6 +1661,9 @@ isOneToOne: false
               "invitation_expires_at": string,"invitation_id": string,"invitation_token": string
             }[]
                            },
+"create_review_communication_test":
+{ Args: { "p_opportunity_id": string }; Returns: boolean
+                           },
 "current_user_can_review_verifications":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -1676,6 +1685,9 @@ isOneToOne: false
 { Args: { "p_organisation_id": string }; Returns: {
               "archived_count": number,"cancelled_count": number,"closing_soon_count": number,"draft_count": number,"pending_review_count": number,"published_count": number,"rejected_count": number,"total_count": number,"upcoming_count": number
             }[]
+                           },
+"get_review_communication_preferences":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "lift_platform_restriction":
 { Args: { "p_reason": string,"p_restriction_id": string }; Returns: undefined
@@ -1709,9 +1721,17 @@ isOneToOne: false
               "description": string,"points_delta": number,"referral_reference": string,"running_balance": number,"transaction_at": string,"transaction_id": string,"transaction_type": string
             }[]
                            },
+"notification_worker_apply_whatsapp_status":
+{ Args: { "p_event_key": string,"p_provider_message_id": string,"p_status": string }; Returns: boolean
+                           },
 "notification_worker_claim_email":
 { Args: { "p_limit"?: number }; Returns: {
               "body": string,"claim_token": string,"job_id": string,"kind": string,"recipient_email": string,"target_path": string,"title": string
+            }[]
+                           },
+"notification_worker_claim_review_communications":
+{ Args: { "p_channel": string,"p_limit"?: number }; Returns: {
+              "body": string,"claim_token": string,"job_id": string,"kind": string,"recipient_email": string,"recipient_phone": string,"recipient_user_id": string,"target_path": string,"template_key": string,"title": string
             }[]
                            },
 "notification_worker_defer_email_job":
@@ -1719,6 +1739,9 @@ isOneToOne: false
                            },
 "notification_worker_finish_email":
 { Args: { "p_claim_token": string,"p_error_code"?: string,"p_job_id": string,"p_success": boolean }; Returns: string
+                           },
+"notification_worker_finish_review_communication":
+{ Args: { "p_claim_token": string,"p_error_code"?: string,"p_job_id": string,"p_provider_message_id"?: string,"p_result": string }; Returns: string
                            },
 "notification_worker_process_alerts":
 { Args: { "p_candidate_limit"?: number,"p_event_limit"?: number }; Returns: number
@@ -1728,6 +1751,9 @@ isOneToOne: false
                            },
 "notification_worker_queue_digests":
 { Args: { "p_limit"?: number }; Returns: number
+                           },
+"notification_worker_queue_review_summaries":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "notification_worker_status":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1781,11 +1807,19 @@ isOneToOne: false
 "reserve_student_verification_upload":
 { Args: { "p_object_path": string,"p_upload_token": string,"p_user_id": string }; Returns: string
                            },
+"retry_review_communication":
+{ Args: { "p_job_id": string }; Returns: boolean
+                           },
 "review_academic_programme_request":
 { Args: { "p_decision": string,"p_decision_note"?: string,"p_duration_years"?: number,"p_request_id": string,"p_source_url"?: string }; Returns: string
                            },
 "review_college_request":
 { Args: { "p_decision": string,"p_decision_note"?: string,"p_institution_type"?: string,"p_merge_into_college_id"?: string,"p_request_id": string,"p_source_url"?: string }; Returns: string
+                           },
+"review_communication_delivery_history":
+{ Args: { "p_limit"?: number }; Returns: {
+              "attempts": number,"channel": string,"created_at": string,"event_kind": string,"id": string,"last_error_code": string,"opportunity_id": string,"provider_status": string,"recipient_masked": string,"state": string,"title": string
+            }[]
                            },
 "review_moderation_appeal":
 { Args: { "p_appeal_id": string,"p_decision": string,"p_internal_note"?: string,"p_public_response": string }; Returns: undefined
@@ -1796,11 +1830,17 @@ isOneToOne: false
 "review_opportunity_revision":
 { Args: { "p_approve": boolean,"p_feedback"?: string,"p_revision_id": string }; Returns: string
                            },
+"review_opportunity_revision_decision":
+{ Args: { "p_decision": string,"p_feedback"?: string,"p_revision_id": string }; Returns: string
+                           },
 "review_organisation_verification":
 { Args: { "p_decision": Database["public"]['Enums']["verification_status"],"p_expires_at"?: string,"p_organisation_id": string,"p_reason_code"?: string }; Returns: undefined
                            },
 "review_organiser_opportunity":
 { Args: { "p_approve": boolean,"p_feedback"?: string,"p_opportunity_id": string }; Returns: string
+                           },
+"review_organiser_opportunity_decision":
+{ Args: { "p_decision": string,"p_feedback"?: string,"p_opportunity_id": string }; Returns: string
                            },
 "review_student_verification":
 { Args: { "p_decision": Database["public"]['Enums']["verification_status"],"p_expires_at"?: string,"p_reason_code"?: string,"p_user_id": string }; Returns: undefined
@@ -1823,6 +1863,9 @@ isOneToOne: false
 "save_organiser_opportunity_draft_v2":
 { Args: { "p_opportunity_id"?: string,"p_organisation_id": string,"p_payload"?: Json }; Returns: string
                            },
+"save_review_communication_preferences":
+{ Args: { "p_daily_pending_summary": boolean,"p_email_admin_alerts": boolean,"p_email_organiser_updates": boolean,"p_receive_cancellations": boolean,"p_receive_resubmissions": boolean,"p_receive_revisions": boolean,"p_whatsapp_admin_alerts": boolean,"p_whatsapp_consent": boolean,"p_whatsapp_e164": string | null,"p_whatsapp_organiser_updates": boolean }; Returns: undefined
+                           },
 "save_student_discovery_preferences":
 { Args: { "p_custom_interests": (string)[],"p_explore_everything": boolean,"p_interest_ids": (string)[],"p_opportunity_type_ids": (string)[],"p_require_interest"?: boolean }; Returns: undefined
                            },
@@ -1833,10 +1876,10 @@ isOneToOne: false
 { Args: { "p_academic_year": number,"p_branch_id": string,"p_college_id": string,"p_display_name": string,"p_graduation_year": number,"p_interest_ids"?: (string)[] }; Returns: undefined
                            },
 "save_student_onboarding_draft_v2":
-{ Args: { "p_academic_year": number | null,"p_branch_id": string | null,"p_college_id": string | null,"p_course_id": string,"p_custom_course_name": string | null,"p_custom_institution_city": string | null,"p_custom_institution_name": string | null,"p_custom_institution_state": string | null,"p_custom_institution_type": string | null,"p_custom_institution_website": string | null,"p_custom_specialisation_name": string | null,"p_display_name": string,"p_graduation_year": number,"p_interest_ids"?: (string)[],"p_programme_duration_years": number | null }; Returns: undefined
+{ Args: { "p_academic_year": number | null,"p_branch_id": string | null,"p_college_id": string | null,"p_course_id": string,"p_custom_course_name": string | null | null,"p_custom_institution_city": string | null | null,"p_custom_institution_name": string | null | null,"p_custom_institution_state": string | null | null,"p_custom_institution_type": string | null | null,"p_custom_institution_website": string | null | null,"p_custom_specialisation_name": string | null | null,"p_display_name": string,"p_graduation_year": number,"p_interest_ids"?: (string)[],"p_programme_duration_years": number | null }; Returns: undefined
                            },
 "save_student_onboarding_v2":
-{ Args: { "p_academic_year": number | null,"p_adult_pilot_attested": boolean,"p_branch_id": string | null,"p_college_id": string | null,"p_course_id": string,"p_custom_course_name": string | null,"p_custom_institution_city": string | null,"p_custom_institution_name": string | null,"p_custom_institution_state": string | null,"p_custom_institution_type": string | null,"p_custom_institution_website": string | null,"p_custom_specialisation_name": string | null,"p_display_name": string,"p_graduation_year": number,"p_interest_ids": (string)[],"p_programme_duration_years": number | null }; Returns: undefined
+{ Args: { "p_academic_year": number | null,"p_adult_pilot_attested": boolean,"p_branch_id": string | null,"p_college_id": string | null,"p_course_id": string,"p_custom_course_name": string | null | null,"p_custom_institution_city": string | null | null,"p_custom_institution_name": string | null | null,"p_custom_institution_state": string | null | null,"p_custom_institution_type": string | null | null,"p_custom_institution_website": string | null | null,"p_custom_specialisation_name": string | null | null,"p_display_name": string,"p_graduation_year": number,"p_interest_ids": (string)[],"p_programme_duration_years": number | null }; Returns: undefined
                            },
 "save_student_profile_details":
 { Args: { "p_achievements": (string)[],"p_bio": string,"p_custom_skills": (string)[],"p_display_name": string,"p_github_url": string,"p_instagram_url": string,"p_interest_ids": (string)[],"p_linkedin_url": string,"p_portfolio_url": string,"p_skill_ids": (string)[] }; Returns: undefined

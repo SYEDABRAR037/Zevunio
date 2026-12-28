@@ -113,6 +113,7 @@ export default async function OrganiserDashboardPage({ searchParams }: { searchP
                     })()}
                     <nav aria-label={`${organisation.name} workspace`} className="mt-5 flex flex-wrap gap-2">
                       <Link className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold text-brand-ink hover:bg-slate-50" href={`/organiser/organisation?organisation=${organisationId}`}>Organisation profile</Link>
+                      {(["owner", "admin", "publisher", "editor"].includes(permission)) && <Link className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold text-brand-ink hover:bg-slate-50" href="/organiser/settings/notifications">Review notifications</Link>}
                       <Link className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold text-brand-ink hover:bg-slate-50" href={`/organiser/opportunities?organisation=${organisationId}`}>Opportunities</Link>
                       <Link className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold text-brand-ink hover:bg-slate-50" href={`/organiser/team?organisation=${organisationId}`}>Team</Link>
                       {status === "approved" && <Link className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold text-brand-ink hover:bg-slate-50" href={`/organiser/analytics?organisation=${organisationId}`}>Analytics</Link>}

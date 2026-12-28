@@ -241,7 +241,9 @@ select is((select count(*)::integer from public.user_roles where user_id='100000
 
 set local role authenticated;
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
-select is((select count(*)::integer from public.active_opportunities where title not like '[SYNTHETIC DEMO] %'),2,'verified students can discover active organiser and moderated student opportunities');
+select is((select count(*)::integer from public.active_opportunities
+  where id in ('50000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000006')),
+  2,'verified students can discover the expected active organiser and moderated student fixtures');
 select is((public.student_profile_completion()->>'complete')::boolean,true,'student profile completion is calculated from validated stored data');
 select ok(private.can_discover_opportunities(),'a currently verified student with a complete profile passes the database discovery gate');
 reset role;

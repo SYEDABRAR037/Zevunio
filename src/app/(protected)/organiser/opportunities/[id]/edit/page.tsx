@@ -16,7 +16,9 @@ export default async function EditOrganiserOpportunityPage({ params, searchParam
   const { data: opportunity, error } = await supabase.from("opportunities").select("*").eq("id", id).eq("organisation_id", workspace.id).maybeSingle();
   if (error) throw new Error("Opportunity details could not be loaded.");
   if (!opportunity) notFound();
-  if (opportunity.status !== "draft" && opportunity.status !== "published") redirect(`/organiser/opportunities?organisation=${workspace.id}`);
+  if (!(["draft", "published", "rejected"] as const).includes(opportunity.status as "draft" | "published" | "rejected")) {
+    redirect(`/organiser/opportunities?organisation=${workspace.id}`);
+  }
   const [{ data: groups, error: groupError }, { data: interests, error: interestError }, { data: skills, error: skillError }] = await Promise.all([
     supabase.from("opportunity_eligibility_groups").select("id,criterion,operator,description").eq("opportunity_id", id),
     supabase.from("opportunity_interests").select("interest_id").eq("opportunity_id", id),

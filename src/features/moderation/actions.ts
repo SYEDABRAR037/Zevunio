@@ -55,16 +55,17 @@ export async function reviewOpportunityWorkflowAction(formData: FormData) {
   const decision = text(formData, "decision");
   const feedback = text(formData, "feedback");
   if (!uuid(id) || !["student_submission", "organiser_submission", "revision"].includes(kind)
-      || !["approve", "reject"].includes(decision) || feedback.length > 2000) redirect("/admin/moderation?error=invalid");
+      || !["approve", "request_changes", "reject"].includes(decision) || feedback.length > 2000
+      || (decision !== "approve" && feedback.length < 8) || (kind === "student_submission" && decision === "request_changes")) redirect("/admin/moderation?error=invalid");
   let error: { message: string } | null = null;
   if (kind === "student_submission") {
     const result = await supabase.rpc("moderate_opportunity_submission", { p_submission_id: id, p_approve: decision === "approve", p_note: feedback || undefined });
     error = result.error;
   } else if (kind === "organiser_submission") {
-    const result = await supabase.rpc("review_organiser_opportunity", { p_opportunity_id: id, p_approve: decision === "approve", p_feedback: feedback || undefined });
+    const result = await supabase.rpc("review_organiser_opportunity_decision", { p_opportunity_id: id, p_decision: decision, p_feedback: feedback || undefined });
     error = result.error;
   } else {
-    const result = await supabase.rpc("review_opportunity_revision", { p_revision_id: id, p_approve: decision === "approve", p_feedback: feedback || undefined });
+    const result = await supabase.rpc("review_opportunity_revision_decision", { p_revision_id: id, p_decision: decision, p_feedback: feedback || undefined });
     error = result.error;
   }
   revalidatePath("/admin/moderation");

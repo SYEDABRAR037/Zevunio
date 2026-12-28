@@ -392,13 +392,14 @@ export async function acceptOrganisationInvitationAction(_previous: OrganiserAct
 
 export async function reviewOpportunityRevisionAction(formData: FormData) {
   const revisionId = field(formData, "revision_id");
-  const approve = field(formData, "decision") === "approve";
+  const decision = field(formData, "decision");
   const feedback = field(formData, "feedback");
-  if (!isUuid(revisionId) || feedback.length > 2000) redirect("/admin/organiser-opportunities?error=invalid");
+  if (!isUuid(revisionId) || !["approve", "request_changes", "reject"].includes(decision)
+      || feedback.length > 2000 || (decision !== "approve" && feedback.length < 8)) redirect("/admin/organiser-opportunities?error=invalid");
   const { supabase } = await requireAuthenticatedUser("/admin/organiser-opportunities");
   const { data: roles, error: roleError } = await supabase.from("user_roles").select("role");
   if (roleError || !roles?.some(({ role }) => role === "moderator" || role === "administrator")) redirect("/dashboard");
-  const { error } = await supabase.rpc("review_opportunity_revision", { p_revision_id: revisionId, p_approve: approve, ...(feedback ? { p_feedback: feedback } : {}) });
+  const { error } = await supabase.rpc("review_opportunity_revision_decision", { p_revision_id: revisionId, p_decision: decision, ...(feedback ? { p_feedback: feedback } : {}) });
   if (error) redirect("/admin/organiser-opportunities?error=review");
   revalidatePath("/admin/organiser-opportunities");
   revalidatePath("/organiser/opportunities");
@@ -407,14 +408,15 @@ export async function reviewOpportunityRevisionAction(formData: FormData) {
 
 export async function reviewOrganiserOpportunityAction(formData: FormData) {
   const opportunityId = field(formData, "opportunity_id");
-  const approve = field(formData, "decision") === "approve";
+  const decision = field(formData, "decision");
   const feedback = field(formData, "feedback");
-  if (!isUuid(opportunityId) || feedback.length > 2000) redirect("/admin/organiser-opportunities?error=invalid");
+  if (!isUuid(opportunityId) || !["approve", "request_changes", "reject"].includes(decision)
+      || feedback.length > 2000 || (decision !== "approve" && feedback.length < 8)) redirect("/admin/organiser-opportunities?error=invalid");
   const { supabase } = await requireAuthenticatedUser("/admin/organiser-opportunities");
   const { data: roles, error: roleError } = await supabase.from("user_roles").select("role");
   if (roleError || !roles?.some(({ role }) => role === "moderator" || role === "administrator")) redirect("/dashboard");
-  const { error } = await supabase.rpc("review_organiser_opportunity", {
-    p_opportunity_id: opportunityId, p_approve: approve, ...(feedback ? { p_feedback: feedback } : {}),
+  const { error } = await supabase.rpc("review_organiser_opportunity_decision", {
+    p_opportunity_id: opportunityId, p_decision: decision, ...(feedback ? { p_feedback: feedback } : {}),
   });
   if (error) redirect("/admin/organiser-opportunities?error=review");
   revalidatePath("/admin/organiser-opportunities");
