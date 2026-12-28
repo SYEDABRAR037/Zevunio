@@ -1,5 +1,17 @@
 # Mobile testing
 
+## Final student journey integration — 2026-12-28
+
+The dedicated cross-platform scenario is implemented as `apps/mobile/integration_test/qa_student_journey_test.dart`, coordinated by `scripts/mobile-qa-student-journey.mjs` and selected with `npm run mobile:qa:student-journey`. Before each run it checks the independent `ZevunioPhase41QA` marker and service ports. The host-side Playwright process keeps administrator credentials out of Dart defines and uses only synthetic `example.invalid` accounts. Flutter builds from an ignored source-only QA workspace so it cannot overwrite the existing root APK. The isolated build copy is restricted to the connected emulator's `arm64-v8a` ABI.
+
+The full journey is **blocked, not passed**. On the first run, `assembleDebug` was still running when the initial native picker-stage timeout expired. After correcting that harness bound, the next run remained in `assembleDebug` for 824.9 seconds and was stopped by the bounded student-registration wait with exit 143. No QA APK was produced or installed, and the native coordinator received no registration stage. A final ARM64-only retry was interrupted before returning a result and also produced no installable APK. These are harness/build-timeout outcomes, not proof that the student workflow itself failed. The root `apps/mobile/build/app/outputs/flutter-apk/app-debug.apk` inode, size and modification time remained unchanged.
+
+The Android AVD was connected as `emulator-5554` with `arm64-v8a`. The disposable API and web root were healthy on ports 56321 and 3300. Flutter analysis passed and the unit/widget/contract suite passed 36/36. Both Node scripts passed `node --check`. No database migration was added. No journey student account was registered, no synthetic image reached Storage, and no admin approval, profile completion, referral award/reversal, or persisted web/mobile synchronization was demonstrated. No new journey screenshots were captured. Synthetic image files created for the attempted runs remain only in ignored QA evidence. The owner database and account were not accessed or changed.
+
+Repository-wide `npm run lint` and a targeted ESLint invocation did not complete after more than 100 seconds without progress; they were interrupted. The chained typecheck was consequently not reached. No web application source changed in this work.
+
+The ignored QA build workspace contains partial generated Gradle output. It was retained; no cleanup was performed. To resume, investigate the isolated Gradle task that exceeds the bounded window, then rerun this single scenario before claiming any live student-journey coverage. The existing iOS, accessibility and 50,000-opportunity search limitations remain unchanged.
+
 ## Flutter tests
 
 Run from `apps/mobile`:

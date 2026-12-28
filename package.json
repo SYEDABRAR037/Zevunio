@@ -27,6 +27,7 @@
     "notification:worker:status": "node scripts/notification-worker.mjs --status",
     "mobile:run": "node scripts/mobile-run.mjs",
     "mobile:qa:integration": "node scripts/mobile-qa-integration.mjs",
+    "mobile:qa:student-journey": "node scripts/mobile-qa-integration.mjs --only=qa_student_journey_test.dart",
     "qa:isolated:institution-search": "node scripts/test-institution-search.mjs",
     "mobile:icons": "node scripts/generate-mobile-icons.mjs",
     "db:test:notifications": "node scripts/test-notification-worker.mjs",

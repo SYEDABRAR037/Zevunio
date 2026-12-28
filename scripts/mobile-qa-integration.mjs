@@ -115,11 +115,26 @@ const requestedDeviceId = process.argv.slice(2).find((argument) => !argument.sta
 const deviceId = requestedDeviceId || devices[0];
 if (!deviceId || !devices.includes(deviceId)) fail('No ready Android emulator was found. Run adb devices and wait for device state.');
 
-const availableTargets = ['qa_runtime_test.dart', 'qa_mutations_test.dart', 'qa_submission_report_test.dart', 'qa_access_gate_test.dart', 'qa_auth_registration_test.dart', 'qa_onboarding_test.dart'];
+const journeyTarget = 'qa_student_journey_test.dart';
+const availableTargets = ['qa_runtime_test.dart', 'qa_mutations_test.dart', 'qa_submission_report_test.dart', 'qa_access_gate_test.dart', 'qa_auth_registration_test.dart', 'qa_onboarding_test.dart', journeyTarget];
 const requestedTargets = process.argv.find((argument) => argument.startsWith('--only='))?.slice('--only='.length).split(',').filter(Boolean);
 const targets = requestedTargets ?? availableTargets;
+let exitCode = 1;
 if (targets.length === 0 || targets.some((target) => !availableTargets.includes(target))) {
   fail(`Choose one or more known native scenarios with --only=${availableTargets.join(',')}.`);
+}
+if (targets.includes(journeyTarget)) {
+  if (targets.length !== 1) fail(`${journeyTarget} must run alone through its host-side web/native coordinator.`);
+  try {
+    const { runStudentJourney } = await import('./mobile-qa-student-journey.mjs');
+    exitCode = await runStudentJourney({ deviceId });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'The integrated student journey failed.';
+    console.error(`Student journey could not start: ${message}`);
+    exitCode = 1;
+  }
+  process.exitCode = exitCode;
+  process.exit(exitCode);
 }
 const mobileDefines = JSON.stringify({
   QA_STUDENT_EMAIL: student.email,
@@ -131,7 +146,6 @@ const mobileDefines = JSON.stringify({
   QA_REJECTED_EMAIL: rejectedStudent.email,
   QA_REJECTED_PASSWORD: rejectedStudent.password,
 });
-let exitCode = 1;
 try {
   writeFileSync(mobileDefinesPath, mobileDefines, { mode: 0o600 });
   chmodSync(mobileDefinesPath, 0o600);

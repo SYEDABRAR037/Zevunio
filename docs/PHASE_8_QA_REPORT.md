@@ -2,6 +2,21 @@
 
 Baseline validation was completed on 2026-12-24 UTC, with Phase 8.1 continuation results refreshed on 2026-12-26 against the marker-protected `ZevunioPhase41QA` project. This report distinguishes compiled source and browser/API coverage from device runtime coverage.
 
+## Final student journey attempt — 2026-12-28
+
+| Checkpoint | Status | Evidence |
+| --- | --- | --- |
+| Isolated QA targeting | Passed | `ZevunioPhase41QA` marker and reserved API/database/app ports were checked before stateful synthetic QA setup. API and app root returned HTTP 200 on ports 56321 and 3300. No shared-database operation or owner-account access occurred. |
+| Journey implementation | Implemented, runtime unverified | `qa_student_journey_test.dart` plus a host-side coordinator exercise Android registration, Mailpit callback, canonical onboarding, native verification-image picker/upload, real web admin approval, mandatory profile completion, web sync, referral qualification, and web admin revocation. Administrator credentials remain host-side. |
+| Flutter static checks | Passed | `flutter analyze` reported no issues. `flutter test` passed 36/36 unit/widget/contract tests. Both JavaScript runner files passed `node --check`. |
+| Repository lint/typecheck | Blocked / not reached | `npm run lint` remained at zero reported CPU/progress for over 100 seconds and was interrupted. A targeted ESLint invocation also stalled, so `npm run typecheck` was not reached. No web application source was changed. |
+| Android journey build and install | Blocked | First `assembleDebug` attempt was stopped after the native picker watcher timed out. A retry with an extended registration bound ran Gradle for 824.9 seconds, then the harness sent termination (exit 143) before an APK appeared. A final arm64-only retry was interrupted before a result. No QA APK was found and `pm path com.zevunio.mobile.dev` returned no installed package. |
+| Student journey persisted state | Not run | The coordinator received no registration stage. No journey account was created, no document was uploaded, and no reviewer decision, profile completion, referral reward/reversal or cross-platform persisted-state check occurred. |
+| Journey screenshots | Not captured | Generated synthetic image inputs exist only in ignored QA evidence. Existing historical screenshots are not evidence for this journey. |
+| Data preservation | Passed | The root debug APK retained its recorded inode, size and modification time. No regular database reset/migration, owner login, or owner-data mutation occurred. Partial Gradle output remains in ignored QA state and was not cleaned. |
+
+**Disposition:** Phase 8.1 remains incomplete. Gradle did not finish the isolated instrumented Android build within the bounded test windows. The available logs show the build request and native intermediates, but no final compiler error or installable APK, so the underlying slow-build cause is not yet established. Do not interpret this as a successful or failed application workflow. Next action is to investigate the isolated Gradle task/build environment and then rerun the single journey. The 50,000-row opportunity-search timeout, cold-start callback coverage, accessibility assistive-technology coverage and iOS validation remain outstanding.
+
 ## Phase 8.1 continuation results — 2026-12-26
 
 This report contains historical Phase 8 validation as well as the later continuation. The six-target Android suite and 14/15 isolated runner results below are historical baseline evidence, not the latest run. In the most recent continuation, the focused native authentication scenario passed after callback and recovery-flow fixes, Flutter analysis passed, and all 13 Flutter unit/widget/contract tests passed. A new sequential six-target attempt passed `qa_runtime_test.dart`, then stalled without returning a result in `qa_mutations_test.dart`; the run was stopped before the remaining four targets. The complete Android suite therefore remains partial. The 50,000-row authenticated keyword-search timeout (`57014`) is unresolved. iOS remains blocked by unavailable full Xcode. Phase 8.1 is incomplete.

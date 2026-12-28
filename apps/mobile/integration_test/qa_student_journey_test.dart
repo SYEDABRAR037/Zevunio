@@ -1,0 +1,637 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:zevunio_mobile/data/models.dart';
+import 'package:zevunio_mobile/data/repository.dart';
+import 'package:zevunio_mobile/main.dart' as app;
+
+import 'qa_test_support.dart';
+
+const _coordinatorUrl = String.fromEnvironment('QA_JOURNEY_COORDINATOR_URL');
+const _coordinatorToken = String.fromEnvironment(
+  'QA_JOURNEY_COORDINATOR_TOKEN',
+);
+const _journeyEmail = String.fromEnvironment('QA_JOURNEY_EMAIL');
+const _journeyPassword = String.fromEnvironment('QA_JOURNEY_PASSWORD');
+const _journeyName = String.fromEnvironment('QA_JOURNEY_NAME');
+
+Future<void> _postStage(String name) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+  try {
+    final request = await client.postUrl(Uri.parse('$_coordinatorUrl/stages'));
+    request.headers.set('x-zevunio-qa-journey', _coordinatorToken);
+    request.headers.contentType = ContentType.json;
+    request.write(jsonEncode({'name': name}));
+    final response = await request.close();
+    await response.drain<void>();
+    expect(
+      response.statusCode,
+      HttpStatus.noContent,
+      reason: 'journey stage $name',
+    );
+  } finally {
+    client.close(force: true);
+  }
+}
+
+Future<String> _value(String name) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+  try {
+    final uri = Uri.parse(
+      '$_coordinatorUrl/values',
+    ).replace(queryParameters: {'name': name});
+    final request = await client.getUrl(uri);
+    request.headers.set('x-zevunio-qa-journey', _coordinatorToken);
+    final response = await request.close();
+    final body = await response.transform(utf8.decoder).join();
+    expect(response.statusCode, HttpStatus.ok, reason: 'journey value $name');
+    final json = jsonDecode(body);
+    expect(json, isA<Map<String, dynamic>>());
+    final value = (json as Map<String, dynamic>)['value'];
+    expect(value, isA<String>());
+    return value as String;
+  } finally {
+    client.close(force: true);
+  }
+}
+
+int _integerValue(String value, String name) {
+  final parsed = int.tryParse(value);
+  expect(parsed, isNotNull, reason: 'journey value $name');
+  return parsed!;
+}
+
+Future<void> _waitForStage(
+  String name, {
+  Duration timeout = const Duration(minutes: 5),
+}) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+  final deadline = DateTime.now().add(timeout);
+  try {
+    while (DateTime.now().isBefore(deadline)) {
+      final uri = Uri.parse(
+        '$_coordinatorUrl/stages',
+      ).replace(queryParameters: {'name': name});
+      final request = await client.getUrl(uri);
+      request.headers.set('x-zevunio-qa-journey', _coordinatorToken);
+      final response = await request.close();
+      final body = await response.transform(utf8.decoder).join();
+      if (response.statusCode == HttpStatus.ok) {
+        final json = jsonDecode(body);
+        if (json is Map<String, dynamic> && json['complete'] == true) return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    }
+    fail('Timed out waiting for host-side journey stage: $name');
+  } finally {
+    client.close(force: true);
+  }
+}
+
+Future<Uri?> _mailpitAuthLink(String email, String expectedType) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+  try {
+    for (var attempt = 0; attempt < 30; attempt++) {
+      final searchUri = Uri(
+        scheme: 'http',
+        host: '10.0.2.2',
+        port: 56324,
+        path: '/api/v1/search',
+        queryParameters: {'query': email, 'kind': 'to'},
+      );
+      final searchRequest = await client.getUrl(searchUri);
+      final searchResponse = await searchRequest.close();
+      if (searchResponse.statusCode == HttpStatus.ok) {
+        final payload = jsonDecode(
+          await searchResponse.transform(utf8.decoder).join(),
+        );
+        final messages = payload is Map<String, dynamic>
+            ? payload['messages']
+            : null;
+        if (messages is List) {
+          final ordered = messages.whereType<Map<String, dynamic>>().toList()
+            ..sort((first, second) {
+              final firstDate = DateTime.tryParse(
+                first['Created'] as String? ?? '',
+              );
+              final secondDate = DateTime.tryParse(
+                second['Created'] as String? ?? '',
+              );
+              return (secondDate ?? DateTime(1970)).compareTo(
+                firstDate ?? DateTime(1970),
+              );
+            });
+          for (final message in ordered) {
+            final recipients = message['To'];
+            final messageId = message['ID'];
+            if (messageId is! String ||
+                recipients is! List ||
+                !recipients.whereType<Map<String, dynamic>>().any(
+                  (recipient) => recipient['Address'] == email,
+                )) {
+              continue;
+            }
+            final detailRequest = await client.getUrl(
+              Uri(
+                scheme: 'http',
+                host: '10.0.2.2',
+                port: 56324,
+                path: '/api/v1/message/$messageId',
+              ),
+            );
+            final detailResponse = await detailRequest.close();
+            if (detailResponse.statusCode != HttpStatus.ok) continue;
+            final detail = jsonDecode(
+              await detailResponse.transform(utf8.decoder).join(),
+            );
+            if (detail is! Map<String, dynamic>) continue;
+            final content = '${detail['Text'] ?? ''} ${detail['HTML'] ?? ''}';
+            for (final match in RegExp(
+              r'https?://[^\s<>"\x27]+',
+            ).allMatches(content)) {
+              final candidate = Uri.tryParse(
+                match
+                    .group(0)!
+                    .replaceAll('&amp;', '&')
+                    .replaceAll('&#38;', '&'),
+              );
+              if (candidate != null &&
+                  candidate.scheme == 'http' &&
+                  candidate.host == '127.0.0.1' &&
+                  candidate.port == 56321 &&
+                  candidate.path == '/auth/v1/verify' &&
+                  candidate.queryParameters['type'] == expectedType &&
+                  (candidate.queryParameters['token']?.isNotEmpty ?? false) &&
+                  candidate.queryParameters['redirect_to'] ==
+                      'zevunio-dev://auth/callback') {
+                return candidate.replace(host: '10.0.2.2');
+              }
+            }
+          }
+        }
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    }
+    return null;
+  } finally {
+    client.close(force: true);
+  }
+}
+
+Future<Uri> _resolveCallback(Uri verifyLink) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  try {
+    final request = await client.getUrl(verifyLink);
+    request.followRedirects = false;
+    request.maxRedirects = 0;
+    final response = await request.close();
+    final location = response.headers.value(HttpHeaders.locationHeader);
+    await response.drain<void>();
+    expect(response.statusCode, inInclusiveRange(300, 399));
+    final callback = location == null ? null : Uri.tryParse(location);
+    expect(callback?.scheme, 'zevunio-dev');
+    expect(callback?.host, 'auth');
+    expect(callback?.path, '/callback');
+    return callback!;
+  } finally {
+    client.close(force: true);
+  }
+}
+
+Future<void> _enterField(
+  WidgetTester tester,
+  String label,
+  String value,
+) async {
+  final field = find.byWidgetPredicate(
+    (widget) => widget is TextField && widget.decoration?.labelText == label,
+  );
+  expect(field, findsOneWidget, reason: 'profile field $label');
+  await tester.ensureVisible(field);
+  await tester.enterText(field, value);
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'fresh referred student completes native verification and profile with web review and revocation',
+    (tester) async {
+      expect(_coordinatorUrl, isNotEmpty);
+      expect(_coordinatorToken, isNotEmpty);
+      expect(_journeyEmail, endsWith('@example.invalid'));
+      expect(_journeyPassword.length, greaterThanOrEqualTo(16));
+      expect(_journeyName, startsWith('Synthetic Student Journey '));
+
+      // The host obtains this value through the eligible synthetic referrer's
+      // actual website session. Admin credentials are deliberately absent from
+      // this mobile test and every Dart define.
+      final referralCode = await _value('referral_code');
+      expect(referralCode, matches(RegExp(r'^ZEV-[A-F0-9]{16}$')));
+      await app.main();
+      await settleQaUi(tester, 90);
+      final welcome = find.text('Your campus is just the beginning.');
+      expect(welcome, findsOneWidget);
+      GoRouter.of(tester.element(welcome)).go('/signup?ref=$referralCode');
+      await settleQaUi(tester, 20);
+      expect(find.text('Create your account'), findsOneWidget);
+      var authFields = find.byType(TextFormField);
+      await tester.enterText(authFields.at(0), _journeyName);
+      await tester.enterText(authFields.at(1), _journeyEmail);
+      await tester.enterText(authFields.at(2), _journeyPassword);
+      await tester.enterText(authFields.at(3), _journeyPassword);
+      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await settleQaUi(tester, 90);
+      expect(find.text('Check your email.'), findsOneWidget);
+      expect(find.text(_journeyEmail), findsOneWidget);
+      await captureQaScreen(tester, 'journey-registration-confirmation');
+      await _postStage('student_registered');
+      await _waitForStage('registration_attributed');
+
+      final confirmation = await _mailpitAuthLink(_journeyEmail, 'signup');
+      expect(
+        confirmation,
+        isNotNull,
+        reason: 'local Mailpit confirmation receipt',
+      );
+      expect(
+        await launchUrl(
+          await _resolveCallback(confirmation!),
+          mode: LaunchMode.externalApplication,
+        ),
+        isTrue,
+        reason: 'Android native authentication callback',
+      );
+      var confirmed = false;
+      for (var attempt = 0; attempt < 120; attempt++) {
+        await tester.pump(const Duration(milliseconds: 250));
+        final user = Supabase.instance.client.auth.currentUser;
+        confirmed =
+            user?.email == _journeyEmail && user?.emailConfirmedAt != null;
+        if (confirmed &&
+            find.text('Build your student profile').evaluate().isNotEmpty) {
+          break;
+        }
+      }
+      expect(confirmed, isTrue);
+      expect(find.text('Build your student profile'), findsOneWidget);
+      await _postStage('email_confirmed');
+      await _waitForStage('email_confirmation_observed');
+
+      final institutionSearch = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText == 'College or institution *',
+      );
+      await tester.enterText(institutionSearch, 'Army Institute of Technology');
+      await tester.pump(const Duration(milliseconds: 350));
+      await settleQaUi(tester, 45);
+      final institutionOption = find.widgetWithText(
+        ListTile,
+        'Army Institute of Technology',
+      );
+      expect(
+        institutionOption,
+        findsWidgets,
+        reason: 'canonical institution search',
+      );
+      await tester.ensureVisible(institutionOption.first);
+      await tester.tap(institutionOption.first);
+
+      final yearField = find.byWidgetPredicate(
+        (widget) =>
+            widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == 'Current class or academic year *',
+      );
+      await tester.ensureVisible(yearField);
+      await tester.tap(yearField);
+      await settleQaUi(tester, 10);
+      await tester.tap(find.text('1st Year').last);
+
+      final courseField = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText == 'Course or degree *',
+      );
+      await tester.enterText(courseField, 'B.Tech');
+      await tester.pump(const Duration(milliseconds: 350));
+      await settleQaUi(tester, 30);
+      final courseOption = find.widgetWithText(ListTile, 'B.Tech');
+      expect(
+        courseOption,
+        findsWidgets,
+        reason: 'database-managed course directory',
+      );
+      await tester.ensureVisible(courseOption.first);
+      await tester.tap(courseOption.first);
+
+      final branchField = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText == 'Branch or specialisation *',
+      );
+      await tester.enterText(branchField, 'Computer Engineering');
+      await tester.pump(const Duration(milliseconds: 350));
+      await settleQaUi(tester, 30);
+      final branchOption = find.widgetWithText(
+        ListTile,
+        'Computer Engineering',
+      );
+      expect(
+        branchOption,
+        findsWidgets,
+        reason: 'course-linked branch directory',
+      );
+      await tester.ensureVisible(branchOption.first);
+      await tester.tap(branchOption.first);
+      final interest = find.widgetWithText(FilterChip, 'Software Development');
+      await tester.ensureVisible(interest);
+      await tester.tap(interest);
+      final hackathons = find.widgetWithText(FilterChip, 'Hackathons');
+      if (hackathons.evaluate().isNotEmpty) {
+        await tester.ensureVisible(hackathons);
+        await tester.tap(hackathons);
+      }
+      final adultTerms = find.widgetWithText(
+        CheckboxListTile,
+        'I confirm that I am 18 or older for this provisional local pilot. *',
+      );
+      await tester.ensureVisible(adultTerms);
+      await tester.tap(adultTerms);
+      final saveOnboarding = find.text('Save onboarding and continue');
+      await tester.ensureVisible(saveOnboarding);
+      await tester.tap(saveOnboarding);
+      await settleQaUi(tester, 90);
+      expect(find.text('Student verification'), findsOneWidget);
+      final repository = ZevunioRepository(Supabase.instance.client);
+      final currentUserId = Supabase.instance.client.auth.currentUser!.id;
+      final claimed = await Supabase.instance.client
+          .from('student_profiles')
+          .select(
+            'college_id,course_id,branch_id,academic_year,verified_college_id,verified_course_id',
+          )
+          .eq('user_id', currentUserId)
+          .single();
+      expect(claimed['college_id'], isNotNull);
+      expect(claimed['course_id'], isNotNull);
+      expect(claimed['branch_id'], isNotNull);
+      expect(claimed['academic_year'], 1);
+      expect(claimed['verified_college_id'], isNull);
+      expect(claimed['verified_course_id'], isNull);
+      expect((await repository.accessState()).canDiscover, isFalse);
+      expect(await repository.dashboard(), isEmpty);
+
+      // The host copies a synthetic image to the emulator gallery. This tap
+      // invokes image_picker's real Android photo picker and the server upload.
+      await tester.tap(find.text('Choose synthetic test image'));
+      await _postStage('verification_picker_open');
+      await _waitForStage('verification_photo_selected');
+      await settleQaUi(tester, 15);
+      expect(find.text('Choose a different image'), findsOneWidget);
+      await tester.tap(find.text('Submit for review'));
+      await settleQaUi(tester, 90);
+      final verification = await Supabase.instance.client
+          .from('student_verifications')
+          .select('status,submitted_at')
+          .eq('user_id', currentUserId)
+          .single();
+      expect(verification['status'], 'pending_review');
+      expect(verification['submitted_at'], isA<String>());
+      expect((await repository.accessState()).canDiscover, isFalse);
+      await captureQaScreen(tester, 'journey-verification-pending');
+      await _postStage('verification_submitted');
+
+      await _waitForStage('review_approved');
+      final refreshStatus = find.text('Check verification status');
+      expect(refreshStatus, findsOneWidget);
+      await tester.tap(refreshStatus);
+      await settleQaUi(tester, 60);
+      final approvedAccess = await repository.accessState();
+      expect(approvedAccess.verified, isTrue);
+      expect(approvedAccess.profileComplete, isFalse);
+      expect(approvedAccess.canDiscover, isFalse);
+      final approvedAcademic = await Supabase.instance.client
+          .from('student_profiles')
+          .select(
+            'verified_college_id,verified_course_id,verified_branch_id,verified_academic_year',
+          )
+          .eq('user_id', currentUserId)
+          .single();
+      expect(approvedAcademic['verified_college_id'], isNotNull);
+      expect(approvedAcademic['verified_course_id'], isNotNull);
+      expect(approvedAcademic['verified_branch_id'], isNotNull);
+      expect(approvedAcademic['verified_academic_year'], 1);
+      await captureQaScreen(tester, 'journey-approved-incomplete-profile');
+      await tester.tap(find.text('Complete your profile'));
+      await settleQaUi(tester, 60);
+      expect(find.text('Complete your profile'), findsWidgets);
+      await captureQaScreen(tester, 'journey-profile-completion');
+
+      // First verify that the mandatory server-backed gate rejects an empty
+      // submission. No profile field is made optional by this journey.
+      await tester.tap(find.text('Save and continue'));
+      await settleQaUi(tester, 10);
+      expect(
+        find.textContaining('Complete every required field'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byType(InkWell).first);
+      await _postStage('profile_picker_open');
+      await _waitForStage('profile_photo_selected');
+      await settleQaUi(tester, 15);
+      await _enterField(
+        tester,
+        'Biography *',
+        'I enjoy building useful student projects and finding research opportunities.',
+      );
+      await _enterField(
+        tester,
+        'Custom skill (optional)',
+        'Synthetic integration testing',
+      );
+      await _enterField(
+        tester,
+        'Custom interests (optional)',
+        'Student opportunity discovery',
+      );
+      await _enterField(
+        tester,
+        'LinkedIn profile URL *',
+        'https://linkedin.com/in/zevunio-journey-student',
+      );
+      await _enterField(
+        tester,
+        'Instagram profile URL *',
+        'https://instagram.com/zevunio.journey.student',
+      );
+      await _enterField(
+        tester,
+        'GitHub profile URL *',
+        'https://github.com/zevunio-journey-student',
+      );
+      await _enterField(
+        tester,
+        'Portfolio (optional)',
+        'https://portfolio.example.invalid/zevunio-journey',
+      );
+      await _enterField(
+        tester,
+        'Achievements (optional)',
+        'Completed a synthetic onboarding journey',
+      );
+      await tester.tap(find.text('Save and continue'));
+      await settleQaUi(tester, 90);
+      expect(find.textContaining('Opportunity Radar'), findsWidgets);
+      final completedAccess = await repository.accessState();
+      expect(completedAccess.verified, isTrue);
+      expect(completedAccess.profileComplete, isTrue);
+      expect(completedAccess.canDiscover, isTrue);
+      expect(await repository.dashboard(), isNotEmpty);
+      final profile = await repository.profileEditorData();
+      expect(
+        jsonMap(profile['details'])['bio'],
+        'I enjoy building useful student projects and finding research opportunities.',
+      );
+      expect(jsonMap(profile['details'])['photo_available'], isTrue);
+      await captureQaScreen(tester, 'journey-mobile-dashboard');
+      await _postStage('profile_completed');
+
+      // The website confirms and edits the same persisted profile. Read the
+      // updated value again through the student-scoped native repository.
+      await _waitForStage('web_profile_updated');
+      final synchronizedProfile = await repository.profileEditorData();
+      expect(
+        jsonMap(synchronizedProfile['details'])['bio'],
+        'Updated on the synthetic Zevunio website during the mobile journey.',
+      );
+      expect((await repository.accessState()).canDiscover, isTrue);
+      await _postStage('mobile_confirmed_web_profile');
+
+      // The referred student has completed the qualifying journey. Sign in
+      // as the separate synthetic referrer so Android reads the same trusted
+      // referral and ledger state that the web session has just observed.
+      await _waitForStage('referral_qualified');
+      final referrerEmail = await _value('referrer_email');
+      final referrerPassword = await _value('referrer_password');
+      final expectedReferrerPoints = _integerValue(
+        await _value('expected_referrer_points'),
+        'expected_referrer_points',
+      );
+      final expectedSuccessfulReferrals = _integerValue(
+        await _value('expected_successful_referrals'),
+        'expected_successful_referrals',
+      );
+      final expectedReversedReferrals = _integerValue(
+        await _value('expected_reversed_referrals'),
+        'expected_reversed_referrals',
+      );
+      await Supabase.instance.client.auth.signOut();
+      await settleQaUi(tester, 20);
+      expect(find.text('Your campus is just the beginning.'), findsOneWidget);
+      await tester.tap(find.text('Sign in').first);
+      await settleQaUi(tester, 15);
+      final signInFields = find.byType(TextFormField);
+      await tester.enterText(signInFields.at(0), referrerEmail);
+      await tester.enterText(signInFields.at(1), referrerPassword);
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await settleQaUi(tester, 90);
+      expect(Supabase.instance.client.auth.currentUser?.email, referrerEmail);
+      final homeTitle = find.text('Opportunity Radar');
+      expect(homeTitle, findsOneWidget);
+      GoRouter.of(tester.element(homeTitle)).go('/referrals');
+      await settleQaUi(tester, 60);
+      expect(find.text('Refer & Earn'), findsOneWidget);
+      final referrerRepository = ZevunioRepository(Supabase.instance.client);
+      final referralSummary = await referrerRepository.referralSummary();
+      expect(referralSummary['points_balance'], expectedReferrerPoints);
+      expect(referralSummary['successful_count'], expectedSuccessfulReferrals);
+      expect(referralSummary['reversed_count'], expectedReversedReferrals);
+      final referralRows = await referrerRepository.myReferrals();
+      expect(referralRows, isNotEmpty);
+      expect(referralRows.first['status'], 'qualified');
+      expect(referralRows.first['points_awarded'], 100);
+      final pointsHistory = await referrerRepository.pointsHistory();
+      expect(
+        pointsHistory.any(
+          (row) =>
+              row['transaction_type'] == 'referral_reward' &&
+              row['points_delta'] == 100,
+        ),
+        isTrue,
+      );
+      await captureQaScreen(tester, 'journey-referral-qualified');
+      await tester.tap(find.text('View Z Points history'));
+      await settleQaUi(tester, 30);
+      expect(find.text('Z Points history'), findsOneWidget);
+      expect(find.text('100 points'), findsOneWidget);
+      await captureQaScreen(tester, 'journey-z-points-history');
+
+      await Supabase.instance.client.auth.signOut();
+      await settleQaUi(tester, 20);
+      expect(find.text('Your campus is just the beginning.'), findsOneWidget);
+      await tester.tap(find.text('Sign in').first);
+      await settleQaUi(tester, 15);
+      final studentSignInFields = find.byType(TextFormField);
+      await tester.enterText(studentSignInFields.at(0), _journeyEmail);
+      await tester.enterText(studentSignInFields.at(1), _journeyPassword);
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await settleQaUi(tester, 90);
+      expect(Supabase.instance.client.auth.currentUser?.email, _journeyEmail);
+      final returnedHome = find.text('Opportunity Radar');
+      expect(returnedHome, findsOneWidget);
+      final returnedRepository = ZevunioRepository(Supabase.instance.client);
+      expect((await returnedRepository.accessState()).canDiscover, isTrue);
+      await _postStage('native_referrer_balance_verified');
+
+      await _waitForStage('verification_revoked');
+      final revokedAccess = await repository.accessState();
+      expect(revokedAccess.verified, isFalse);
+      expect(revokedAccess.canDiscover, isFalse);
+      expect(await repository.dashboard(), isEmpty);
+      final revokedRow = await Supabase.instance.client
+          .from('student_verifications')
+          .select('status')
+          .eq('user_id', currentUserId)
+          .single();
+      expect(revokedRow['status'], 'revoked');
+      GoRouter.of(
+        tester.element(find.textContaining('Opportunity Radar').first),
+      ).go('/verification');
+      await settleQaUi(tester, 45);
+      expect(find.text('REVOKED'), findsOneWidget);
+      await captureQaScreen(tester, 'journey-revoked-access');
+
+      // Ordinary verification revocation is not a fraud finding. The
+      // configured referral policy permits reversal only after an authorized
+      // confirmed-fraud decision, so verify the existing award remains exactly
+      // once and the reversed count does not change.
+      await Supabase.instance.client.auth.signOut();
+      await settleQaUi(tester, 20);
+      await tester.tap(find.text('Sign in').first);
+      await settleQaUi(tester, 15);
+      final finalSignInFields = find.byType(TextFormField);
+      await tester.enterText(finalSignInFields.at(0), referrerEmail);
+      await tester.enterText(finalSignInFields.at(1), referrerPassword);
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await settleQaUi(tester, 90);
+      final finalHome = find.text('Opportunity Radar');
+      expect(finalHome, findsOneWidget);
+      GoRouter.of(tester.element(finalHome)).go('/referrals');
+      await settleQaUi(tester, 60);
+      final finalSummary = await ZevunioRepository(
+        Supabase.instance.client,
+      ).referralSummary();
+      expect(finalSummary['points_balance'], expectedReferrerPoints);
+      expect(finalSummary['successful_count'], expectedSuccessfulReferrals);
+      expect(finalSummary['reversed_count'], expectedReversedReferrals);
+      await _postStage('native_referral_policy_verified');
+    },
+    timeout: const Timeout(Duration(minutes: 18)),
+  );
+}
