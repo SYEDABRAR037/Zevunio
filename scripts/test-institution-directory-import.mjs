@@ -63,10 +63,12 @@ try {
         (select count(*) from public.colleges where source_license_status='permission-review-required'),
         (select count(*) from public.college_aliases a join public.colleges c on c.id=a.college_id
           where c.source_license_status='permission-review-required'),
+      (select count(distinct lower(btrim(a.alias))) from public.college_aliases a join public.colleges c on c.id=a.college_id
+        where c.source_license_status='permission-review-required'),
         (select count(*) from public.colleges c where c.source_license_status='permission-review-required'
           and c.affiliating_university_id is not null)
     `).split("|").map(Number);
-    assert.deepEqual(persisted, [2, 1, 1], "private curated rows, alias and affiliation metadata must persist exactly once");
+    assert.deepEqual(persisted, [2, 2, 2, 1], "both distinct curated aliases and affiliation metadata must persist exactly once");
     process.stdout.write("PASS private curated import idempotency and provenance/alias/affiliation assertions\n");
   } else {
     process.stdout.write("SKIP private curated import assertions because the permission-review dataset is excluded from this snapshot\n");
@@ -74,8 +76,9 @@ try {
 
   const source = readFileSync(nationalCsvPath, "utf8");
   const firstDataRow = source.slice(source.indexOf("\n") + 1).split(/\r?\n/, 1)[0];
-  writeFileSync(join(tempDirectory, "duplicates.csv"), `${source.trimEnd()}\n${firstDataRow}\n`);
-  const duplicateRun = runImporter("--dry-run", "--file", join(tempDirectory, "duplicates.csv"));
+  const duplicateSourcePath = join(tempDirectory, "wikidata-institutions-2026-12-15.csv");
+  writeFileSync(duplicateSourcePath, `${source.trimEnd()}\n${firstDataRow}\n`);
+  const duplicateRun = runImporter("--dry-run", "--file", duplicateSourcePath);
   assert.notEqual(duplicateRun.status, 0, "duplicate source rows must be rejected before database access");
   assert.match(duplicateRun.stderr, /duplicates Wikidata item/);
   process.stdout.write("PASS duplicate Wikidata source rows are rejected in dry-run validation\n");
