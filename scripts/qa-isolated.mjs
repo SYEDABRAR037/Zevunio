@@ -286,7 +286,7 @@ async function prepare() {
   // Database reset can stop PostgREST while leaving Kong and PostgreSQL
   // healthy. Recheck and restore the API before any REST-backed import or test.
   startSupabase(marker);
-  runPackage("db:import:institutions", env);
+  run("node", ["scripts/import-institution-directory.mjs", "--file", "supabase/reference-data/institutions.csv"], { env });
   runPackage("db:import:institutions:national", env);
   runPackage("db:seed:opportunities", env);
   runPackage("db:bootstrap:test-users", env);

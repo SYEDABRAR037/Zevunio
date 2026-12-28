@@ -4,13 +4,13 @@
 
 The dedicated cross-platform scenario is implemented as `apps/mobile/integration_test/qa_student_journey_test.dart`, coordinated by `scripts/mobile-qa-student-journey.mjs` and selected with `npm run mobile:qa:student-journey`. Before each run it checks the independent `ZevunioPhase41QA` marker and service ports. The host-side Playwright process keeps administrator credentials out of Dart defines and uses only synthetic `example.invalid` accounts. Flutter builds from an ignored source-only QA workspace so it cannot overwrite the existing root APK. The isolated build copy is restricted to the connected emulator's `arm64-v8a` ABI.
 
-The full journey is **blocked, not passed**. On the first run, `assembleDebug` was still running when the initial native picker-stage timeout expired. After correcting that harness bound, the next run remained in `assembleDebug` for 824.9 seconds and was stopped by the bounded student-registration wait with exit 143. No QA APK was produced or installed, and the native coordinator received no registration stage. A final ARM64-only retry was interrupted before returning a result and also produced no installable APK. These are harness/build-timeout outcomes, not proof that the student workflow itself failed. The root `apps/mobile/build/app/outputs/flutter-apk/app-debug.apk` inode, size and modification time remained unchanged.
+The full journey remains **incomplete**. The latest actual Android run used a freshly generated synthetic `example.invalid` account and the marker-verified QA backend. Registration, Mailpit confirmation, the native callback, AIT search and selection, `1st Year`, B.Tech, Computer Engineering, and persisted onboarding all completed. Academic claims remained unverified, and the protected dashboard request was denied with SQLSTATE `42501` as required.
 
-The Android AVD was connected as `emulator-5554` with `arm64-v8a`. The disposable API and web root were healthy on ports 56321 and 3300. Flutter analysis passed and the unit/widget/contract suite passed 36/36. Both Node scripts passed `node --check`. No database migration was added. No journey student account was registered, no synthetic image reached Storage, and no admin approval, profile completion, referral award/reversal, or persisted web/mobile synchronization was demonstrated. No new journey screenshots were captured. Synthetic image files created for the attempted runs remain only in ignored QA evidence. The owner database and account were not accessed or changed.
+The run then opened the native Android photo picker and stopped before selecting or uploading an image. An emulator screenshot shows a system “System UI isn't responding” dialog over the picker. The coordinator timed out waiting for the picker to return. Evidence is `.qa/phase-4.1-isolated/native-evidence/android/journey-verification-picker-failure.png`. This confirms an emulator runtime failure, while the underlying Android ANR cause remains undetermined. No ID image was uploaded, no admin review occurred, and no profile, referral, reward, synchronization or revocation workflow was reached.
 
-Repository-wide `npm run lint` and a targeted ESLint invocation did not complete after more than 100 seconds without progress; they were interrupted. The chained typecheck was consequently not reached. No web application source changed in this work.
+The runner built and installed an arm64-only APK from an ignored source-copy workspace. The existing root debug APK was not its build target. After the latest integration-test changes, `dart format --set-exit-if-changed` reported no changes, `flutter analyze` passed, and `flutter test --no-pub` passed 36/36. No migration was added. The isolated database may contain synthetic records from partial journeys. The regular database and owner account were not accessed or changed.
 
-The ignored QA build workspace contains partial generated Gradle output. It was retained; no cleanup was performed. To resume, investigate the isolated Gradle task that exceeds the bounded window, then rerun this single scenario before claiming any live student-journey coverage. The existing iOS, accessibility and 50,000-opportunity search limitations remain unchanged.
+Earlier repository-wide `npm run lint` and targeted ESLint invocations stalled without progress. No web application source changed in this work. iOS, assistive-technology and 50,000-opportunity search limitations remain unchanged.
 
 ## Flutter tests
 
@@ -24,7 +24,7 @@ flutter devices
 flutter emulators
 ```
 
-Current Phase 8.1 validation on 2026-12-25 passed 13/13 unit/widget/contract tests. `flutter analyze` reports no issues. Coverage includes local/QA endpoint validation, privileged-key rejection, nullable response handling, role/verification/profile access projections, synthetic and credential-bearing external URL rejection, and session-record serialization validation.
+Current Flutter unit/widget/contract suite passed 36/36 on 2026-12-28. `flutter analyze` reported no issues. Coverage includes local/QA endpoint validation, privileged-key rejection, nullable response handling, role/verification/profile access projections, synthetic and credential-bearing external URL rejection, session-record serialization, verification stale-state handling, account switching and mandatory profile editing.
 
 ## Backend regressions
 

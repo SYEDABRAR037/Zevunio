@@ -172,6 +172,15 @@ function prepareJourneyFlutterWorkspace() {
     const sourcePath = resolve(root, trackedPath);
     const destinationPath = resolve(journeyFlutterRoot, relativePath);
     mkdirSync(dirname(destinationPath), { recursive: true });
+    const sourceBytes = readFileSync(sourcePath);
+    if (existsSync(destinationPath)) {
+      const destinationBytes = readFileSync(destinationPath);
+      if (sourceBytes.equals(destinationBytes)) continue;
+      if (relativePath === 'android/app/build.gradle.kts') {
+        const arm64BuildOverride = '        ndk {\n            abiFilters += setOf("arm64-v8a")\n        }\n';
+        if (destinationBytes.toString('utf8').replace(arm64BuildOverride, '') === sourceBytes.toString('utf8')) continue;
+      }
+    }
     copyFileSync(sourcePath, destinationPath);
   }
   // This test is new and intentionally remains untracked until reviewed.
@@ -179,7 +188,10 @@ function prepareJourneyFlutterWorkspace() {
   if (!existsSync(journeyTestPath)) fail('The dedicated synthetic student journey test is missing.');
   const journeyDestination = resolve(journeyFlutterRoot, 'integration_test/qa_student_journey_test.dart');
   mkdirSync(dirname(journeyDestination), { recursive: true });
-  copyFileSync(journeyTestPath, journeyDestination);
+  if (!existsSync(journeyDestination) ||
+      !readFileSync(journeyDestination).equals(readFileSync(journeyTestPath))) {
+    copyFileSync(journeyTestPath, journeyDestination);
+  }
 
   // The disposable emulator is arm64-v8a. Flutter drive does not expose a
   // build-dir flag, so keep the runtime-only build efficient by filtering

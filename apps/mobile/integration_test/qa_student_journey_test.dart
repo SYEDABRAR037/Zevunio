@@ -22,22 +22,40 @@ const _journeyPassword = String.fromEnvironment('QA_JOURNEY_PASSWORD');
 const _journeyName = String.fromEnvironment('QA_JOURNEY_NAME');
 
 Future<void> _postStage(String name) async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
-  try {
-    final request = await client.postUrl(Uri.parse('$_coordinatorUrl/stages'));
-    request.headers.set('x-zevunio-qa-journey', _coordinatorToken);
-    request.headers.contentType = ContentType.json;
-    request.write(jsonEncode({'name': name}));
-    final response = await request.close();
-    await response.drain<void>();
-    expect(
-      response.statusCode,
-      HttpStatus.noContent,
-      reason: 'journey stage $name',
-    );
-  } finally {
-    client.close(force: true);
+  int? lastStatus;
+  for (var attempt = 0; attempt < 3; attempt++) {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final request = await client.postUrl(
+        Uri.parse('$_coordinatorUrl/stages'),
+      );
+      request.headers.set('x-zevunio-qa-journey', _coordinatorToken);
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode({'name': name}));
+      final response = await request.close().timeout(
+        const Duration(seconds: 10),
+      );
+      await response.drain<void>().timeout(const Duration(seconds: 5));
+      if (response.statusCode == HttpStatus.noContent) return;
+      lastStatus = response.statusCode;
+      if (response.statusCode != HttpStatus.requestTimeout &&
+          response.statusCode < HttpStatus.internalServerError) {
+        fail(
+          'journey stage $name was denied by the host-side coordinator (HTTP ${response.statusCode})',
+        );
+      }
+    } on TestFailure {
+      rethrow;
+    } catch (_) {
+      if (attempt == 2) {
+        fail('journey stage $name could not reach the host-side coordinator');
+      }
+    } finally {
+      client.close(force: true);
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 250));
   }
+  fail('journey stage $name coordinator timed out (HTTP $lastStatus)');
 }
 
 Future<String> _value(String name) async {
@@ -217,6 +235,23 @@ Future<void> _enterField(
   await tester.enterText(field, value);
 }
 
+Future<void> _waitForQaFinder(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 90),
+  String reason = 'Expected UI state did not appear',
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (finder.evaluate().isNotEmpty) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 250)),
+    );
+  }
+  fail(reason);
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -247,7 +282,32 @@ void main() {
       await tester.enterText(authFields.at(2), _journeyPassword);
       await tester.enterText(authFields.at(3), _journeyPassword);
       await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
-      await settleQaUi(tester, 90);
+      final confirmationScreen = find.text('Check your email.');
+      final signupError = find.text(
+        'We couldn’t start your sign-up request right now. Please try again shortly.',
+      );
+      final connectionError = find.text(
+        'We couldn’t complete that request. Check your connection and try again.',
+      );
+      final signupDeadline = DateTime.now().add(const Duration(seconds: 90));
+      while (DateTime.now().isBefore(signupDeadline) &&
+          confirmationScreen.evaluate().isEmpty &&
+          signupError.evaluate().isEmpty &&
+          connectionError.evaluate().isEmpty) {
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 250)),
+        );
+      }
+      expect(
+        confirmationScreen,
+        findsOneWidget,
+        reason: signupError.evaluate().isNotEmpty
+            ? 'signup request returned an error'
+            : connectionError.evaluate().isNotEmpty
+            ? 'signup request could not reach the isolated auth API'
+            : 'signup confirmation screen did not appear within the bounded wait',
+      );
       expect(find.text('Check your email.'), findsOneWidget);
       expect(find.text(_journeyEmail), findsOneWidget);
       await captureQaScreen(tester, 'journey-registration-confirmation');
@@ -289,20 +349,41 @@ void main() {
             widget is TextField &&
             widget.decoration?.labelText == 'College or institution *',
       );
+      final authenticatedInstitutionRows = await Supabase.instance.client.rpc(
+        'search_colleges',
+        params: {
+          'p_query': 'Army Institute of Technology',
+          'p_limit': 12,
+          'p_offset': 0,
+        },
+      );
+      final authenticatedAitMatches = (authenticatedInstitutionRows as List)
+          .whereType<Map>()
+          .where((row) => row['name'] == 'Army Institute of Technology')
+          .length;
+      expect(
+        authenticatedAitMatches,
+        1,
+        reason: 'authenticated reference directory search must include AIT',
+      );
       await tester.enterText(institutionSearch, 'Army Institute of Technology');
       await tester.pump(const Duration(milliseconds: 350));
-      await settleQaUi(tester, 45);
       final institutionOption = find.widgetWithText(
         ListTile,
         'Army Institute of Technology',
       );
-      expect(
+      await _waitForQaFinder(
+        tester,
         institutionOption,
-        findsWidgets,
-        reason: 'canonical institution search',
+        timeout: const Duration(seconds: 20),
+        reason:
+            'The authenticated college search returned $authenticatedAitMatches exact AIT row(s), but the native picker did not render the institution result.',
       );
+      await captureQaScreen(tester, 'journey-institution-search');
+      expect(institutionOption, findsWidgets);
       await tester.ensureVisible(institutionOption.first);
       await tester.tap(institutionOption.first);
+      await _postStage('institution_selected');
 
       final yearField = find.byWidgetPredicate(
         (widget) =>
@@ -311,8 +392,17 @@ void main() {
       );
       await tester.ensureVisible(yearField);
       await tester.tap(yearField);
-      await settleQaUi(tester, 10);
-      await tester.tap(find.text('1st Year').last);
+      final firstYearOption = find.text('1st Year');
+      await _waitForQaFinder(
+        tester,
+        firstYearOption,
+        timeout: const Duration(seconds: 10),
+        reason:
+            'the standard academic-year dropdown did not open with 1st Year',
+      );
+      await captureQaScreen(tester, 'journey-academic-year-options');
+      await tester.tap(firstYearOption);
+      await _postStage('academic_year_selected');
 
       final courseField = find.byWidgetPredicate(
         (widget) =>
@@ -321,15 +411,16 @@ void main() {
       );
       await tester.enterText(courseField, 'B.Tech');
       await tester.pump(const Duration(milliseconds: 350));
-      await settleQaUi(tester, 30);
       final courseOption = find.widgetWithText(ListTile, 'B.Tech');
-      expect(
+      await _waitForQaFinder(
+        tester,
         courseOption,
-        findsWidgets,
-        reason: 'database-managed course directory',
+        timeout: const Duration(seconds: 30),
+        reason: 'the database-managed B.Tech course result was not rendered',
       );
       await tester.ensureVisible(courseOption.first);
       await tester.tap(courseOption.first);
+      await _postStage('course_selected');
 
       final branchField = find.byWidgetPredicate(
         (widget) =>
@@ -338,18 +429,19 @@ void main() {
       );
       await tester.enterText(branchField, 'Computer Engineering');
       await tester.pump(const Duration(milliseconds: 350));
-      await settleQaUi(tester, 30);
       final branchOption = find.widgetWithText(
         ListTile,
         'Computer Engineering',
       );
-      expect(
+      await _waitForQaFinder(
+        tester,
         branchOption,
-        findsWidgets,
-        reason: 'course-linked branch directory',
+        timeout: const Duration(seconds: 30),
+        reason: 'the selected course did not render Computer Engineering',
       );
       await tester.ensureVisible(branchOption.first);
       await tester.tap(branchOption.first);
+      await _postStage('branch_selected');
       final interest = find.widgetWithText(FilterChip, 'Software Development');
       await tester.ensureVisible(interest);
       await tester.tap(interest);
@@ -358,17 +450,33 @@ void main() {
         await tester.ensureVisible(hackathons);
         await tester.tap(hackathons);
       }
+      await _postStage('interests_selected');
       final adultTerms = find.widgetWithText(
         CheckboxListTile,
         'I confirm that I am 18 or older for this provisional local pilot. *',
       );
-      await tester.ensureVisible(adultTerms);
+      final onboardingScrollable = find.byType(Scrollable).last;
+      await tester.scrollUntilVisible(
+        adultTerms,
+        360,
+        scrollable: onboardingScrollable,
+      );
       await tester.tap(adultTerms);
+      await _postStage('adult_pilot_attested');
       final saveOnboarding = find.text('Save onboarding and continue');
-      await tester.ensureVisible(saveOnboarding);
+      await tester.scrollUntilVisible(
+        saveOnboarding,
+        320,
+        scrollable: onboardingScrollable,
+      );
       await tester.tap(saveOnboarding);
-      await settleQaUi(tester, 90);
-      expect(find.text('Student verification'), findsOneWidget);
+      await _waitForQaFinder(
+        tester,
+        find.text('Student verification'),
+        timeout: const Duration(seconds: 90),
+        reason: 'academic onboarding did not advance to student verification',
+      );
+      await _postStage('onboarding_saved');
       final repository = ZevunioRepository(Supabase.instance.client);
       final currentUserId = Supabase.instance.client.auth.currentUser!.id;
       final claimed = await Supabase.instance.client
@@ -385,17 +493,38 @@ void main() {
       expect(claimed['verified_college_id'], isNull);
       expect(claimed['verified_course_id'], isNull);
       expect((await repository.accessState()).canDiscover, isFalse);
-      expect(await repository.dashboard(), isEmpty);
+      await expectLater(
+        repository.dashboard(),
+        throwsA(
+          isA<PostgrestException>().having(
+            (error) => error.code,
+            'SQLSTATE code',
+            '42501',
+          ),
+        ),
+      );
+      await _postStage('unverified_discovery_denied');
 
       // The host copies a synthetic image to the emulator gallery. This tap
       // invokes image_picker's real Android photo picker and the server upload.
       await tester.tap(find.text('Choose synthetic test image'));
       await _postStage('verification_picker_open');
       await _waitForStage('verification_photo_selected');
-      await settleQaUi(tester, 15);
-      expect(find.text('Choose a different image'), findsOneWidget);
+      await _waitForQaFinder(
+        tester,
+        find.text('Choose a different image'),
+        timeout: const Duration(seconds: 20),
+        reason:
+            'the selected synthetic verification image preview did not appear',
+      );
       await tester.tap(find.text('Submit for review'));
-      await settleQaUi(tester, 90);
+      await _waitForQaFinder(
+        tester,
+        find.text('Check verification status'),
+        timeout: const Duration(seconds: 90),
+        reason:
+            'verification upload did not return to the pending-review state',
+      );
       final verification = await Supabase.instance.client
           .from('student_verifications')
           .select('status,submitted_at')
@@ -411,7 +540,12 @@ void main() {
       final refreshStatus = find.text('Check verification status');
       expect(refreshStatus, findsOneWidget);
       await tester.tap(refreshStatus);
-      await settleQaUi(tester, 60);
+      await _waitForQaFinder(
+        tester,
+        find.text('Complete your profile'),
+        timeout: const Duration(seconds: 60),
+        reason: 'approved verification did not expose profile completion',
+      );
       final approvedAccess = await repository.accessState();
       expect(approvedAccess.verified, isTrue);
       expect(approvedAccess.profileComplete, isFalse);
@@ -429,14 +563,18 @@ void main() {
       expect(approvedAcademic['verified_academic_year'], 1);
       await captureQaScreen(tester, 'journey-approved-incomplete-profile');
       await tester.tap(find.text('Complete your profile'));
-      await settleQaUi(tester, 60);
-      expect(find.text('Complete your profile'), findsWidgets);
+      await _waitForQaFinder(
+        tester,
+        find.text('Biography *'),
+        timeout: const Duration(seconds: 60),
+        reason: 'approved student did not reach mandatory profile completion',
+      );
       await captureQaScreen(tester, 'journey-profile-completion');
 
       // First verify that the mandatory server-backed gate rejects an empty
       // submission. No profile field is made optional by this journey.
       await tester.tap(find.text('Save and continue'));
-      await settleQaUi(tester, 10);
+      await tester.pump();
       expect(
         find.textContaining('Complete every required field'),
         findsOneWidget,
@@ -444,7 +582,7 @@ void main() {
       await tester.tap(find.byType(InkWell).first);
       await _postStage('profile_picker_open');
       await _waitForStage('profile_photo_selected');
-      await settleQaUi(tester, 15);
+      await tester.pump();
       await _enterField(
         tester,
         'Biography *',
@@ -486,7 +624,12 @@ void main() {
         'Completed a synthetic onboarding journey',
       );
       await tester.tap(find.text('Save and continue'));
-      await settleQaUi(tester, 90);
+      await _waitForQaFinder(
+        tester,
+        find.text('Opportunity Radar'),
+        timeout: const Duration(seconds: 90),
+        reason: 'completed mandatory profile did not unlock the dashboard',
+      );
       expect(find.textContaining('Opportunity Radar'), findsWidgets);
       final completedAccess = await repository.accessState();
       expect(completedAccess.verified, isTrue);
@@ -532,15 +675,24 @@ void main() {
         'expected_reversed_referrals',
       );
       await Supabase.instance.client.auth.signOut();
-      await settleQaUi(tester, 20);
-      expect(find.text('Your campus is just the beginning.'), findsOneWidget);
+      await _waitForQaFinder(
+        tester,
+        find.text('Your campus is just the beginning.'),
+        timeout: const Duration(seconds: 20),
+        reason: 'sign-out did not return to the public welcome screen',
+      );
       await tester.tap(find.text('Sign in').first);
       await settleQaUi(tester, 15);
       final signInFields = find.byType(TextFormField);
       await tester.enterText(signInFields.at(0), referrerEmail);
       await tester.enterText(signInFields.at(1), referrerPassword);
       await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-      await settleQaUi(tester, 90);
+      await _waitForQaFinder(
+        tester,
+        find.text('Opportunity Radar'),
+        timeout: const Duration(seconds: 90),
+        reason: 'the synthetic referrer could not reach the student dashboard',
+      );
       expect(Supabase.instance.client.auth.currentUser?.email, referrerEmail);
       final homeTitle = find.text('Opportunity Radar');
       expect(homeTitle, findsOneWidget);
@@ -573,15 +725,24 @@ void main() {
       await captureQaScreen(tester, 'journey-z-points-history');
 
       await Supabase.instance.client.auth.signOut();
-      await settleQaUi(tester, 20);
-      expect(find.text('Your campus is just the beginning.'), findsOneWidget);
+      await _waitForQaFinder(
+        tester,
+        find.text('Your campus is just the beginning.'),
+        timeout: const Duration(seconds: 20),
+        reason: 'referrer sign-out did not return to the public welcome screen',
+      );
       await tester.tap(find.text('Sign in').first);
       await settleQaUi(tester, 15);
       final studentSignInFields = find.byType(TextFormField);
       await tester.enterText(studentSignInFields.at(0), _journeyEmail);
       await tester.enterText(studentSignInFields.at(1), _journeyPassword);
       await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-      await settleQaUi(tester, 90);
+      await _waitForQaFinder(
+        tester,
+        find.text('Opportunity Radar'),
+        timeout: const Duration(seconds: 90),
+        reason: 'the completed synthetic student could not sign back in',
+      );
       expect(Supabase.instance.client.auth.currentUser?.email, _journeyEmail);
       final returnedHome = find.text('Opportunity Radar');
       expect(returnedHome, findsOneWidget);
@@ -603,8 +764,12 @@ void main() {
       GoRouter.of(
         tester.element(find.textContaining('Opportunity Radar').first),
       ).go('/verification');
-      await settleQaUi(tester, 45);
-      expect(find.text('REVOKED'), findsOneWidget);
+      await _waitForQaFinder(
+        tester,
+        find.text('REVOKED'),
+        timeout: const Duration(seconds: 45),
+        reason: 'verification revocation did not refresh in the native app',
+      );
       await captureQaScreen(tester, 'journey-revoked-access');
 
       // Ordinary verification revocation is not a fraud finding. The
@@ -612,14 +777,25 @@ void main() {
       // confirmed-fraud decision, so verify the existing award remains exactly
       // once and the reversed count does not change.
       await Supabase.instance.client.auth.signOut();
-      await settleQaUi(tester, 20);
+      await _waitForQaFinder(
+        tester,
+        find.text('Your campus is just the beginning.'),
+        timeout: const Duration(seconds: 20),
+        reason: 'student sign-out after revocation did not return to welcome',
+      );
       await tester.tap(find.text('Sign in').first);
       await settleQaUi(tester, 15);
       final finalSignInFields = find.byType(TextFormField);
       await tester.enterText(finalSignInFields.at(0), referrerEmail);
       await tester.enterText(finalSignInFields.at(1), referrerPassword);
       await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-      await settleQaUi(tester, 90);
+      await _waitForQaFinder(
+        tester,
+        find.text('Opportunity Radar'),
+        timeout: const Duration(seconds: 90),
+        reason:
+            'referrer could not sign in after student verification revocation',
+      );
       final finalHome = find.text('Opportunity Radar');
       expect(finalHome, findsOneWidget);
       GoRouter.of(tester.element(finalHome)).go('/referrals');
