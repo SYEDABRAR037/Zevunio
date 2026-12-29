@@ -38,7 +38,7 @@
     "mobile:icons": "node scripts/generate-mobile-icons.mjs",
     "db:test:notifications": "node scripts/test-notification-worker.mjs",
     "db:test:review-communications": "node scripts/test-review-communications-qa.mjs",
-    "test:review-communications": "node --test scripts/test-review-communications.mjs",
+    "test:review-communications": "node --test scripts/test-review-communications.mjs scripts/test-review-provider-adapters.mjs",
     "test:qa-isolation": "node --test scripts/test-qa-isolated-env.mjs",
     "db:benchmark:notifications": "node scripts/test-notification-performance.mjs",
     "db:import:institutions": "node scripts/import-institution-directory.mjs",

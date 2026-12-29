@@ -26,6 +26,7 @@ export default async function ReviewDeliveryHistoryPage({ searchParams }: { sear
       {rows.map((row) => <Card key={row.id} className="rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold text-brand-ink">{row.title}</h2><p className="mt-1 text-sm text-slate-600">{row.event_kind.replaceAll("_", " ")} · {row.channel} · {row.recipient_masked}</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{row.state} / {row.provider_status}</span></div>
         <p className="mt-3 text-xs text-slate-500">Queued {new Date(row.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST · attempts {row.attempts}{row.last_error_code ? ` · ${row.last_error_code}` : ""}</p>
+        {row.channel !== "in_app" && <Link className="mt-3 inline-flex text-sm font-semibold text-brand-primary-contrast hover:underline" href={`/admin/settings/notifications/delivery/${row.id}/whatsapp`}>Review manual WhatsApp option</Link>}
         {row.state === "failed" && <form action={retryReviewCommunicationAction} className="mt-3"><input name="job_id" type="hidden" value={row.id} /><button className="min-h-9 rounded-lg border border-brand-primary px-3 text-sm font-semibold text-brand-primary-contrast hover:bg-violet-50" type="submit">Retry failed delivery</button></form>}
       </Card>)}
     </div>}

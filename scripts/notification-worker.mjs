@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 import { buildReviewEmail } from "./lib/review-email-templates.mjs";
 import { createWhatsAppProvider } from "./lib/whatsapp-provider.mjs";
+import { createEmailProvider } from "./lib/email-provider.mjs";
+import { createTelegramProvider } from "./lib/telegram-provider.mjs";
 
 const qaProjectRoot = process.env.ZEVUNIO_QA_PROJECT_ROOT ?? join(process.cwd(), ".qa", "phase-4.1-isolated", "project");
 nextEnv.loadEnvConfig(qaProjectRoot, true);
@@ -104,9 +106,30 @@ async function smtpSend({ to, subject, text, html, path }) {
 }
 
 async function processCycle({ reviewOnly = false } = {}) {
-  const totals = { inApp: 0, alertEvents: 0, emailDelivered: 0, emailRetried: 0, emailFailed: 0, emailCancelled: 0,
-    reviewEmailDelivered: 0, reviewEmailRetried: 0, reviewEmailFailed: 0,
-    whatsappMockDelivered: 0, whatsappRetried: 0, whatsappFailed: 0, whatsappSuppressed: 0, reviewSummaries: 0 };
+  const totals = { inApp: 0, alertEvents: 0, emailDelivered: 0, emailAccepted: 0, emailRetried: 0, emailFailed: 0, emailCancelled: 0,
+    reviewEmailDelivered: 0, reviewEmailAccepted: 0, reviewEmailRetried: 0, reviewEmailFailed: 0, reviewEmailDeferred: 0,
+    whatsappMockDelivered: 0, whatsappRetried: 0, whatsappFailed: 0, whatsappSuppressed: 0,
+    telegramAccepted: 0, telegramRetried: 0, telegramFailed: 0, telegramSuppressed: 0, reviewSummaries: 0 };
+  const emailBudgetLimit = Number(process.env.ZEVUNIO_EMAIL_DAILY_LIMIT ?? "300");
+  const emailBudgetHeadroom = Number(process.env.ZEVUNIO_EMAIL_SAFETY_HEADROOM ?? "30");
+  const configuredBudget = await client.rpc("notification_worker_set_email_budget_config", {
+    p_daily_limit: emailBudgetLimit, p_safety_headroom: emailBudgetHeadroom,
+  });
+  if (configuredBudget.error) throw new Error("email_budget_configuration_failed");
+  const brevoEnabled = process.env.ZEVUNIO_BREVO_ENABLED === "true" && process.env.ZEVUNIO_EXTERNAL_DELIVERY_APPROVED === "true"
+    && Boolean(process.env.BREVO_API_KEY && process.env.BREVO_SENDER_EMAIL);
+  const requestedEmailMode = process.env.ZEVUNIO_REVIEW_EMAIL_PROVIDER ?? "mailpit";
+  const emailMode = requestedEmailMode === "brevo" ? (brevoEnabled ? "brevo" : "disabled")
+    : requestedEmailMode === "mock" ? "mock" : requestedEmailMode === "mailpit" ? "mailpit" : "disabled";
+  const emailProvider = createEmailProvider({
+    mode: emailMode,
+    apiKey: process.env.BREVO_API_KEY,
+    senderEmail: process.env.BREVO_SENDER_EMAIL,
+    senderName: process.env.BREVO_SENDER_NAME ?? "Zevunio",
+    enabled: brevoEnabled,
+    isolatedQaVerified: true,
+    sendMailpit: smtpSend,
+  });
   if (!reviewOnly) {
   const inApp = await client.rpc("notification_worker_process_in_app", { p_limit: 100 });
   if (inApp.error) throw new Error("in_app_delivery_rpc_failed");
@@ -124,21 +147,54 @@ async function processCycle({ reviewOnly = false } = {}) {
   const claimed = await client.rpc("notification_worker_claim_email", { p_limit: 25 });
   if (claimed.error) throw new Error("email_claim_failed");
   for (const job of claimed.data ?? []) {
+    let budgetReserved = false;
     try {
       const deferred = await client.rpc("notification_worker_defer_email_job", { p_job_id: job.job_id, p_claim_token: job.claim_token });
       if (deferred.error) throw new Error("email_quiet_hours_check_failed");
       if (deferred.data === true) continue;
-      await smtpSend({ to: job.recipient_email, subject: job.title, text: job.body, path: job.target_path });
-      const result = await client.rpc("notification_worker_finish_email", {
-        p_job_id: job.job_id, p_claim_token: job.claim_token, p_success: true, p_error_code: null,
+      const target = new URL(job.target_path, appUrl);
+      if (target.origin !== appUrl.origin) throw new Error("email_target_invalid");
+      const rendered = { to: job.recipient_email, subject: job.title, text: `${job.body}\n\nOpen Zevunio: ${target.toString()}`,
+        html: `<!doctype html><html lang="en"><body style="font-family:Arial,sans-serif;color:#111322"><main style="max-width:560px;margin:32px auto;padding:24px"><p style="color:#7165E8;font-weight:700">Zevunio</p><h1>${escapeHtml(job.title)}</h1><p>${escapeHtml(job.body).replaceAll("\n", "<br>")}</p><p><a href="${escapeHtml(target.toString())}">Open in Zevunio</a></p></main></body></html>` };
+      if (emailMode === "brevo") {
+        const reservation = await client.rpc("notification_worker_reserve_email_budget", { p_job_id: job.job_id, p_claim_token: job.claim_token });
+        if (reservation.error) throw new Error("email_budget_reservation_failed");
+        if (reservation.data !== true) {
+          const outcome = await client.rpc("notification_worker_defer_review_communication", {
+            p_job_id: job.job_id, p_claim_token: job.claim_token, p_reason: "email_budget_exhausted", p_delay_seconds: null,
+          });
+          if (outcome.error) throw new Error("email_budget_defer_failed");
+          totals.emailRetried += 1;
+          continue;
+        }
+        budgetReserved = true;
+      }
+      const accepted = await emailProvider.send(rendered);
+      if (budgetReserved) {
+        const recorded = await client.rpc("notification_worker_record_email_budget_attempt", { p_job_id: job.job_id, p_claim_token: job.claim_token, p_accepted: true });
+        if (recorded.error) throw new Error("email_budget_result_failed");
+      }
+      const outcome = await client.rpc("notification_worker_finish_email_provider", {
+        p_job_id: job.job_id, p_claim_token: job.claim_token, p_result: "accepted", p_provider_message_id: accepted.providerMessageId, p_error_code: null,
       });
-      if (result.error) throw new Error("email_completion_failed");
-      totals.emailDelivered += 1;
+      if (outcome.error) throw new Error("email_completion_failed");
+      totals.emailAccepted += 1;
     } catch (error) {
-      const code = error?.message === "recipient_not_synthetic" ? "recipient_not_synthetic" : "local_smtp_failed";
-      const result = await client.rpc("notification_worker_finish_email", {
-        p_job_id: job.job_id, p_claim_token: job.claim_token, p_success: false, p_error_code: code,
-      });
+      if (budgetReserved) await client.rpc("notification_worker_record_email_budget_attempt", { p_job_id: job.job_id, p_claim_token: job.claim_token, p_accepted: false });
+      if (error?.retryAfterSeconds) {
+        const deferred = await client.rpc("notification_worker_defer_review_communication", {
+          p_job_id: job.job_id, p_claim_token: job.claim_token, p_reason: "email_rate_limited", p_delay_seconds: error.retryAfterSeconds,
+        });
+        if (deferred.error) totals.emailFailed += 1;
+        else totals.emailRetried += 1;
+        continue;
+      }
+      const code = error?.code && /^[a-z0-9_]{2,60}$/.test(error.code) ? error.code
+        : error?.message === "recipient_not_synthetic" ? "recipient_not_synthetic"
+          : emailMode === "mailpit" ? "local_smtp_failed" : "email_provider_temporary_failure";
+      const result = await client.rpc("notification_worker_finish_email_provider", { p_job_id: job.job_id, p_claim_token: job.claim_token,
+        p_result: error?.retryable === false || error?.message === "recipient_not_synthetic" ? "permanent_failure" : "retryable_failure",
+        p_error_code: code });
       if (result.error) totals.emailFailed += 1;
       else if (result.data === "failed") totals.emailFailed += 1;
       else totals.emailRetried += 1;
@@ -149,19 +205,56 @@ async function processCycle({ reviewOnly = false } = {}) {
   const reviewEmail = await client.rpc("notification_worker_claim_review_communications", { p_channel: "review_email", p_limit: 25 });
   if (reviewEmail.error) throw new Error("review_email_claim_failed");
   for (const job of reviewEmail.data ?? []) {
+    let budgetReserved = false;
     try {
       const rendered = buildReviewEmail({ subject: job.title, body: job.body, targetPath: job.target_path, appOrigin: appUrl.toString(), templateKey: job.template_key });
-      await smtpSend({ to: job.recipient_email, ...rendered });
+      if (emailMode === "brevo") {
+        const reservation = await client.rpc("notification_worker_reserve_email_budget", { p_job_id: job.job_id, p_claim_token: job.claim_token });
+        if (reservation.error) throw new Error("email_budget_reservation_failed");
+        if (reservation.data !== true) {
+          const deferred = await client.rpc("notification_worker_defer_review_communication", {
+            p_job_id: job.job_id, p_claim_token: job.claim_token, p_reason: "email_budget_exhausted", p_delay_seconds: null,
+          });
+          if (deferred.error) throw new Error("email_budget_defer_failed");
+          totals.reviewEmailDeferred += 1;
+          continue;
+        }
+        budgetReserved = true;
+      }
+      const outcome = await emailProvider.send({ to: job.recipient_email, ...rendered });
+      if (budgetReserved) {
+        const recorded = await client.rpc("notification_worker_record_email_budget_attempt", {
+          p_job_id: job.job_id, p_claim_token: job.claim_token, p_accepted: true,
+        });
+        if (recorded.error) throw new Error("email_budget_result_failed");
+      }
       const result = await client.rpc("notification_worker_finish_review_communication", {
-        p_job_id: job.job_id, p_claim_token: job.claim_token, p_result: "delivered", p_provider_message_id: `mailpit-${job.job_id}`, p_error_code: null,
+        p_job_id: job.job_id, p_claim_token: job.claim_token, p_result: "accepted", p_provider_message_id: outcome.providerMessageId, p_error_code: null,
       });
       if (result.error) throw new Error("review_email_completion_failed");
-      totals.reviewEmailDelivered += 1;
+      totals.reviewEmailAccepted += 1;
     } catch (error) {
-      const permanent = ["review_email_template_invalid", "review_email_origin_not_qa", "review_email_target_invalid", "recipient_not_synthetic"].includes(error?.message);
-      const code = permanent ? (error?.message === "recipient_not_synthetic" ? "recipient_not_synthetic" : "review_email_configuration_invalid") : "local_smtp_failed";
+      if (budgetReserved) {
+        await client.rpc("notification_worker_record_email_budget_attempt", {
+          p_job_id: job.job_id, p_claim_token: job.claim_token, p_accepted: false,
+        });
+      }
+      const permanent = ["review_email_template_invalid", "review_email_origin_not_qa", "review_email_target_invalid", "recipient_not_synthetic"].includes(error?.message)
+        || error?.retryable === false;
+      if (error?.retryAfterSeconds) {
+        const deferred = await client.rpc("notification_worker_defer_review_communication", {
+          p_job_id: job.job_id, p_claim_token: job.claim_token, p_reason: "email_rate_limited", p_delay_seconds: error.retryAfterSeconds,
+        });
+        if (deferred.error) totals.reviewEmailFailed += 1;
+        else totals.reviewEmailRetried += 1;
+        continue;
+      }
+      const code = error?.code && /^[a-z0-9_]{2,60}$/.test(error.code) ? error.code
+        : permanent ? (error?.message === "recipient_not_synthetic" ? "recipient_not_synthetic" : "review_email_configuration_invalid")
+          : emailMode === "mailpit" ? "local_smtp_failed" : "email_provider_temporary_failure";
       const result = await client.rpc("notification_worker_finish_review_communication", {
-        p_job_id: job.job_id, p_claim_token: job.claim_token, p_result: permanent ? "permanent_failure" : "retryable_failure", p_error_code: code,
+        p_job_id: job.job_id, p_claim_token: job.claim_token,
+        p_result: permanent || error?.retryable === false ? "permanent_failure" : "retryable_failure", p_error_code: code,
       });
       if (result.error) totals.reviewEmailFailed += 1;
       else if (result.data === "failed") totals.reviewEmailFailed += 1;
@@ -189,6 +282,47 @@ async function processCycle({ reviewOnly = false } = {}) {
       });
       if (completion.error || completion.data === "failed") totals.whatsappFailed += 1;
       else totals.whatsappRetried += 1;
+    }
+  }
+  const telegram = await client.rpc("notification_worker_claim_review_communications", { p_channel: "telegram", p_limit: 25 });
+  if (telegram.error) throw new Error("telegram_claim_failed");
+  const telegramProvider = createTelegramProvider({
+    mode: process.env.ZEVUNIO_QA_TELEGRAM_PROVIDER ?? "disabled",
+    botToken: process.env.TELEGRAM_BOT_TOKEN,
+    enabled: process.env.ZEVUNIO_TELEGRAM_SEND_ENABLED === "true" && process.env.ZEVUNIO_EXTERNAL_DELIVERY_APPROVED === "true",
+    isolatedQaVerified: true,
+  });
+  for (const job of telegram.data ?? []) {
+    const text = `${job.title}\n${job.body}\n\nOpen Zevunio: ${new URL(job.target_path, appUrl).toString()}`;
+    try {
+      const outcome = await telegramProvider.sendMessage({ chatId: job.recipient_chat_id, templateKey: job.template_key, text });
+      const completion = await client.rpc("notification_worker_finish_review_communication", {
+        p_job_id: job.job_id, p_claim_token: job.claim_token, p_result: "accepted", p_provider_message_id: outcome.providerMessageId, p_error_code: null,
+      });
+      if (completion.error) throw new Error("telegram_completion_failed");
+      totals.telegramAccepted += 1;
+    } catch (error) {
+      if (error?.code === "telegram_chat_unavailable") {
+        const suppressed = await client.rpc("notification_worker_suppress_telegram", { p_job_id: job.job_id, p_claim_token: job.claim_token });
+        if (suppressed.error) totals.telegramFailed += 1;
+        else totals.telegramSuppressed += 1;
+        continue;
+      }
+      if (error?.retryAfterSeconds) {
+        const deferred = await client.rpc("notification_worker_defer_review_communication", {
+          p_job_id: job.job_id, p_claim_token: job.claim_token, p_reason: "telegram_rate_limited", p_delay_seconds: error.retryAfterSeconds,
+        });
+        if (deferred.error) totals.telegramFailed += 1;
+        else totals.telegramRetried += 1;
+        continue;
+      }
+      const completion = await client.rpc("notification_worker_finish_review_communication", {
+        p_job_id: job.job_id, p_claim_token: job.claim_token,
+        p_result: error?.retryable === false ? "permanent_failure" : "retryable_failure",
+        p_error_code: error?.code && /^[a-z0-9_]{2,60}$/.test(error.code) ? error.code : "telegram_provider_failure",
+      });
+      if (completion.error || completion.data === "failed") totals.telegramFailed += 1;
+      else totals.telegramRetried += 1;
     }
   }
   return totals;
@@ -219,6 +353,7 @@ main().catch((error) => {
     "worker_status_failed", "in_app_delivery_rpc_failed", "alert_fanout_failed", "digest_schedule_failed",
     "email_claim_failed", "email_quiet_hours_check_failed", "email_completion_failed", "notification_worker_refused",
     "review_summary_queue_failed", "review_email_claim_failed", "review_email_completion_failed", "whatsapp_claim_failed", "whatsapp_completion_failed",
+    "email_budget_configuration_failed", "telegram_claim_failed", "email_budget_reservation_failed", "email_budget_defer_failed", "email_budget_result_failed",
   ]);
   const failureCode = safeCodes.has(error?.message) ? error.message : "unexpected_worker_failure";
   process.stderr.write(`Notification worker refused or failed its isolated local operation (${failureCode}). Check the QA marker and Mailpit service.\n`);

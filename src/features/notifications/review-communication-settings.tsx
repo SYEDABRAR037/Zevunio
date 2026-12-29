@@ -2,6 +2,8 @@ import Link from "next/link";
 import { BellRing, Mail, MessageCircle, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { queueSyntheticReviewCommunicationTest, saveReviewCommunicationPreferences } from "@/features/notifications/review-communication-actions";
+import { TelegramLinkPanel, type TelegramLinkStatus } from "@/features/notifications/telegram-link-panel";
+import type { ReviewProviderStatus } from "@/features/notifications/review-communication-config";
 
 export type ReviewCommunicationSettings = {
   email_admin_alerts: boolean;
@@ -18,6 +20,11 @@ export type ReviewCommunicationSettings = {
   whatsapp_verified: boolean;
   whatsapp_consented: boolean;
   whatsapp_provider_state: string;
+  telegram_admin_alerts: boolean;
+  telegram_organiser_updates: boolean;
+  telegram_connected: boolean;
+  telegram_linked_at: string | null;
+  telegram_opted_in: boolean;
 };
 export type RecentReviewDelivery = { id: string; title: string; channel: string; state: string; provider_status: string; attempts: number; created_at: string; recipient_masked: string };
 
@@ -30,8 +37,11 @@ function Toggle({ name, title, description, checked = false, disabled = false }:
   </label>;
 }
 
-export function ReviewCommunicationSettingsForm({ settings, returnPath, isAdministrator, qaAvailable, notice, recentDelivery }: {
+export function ReviewCommunicationSettingsForm({ settings, telegramStatus, emailBudget, returnPath, isAdministrator, qaAvailable, notice, recentDelivery,
+  providerStatus, telegramLinkingConfigured, telegramTestConfigured }: {
   settings: ReviewCommunicationSettings; returnPath: "/admin/settings/notifications" | "/organiser/settings/notifications";
+  telegramStatus: TelegramLinkStatus; emailBudget?: { daily_limit: number; safety_headroom: number; submission_attempts: number; provider_accepted: number; estimated_remaining: number; queued: number; failed_or_retrying: number } | null;
+  providerStatus: ReviewProviderStatus; telegramLinkingConfigured: boolean; telegramTestConfigured: boolean;
   isAdministrator: boolean; qaAvailable: boolean; notice?: string; recentDelivery?: RecentReviewDelivery[];
 }) {
   const emailState = settings.email_verified ? `Verified account email ${settings.email_masked ?? ""}` : "Email confirmation is required before email delivery.";
@@ -42,7 +52,7 @@ export function ReviewCommunicationSettingsForm({ settings, returnPath, isAdmini
     <Link className="text-sm font-semibold text-brand-primary-contrast hover:underline" href={isAdministrator ? "/admin/verifications" : "/organiser/dashboard"}>← Back to workspace</Link>
     <p className="mt-7 text-sm font-semibold text-brand-primary-contrast">Transactional communications</p>
     <h1 className="mt-1 text-3xl font-bold tracking-tight text-brand-ink">Review notification settings</h1>
-    <p className="mt-2 text-sm leading-6 text-slate-600">In-app review and decision records remain available in Zevunio. Email and WhatsApp are independent optional channels. No marketing consent is required to submit or review an event.</p>
+    <p className="mt-2 text-sm leading-6 text-slate-600">In-app review and decision records remain available in Zevunio. Email, Telegram and manual WhatsApp are separate optional channels. No marketing consent is required to submit or review an event.</p>
     {notice === "saved" && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">Your communication preferences were saved.</p>}
     {notice === "queued" && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">A synthetic QA notification was queued. Check local Mailpit and the delivery history after running the isolated worker.</p>}
     {notice && notice.startsWith("error") && <p className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900" role="alert">The request could not be completed. Check the input, role and local QA service status, then try again.</p>}
@@ -59,15 +69,31 @@ export function ReviewCommunicationSettingsForm({ settings, returnPath, isAdmini
       </Card>
       <section aria-labelledby="email-settings-heading">
         <h2 id="email-settings-heading" className="flex items-center gap-2 text-lg font-semibold text-brand-ink"><Mail aria-hidden="true" className="size-5 text-brand-primary-contrast" />Email</h2>
-        <p className="mt-2 text-sm text-slate-600">{emailState} In development, delivery is restricted to synthetic `.example.invalid` accounts and local Mailpit. Production SMTP is not configured.</p>
+        <p className="mt-2 text-sm text-slate-600">{emailState} {providerStatus.email} In local QA, sends are restricted to synthetic `.example.invalid` accounts.</p>
         <div className="mt-3 grid gap-3">
           {isAdministrator && <Toggle name="email_admin_alerts" title="Platform review alerts by email" description="New submissions, resubmissions, revisions and cancellations." checked={settings.email_admin_alerts} disabled={!settings.email_verified} />}
           <Toggle name="email_organiser_updates" title="Organisation submission and decision emails" description="Receipts, approval, requested changes, rejection, revision and cancellation updates." checked={settings.email_organiser_updates} disabled={!settings.email_verified} />
         </div>
+        {isAdministrator && emailBudget && <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4" aria-label="Email quota status">
+          <h3 className="text-sm font-semibold text-brand-ink">Daily email budget estimate</h3>
+          <p className="mt-1 text-sm text-slate-600">{emailBudget.submission_attempts} tracked provider attempts of {emailBudget.daily_limit} configured daily sends · {emailBudget.provider_accepted} accepted · about {emailBudget.estimated_remaining} application sends remaining after {emailBudget.safety_headroom} reserved for essential traffic.</p>
+          <p className="mt-1 text-xs text-slate-500">Estimate only. Other account traffic, including authentication email, is not reconciled by this ledger. {emailBudget.queued} queued and {emailBudget.failed_or_retrying} failed or retrying review messages.</p>
+        </div>}
+      </section>
+      <section aria-labelledby="telegram-settings-heading">
+        <h2 id="telegram-settings-heading" className="flex items-center gap-2 text-lg font-semibold text-brand-ink">Telegram</h2>
+        <TelegramLinkPanel status={telegramStatus} linkingConfigured={telegramLinkingConfigured} testConfigured={telegramTestConfigured} returnPath={returnPath} />
+        <p className="mt-2 text-sm text-slate-600">{providerStatus.telegram}</p>
+        {!isAdministrator && <input name="telegram_admin_alerts" type="hidden" value={settings.telegram_admin_alerts ? "on" : "off"} />}
+        <div className="mt-3 grid gap-3">
+          {isAdministrator && <Toggle name="telegram_admin_alerts" title="Platform review alerts by Telegram" description="Private-chat messages for new submissions, revisions and cancellations." checked={settings.telegram_admin_alerts} disabled={!settings.telegram_connected || !settings.telegram_opted_in} />}
+          <Toggle name="telegram_organiser_updates" title="Organisation decision updates by Telegram" description="Private-chat receipts, approvals, requested changes, rejections and cancellations." checked={settings.telegram_organiser_updates} disabled={!settings.telegram_connected || !settings.telegram_opted_in} />
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Telegram confirms that the Bot API accepted a message. Zevunio does not receive read receipts or claim that a person saw it.</p>
       </section>
       <section aria-labelledby="whatsapp-settings-heading">
         <h2 id="whatsapp-settings-heading" className="flex items-center gap-2 text-lg font-semibold text-brand-ink"><MessageCircle aria-hidden="true" className="size-5 text-brand-primary-contrast" />WhatsApp</h2>
-        <p className="mt-2 text-sm text-slate-600">{whatsappState} The local synthetic mock never contacts WhatsApp. A real provider is disabled.</p>
+        <p className="mt-2 text-sm text-slate-600">{whatsappState} {providerStatus.whatsapp}</p>
         <label className="mt-3 grid gap-1 text-sm font-medium text-slate-700">E.164 destination, such as +91 followed by the number
           <input autoComplete="tel" className="min-h-11 rounded-xl border border-slate-300 bg-white px-3" inputMode="tel" name="whatsapp_e164" placeholder="Leave blank to keep the saved destination" />
         </label>

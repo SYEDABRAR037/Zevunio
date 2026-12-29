@@ -180,3 +180,57 @@ The 475 pgTAP assertions, 46 REST/Storage checks and three importer checks were 
 ### Final status
 
 Phase 8.2 is **not closed**. Database and focused source-level evidence pass, but lint, strict typecheck, production build and essential browser workflows have not passed. The requested approval/change/revision/rejection browser evidence, synthetic Mailpit content screenshot and database-backed WhatsApp mock result are not available. The shared database was not reset, written, migrated or queried in this continuation, and no owner account was accessed. Phase 9 has not started.
+
+
+## Phase 8.2C final validation
+
+### Outcome and safety boundary
+
+The Phase 8.2C source implementation and focused local validation completed in the dedicated development checkout on `feature/phase-8-flutter-mobile-app`, based on `9d5b776f08d64999742d1b931fba201dd1d0c4f6`. Stateful checks used only the independent `ZevunioPhase41QA` project on API/database/Mailpit ports `56321/56322/56324` and the QA app on port `3300`. Its disposable marker was checked by the existing guards. No database reset or prepare was run. Neither the shared database at `54322` nor the product owner's account was accessed, migrated or modified. No real provider call, email, Telegram message, WhatsApp message, paid resource or hosted scheduler was used.
+
+### Implemented provider scope
+
+- **Brevo:** a server-side provider-neutral email adapter uses the documented transactional endpoint, bounded fetch, disabled redirects, request validation, provider message IDs, permanent/transient classification and bounded `Retry-After` handling. External delivery requires both `ZEVUNIO_BREVO_ENABLED` and `ZEVUNIO_EXTERNAL_DELIVERY_APPROVED`, plus server-only credentials. Both flags are false in the template. Provider acceptance is stored separately from confirmed delivery.
+- **Budget:** the private daily ledger reserves attempts under a row lock and maintains a configurable default of 300 application sends with 30 safety sends held back. Jobs are deferred until the next Asia/Kolkata day when the application budget is exhausted. The UI labels usage as an estimate because Auth email and traffic outside this ledger are not reconciled against the provider account. It is not a guarantee of available provider quota.
+- **Delivery callbacks:** a bounded Brevo callback accepts a server-side bearer secret, normalizes supported events, deduplicates event keys and records delivery or bounce outcomes. It is unavailable until explicitly enabled and configured. No public HTTPS deployment was created.
+- **Telegram:** link tokens are cryptographically random, short-lived, single-use and stored as hashes. The server accepts only authenticated private-chat webhook updates, deduplicates update IDs and requires the same signed-in account to confirm and opt in. Link status, disconnect, preference controls, an isolated no-network mock and an optional delivery adapter are implemented. Role, account restriction, organisation membership, preference and opt-in are checked when outbox jobs are claimed. No real bot or recipient was contacted.
+- **WhatsApp:** an administrator-only preview rechecks current organisation owner/admin membership, independently verified number and explicit transactional consent. The action prepares a validated official `https://wa.me/` destination with a fixed preview. The administrator must inspect and press Send in WhatsApp. Audit records state that a message was prepared, not sent or delivered.
+- **Settings and worker:** administrator and organiser settings display provider status and Telegram linking controls. Administrator-only quota and queue summaries expose aggregate counts and masked destinations. The worker remains constrained to the marker-verified synthetic project and Mailpit is limited to synthetic `example.invalid` recipients.
+
+### Migrations
+
+1. `20261228080000_notification_providers_budget_telegram.sql` adds the Telegram account-linking and webhook state, budget ledger, private provider status history, worker RPCs, webhook status application, delivery-priority ordering and scoped settings.
+2. `20261228090000_telegram_preference_upsert_guard.sql` fixes a verified constraint-order defect in the first migration. The original upsert attempted to construct an insert candidate with Telegram preferences enabled before the existing linked chat ID could be applied by `ON CONFLICT`. PostgreSQL checked the candidate row first and rejected it. The correction inserts only a neutral default row with conflict-ignore, then updates the current account's settings after the link and authorization checks.
+
+The marker-verified migration ledger was read-only checked and includes both versions through `20261228090000`. They were applied only to isolated QA. The original Phase 8.2 migration history and all shared database state remain unchanged.
+
+### Executed checks
+
+| Check | Actual result | Status |
+| --- | --- | --- |
+| Migration ledger | Read-only check targeted local QA database port `56322` and showed `20261228080000` and `20261228090000` applied | Passed |
+| Schema lint | No schema errors. PostgreSQL emitted one non-blocking `unused variable "v_inserted"` warning in the Telegram webhook capture function | Passed with warning |
+| pgTAP | 8 SQL files, 501/501 assertions passed through the documented rollback-only direct psql path against isolated QA | Passed |
+| REST and Storage authorization | 46/46 synthetic API and Storage checks passed after the isolated environment was loaded explicitly | Passed |
+| Institution importer | 3/3 checks passed. No institution removals occurred | Passed |
+| Provider unit suite | `npm run test:review-communications`, 14/14 passed for existing message templates, WhatsApp mock, Brevo request/config/rate-limit/timeout/callback behavior, Telegram mock/API/rate limits/private-start validation and safe click-to-chat URLs | Passed |
+| Database-backed communications integration | Synthetic admin alert, Mailpit acceptance and persisted acceptance state, student privacy denial, masked destination, Telegram link/confirm/replay/mock, expired-link denial and disabled-provider failure fixture passed. No real provider request was made | Passed |
+| Focused Playwright | `phase8-2-communications.spec.ts` 3/3 and `phase8-2-retry.spec.ts` 2/2 passed in the isolated browser | Passed |
+| ESLint | `npm run lint` completed successfully | Passed |
+| Strict TypeScript | `npm run typecheck` completed with successful route type generation and `tsc --noEmit` | Passed |
+| Production build | `npm run build` completed with the existing `next build --webpack` command | Passed |
+| npm dependency audit | `npm audit` reported zero vulnerabilities | Passed |
+| Diff validation | `git diff --check` completed without whitespace errors | Passed |
+| Targeted changed-file secret scan | 33 modified or new text files checked for private-key blocks, common live-token prefixes, service secret literals and JWT-like literals. No matches. Gitleaks and TruffleHog are not installed, so this is not a dedicated scanner result | Passed with coverage limitation |
+| Full historical Supabase CLI SQL invocation | The existing File Provider read limitation in the preserved QA checkout remains distinct from the direct psql run. No CLI success is claimed for that invocation | Blocked by local File Provider I/O |
+| Real Brevo, Telegram and WhatsApp delivery | Intentionally not configured or attempted | Deferred by scope |
+
+The first attempt to invoke the retry spec named a nonexistent Playwright project. It was rerun with the repository's configured default and both tests passed. A marker-guarded worker check with all providers disabled completed without claiming a due job after the focused test.
+
+### Provider references and operational limits
+
+The adapter request shape and setup notes were checked against the [Brevo transactional email API](https://developers.brevo.com/docs/send-a-transactional-email), [Brevo rate limits](https://developers.brevo.com/docs/api-limits), [Brevo webhook authentication](https://developers.brevo.com/docs/secured-webhooks), [Brevo transactional event names](https://developers.brevo.com/docs/transactional-webhooks), [Telegram Bot API](https://core.telegram.org/bots/api) and [Telegram deep-linking guidance](https://core.telegram.org/bots/features#deep-linking).
+
+A production activation still needs separately approved provider accounts and secrets, sender/domain authentication, current account-limit reconciliation, a deployed HTTPS callback, secret rotation and monitoring, consent and privacy review, data-retention and deletion decisions, recipient support and an owned worker schedule. Telegram provider acceptance is not a read receipt. The local application does not guarantee the advertised free allowance, and it does not automatically buy credits or upgrade an account. Automatic WhatsApp Business delivery remains future work.
+
+Phase 8.2C local implementation is validated. Phase 8.1 native acceptance remains incomplete, and Phase 9 has not started.

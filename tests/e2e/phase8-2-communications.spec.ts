@@ -16,7 +16,11 @@ test("administrator can inspect communication settings and masked delivery histo
   await page.goto("/admin/settings/notifications");
   await expect(page.getByRole("heading", { name: "Review notification settings" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Local synthetic QA" })).toBeVisible();
-  await expect(page.getByText(/A real provider is disabled\./)).toBeVisible();
+  await expect(page.getByText(/Brevo delivery is disabled/)).toBeVisible();
+  await expect(page.getByText(/Telegram Bot API delivery is disabled by default/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect Telegram" })).toBeDisabled();
+  await expect(page.getByText(/Configuration required\. Telegram linking and delivery are disabled/)).toBeVisible();
+  await expect(page.getByText(/Manual click-to-chat is available only for verified, consented organisation contacts/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Open full delivery history" })).toBeVisible();
   expect(await page.locator("body").innerText()).not.toContain(administrator.email);
 

@@ -21,6 +21,12 @@ const migrations = {
   "20261228070000_revision_decision_notification_owner.sql": {
     version: "20261228070000", name: "revision_decision_notification_owner", predecessor: "20261228060000",
   },
+  "20261228080000_notification_providers_budget_telegram.sql": {
+    version: "20261228080000", name: "notification_providers_budget_telegram", predecessor: "20261228070000",
+  },
+  "20261228090000_telegram_preference_upsert_guard.sql": {
+    version: "20261228090000", name: "telegram_preference_upsert_guard", predecessor: "20261228080000",
+  },
 };
 const migration = migrations[migrationFile];
 if ((mode !== "--dry-run" && mode !== "--apply") || !migration) throw new Error("Specify --dry-run or --apply followed by an approved Phase 8.2 migration filename.");

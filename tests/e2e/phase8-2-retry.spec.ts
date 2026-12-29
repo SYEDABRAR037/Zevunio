@@ -16,11 +16,13 @@ test("administrator can retry a failed synthetic review email through the guarde
   await expect(page.getByRole("heading", { name: "Review delivery history" })).toBeVisible();
   const retry = page.getByRole("button", { name: "Retry failed delivery" }).first();
   await expect(retry).toBeVisible();
+  const retryForm = retry.locator("xpath=ancestor::form");
+  const retriedJobId = await retryForm.locator('input[name="job_id"]').inputValue();
   await retry.click();
   await expect(page).toHaveURL(/\/admin\/settings\/notifications\/delivery\?retried=1$/);
   await expect(page.getByRole("status").filter({ hasText: "The failed delivery was queued for a controlled retry." })).toBeVisible();
   await expect(page.getByText("pending / queued", { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Retry failed delivery" })).toHaveCount(0);
+  await expect(page.locator(`form:has(input[name="job_id"][value="${retriedJobId}"])`)).toHaveCount(0);
 });
 
 test("ordinary student cannot access delivery history or invoke retry controls", async ({ page }) => {

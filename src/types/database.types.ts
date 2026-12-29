@@ -1630,6 +1630,9 @@ isOneToOne: false
 "authorized_student_photo_path":
 { Args: { "p_user_id": string }; Returns: string
                            },
+"capture_telegram_link_start":
+{ Args: { "p_is_private": boolean,"p_private_chat_id": string,"p_token": string,"p_update_id": number }; Returns: string
+                           },
 "claim_verification_document_cleanup":
 { Args: { "p_limit"?: number }; Returns: {
               "attempt_count": number,"bucket_id": string,"claim_token": string,"job_id": string,"object_path": string,"subject_id": string,"verification_kind": string
@@ -1643,6 +1646,9 @@ isOneToOne: false
                            },
 "complete_verification_document_cleanup":
 { Args: { "p_claim_token": string,"p_job_id": string }; Returns: undefined
+                           },
+"confirm_telegram_link":
+{ Args: { "p_opt_in": boolean }; Returns: undefined
                            },
 "create_moderation_appeal":
 { Args: { "p_decision_id"?: string,"p_explanation": string,"p_organisation_id"?: string,"p_restriction_id"?: string }; Returns: string
@@ -1664,8 +1670,14 @@ isOneToOne: false
 "create_review_communication_test":
 { Args: { "p_opportunity_id": string }; Returns: boolean
                            },
+"create_telegram_test_notification":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "current_user_can_review_verifications":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"disconnect_telegram":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "duplicate_organiser_opportunity":
 { Args: { "p_organisation_id": string,"p_source_id": string }; Returns: string
@@ -1675,6 +1687,14 @@ isOneToOne: false
                            },
 "fail_verification_document_cleanup":
 { Args: { "p_claim_token": string,"p_error_code": string,"p_job_id": string }; Returns: number
+                           },
+"get_manual_whatsapp_review_preview":
+{ Args: { "p_job_id": string }; Returns: Json
+                           },
+"get_notification_email_budget_status":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "budget_day": string,"daily_limit": number,"estimated_remaining": number,"failed_or_retrying": number,"is_estimate": boolean,"provider_accepted": number,"queued": number,"safety_headroom": number,"submission_attempts": number
+            }[]
                            },
 "get_opportunity_dashboard":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1687,6 +1707,9 @@ isOneToOne: false
             }[]
                            },
 "get_review_communication_preferences":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_telegram_link_status":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "lift_platform_restriction":
@@ -1721,6 +1744,12 @@ isOneToOne: false
               "description": string,"points_delta": number,"referral_reference": string,"running_balance": number,"transaction_at": string,"transaction_id": string,"transaction_type": string
             }[]
                            },
+"notification_telegram_record_ignored_update":
+{ Args: { "p_update_id": number }; Returns: boolean
+                           },
+"notification_worker_apply_brevo_status":
+{ Args: { "p_event_key": string,"p_provider_message_id": string,"p_status": string }; Returns: boolean
+                           },
 "notification_worker_apply_whatsapp_status":
 { Args: { "p_event_key": string,"p_provider_message_id": string,"p_status": string }; Returns: boolean
                            },
@@ -1731,14 +1760,20 @@ isOneToOne: false
                            },
 "notification_worker_claim_review_communications":
 { Args: { "p_channel": string,"p_limit"?: number }; Returns: {
-              "body": string,"claim_token": string,"job_id": string,"kind": string,"recipient_email": string,"recipient_phone": string,"recipient_user_id": string,"target_path": string,"template_key": string,"title": string
+              "body": string,"claim_token": string,"job_id": string,"kind": string,"recipient_chat_id": string,"recipient_email": string,"recipient_phone": string,"recipient_user_id": string,"target_path": string,"template_key": string,"title": string
             }[]
                            },
 "notification_worker_defer_email_job":
 { Args: { "p_claim_token": string,"p_job_id": string }; Returns: boolean
                            },
+"notification_worker_defer_review_communication":
+{ Args: { "p_claim_token": string,"p_delay_seconds"?: number,"p_job_id": string,"p_reason": string }; Returns: boolean
+                           },
 "notification_worker_finish_email":
 { Args: { "p_claim_token": string,"p_error_code"?: string,"p_job_id": string,"p_success": boolean }; Returns: string
+                           },
+"notification_worker_finish_email_provider":
+{ Args: { "p_claim_token": string,"p_error_code"?: string,"p_job_id": string,"p_provider_message_id"?: string,"p_result": string }; Returns: string
                            },
 "notification_worker_finish_review_communication":
 { Args: { "p_claim_token": string,"p_error_code"?: string,"p_job_id": string,"p_provider_message_id"?: string,"p_result": string }; Returns: string
@@ -1755,8 +1790,20 @@ isOneToOne: false
 "notification_worker_queue_review_summaries":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"notification_worker_record_email_budget_attempt":
+{ Args: { "p_accepted": boolean,"p_claim_token": string,"p_job_id": string }; Returns: boolean
+                           },
+"notification_worker_reserve_email_budget":
+{ Args: { "p_claim_token": string,"p_job_id": string }; Returns: boolean
+                           },
+"notification_worker_set_email_budget_config":
+{ Args: { "p_daily_limit": number,"p_safety_headroom": number }; Returns: undefined
+                           },
 "notification_worker_status":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"notification_worker_suppress_telegram":
+{ Args: { "p_claim_token": string,"p_job_id": string }; Returns: boolean
                            },
 "opportunity_duplicate_candidates":
 { Args: { "p_limit"?: number,"p_opportunity_id": string }; Returns: {
@@ -1773,6 +1820,11 @@ isOneToOne: false
                            },
 "organiser_cancel_opportunity":
 { Args: { "p_opportunity_id": string }; Returns: undefined
+                           },
+"prepare_manual_whatsapp_review":
+{ Args: { "p_job_id": string }; Returns: {
+              "message": string,"phone_e164": string
+            }[]
                            },
 "propose_opportunity_revision":
 { Args: { "p_content": Json,"p_opportunity_id": string }; Returns: string
@@ -1864,7 +1916,7 @@ isOneToOne: false
 { Args: { "p_opportunity_id"?: string,"p_organisation_id": string,"p_payload"?: Json }; Returns: string
                            },
 "save_review_communication_preferences":
-{ Args: { "p_daily_pending_summary": boolean,"p_email_admin_alerts": boolean,"p_email_organiser_updates": boolean,"p_receive_cancellations": boolean,"p_receive_resubmissions": boolean,"p_receive_revisions": boolean,"p_whatsapp_admin_alerts": boolean,"p_whatsapp_consent": boolean,"p_whatsapp_e164": string | null,"p_whatsapp_organiser_updates": boolean }; Returns: undefined
+{ Args: { "p_daily_pending_summary": boolean,"p_email_admin_alerts": boolean,"p_email_organiser_updates": boolean,"p_receive_cancellations": boolean,"p_receive_resubmissions": boolean,"p_receive_revisions": boolean,"p_whatsapp_admin_alerts": boolean,"p_whatsapp_consent": boolean,"p_whatsapp_e164": string,"p_whatsapp_organiser_updates": boolean }; Returns: undefined
                            },
 "save_student_discovery_preferences":
 { Args: { "p_custom_interests": (string)[],"p_explore_everything": boolean,"p_interest_ids": (string)[],"p_opportunity_type_ids": (string)[],"p_require_interest"?: boolean }; Returns: undefined
@@ -1876,16 +1928,19 @@ isOneToOne: false
 { Args: { "p_academic_year": number,"p_branch_id": string,"p_college_id": string,"p_display_name": string,"p_graduation_year": number,"p_interest_ids"?: (string)[] }; Returns: undefined
                            },
 "save_student_onboarding_draft_v2":
-{ Args: { "p_academic_year": number | null,"p_branch_id": string | null,"p_college_id": string | null,"p_course_id": string,"p_custom_course_name": string | null | null,"p_custom_institution_city": string | null | null,"p_custom_institution_name": string | null | null,"p_custom_institution_state": string | null | null,"p_custom_institution_type": string | null | null,"p_custom_institution_website": string | null | null,"p_custom_specialisation_name": string | null | null,"p_display_name": string,"p_graduation_year": number,"p_interest_ids"?: (string)[],"p_programme_duration_years": number | null }; Returns: undefined
+{ Args: { "p_academic_year": number | null,"p_branch_id": string | null,"p_college_id": string | null,"p_course_id": string,"p_custom_course_name": string | null,"p_custom_institution_city": string | null,"p_custom_institution_name": string | null,"p_custom_institution_state": string | null,"p_custom_institution_type": string | null,"p_custom_institution_website": string | null,"p_custom_specialisation_name": string | null,"p_display_name": string,"p_graduation_year": number,"p_interest_ids"?: (string)[],"p_programme_duration_years": number | null }; Returns: undefined
                            },
 "save_student_onboarding_v2":
-{ Args: { "p_academic_year": number | null,"p_adult_pilot_attested": boolean,"p_branch_id": string | null,"p_college_id": string | null,"p_course_id": string,"p_custom_course_name": string | null | null,"p_custom_institution_city": string | null | null,"p_custom_institution_name": string | null | null,"p_custom_institution_state": string | null | null,"p_custom_institution_type": string | null | null,"p_custom_institution_website": string | null | null,"p_custom_specialisation_name": string | null | null,"p_display_name": string,"p_graduation_year": number,"p_interest_ids": (string)[],"p_programme_duration_years": number | null }; Returns: undefined
+{ Args: { "p_academic_year": number | null,"p_adult_pilot_attested": boolean,"p_branch_id": string | null,"p_college_id": string | null,"p_course_id": string,"p_custom_course_name": string | null,"p_custom_institution_city": string | null,"p_custom_institution_name": string | null,"p_custom_institution_state": string | null,"p_custom_institution_type": string | null,"p_custom_institution_website": string | null,"p_custom_specialisation_name": string | null,"p_display_name": string,"p_graduation_year": number,"p_interest_ids": (string)[],"p_programme_duration_years": number | null }; Returns: undefined
                            },
 "save_student_profile_details":
 { Args: { "p_achievements": (string)[],"p_bio": string,"p_custom_skills": (string)[],"p_display_name": string,"p_github_url": string,"p_instagram_url": string,"p_interest_ids": (string)[],"p_linkedin_url": string,"p_portfolio_url": string,"p_skill_ids": (string)[] }; Returns: undefined
                            },
 "save_student_profile_photo_path":
 { Args: { "p_object_path": string }; Returns: undefined
+                           },
+"save_telegram_notification_preferences":
+{ Args: { "p_admin_alerts": boolean,"p_organiser_updates": boolean }; Returns: undefined
                            },
 "schedule_stale_verification_upload_cleanup":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -1923,6 +1978,9 @@ isOneToOne: false
                            },
 "set_verification_reviewer_capability":
 { Args: { "p_enabled": boolean,"p_user_id": string }; Returns: undefined
+                           },
+"start_telegram_link":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "student_current_verification":
 { Args: Record<PropertyKey, never>; Returns: boolean
