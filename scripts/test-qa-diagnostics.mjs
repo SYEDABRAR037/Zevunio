@@ -8,8 +8,10 @@ import {
   parsePgTapResult,
   parseSafeFailure,
   parseStructuredDiagnostics,
+  reconcilePlaywrightProcessResult,
   renderQaSummary,
   sanitizePlaywrightReport,
+  summarizeQaChecks,
 } from "./qa-diagnostics.mjs";
 
 test("pgTAP failures include executed count, failing assertion IDs, SQLSTATE, file, and tracked line", () => {
@@ -87,9 +89,51 @@ test("Playwright report distinguishes discovered, passed, failed, skipped, and n
   assert.equal(report.failures[0].source, "tests/e2e/auth.spec.ts");
   assert.equal(report.failures[0].line, 41);
   assert.equal(report.failures[0].category, "timeout");
+  assert.match(report.failures[0].id, /^PLAYWRIGHT-\d{3}$/);
   const diskRoundTrip = sanitizePlaywrightReport(JSON.parse(JSON.stringify(report)));
   assert.equal(diskRoundTrip.discovered_tests, 6);
   assert.equal(diskRoundTrip.not_started_tests, 2);
+  assert.deepEqual(diskRoundTrip.failures, report.failures);
+});
+
+test("Playwright reporter success cannot override a failed subprocess", () => {
+  const reporter = sanitizePlaywrightReport({ discoveredTests: 2, passedTests: 2, failedTests: 0, skippedTests: 0, notStartedTests: 0, tests: [] });
+  const result = reconcilePlaywrightProcessResult(reporter, {
+    passed: false,
+    exitCode: 1,
+    failureDetails: parseSafeFailure("spawn failed: ENOENT", { exitCode: 1 }),
+  });
+  assert.equal(result.status, "failed");
+  assert.equal(result.exit_code, 1);
+  assert.equal(result.failure_category, "subprocess_error");
+});
+
+test("database aggregate and child diagnostics count as one check group", () => {
+  const rows = [
+    { group: "database", status: "failed", executedTests: 4, passedTests: 3, failedTests: 1 },
+    { group: "database_importer", substage: "institution_importer", status: "passed", executedTests: 3, passedTests: 3 },
+    { group: "database_pgtap", substage: "pgtap", status: "failed", executedTests: 1, failedTests: 1 },
+    { group: "rest_storage", status: "passed", executedTests: 46, passedTests: 46 },
+  ];
+  assert.deepEqual(summarizeQaChecks(rows), { checks: 2, passed: 1, failed: 1, not_run: 0 });
+  const summary = renderQaSummary({ checks: rows });
+  assert.match(summary, /Check groups: 1\/2 passed, 1 failed, 0 not run\./);
+  assert.match(summary, /Discovered \| Executed \| Passed \| Failed \| Skipped \| Not started/);
+});
+
+test("REST authorization test requests explicit Supabase status JSON and fixed workdir", () => {
+  const source = readFileSync(new URL("./test-supabase-rest.mjs", import.meta.url), "utf8");
+  assert.match(source, /\["supabase", "status", "--workdir", process\.cwd\(\), "--output-format", "json"\]/);
+  assert.match(source, /linked_project_ref/);
+  assert.match(source, /supabase", "\.temp", "project-ref/);
+});
+
+test("notification checkpoint diagnostics identify the failing delivery stage", () => {
+  const output = ["ZEVUNIO_QA_CHECKPOINT NOTIFY-001", "ZEVUNIO_QA_CHECKPOINT NOTIFY-002", "ZEVUNIO_QA_CHECKPOINT NOTIFY-003", "ZEVUNIO_QA_FAILURE NOTIFY-004-MAILPIT-RECEIPT assertion_mismatch"].join("\n");
+  const result = parseCheckpointResults("notifications", output, 1);
+  assert.deepEqual(result.failed_test_ids, ["NOTIFY-004-MAILPIT-RECEIPT"]);
+  assert.equal(result.failure_category, "assertion_mismatch");
+  assert.equal(result.failures[0].source, "scripts/test-notification-worker.mjs");
 });
 
 test("timeout, SQLSTATE and subprocess failures are safe categories", () => {
@@ -142,6 +186,9 @@ test("Node test output provides counts and safe failure identifiers", () => {
 test("failed checks remain failures in the workflow runner", () => {
   const runner = readFileSync(new URL("./qa-isolated.mjs", import.meta.url), "utf8");
   assert.match(runner, /if\s*\(failed\.length\)\s*process\.exitCode\s*=\s*1/);
+  assert.match(runner, /say\("\\n" \+ renderQaSummary\(report\)\)/);
+  assert.match(runner, /reconcilePlaywrightProcessResult\(report,\s*\{\s*passed,\s*exitCode,\s*signal,\s*failureDetails\s*\}\)/);
+  assert.match(runner, /summarizeQaChecks\(results\)/);
   assert.doesNotMatch(runner, /continue-on-error/);
 });
 
@@ -178,4 +225,7 @@ test("REST, notification, and public institution checkpoints are stable and uniq
     assert.equal(ids.length, count, file);
     assert.equal(new Set(ids).size, count, file + " unique IDs");
   }
+  const notificationTest = readFileSync(new URL("./test-notification-worker.mjs", root), "utf8");
+  assert.match(notificationTest, /reportQaFailure\("NOTIFY-004-WORKER"/);
+  assert.match(notificationTest, /reportQaFailure\("NOTIFY-004-MAILPIT-RECEIPT"/);
 });
