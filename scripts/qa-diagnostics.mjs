@@ -169,20 +169,26 @@ export function parseCheckpointResults(group, output, exitCode, signal) {
     .find((item) => item.id.startsWith(prefix + "-") && item.failureCategory);
   const failedRun = exitCode !== 0 || Boolean(signal) || observed.length !== expected.length || Boolean(explicitFailure);
   const missing = expected.find((id) => !observed.includes(id));
+  const failedCheckpoint = Boolean(explicitFailure || missing);
   const info = failureInfo(output, exitCode, signal);
   const failedId = failedRun ? (explicitFailure?.id ?? missing ?? CHECKPOINTS[group].prefix + "-FINALIZE") : undefined;
   const sourceCheckpoint = explicitFailure?.id.match(/^(?:REST|NOTIFY|IMPORT)-\d{3}/)?.[0] ?? missing ?? expected.at(-1);
   const source = failedRun ? checkpointSource(group, sourceCheckpoint) : undefined;
   return validate({
     group, status: failedRun ? "failed" : "passed", exitCode, signal,
-    executedTests: observed.length, passedTests: observed.length, failedTests: failedRun ? 1 : 0,
+    discoveredTests: expected.length,
+    executedTests: observed.length + (failedCheckpoint ? 1 : 0),
+    passedTests: observed.length,
+    failedTests: failedCheckpoint ? 1 : 0,
+    skippedTests: 0,
+    notStartedTests: Math.max(0, expected.length - observed.length - (failedCheckpoint ? 1 : 0)),
     failedTestIds: failedId ? [failedId] : [],
     failureCategory: failedRun ? (explicitFailure?.failureCategory ?? info.failureCategory) : undefined,
     sqlstate: failedRun ? info.sqlstate : undefined,
     expectedHttpStatus: failedRun ? info.expectedHttpStatus : undefined,
     actualHttpStatus: failedRun ? info.actualHttpStatus : undefined,
     sourceFiles: source?.source ? [source.source] : [],
-    failures: failedRun && failedId ? [{ id: failedId, source: source?.source, line: source?.line, category: info.failureCategory, sqlstate: info.sqlstate, expectedHttpStatus: info.expectedHttpStatus, actualHttpStatus: info.actualHttpStatus }] : [],
+    failures: failedRun && failedId ? [{ id: failedId, source: source?.source, line: source?.line, category: explicitFailure?.failureCategory ?? info.failureCategory, sqlstate: info.sqlstate, expectedHttpStatus: info.expectedHttpStatus, actualHttpStatus: info.actualHttpStatus }] : [],
   });
 }
 export function mapPgTapAssertionLines(sqlSource) {
@@ -214,8 +220,11 @@ export function parsePgTapResult({ sourceFile, sqlSource, output, exitCode, sign
   return validate({
     group: "database_pgtap", substage: "pgtap", name: source ? basename(source) : "pgTAP SQL file",
     status: failedRun ? "failed" : "passed", exitCode, signal,
+    discoveredTests: planned || okIds.length + notOkIds.length,
     executedTests, passedTests: failedRun ? Math.max(0, executedTests - notOkIds.length) : executedTests,
-    failedTests: notOkIds.length || (failedRun && executedTests === 0 ? 1 : 0),
+    failedTests: notOkIds.length,
+    skippedTests: 0,
+    notStartedTests: Math.max(0, planned - executedTests),
     failedTestIds: ids, failureCategory: failedRun ? info.failureCategory : undefined, sqlstate: info.sqlstate,
     sourceFiles: source ? [source] : [], failures,
   });
