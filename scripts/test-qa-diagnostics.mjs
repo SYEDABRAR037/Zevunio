@@ -23,9 +23,11 @@ test("pgTAP failures include executed count, failing assertion IDs, SQLSTATE, fi
     exitCode: 1,
   });
   assert.equal(result.status, "failed");
+  assert.equal(result.discovered_tests, 2);
   assert.equal(result.executed_tests, 2);
   assert.equal(result.passed_tests, 1);
   assert.equal(result.failed_tests, 1);
+  assert.equal(result.not_started_tests, 0);
   assert.deepEqual(result.failed_test_ids, ["PGTAP-SECURITY_POLICIES_TEST-002"]);
   assert.equal(result.sqlstate, "42501");
   assert.equal(result.failures[0].source, "supabase/tests/database/security_policies_test.sql");
@@ -38,13 +40,16 @@ test("importer failure identifies the next stable check and records pgTAP as not
   const importer = parseCheckpointResults("institution_importer", "ZEVUNIO_QA_CHECKPOINT IMPORT-001\n", 1);
   assert.equal(importer.status, "failed");
   assert.deepEqual(importer.failed_test_ids, ["IMPORT-002"]);
-  assert.equal(importer.executed_tests, 1);
+  assert.equal(importer.discovered_tests, 3);
+  assert.equal(importer.executed_tests, 2);
+  assert.equal(importer.failed_tests, 1);
+  assert.equal(importer.not_started_tests, 1);
   const stream = [
     "ZEVUNIO_QA_DIAG " + JSON.stringify(importer),
     "ZEVUNIO_QA_DIAG " + JSON.stringify({ group: "database_pgtap", substage: "not_run", status: "not_run", executedTests: 0, reason: "importer_failed" }),
   ].join("\n");
   const parsed = parseStructuredDiagnostics(stream);
-  assert.equal(parsed[0].executed_tests, 1);
+  assert.equal(parsed[0].executed_tests, 2);
   assert.deepEqual(parsed[0].failed_test_ids, ["IMPORT-002"]);
   assert.equal(parsed[0].failure_category, "test_failure");
   assert.equal(parsed[1].status, "not_run");
@@ -56,13 +61,32 @@ test("REST assertion failures include only safe HTTP expectation and actual stat
   const result = parseCheckpointResults("rest_storage", "ZEVUNIO_QA_CHECKPOINT REST-001\nQA_HTTP expected=non-2xx actual=200", 1);
   assert.equal(result.status, "failed");
   assert.deepEqual(result.failed_test_ids, ["REST-002"]);
+  assert.equal(result.discovered_tests, 46);
+  assert.equal(result.executed_tests, 2);
+  assert.equal(result.failed_tests, 1);
+  assert.equal(result.not_started_tests, 44);
   assert.equal(result.expected_http_status, "non-2xx");
   assert.equal(result.actual_http_status, 200);
 });
 
+test("REST setup failure is separated from the first authorization assertion", () => {
+  const result = parseCheckpointResults("rest_storage", "ZEVUNIO_QA_FAILURE REST-001-STATUS setup_error", 1);
+  assert.deepEqual(result.failed_test_ids, ["REST-001-STATUS"]);
+  assert.equal(result.failure_category, "setup_error");
+  assert.equal(result.discovered_tests, 46);
+  assert.equal(result.executed_tests, 1);
+  assert.equal(result.passed_tests, 0);
+  assert.equal(result.failed_tests, 1);
+  assert.equal(result.not_started_tests, 45);
+});
+
 test("notification failures report the exact checkpoint and completed count", () => {
   const result = parseCheckpointResults("notifications", "ZEVUNIO_QA_CHECKPOINT NOTIFY-001\nZEVUNIO_QA_CHECKPOINT NOTIFY-002\nSQLSTATE 57014", 1);
-  assert.equal(result.executed_tests, 2);
+  assert.equal(result.discovered_tests, 5);
+  assert.equal(result.executed_tests, 3);
+  assert.equal(result.passed_tests, 2);
+  assert.equal(result.failed_tests, 1);
+  assert.equal(result.not_started_tests, 2);
   assert.deepEqual(result.failed_test_ids, ["NOTIFY-003"]);
   assert.equal(result.failure_category, "timeout");
   assert.equal(result.sqlstate, "57014");
@@ -73,6 +97,10 @@ test("failure during post-check cleanup remains a hard failure with a finalizati
   const result = parseCheckpointResults("notifications", complete, 1);
   assert.equal(result.status, "failed");
   assert.deepEqual(result.failed_test_ids, ["NOTIFY-FINALIZE"]);
+  assert.equal(result.discovered_tests, 5);
+  assert.equal(result.executed_tests, 5);
+  assert.equal(result.failed_tests, 0);
+  assert.equal(result.not_started_tests, 0);
 });
 
 test("Playwright report distinguishes discovered, passed, failed, skipped, and not-started tests", () => {
@@ -121,11 +149,30 @@ test("database aggregate and child diagnostics count as one check group", () => 
   assert.match(summary, /Discovered \| Executed \| Passed \| Failed \| Skipped \| Not started/);
 });
 
+test("pgTAP runner errors do not masquerade as failed assertions", () => {
+  const sql = "begin;\nselect plan(2);\nselect ok(true, 'first');\nselect ok(true, 'second');\nrollback;";
+  const result = parsePgTapResult({
+    sourceFile: "supabase/tests/database/sample_test.sql",
+    sqlSource: sql,
+    output: "spawn failed: ENOENT",
+    exitCode: 1,
+  });
+  assert.equal(result.status, "failed");
+  assert.equal(result.discovered_tests, 2);
+  assert.equal(result.executed_tests, 0);
+  assert.equal(result.passed_tests, 0);
+  assert.equal(result.failed_tests, 0);
+  assert.equal(result.not_started_tests, 2);
+  assert.equal(result.failure_category, "subprocess_error");
+  assert.equal(result.failed_test_ids?.length ?? 0, 0);
+});
+
 test("REST authorization test requests explicit Supabase status JSON and fixed workdir", () => {
   const source = readFileSync(new URL("./test-supabase-rest.mjs", import.meta.url), "utf8");
   assert.match(source, /\["supabase", "status", "--workdir", process\.cwd\(\), "--output-format", "json"\]/);
   assert.match(source, /linked_project_ref/);
   assert.match(source, /supabase", "\.temp", "project-ref/);
+  assert.match(source, /reportQaFailure\("REST-001-STATUS", "setup_error"\)/);
 });
 
 test("notification checkpoint diagnostics identify the failing delivery stage", () => {
