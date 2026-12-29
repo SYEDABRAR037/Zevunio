@@ -489,3 +489,47 @@ An Actions workflow is defined at `.github/workflows/zevunio-qa.yml` for manual 
 Current status is **prepared, not dispatched**. The actual Ubuntu runner resource report, Docker image downloads, network-binding probe, independent marker, migration ledger, database/API tests, browser tests, accessibility findings and CSP report-only outcome are not available yet. Prior results in this document are historical and do not count as this workflow's results. See `docs/PHASE_8_1E_SECURITY_ACCESSIBILITY_REPORT.md` for the exact coverage boundary.
 
 The CI source copy omits the tracked `institutions.csv` because redistribution permission is unresolved. CI uses the CC0 supplementary Wikidata snapshot and the synthetic seed institution instead. The tracked CSV and any historical copies remain an unresolved repository-publication concern.
+
+## Hosted QA follow-up after diagnostic corrections
+
+### Runs reviewed
+
+- [Run 52572596909](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52572596909) used `b4969703a8d7cf0f6552978a5e39fe93c6907f80` and failed the database, REST-001, NOTIFY-004, and Playwright groups.
+- [Run 52572645895](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52572645895) used the same commit and failed the same four groups.
+- Both completed the Docker loopback probe and Supabase startup and preparation. Institution search, review communications, academic catalogue, search matrix, generated database types, retention, lint, typecheck, webpack build, and dependency audit were logged as passed.
+- The job logs available to this review contained only group-level failure markers. They did not expose the SQL assertion, notification substage, or Playwright test title. The failed runtime causes remain unresolved.
+- The printed `17/31 checks passed; 14 failed` was inflated by database parent and child diagnostic rows. It did not mean 14 independent failure groups.
+
+### Confirmed source correction
+
+`REST-001` runs before the first anonymous-feed assertion while reading local Supabase connection status. At the reviewed commit, it called `supabase status` with the default human-readable output and then attempted `JSON.parse`. The [current Supabase CLI reference](https://supabase.com/docs/reference/cli/supabase-status) documents `pretty` as the default and supports JSON machine output. The corrected test requests `--output-format json`, supplies the exact isolated project workdir, validates the response envelope, and retains checks that reject non-loopback URLs or a linked project. This correction is not considered hosted-pass evidence until the new run executes.
+
+### Diagnostic corrections
+
+- Database test output is separated into importer and individual pgTAP-file results. Safe diagnostics include assertion IDs, source file/line, SQLSTATE, and whether a stage never ran. The SQL test suite is unchanged. The current file-scoped `supabase test db [path]` invocation is supported by the [CLI reference](https://supabase.com/docs/reference/cli/supabase-test-db), which states each test runs in a transaction that is rolled back.
+- NOTIFY-004 now identifies one safe failure stage: worker process, Mailpit API, receipt matching, or persisted delivery state. No recipient, message body, credentials, or raw worker output is printed to the workflow log.
+- Playwright normalization preserves failure rows through a JSON round trip and reconciles the reporter result with the child process status. Failure identifiers and sanitized test titles are emitted when available.
+- Summary totals count top-level groups once and show discovered, executed, passed, failed, skipped, and not-started counts. The allowlisted summary is written to the local report, workflow job summary, and workflow log. Raw test output and browser artifacts remain excluded.
+
+### Validation completed for the correction
+
+- `npm run test:qa-diagnostics`: 19 passed, 0 failed.
+- `npm run test:request-auth-header`: 5 passed, 0 failed.
+- `npm run test:review-communications`: 14 passed, 0 failed.
+- `npm run test:qa-isolation`: 11 passed, 0 failed.
+- Total focused stateless tests: 49 passed, 0 failed.
+- `node --check` passed for `scripts/qa-diagnostics.mjs`, `scripts/qa-isolated.mjs`, `scripts/test-supabase-rest.mjs`, `scripts/test-notification-worker.mjs`, and `scripts/test-qa-diagnostics.mjs`.
+- No local database, Supabase stack, REST/Storage suite, worker integration, Playwright suite, web build, or complete hosted runner was executed for these corrections.
+
+### Remaining status
+
+| Group | Result after source correction | Evidence still required |
+| --- | --- | --- |
+| Database regression | Not rerun. Cause not confirmed. | New hosted per-file diagnostic result, including importer/pgTAP stage and any assertion IDs or SQLSTATE. |
+| REST-001 | Source setup correction implemented, not hosted-validated. | New isolated hosted REST/Storage run must pass the anonymous feed check and all remaining REST checkpoints. |
+| NOTIFY-004 | Stage instrumentation added, runtime cause not confirmed. | New worker/Mailpit run must show the exact stage and persisted delivery result. |
+| Playwright | Reporter correction implemented, browser cause not confirmed. | New hosted run must identify any failing test or prove the suite passes. |
+| Counts | Counting correction implemented. | New summary must show distinct group totals and actual test counts. |
+| Android and iOS | Not changed by this correction. | Native acceptance remains separately outstanding. |
+
+Phase 8.1 is not complete. Phase 9 is not started. The next workflow execution should be a single manual run against the corrected branch head. No database assertions or security policies were removed or weakened.
