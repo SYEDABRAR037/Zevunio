@@ -14,12 +14,14 @@ import {
   assertPublicDataOnlyQaRunner,
   shouldExcludePermissionReviewDataset,
 } from "./qa-isolated-env.mjs";
+import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, renderQaSummary, sanitizePlaywrightReport } from "./qa-diagnostics.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const qaRoot = join(repositoryRoot, ".qa", QA_PROFILE.rootName);
 const projectRoot = join(qaRoot, "project");
 const markerPath = join(qaRoot, ".zevunio-disposable.json");
 const publicDataOnly = process.env.ZEVUNIO_QA_PUBLIC_DATA_ONLY === "1";
+let captureChildOutput = false;
 
 function maskGithubValue(value) {
   if (process.env.GITHUB_ACTIONS !== "true" || typeof value !== "string" || value.length < 8 || /[\r\n]/.test(value)) return;
@@ -57,35 +59,82 @@ function run(binary, args, { cwd = projectRoot, env = process.env, quiet = false
     stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: 16 * 1024 * 1024,
   });
-  if (!quiet && result.trim()) process.stdout.write(redact(result));
+  if (!quiet && !captureChildOutput && process.env.GITHUB_ACTIONS !== "true" && result.trim()) process.stdout.write(redact(result));
   return result;
 }
 
 function runPackage(script, env = loadQaEnv(), args = []) {
   say(`\n$ npm run ${script}`);
-  run("npm", ["run", script, ...(args.length ? ["--", ...args] : [])], { cwd: projectRoot, env });
+  return run("npm", ["run", script, ...(args.length ? ["--", ...args] : [])], { cwd: projectRoot, env });
 }
 
 function runNpx(args, env = loadQaEnv()) {
   say(`\n$ npx ${args.join(" ")}`);
-  run("npx", args, { cwd: projectRoot, env });
+  return run("npx", args, { cwd: projectRoot, env });
 }
 
-async function recordCheck(results, label, operation) {
-  say(`\n[QA] ${label}`);
+async function recordCheck(results, label, operation, diagnosticGroup) {
+  say("\n[QA] " + label);
+  const startedAt = Date.now();
+  let captured = "";
+  let exitCode = 0;
+  let signal;
+  let passed = false;
+  captureChildOutput = true;
   try {
-    await operation();
-    results.push({ name: label, status: "passed" });
-    say(`[PASS] ${label}`);
+    const result = await operation();
+    captured = typeof result === "string" ? result : "";
+    passed = true;
   } catch (error) {
-    const detail = redact([error instanceof Error ? error.message : "Command failed.", error?.stdout, error?.stderr].filter(Boolean).join("\n"));
-    const safeName = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const logPath = join(qaRoot, `${safeName}.log`);
-    writeFileSync(logPath, detail.slice(-120_000), { mode: 0o600 });
-    chmodSync(logPath, 0o600);
-    results.push({ name: label, status: "failed", log: logPath });
-    say(`[FAIL] ${label} (sanitized output saved to ignored QA logs)`);
+    const output = [error?.stdout, error?.stderr, error?.message].map((value) => Buffer.isBuffer(value) ? value.toString("utf8") : String(value ?? "")).join("\n");
+    captured = output;
+    exitCode = Number.isInteger(error?.status) ? error.status : Number.isInteger(error?.code) ? error.code : 1;
+    signal = typeof error?.signal === "string" ? error.signal : undefined;
+  } finally {
+    captureChildOutput = false;
   }
+  const durationMs = Date.now() - startedAt;
+  const failureDetails = passed ? {} : parseSafeFailure(captured, { exitCode, signal });
+  let records = [];
+  if (diagnosticGroup === "rest_storage" || diagnosticGroup === "notifications" || diagnosticGroup === "institution_importer") {
+    const parsed = parseCheckpointResults(diagnosticGroup, captured, passed ? 0 : exitCode, signal);
+    records = [{ ...parsed, duration_ms: durationMs }];
+  } else if (diagnosticGroup === "database") {
+    records = parseStructuredDiagnostics(captured);
+    const failures = records.filter((item) => item.status !== "passed");
+    const groupStatus = passed && records.length > 0 && failures.length === 0 ? "passed" : "failed";
+    const executedTests = records.reduce((sum, item) => sum + (item.executed_tests ?? 0), 0);
+    const passedTests = records.reduce((sum, item) => sum + (item.passed_tests ?? 0), 0);
+    const failedTests = records.reduce((sum, item) => sum + (item.failed_tests ?? 0), 0);
+    const failedTestIds = records.flatMap((item) => item.failed_test_ids ?? []);
+    const failureCategory = failures.find((item) => item.failure_category)?.failure_category ?? (groupStatus === "failed" ? failureDetails.failure_category : undefined);
+    records.unshift({ group: "database", status: groupStatus, exit_code: passed ? 0 : exitCode, duration_ms: durationMs,
+      executed_tests: executedTests, passed_tests: passedTests, failed_tests: failedTests,
+      ...(failedTestIds.length ? { failed_test_ids: failedTestIds } : {}),
+      ...(failureCategory ? { failure_category: failureCategory } : {}),
+      failures: failures.flatMap((item) => item.failures ?? []),
+      source_files: [...new Set(records.flatMap((item) => item.source_files ?? []))] });
+  } else if (diagnosticGroup === "playwright") {
+    const reportPath = join(projectRoot, ".qa", "playwright-diagnostics.json");
+    let report;
+    try { if (existsSync(reportPath)) report = sanitizePlaywrightReport(JSON.parse(readFileSync(reportPath, "utf8"))); } catch {}
+    if (report) records = [{ ...report, duration_ms: durationMs }];
+    else records = [{ ...failureDetails, group: "playwright", status: passed ? "passed" : "failed", duration_ms: durationMs }];
+  } else {
+    const nodeSummary = parseNodeTestSummary(captured);
+    const safeGroup = label.includes("db-lint") ? "database_lint" : label.includes("db-migration-list") ? "migration_list" : label.includes("db-types") ? "database_types"
+      : label.includes("npm audit") ? "dependency_audit" : label.includes("institution-search") ? "institution_search"
+        : label.includes("academic-catalog") ? "academic_catalog" : label.includes("search-matrix") ? "search_matrix"
+          : label.includes("retention") ? "retention" : label.includes("typecheck") ? "typecheck"
+            : label.includes("build") ? "build" : label.includes("review-communications") ? "review_communications"
+              : label.includes("request-auth-header") ? "request_auth_header" : label.includes("qa-isolation") ? "qa_isolation"
+                : label.includes("performance") ? "performance" : label.endsWith(" lint") ? "lint" : "other_check";
+    records = [{ ...failureDetails, group: safeGroup, status: passed ? "passed" : "failed", duration_ms: durationMs, ...(nodeSummary ?? {}) }];
+  }
+  const primary = records[0];
+  results.push(...records);
+  if (primary?.status === "passed") say("[PASS] " + (primary.group ?? "check") + (primary.executed_tests !== undefined ? " (" + primary.executed_tests + " tests)" : ""));
+  else say("[FAIL] " + (primary?.group ?? "check") + " (" + (primary?.failure_category ?? "test_failure") + (primary?.failed_test_ids?.length ? "; " + primary.failed_test_ids.join(", ") : "") + ")");
 }
 
 function parseEnvFile(contents) {
@@ -528,6 +577,9 @@ async function runFullQa() {
     rmSync(artifactPath, { recursive: true, force: true });
   }
   const results = [];
+  env.ZEVUNIO_QA_PLAYWRIGHT_REPORT = join(projectRoot, ".qa", "playwright-diagnostics.json");
+  const playwrightDiagnosticPath = env.ZEVUNIO_QA_PLAYWRIGHT_REPORT;
+  if (existsSync(playwrightDiagnosticPath)) rmSync(playwrightDiagnosticPath, { force: true });
   const checks = [
     "qa:isolated:db-lint",
     "qa:isolated:db-migration-list",
@@ -551,10 +603,10 @@ async function runFullQa() {
     if (check === "REST and Storage authorization (public-data-only)") {
       await recordCheck(results, check, () => {
         say("\n$ node scripts/test-supabase-rest.mjs (without the permission-review CSV importer)");
-        run("node", ["scripts/test-supabase-rest.mjs"], { cwd: projectRoot, env });
-      });
+        return run("node", ["scripts/test-supabase-rest.mjs"], { cwd: projectRoot, env });
+      }, "rest_storage");
     } else {
-      await recordCheck(results, "npm run " + check, () => runPackage(check, env));
+      await recordCheck(results, "npm run " + check, () => runPackage(check, env), check === "qa:isolated:db-test" ? "database" : check === "db:test:notifications" ? "notifications" : undefined);
     }
   }
   await recordCheck(results, "npm run build", () => runPackage("build", env));
@@ -562,7 +614,7 @@ async function runFullQa() {
     say("$ npm audit");
     run("npm", ["audit"], { cwd: projectRoot, env });
   });
-  await recordCheck(results, "Playwright browser suite", () => runNpx(["playwright", "test"], env));
+  await recordCheck(results, "Playwright browser suite", () => runNpx(["playwright", "test"], env), "playwright");
   if (!QA_PROFILE.loopbackOnly) {
     await recordCheck(results, "authenticated opportunity performance suite", () => runPackage("qa:performance", env));
   } else {
@@ -570,10 +622,16 @@ async function runFullQa() {
   }
   await recordCheck(results, "volume-preserving stop of the isolated Supabase project", () => stopIsolatedProject());
   const summaryPath = join(qaRoot, "qa-summary.json");
-  writeFileSync(summaryPath, `${JSON.stringify({ completedAt: new Date().toISOString(), profile: QA_PROFILE_NAME, projectId: QA_PROJECT_ID, notRun: QA_PROFILE.loopbackOnly ? ["50,000-opportunity performance benchmark"] : [], results }, null, 2)}\n`, { mode: 0o600 });
+  const markdownPath = join(qaRoot, "qa-diagnostics.md");
+  const report = { completedAt: new Date().toISOString(), profile: QA_PROFILE_NAME,
+    counts: { checks: results.length, passed: results.filter((item) => item.status === "passed").length, failed: results.filter((item) => item.status === "failed").length, notRun: results.filter((item) => item.status === "not_run").length },
+    checks: results };
+  writeFileSync(summaryPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
   chmodSync(summaryPath, 0o600);
-  const failed = results.filter((result) => result.status !== "passed");
-  say(`\nQA command sequence completed: ${results.length - failed.length}/${results.length} checks passed; ${failed.length} failed. Summary: ${summaryPath}`);
+  writeFileSync(markdownPath, renderQaSummary(report), { mode: 0o600 });
+  chmodSync(markdownPath, 0o600);
+  const failed = results.filter((item) => item.status === "failed");
+  say(`\nQA command sequence completed: ${report.counts.passed}/${results.length} checks passed; ${failed.length} failed. Sanitized summary: ${markdownPath}`);
   if (failed.length) process.exitCode = 1;
 }
 
@@ -632,7 +690,12 @@ async function main() {
 }
 
 main().catch((error) => {
-  const message = error instanceof Error ? error.message : "The isolated QA operation failed.";
-  process.stderr.write(`${redact(message)}\n`);
+  if (process.env.GITHUB_ACTIONS === "true") {
+    const details = parseSafeFailure([error?.message, error?.stdout, error?.stderr].filter(Boolean).join("\n"), { exitCode: 1, signal: error?.signal });
+    process.stderr.write("Isolated QA operation failed (" + (details.failure_category ?? "test_failure") + ").\n");
+  } else {
+    const message = error instanceof Error ? error.message : "The isolated QA operation failed.";
+    process.stderr.write(`${redact(message)}\n`);
+  }
   process.exitCode = 1;
 });

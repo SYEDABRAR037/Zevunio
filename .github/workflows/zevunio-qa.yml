@@ -58,6 +58,7 @@ jobs:
 
       - name: Run fast source security and isolation tests
         run: |
+          npm run test:qa-diagnostics
           npm run test:request-auth-header
           npm run test:review-communications
           npm run test:qa-isolation
@@ -82,3 +83,10 @@ jobs:
             echo "- Isolated QA outcome: ${QA_OUTCOME:-not-started}"
             echo "- Runner artifacts and raw browser traces were not uploaded."
           } >> "$GITHUB_STEP_SUMMARY"
+          report=".qa/phase-8.1-isolated/qa-diagnostics.md"
+          if [[ -f "$report" && ! -L "$report" ]]; then
+            cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "Structured regression details were not produced before the QA step ended." >> "$GITHUB_STEP_SUMMARY"
+          fi

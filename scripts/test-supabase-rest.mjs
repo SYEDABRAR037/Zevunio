@@ -1,3 +1,4 @@
+import { reportQaCheckpoint } from "./qa-diagnostics.mjs";
 import { createHmac, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import sharp from "sharp";
@@ -85,7 +86,7 @@ async function trustedStorageRequest(path, options = {}) {
 
 async function readRows(response) {
   if (!response.ok) {
-    throw new Error(`Local REST request failed with HTTP ${response.status}.`);
+    throw new Error(`QA_HTTP expected=2xx actual=${response.status}`);
   }
 
   return response.json();
@@ -100,7 +101,7 @@ async function main() {
     throw new Error("Anonymous REST request returned protected opportunities.");
   }
 
-  console.log("PASS anonymous REST feed returns no rows");
+  reportQaCheckpoint("REST-001");
 
   const unverifiedId = "10000000-0000-4000-8000-000000000002";
   const unverifiedRows = await readRows(await apiRequest(feedPath, unverifiedId));
@@ -109,7 +110,7 @@ async function main() {
     throw new Error("Unverified REST request returned opportunities.");
   }
 
-  console.log("PASS unverified student REST feed returns no rows");
+  reportQaCheckpoint("REST-002");
 
   const verifiedId = "10000000-0000-4000-8000-000000000001";
   const verifiedRows = (await readRows(await apiRequest(feedPath, verifiedId)))
@@ -123,31 +124,31 @@ async function main() {
     throw new Error("Verified student REST feed did not return its two expected active baseline fixtures.");
   }
 
-  console.log("PASS verified student REST feed returns expected active baseline rows");
+  reportQaCheckpoint("REST-003");
 
   const anonymousDiscovery = await apiRequest("/rest/v1/rpc/search_opportunities", null, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ p_page_size: 10 }),
   });
-  if (anonymousDiscovery.ok) throw new Error("Anonymous REST request invoked the protected opportunity search RPC.");
-  console.log("PASS anonymous REST opportunity search is denied");
+  if (anonymousDiscovery.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${anonymousDiscovery.status}`);
+  reportQaCheckpoint("REST-004");
 
   const anonymousDashboard = await apiRequest("/rest/v1/rpc/get_opportunity_dashboard", null, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: "{}",
   });
-  if (anonymousDashboard.ok) throw new Error("Anonymous REST request invoked the protected dashboard sections RPC.");
-  console.log("PASS anonymous REST dashboard sections RPC is denied");
+  if (anonymousDashboard.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${anonymousDashboard.status}`);
+  reportQaCheckpoint("REST-005");
 
   const unverifiedDashboard = await apiRequest("/rest/v1/rpc/get_opportunity_dashboard", unverifiedId, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: "{}",
   });
-  if (unverifiedDashboard.ok) throw new Error("An unverified REST user invoked the protected dashboard sections RPC.");
-  console.log("PASS unverified student dashboard sections RPC is denied");
+  if (unverifiedDashboard.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${unverifiedDashboard.status}`);
+  reportQaCheckpoint("REST-006");
 
   const dashboardRows = await readRows(await apiRequest("/rest/v1/rpc/get_opportunity_dashboard", verifiedId, {
     method: "POST",
@@ -158,7 +159,7 @@ async function main() {
   if (!["recommended", "closing", "recent", "upcoming"].every((section) => dashboardSections.has(section))) {
     throw new Error("The verified dashboard RPC did not return all four synthetic opportunity sections.");
   }
-  console.log("PASS verified REST dashboard RPC returns all four bounded sections");
+  reportQaCheckpoint("REST-007");
 
   const eligibleSearch = await readRows(await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
     method: "POST",
@@ -168,7 +169,7 @@ async function main() {
   if (!eligibleSearch.some((row) => row.id === "50000000-0000-4000-8000-000000000001")) {
     throw new Error("Verified student REST search did not return its eligible synthetic fixture.");
   }
-  console.log("PASS verified REST search returns the eligible synthetic listing");
+  reportQaCheckpoint("REST-008");
 
   const freeListing = "50000000-0000-4000-8000-000000000001";
   const reportReason = "other";
@@ -182,21 +183,21 @@ async function main() {
     throw new Error("A verified synthetic student could not submit a report through the protected RPC.");
   }
   const syntheticReportId = reportResult.report_id;
-  console.log("PASS verified student can submit an account-owned opportunity report through the protected RPC");
+  reportQaCheckpoint("REST-009");
 
   const ownReportRows = await readRows(await apiRequest(
     `/rest/v1/reports?select=id,reporter_id,status&id=eq.${encodeURIComponent(syntheticReportId)}`,
     verifiedId,
   ));
   if (ownReportRows.length !== 1) throw new Error("The reporting student could not read their own report.");
-  console.log("PASS reporter can read their own report status");
+  reportQaCheckpoint("REST-010");
 
   const crossAccountReportRows = await readRows(await apiRequest(
     `/rest/v1/reports?select=id&id=eq.${encodeURIComponent(syntheticReportId)}`,
     unverifiedId,
   ));
   if (crossAccountReportRows.length !== 0) throw new Error("Another student could read a private report.");
-  console.log("PASS cross-account report details remain private");
+  reportQaCheckpoint("REST-011");
 
   const reviewerReportRows = await readRows(await apiRequest(
     `/rest/v1/reports?select=id,reporter_id,opportunity_id,status,reason_code&id=eq.${encodeURIComponent(syntheticReportId)}`,
@@ -205,7 +206,7 @@ async function main() {
   if (reviewerReportRows.length !== 1 || reviewerReportRows[0].reporter_id !== verifiedId) {
     throw new Error("The synthetic moderator could not inspect a report through the reviewer RLS policy.");
   }
-  console.log("PASS authorized moderator can inspect report details");
+  reportQaCheckpoint("REST-012");
 
   const duplicateReport = await apiRequest("/rest/v1/rpc/submit_opportunity_report", verifiedId, {
     method: "POST",
@@ -219,29 +220,29 @@ async function main() {
     verifiedId,
   ));
   if (duplicateReportRows.length !== 1) throw new Error("Duplicate report submission changed the persisted report count.");
-  console.log("PASS duplicate active report submissions reuse the original persisted report");
+  reportQaCheckpoint("REST-013");
 
   const directReportInsert = await apiRequest("/rest/v1/reports?select=id", verifiedId, {
     method: "POST",
     headers: { "content-type": "application/json", prefer: "return=minimal" },
     body: JSON.stringify({ reporter_id: verifiedId, opportunity_id: freeListing, reason_code: reportReason, description: "Direct insert bypass attempt." }),
   });
-  if (directReportInsert.ok) throw new Error("A direct REST report insert bypassed report validation and rate limiting.");
-  console.log("PASS direct REST report inserts cannot bypass the protected submission RPC");
+  if (directReportInsert.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${directReportInsert.status}`);
+  reportQaCheckpoint("REST-014");
 
   const privateTriageFields = await apiRequest(
     `/rest/v1/reports?select=triage_status,reviewer_feedback,assigned_to,triaged_by&id=eq.${encodeURIComponent(syntheticReportId)}`,
     verifiedId,
   );
-  if (privateTriageFields.ok) throw new Error("The reporter could read private reviewer assignment or triage metadata.");
-  console.log("PASS private reviewer metadata is excluded by report column grants");
+  if (privateTriageFields.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${privateTriageFields.status}`);
+  reportQaCheckpoint("REST-015");
 
   const unauthorizedReportUpdate = await apiRequest(`/rest/v1/reports?id=eq.${encodeURIComponent(syntheticReportId)}`, unverifiedId, {
     method: "PATCH",
     headers: { "content-type": "application/json", prefer: "return=minimal" },
     body: JSON.stringify({ status: "reviewing" }),
   });
-  if (unauthorizedReportUpdate.ok) throw new Error("An ordinary student changed a report review status.");
+  if (unauthorizedReportUpdate.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${unauthorizedReportUpdate.status}`);
   const persistedReportRows = await readRows(await apiRequest(
     `/rest/v1/reports?select=status&id=eq.${encodeURIComponent(syntheticReportId)}`,
     verifiedId,
@@ -249,14 +250,14 @@ async function main() {
   if (persistedReportRows.length !== 1 || persistedReportRows[0].status !== "open") {
     throw new Error("A denied cross-account report update changed persisted review state.");
   }
-  console.log("PASS ordinary users cannot modify report review state and denied updates leave it unchanged");
+  reportQaCheckpoint("REST-016");
 
   const listingAfterReport = await readRows(await apiRequest(
     `/rest/v1/active_opportunities?select=id&id=eq.${freeListing}`,
     verifiedId,
   ));
   if (!listingAfterReport.some((row) => row.id === freeListing)) throw new Error("Submitting a report unexpectedly removed the opportunity.");
-  console.log("PASS submitting a report does not automatically hide its opportunity");
+  reportQaCheckpoint("REST-017");
 
   const paidOnlySearch = await readRows(await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
     method: "POST",
@@ -264,7 +265,7 @@ async function main() {
     body: JSON.stringify({ p_opportunity_id: freeListing, p_paid_only: true, p_page_size: 1 }),
   }));
   if (paidOnlySearch.length) throw new Error("Paid-only REST search returned a free listing.");
-  console.log("PASS REST paid-only filter excludes free listings");
+  reportQaCheckpoint("REST-018");
 
   const deadlineFrom = (days) => new Date(Date.now() + days * 86_400_000).toISOString();
   const deadlineRangeSearch = await readRows(await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
@@ -273,7 +274,7 @@ async function main() {
     body: JSON.stringify({ p_opportunity_id: freeListing, p_registration_deadline_from: deadlineFrom(40), p_registration_deadline_to: deadlineFrom(50), p_page_size: 1 }),
   }));
   if (!deadlineRangeSearch.some((row) => row.id === freeListing)) throw new Error("REST registration-deadline range omitted an in-range listing.");
-  console.log("PASS REST registration-deadline range includes an in-range listing");
+  reportQaCheckpoint("REST-019");
 
   const outsideDeadlineRange = await readRows(await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
     method: "POST",
@@ -281,15 +282,15 @@ async function main() {
     body: JSON.stringify({ p_opportunity_id: freeListing, p_registration_deadline_from: deadlineFrom(60), p_page_size: 1 }),
   }));
   if (outsideDeadlineRange.length) throw new Error("REST registration-deadline range returned an out-of-range listing.");
-  console.log("PASS REST registration-deadline range excludes an out-of-range listing");
+  reportQaCheckpoint("REST-020");
 
   const invertedDeadlineRange = await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ p_registration_deadline_from: deadlineFrom(10), p_registration_deadline_to: deadlineFrom(5), p_page_size: 1 }),
   });
-  if (invertedDeadlineRange.ok) throw new Error("REST search accepted an inverted registration-deadline range.");
-  console.log("PASS REST search rejects an inverted registration-deadline range");
+  if (invertedDeadlineRange.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${invertedDeadlineRange.status}`);
+  reportQaCheckpoint("REST-021");
 
   const expiredSearch = await readRows(await apiRequest("/rest/v1/rpc/search_opportunities", verifiedId, {
     method: "POST",
@@ -302,7 +303,7 @@ async function main() {
     body: JSON.stringify({ p_opportunity_id: "50000000-0000-4000-8000-000000000003", p_page_size: 1 }),
   }));
   if (expiredSearch.length || cancelledSearch.length) throw new Error("Expired or cancelled listings leaked through the opportunity search RPC.");
-  console.log("PASS expired and cancelled listings are excluded from REST search");
+  reportQaCheckpoint("REST-022");
 
   const unverifiedCompletion = await apiRequest("/rest/v1/rpc/student_profile_completion", unverifiedId, {
     method: "POST",
@@ -311,45 +312,45 @@ async function main() {
   });
   const completionData = await readRows(unverifiedCompletion);
   if (completionData.complete !== false) throw new Error("An unverified student's completion response was not incomplete.");
-  console.log("PASS unverified student can inspect only their own incomplete profile status");
+  reportQaCheckpoint("REST-023");
 
   const studentAdminStats = await apiRequest("/rest/v1/rpc/admin_student_stats", unverifiedId, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: "{}",
   });
-  if (studentAdminStats.ok) throw new Error("An ordinary student invoked the administrator statistics RPC.");
-  console.log("PASS administrator statistics RPC rejects ordinary students");
+  if (studentAdminStats.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${studentAdminStats.status}`);
+  reportQaCheckpoint("REST-024");
 
   const studentSocial = await readRows(await apiRequest(
     "/rest/v1/student_social_profiles?select=user_id,linkedin_url,instagram_url,github_url&user_id=eq.10000000-0000-4000-8000-000000000001",
     unverifiedId,
   ));
   if (studentSocial.length !== 0) throw new Error("A student retrieved another account's private social URLs.");
-  console.log("PASS another student's social links remain private through REST");
+  reportQaCheckpoint("REST-025");
 
   const crossAccountPhotoPath = await apiRequest("/rest/v1/rpc/authorized_student_photo_path", unverifiedId, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ p_user_id: "10000000-0000-4000-8000-000000000001" }),
   });
-  if (crossAccountPhotoPath.ok) throw new Error("A student requested another account's private photo path.");
-  console.log("PASS cross-account private photo path request is denied");
+  if (crossAccountPhotoPath.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${crossAccountPhotoPath.status}`);
+  reportQaCheckpoint("REST-026");
 
   const protectedColumnResponse = await apiRequest(
     "/rest/v1/profiles?select=avatar_path,bio&user_id=eq.10000000-0000-4000-8000-000000000002",
     unverifiedId,
   );
-  if (protectedColumnResponse.ok) throw new Error("A student read a protected avatar path through the profiles table.");
-  console.log("PASS protected profile columns are unavailable through the direct REST table");
+  if (protectedColumnResponse.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${protectedColumnResponse.status}`);
+  reportQaCheckpoint("REST-027");
 
   const anonymousDirectorySearch = await apiRequest("/rest/v1/rpc/search_colleges", null, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ p_query: "Example Fictional Institute", p_limit: 12, p_offset: 0 }),
   });
-  if (anonymousDirectorySearch.ok) throw new Error("Anonymous REST call executed authenticated institution search.");
-  console.log("PASS anonymous REST directory search is denied");
+  if (anonymousDirectorySearch.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${anonymousDirectorySearch.status}`);
+  reportQaCheckpoint("REST-028");
 
   const nameSearch = await readRows(await apiRequest("/rest/v1/rpc/search_colleges", unverifiedId, {
     method: "POST",
@@ -359,7 +360,7 @@ async function main() {
   if (!nameSearch.some((row) => row.name === "Example Fictional Institute" && row.id === "20000000-0000-4000-8000-000000000001")) {
     throw new Error("Unverified student could not find the synthetic institution fixture by name.");
   }
-  console.log("PASS unverified student REST directory search matches the institution name");
+  reportQaCheckpoint("REST-029");
 
   const aliasSearch = await readRows(await apiRequest("/rest/v1/rpc/search_colleges", unverifiedId, {
     method: "POST",
@@ -369,7 +370,7 @@ async function main() {
   if (!aliasSearch.some((row) => row.name === "Example Fictional Institute")) {
     throw new Error("Unverified student could not find the synthetic institution through its seeded alias.");
   }
-  console.log("PASS unverified student REST directory search matches the verified alias");
+  reportQaCheckpoint("REST-030");
 
   const locationSearch = await readRows(await apiRequest("/rest/v1/rpc/search_colleges", unverifiedId, {
     method: "POST",
@@ -379,7 +380,7 @@ async function main() {
   if (!locationSearch.some((row) => row.name === "Example Fictional Institute" && row.state === "Karnataka")) {
     throw new Error("Synthetic institution search did not match the seeded city and state.");
   }
-  console.log("PASS unverified student REST directory search matches the city and state");
+  reportQaCheckpoint("REST-031");
 
   const verificationBefore = await readRows(await apiRequest(
     "/rest/v1/student_verifications?select=status&user_id=eq.10000000-0000-4000-8000-000000000002",
@@ -413,7 +414,7 @@ async function main() {
     throw new Error("Direct REST self-approval changed the synthetic student's persisted verification status.");
   }
 
-  console.log("PASS direct REST self-approval leaves the persisted verification status unchanged");
+  reportQaCheckpoint("REST-032");
 
   const crossAccountPatch = await apiRequest(
     "/rest/v1/profiles?user_id=eq.10000000-0000-4000-8000-000000000002",
@@ -428,7 +429,7 @@ async function main() {
     },
   );
 
-  if (crossAccountPatch.ok) throw new Error("A cross-account profile update was accepted by direct REST.");
+  if (crossAccountPatch.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${crossAccountPatch.status}`);
 
   const profileRows = await readRows(
     await apiRequest(
@@ -441,7 +442,7 @@ async function main() {
     throw new Error("Cross-account REST update changed persisted profile data.");
   }
 
-  console.log("PASS cross-account REST update leaves the other profile unchanged");
+  reportQaCheckpoint("REST-033");
 
   const adminId = "10000000-0000-4000-8000-000000000007";
   const adminStats = await readRows(await apiRequest("/rest/v1/rpc/admin_student_stats", adminId, {
@@ -452,7 +453,7 @@ async function main() {
   if (typeof adminStats.total_students !== "number" || adminStats.total_students < 5) {
     throw new Error("Administrator statistics did not return actual local student counts.");
   }
-  console.log("PASS administrator statistics return actual local account counts");
+  reportQaCheckpoint("REST-034");
 
   const adminDirectory = await readRows(await apiRequest("/rest/v1/rpc/admin_student_directory", adminId, {
     method: "POST",
@@ -462,7 +463,7 @@ async function main() {
   if (!adminDirectory.some((row) => row.user_id === verifiedId && row.verification_status === "approved")) {
     throw new Error("Administrator directory did not include the approved synthetic student.");
   }
-  console.log("PASS administrator directory returns approved students and filters");
+  reportQaCheckpoint("REST-035");
 
   const adminProfile = await readRows(await apiRequest("/rest/v1/rpc/admin_student_profile", adminId, {
     method: "POST",
@@ -474,7 +475,7 @@ async function main() {
     || JSON.stringify(adminProfile).includes("avatar_path")) {
     throw new Error("Administrator profile did not return the authorised redacted profile shape.");
   }
-  console.log("PASS administrator profile RPC returns authorised details without secrets or object paths");
+  reportQaCheckpoint("REST-036");
 
   const documentPath = `${unverifiedId}/synthetic-${randomUUID()}.png`;
   const storagePath = `/storage/v1/object/student-verification/${documentPath}`;
@@ -486,8 +487,8 @@ async function main() {
     headers: { "content-type": "image/webp" },
     body: await sharp(syntheticPng).webp().toBuffer(),
   });
-  if (directBannerUpload.ok) throw new Error("A verified student directly uploaded a banner and bypassed the server-side validation path.");
-  console.log("PASS direct student Storage writes to the private opportunity banner bucket are denied");
+  if (directBannerUpload.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${directBannerUpload.status}`);
+  reportQaCheckpoint("REST-037");
 
   const profilePhotoPath = `10000000-0000-4000-8000-000000000001/${randomUUID()}.jpg`;
   const profileDirectUpload = await apiRequest(`/storage/v1/object/student-profile-photos/${profilePhotoPath}`, verifiedId, {
@@ -495,19 +496,19 @@ async function main() {
     headers: { "content-type": "image/jpeg" },
     body: await sharp({ create: { width: 16, height: 16, channels: 3, background: "#7165e8" } }).jpeg().toBuffer(),
   });
-  if (profileDirectUpload.ok) throw new Error("Direct profile photo upload bypassed server image validation.");
-  console.log("PASS direct Storage upload to the private profile-photo bucket is denied");
+  if (profileDirectUpload.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${profileDirectUpload.status}`);
+  reportQaCheckpoint("REST-038");
 
   const profileDirectRead = await apiRequest(`/storage/v1/object/student-profile-photos/${profilePhotoPath}`, unverifiedId);
-  if (profileDirectRead.ok) throw new Error("An unverified student retrieved a private profile photo through Storage.");
-  console.log("PASS direct Storage read of private profile photos is denied");
+  if (profileDirectRead.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${profileDirectRead.status}`);
+  reportQaCheckpoint("REST-039");
 
   const trustedUpload = await trustedStorageRequest(storagePath, {
     method: "POST",
     headers: { "content-type": "image/png" },
     body: syntheticPng,
   });
-  if (!trustedUpload.ok) throw new Error("Could not create a synthetic private Storage fixture through the local trusted test client.");
+  if (!trustedUpload.ok) throw new Error(`QA_HTTP expected=2xx actual=${trustedUpload.status}`);
 
   try {
     const directUploadPath = `/storage/v1/object/student-verification/${unverifiedId}/direct-bypass-${randomUUID()}.png`;
@@ -516,55 +517,55 @@ async function main() {
       headers: { "content-type": "image/png" },
       body: syntheticPng,
     });
-    if (directUpload.ok) throw new Error("An unverified student bypassed server-side upload validation through direct Storage API.");
-    console.log("PASS direct authenticated Storage uploads are denied");
+    if (directUpload.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${directUpload.status}`);
+    reportQaCheckpoint("REST-040");
 
     const ownerDownload = await apiRequest(storagePath, unverifiedId);
-    if (ownerDownload.ok) throw new Error("The document owner bypassed authenticated reviewer retrieval through direct Storage API.");
-    console.log("PASS student cannot retrieve verification files through direct Storage API");
+    if (ownerDownload.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${ownerDownload.status}`);
+    reportQaCheckpoint("REST-041");
 
     const crossAccountDownload = await apiRequest(storagePath, verifiedId);
 
     if (crossAccountDownload.ok) {
-      throw new Error("Another verified student retrieved the private Storage fixture.");
+      throw new Error(`QA_HTTP expected=non-2xx actual=${crossAccountDownload.status}`);
     }
 
-    console.log("PASS another student cannot retrieve a private verification image");
+    reportQaCheckpoint("REST-042");
 
     const anonymousDownload = await apiRequest(storagePath);
 
     if (anonymousDownload.ok) {
-      throw new Error("Anonymous request retrieved the private Storage fixture.");
+      throw new Error(`QA_HTTP expected=non-2xx actual=${anonymousDownload.status}`);
     }
 
-    console.log("PASS anonymous direct Storage download is denied");
+    reportQaCheckpoint("REST-043");
 
     const signedUrlResponse = await apiRequest(`/storage/v1/object/sign/student-verification/${documentPath}`, unverifiedId, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ expiresIn: 60 }),
     });
-    if (signedUrlResponse.ok) throw new Error("A student created a private reviewer document signed URL.");
-    console.log("PASS students cannot mint verification document signed URLs");
+    if (signedUrlResponse.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${signedUrlResponse.status}`);
+    reportQaCheckpoint("REST-044");
 
     const deleteResponse = await apiRequest(storagePath, unverifiedId, { method: "DELETE" });
-    if (deleteResponse.ok) throw new Error("A student deleted a verification document through the direct Storage API.");
-    console.log("PASS students cannot delete verification files through direct Storage API");
+    if (deleteResponse.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${deleteResponse.status}`);
+    reportQaCheckpoint("REST-045");
   } finally {
     const cleanupResponse = await trustedStorageRequest(storagePath, { method: "DELETE" });
-    if (!cleanupResponse.ok) throw new Error("Could not remove the synthetic private Storage fixture after the test.");
+    if (!cleanupResponse.ok) throw new Error(`QA_HTTP expected=2xx actual=${cleanupResponse.status}`);
   }
 
   const removedObjectResponse = await apiRequest(storagePath, unverifiedId);
 
   if (removedObjectResponse.ok) {
-    throw new Error("Synthetic Storage fixture remained available after cleanup.");
+    throw new Error(`QA_HTTP expected=non-2xx actual=${removedObjectResponse.status}`);
   }
 
-  console.log("PASS synthetic private image is removed after the test");
+  reportQaCheckpoint("REST-046");
 }
 
 main().catch((error) => {
-  console.error(error instanceof Error ? error.message : "Local REST security test failed.");
+  console.error("REST and Storage authorization test group failed.");
   process.exitCode = 1;
 });

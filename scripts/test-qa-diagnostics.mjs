@@ -1,0 +1,181 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import test from "node:test";
+import {
+  mapPgTapAssertionLines,
+  parseCheckpointResults,
+  parseNodeTestSummary,
+  parsePgTapResult,
+  parseSafeFailure,
+  parseStructuredDiagnostics,
+  renderQaSummary,
+  sanitizePlaywrightReport,
+} from "./qa-diagnostics.mjs";
+
+test("pgTAP failures include executed count, failing assertion IDs, SQLSTATE, file, and tracked line", () => {
+  const sql = "begin;\nselect plan(2);\nselect ok(true, 'first');\nselect is(1, 2, 'second');\nselect * from finish();\nrollback;";
+  const result = parsePgTapResult({
+    sourceFile: "supabase/tests/database/security_policies_test.sql",
+    sqlSource: sql,
+    output: "ok 1 - first\nnot ok 2 - second\n# have: 4\n# want: 5\n# Looks like you failed 1 test of 2\nSQLSTATE: 42501",
+    exitCode: 1,
+  });
+  assert.equal(result.status, "failed");
+  assert.equal(result.executed_tests, 2);
+  assert.equal(result.passed_tests, 1);
+  assert.equal(result.failed_tests, 1);
+  assert.deepEqual(result.failed_test_ids, ["PGTAP-SECURITY_POLICIES_TEST-002"]);
+  assert.equal(result.sqlstate, "42501");
+  assert.equal(result.failures[0].source, "supabase/tests/database/security_policies_test.sql");
+  assert.equal(result.failures[0].line, 4);
+  assert.equal(result.failures[0].actual_value, 4);
+  assert.equal(result.failures[0].expected_value, 5);
+});
+
+test("importer failure identifies the next stable check and records pgTAP as not run", () => {
+  const importer = parseCheckpointResults("institution_importer", "ZEVUNIO_QA_CHECKPOINT IMPORT-001\n", 1);
+  assert.equal(importer.status, "failed");
+  assert.deepEqual(importer.failed_test_ids, ["IMPORT-002"]);
+  assert.equal(importer.executed_tests, 1);
+  const stream = [
+    "ZEVUNIO_QA_DIAG " + JSON.stringify(importer),
+    "ZEVUNIO_QA_DIAG " + JSON.stringify({ group: "database_pgtap", substage: "not_run", status: "not_run", executedTests: 0, reason: "importer_failed" }),
+  ].join("\n");
+  const parsed = parseStructuredDiagnostics(stream);
+  assert.equal(parsed[0].executed_tests, 1);
+  assert.deepEqual(parsed[0].failed_test_ids, ["IMPORT-002"]);
+  assert.equal(parsed[0].failure_category, "test_failure");
+  assert.equal(parsed[1].status, "not_run");
+  assert.equal(parsed[1].substage, "not_run");
+  assert.equal(parsed[1].reason, "importer_failed");
+});
+
+test("REST assertion failures include only safe HTTP expectation and actual status", () => {
+  const result = parseCheckpointResults("rest_storage", "ZEVUNIO_QA_CHECKPOINT REST-001\nQA_HTTP expected=non-2xx actual=200", 1);
+  assert.equal(result.status, "failed");
+  assert.deepEqual(result.failed_test_ids, ["REST-002"]);
+  assert.equal(result.expected_http_status, "non-2xx");
+  assert.equal(result.actual_http_status, 200);
+});
+
+test("notification failures report the exact checkpoint and completed count", () => {
+  const result = parseCheckpointResults("notifications", "ZEVUNIO_QA_CHECKPOINT NOTIFY-001\nZEVUNIO_QA_CHECKPOINT NOTIFY-002\nSQLSTATE 57014", 1);
+  assert.equal(result.executed_tests, 2);
+  assert.deepEqual(result.failed_test_ids, ["NOTIFY-003"]);
+  assert.equal(result.failure_category, "timeout");
+  assert.equal(result.sqlstate, "57014");
+});
+
+test("failure during post-check cleanup remains a hard failure with a finalization identifier", () => {
+  const complete = Array.from({ length: 5 }, (_, index) => "ZEVUNIO_QA_CHECKPOINT NOTIFY-" + String(index + 1).padStart(3, "0")).join("\n");
+  const result = parseCheckpointResults("notifications", complete, 1);
+  assert.equal(result.status, "failed");
+  assert.deepEqual(result.failed_test_ids, ["NOTIFY-FINALIZE"]);
+});
+
+test("Playwright report distinguishes discovered, passed, failed, skipped, and not-started tests", () => {
+  const report = sanitizePlaywrightReport({
+    discoveredTests: 6, passedTests: 2, failedTests: 1, skippedTests: 1, notStartedTests: 2,
+    tests: [{ status: "failed", title: "registration case", source: "tests/e2e/auth.spec.ts", line: 41, category: "timeout" }],
+  });
+  assert.equal(report.discovered_tests, 6);
+  assert.equal(report.executed_tests, 3);
+  assert.equal(report.passed_tests, 2);
+  assert.equal(report.failed_tests, 1);
+  assert.equal(report.skipped_tests, 1);
+  assert.equal(report.not_started_tests, 2);
+  assert.equal(report.failures[0].source, "tests/e2e/auth.spec.ts");
+  assert.equal(report.failures[0].line, 41);
+  assert.equal(report.failures[0].category, "timeout");
+  const diskRoundTrip = sanitizePlaywrightReport(JSON.parse(JSON.stringify(report)));
+  assert.equal(diskRoundTrip.discovered_tests, 6);
+  assert.equal(diskRoundTrip.not_started_tests, 2);
+});
+
+test("timeout, SQLSTATE and subprocess failures are safe categories", () => {
+  assert.equal(parseSafeFailure("worker timed out", { exitCode: 1 }).failure_category, "timeout");
+  assert.equal(parseSafeFailure("SQLSTATE 57014", { exitCode: 1 }).sqlstate, "57014");
+  assert.equal(parseSafeFailure("spawn failed: ENOENT", { exitCode: 1 }).failure_category, "subprocess_error");
+});
+
+test("arbitrary credentials, PII, auth URLs, paths, and response bodies never enter reports", () => {
+  const token = ["eyJ" + "a".repeat(18), "eyJ" + "b".repeat(18), "eyJ" + "c".repeat(12)].join(".");
+  const secret = "sb_secret_" + "test".repeat(4);
+  const raw = "response body user@example.invalid +1 (415) 555-0134 " + token + " " + secret + " https://local.invalid/callback?token=abc /home/test-user/private/file.png";
+  const output = renderQaSummary({ checks: [parseSafeFailure(raw, { exitCode: 1 })] });
+  for (const value of ["user@example.invalid", "415", token, secret, "https://", "/home/test-user", "response body", "abc"]) assert.equal(output.includes(value), false);
+});
+
+test("unknown fields and source paths are rejected", () => {
+  const parsed = parseStructuredDiagnostics("ZEVUNIO_QA_DIAG " + JSON.stringify({
+    group: "rest_storage", status: "failed", executedTests: 1, responseBody: "private response", credential: "secret",
+    sourceFiles: ["../../private.txt", "scripts/test-supabase-rest.mjs"],
+  }));
+  assert.equal(parsed.length, 1);
+  assert.equal("responseBody" in parsed[0], false);
+  assert.equal("credential" in parsed[0], false);
+  assert.deepEqual(parsed[0].source_files, ["scripts/test-supabase-rest.mjs"]);
+});
+
+test("summary output cannot inject workflow commands", () => {
+  const report = sanitizePlaywrightReport({
+    discoveredTests: 1, passedTests: 0, failedTests: 1, skippedTests: 0, notStartedTests: 0,
+    tests: [{ status: "failed", title: "::warning:: set-output name=x\nhttps://example.invalid", source: "tests/e2e/auth.spec.ts", line: 9, category: "assertion_mismatch" }],
+  });
+  const markdown = renderQaSummary({ checks: [report] });
+  assert.equal(markdown.includes("::warning::"), false);
+  assert.equal(markdown.includes("set-output"), false);
+  assert.equal(markdown.includes("https://"), false);
+  assert.equal(markdown.includes("\nhttps://"), false);
+});
+
+test("Node test output provides counts and safe failure identifiers", () => {
+  const summary = parseNodeTestSummary("# tests 3\n# pass 2\n# fail 1\n# skipped 0\nnot ok 3 - safe regression title\n    at file:///tmp/project/scripts/test-qa-diagnostics.mjs:42:1");
+  assert.equal(summary.discoveredTests, 3);
+  assert.equal(summary.passedTests, 2);
+  assert.equal(summary.failedTests, 1);
+  assert.equal(summary.failures[0].id, "NODE-003");
+  assert.equal(summary.failures[0].source, "scripts/test-qa-diagnostics.mjs");
+  assert.equal(summary.failures[0].line, 42);
+});
+
+test("failed checks remain failures in the workflow runner", () => {
+  const runner = readFileSync(new URL("./qa-isolated.mjs", import.meta.url), "utf8");
+  assert.match(runner, /if\s*\(failed\.length\)\s*process\.exitCode\s*=\s*1/);
+  assert.doesNotMatch(runner, /continue-on-error/);
+});
+
+test("tracked pgTAP SQL files map every planned assertion to a source line", () => {
+  const directory = new URL("../supabase/tests/database/", import.meta.url);
+  const files = readdirSync(directory).filter((file) => file.endsWith(".sql"));
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const source = readFileSync(new URL(file, directory), "utf8");
+    const plan = Number(source.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0);
+    assert.ok(plan > 0, file + " has a pgTAP plan");
+    assert.match(source, /^\s*begin\s*;/i, file + " starts a rollback-only transaction");
+    assert.match(source, /\brollback\s*;\s*$/i, file + " rolls back its synthetic fixtures");
+    assert.equal(mapPgTapAssertionLines(source).length, plan, file + " maps to every planned assertion");
+  }
+});
+
+test("hosted workflow remains manual-only, read-only and artifact-free", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/zevunio-qa.yml", import.meta.url), "utf8");
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.doesNotMatch(workflow, /^\s*(?:push|pull_request):/m);
+  assert.match(workflow, /permissions:\n  contents: read/);
+  assert.doesNotMatch(workflow, /actions\/upload-artifact/);
+  assert.match(workflow, /qa-diagnostics\.md/);
+  assert.match(workflow, /@d23441a48e516b6c34aea4fa41551a30e30af803/);
+  assert.match(workflow, /@249970729cb0ef3589644e2896645e5dc5ba9c38/);
+});
+
+test("REST, notification, and public institution checkpoints are stable and unique", () => {
+  const root = new URL("../scripts/", import.meta.url);
+  for (const [file, prefix, count] of [["test-supabase-rest.mjs", "REST", 46], ["test-notification-worker.mjs", "NOTIFY", 5]]) {
+    const source = readFileSync(new URL(file, root), "utf8");
+    const ids = [...source.matchAll(new RegExp("reportQaCheckpoint\\(\\\"" + prefix + "-(\\d{3})\\\"\\)", "g"))].map((match) => match[1]);
+    assert.equal(ids.length, count, file);
+    assert.equal(new Set(ids).size, count, file + " unique IDs");
+  }
+});

@@ -1,3 +1,4 @@
+import { reportQaCheckpoint } from "./qa-diagnostics.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -88,7 +89,7 @@ try {
   const duplicateRun = runImporter("--dry-run", "--file", duplicateSourcePath);
   assert.notEqual(duplicateRun.status, 0, "duplicate source rows must be rejected before database access");
   assert.match(duplicateRun.stderr, /duplicates Wikidata item/);
-  process.stdout.write("PASS duplicate Wikidata source rows are rejected in dry-run validation\n");
+  reportQaCheckpoint("IMPORT-001");
 
   const nationalDryRun = runImporter("--dry-run", "--file", nationalCsvPath);
   assert.equal(nationalDryRun.status, 0, nationalDryRun.stderr || "national source dry-run failed");
@@ -98,6 +99,7 @@ try {
   assert.equal(nationalDryRunReport.states.length, 35);
   assert.equal(nationalDryRunReport.licenseReviewRequired, false, "CC0 records do not require a license grant");
   assert.equal(nationalDryRunReport.provenanceReviewRequired, true, "Wikidata records remain unverified reference data");
+  reportQaCheckpoint("IMPORT-002");
 
   const nationalFirstRun = runImporter();
   assert.equal(nationalFirstRun.status, 0, nationalFirstRun.stderr || "first national snapshot import failed");
@@ -117,7 +119,7 @@ try {
       (select count(*) from public.college_aliases where alias='VIT' and provenance_status='supplementary_unverified')
   `).split("|").map(Number);
   assert.deepEqual(nationalPersisted, [26281, 26281, 1], "the CC0 rows and unverified alias persist exactly once");
-  process.stdout.write("PASS national CC0 dry-run, source-key idempotency, duplicate reporting and unverified alias provenance\n");
+  reportQaCheckpoint("IMPORT-003");
 } catch (error) {
   process.stderr.write(`${error instanceof Error ? error.message : "Institution directory import test failed."}\n`);
   process.exitCode = 1;

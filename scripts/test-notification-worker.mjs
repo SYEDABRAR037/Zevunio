@@ -1,3 +1,4 @@
+import { reportQaCheckpoint } from "./qa-diagnostics.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
@@ -73,12 +74,12 @@ try {
   assert.match(scheduled, /in_app:event_reminder:1/);
   assert.match(scheduled, /email:deadline_reminder:1/);
   assert.match(scheduled, /email:event_reminder:1/);
-  console.log("PASS bookmark created one deadline and event reminder per opted-in channel");
+  reportQaCheckpoint("NOTIFY-001");
 
   sql(`update private.notification_jobs set scheduled_for=statement_timestamp()-interval '2 seconds'
     where recipient_user_id='${userId}' and opportunity_id='${opportunityId}' and kind='deadline_reminder' and state='pending';`);
   const inApp = await client.rpc("notification_worker_process_in_app", { p_limit: 100 });
-  if (inApp.error) throw new Error(`In-app delivery RPC failed (${inApp.error.code ?? "unknown"}): ${inApp.error.message}`);
+  if (inApp.error) throw new Error(/^[0-9A-Z]{5}$/.test(inApp.error.code ?? "") ? `SQLSTATE ${inApp.error.code}` : "QA_DATABASE_ERROR");
   assert.ok(Number(inApp.data) >= 1, "at least one due in-app reminder should dispatch");
   const deliveredInApp = await client.from("notifications").select("id,dedupe_key").eq("user_id", userId)
     .eq("opportunity_id", opportunityId).eq("kind", "deadline_reminder").gte("created_at", runStartedAt);
@@ -87,7 +88,7 @@ try {
   const again = await client.rpc("notification_worker_process_in_app", { p_limit: 100 });
   if (again.error) throw new Error("Idempotent in-app re-run failed.");
   assert.equal(Number(again.data), 0, "restarting the in-app worker does not redeliver an already completed job");
-  console.log("PASS in-app reminder creates one persisted notification and is idempotent");
+  reportQaCheckpoint("NOTIFY-002");
 
   await client.from("notification_preferences").update({ in_app_opportunity_alerts: false }).eq("user_id", userId);
   const mutedJobId = sql(`insert into private.notification_jobs(recipient_user_id,opportunity_id,kind,channel,title,body,target_path,dedupe_key,scheduled_for)
@@ -95,11 +96,11 @@ try {
     'phase7-muted-alert-${runStartedAt.replace(/[^0-9]/g, "")}',statement_timestamp()-interval '2 seconds') returning id;`);
   assert.match(mutedJobId, /^[0-9a-f-]{36}$/i);
   const muted = await client.rpc("notification_worker_process_in_app", { p_limit: 100 });
-  if (muted.error) throw new Error(`Preference-gated in-app delivery failed (${muted.error.code ?? "unknown"}).`);
+  if (muted.error) throw new Error(/^[0-9A-Z]{5}$/.test(muted.error.code ?? "") ? `SQLSTATE ${muted.error.code}` : "QA_DATABASE_ERROR");
   assert.equal(Number(muted.data), 0, "a disabled opportunity-alert preference does not deliver an in-app item");
   assert.equal(sql(`select state from private.notification_jobs where id='${mutedJobId}';`), "cancelled");
   assert.equal(Number(sql(`select count(*)::text from public.notifications where user_id='${userId}' and dedupe_key like 'phase7-muted-alert-%';`)), 0);
-  console.log("PASS disabled alert preference suppresses delivery");
+  reportQaCheckpoint("NOTIFY-003");
 
   sql(`update private.notification_jobs set scheduled_for=statement_timestamp()-interval '2 seconds'
     where recipient_user_id='${userId}' and opportunity_id='${opportunityId}' and channel='email' and state='pending';`);
@@ -107,21 +108,21 @@ try {
   const worker = spawnSync(process.execPath, [resolve(repoRoot, "scripts/notification-worker.mjs"), "--once"], {
     cwd: repoRoot, encoding: "utf8", env: { ...process.env, ZEVUNIO_QA_PROJECT_ROOT: projectRoot }, timeout: 30_000,
   });
-  if (worker.status !== 0) throw new Error(`Isolated Mailpit notification worker did not complete (${String(worker.stderr).trim() || `exit ${worker.status ?? worker.signal ?? "unknown"}`}).`);
+  if (worker.status !== 0) throw new Error(`Isolated Mailpit notification worker failed with exit ${worker.status ?? "unknown"}.`);
   const mailpit = await fetch(`http://127.0.0.1:${QA_PORTS.mailpit}/api/v1/messages?limit=50`);
-  if (!mailpit.ok) throw new Error("Local Mailpit message API was not reachable.");
+  if (!mailpit.ok) throw new Error(`QA_HTTP expected=2xx actual=${mailpit.status}`);
   const mailData = await mailpit.json();
   assert.ok(JSON.stringify(mailData).toLowerCase().includes(email.toLowerCase()), "Mailpit captures only the opted-in synthetic email.");
   const deliveredEmailCount = Number(sql(`select count(*)::text from private.notification_jobs where recipient_user_id='${userId}'
     and opportunity_id='${opportunityId}' and channel='email' and state='delivered';`));
   assert.ok(deliveredEmailCount >= 1, "local worker marks accepted Mailpit deliveries");
-  console.log("PASS optional email reaches local Mailpit for the synthetic recipient only");
+  reportQaCheckpoint("NOTIFY-004");
 
   await client.from("saved_opportunities").delete().eq("user_id", userId).eq("opportunity_id", opportunityId);
   const pendingAfterUnsave = Number(sql(`select count(*)::text from private.notification_jobs where recipient_user_id='${userId}'
     and opportunity_id='${opportunityId}' and kind in('deadline_reminder','event_reminder') and state in('pending','processing');`));
   assert.equal(pendingAfterUnsave, 0, "unsaving cancels outstanding reminder jobs");
-  console.log("PASS removing a bookmark cancels future reminder jobs");
+  reportQaCheckpoint("NOTIFY-005");
 } finally {
   await client.from("saved_opportunities").delete().eq("user_id", userId).eq("opportunity_id", opportunityId);
   await client.from("notification_preferences").update({

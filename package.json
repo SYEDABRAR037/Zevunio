@@ -41,6 +41,7 @@
     "test:review-communications": "node --test scripts/test-review-communications.mjs scripts/test-review-provider-adapters.mjs",
     "test:request-auth-header": "node --test scripts/test-request-auth-header.mjs",
     "test:qa-isolation": "node --test scripts/test-qa-isolated-env.mjs",
+    "test:qa-diagnostics": "node --test scripts/test-qa-diagnostics.mjs",
     "db:benchmark:notifications": "node scripts/test-notification-performance.mjs",
     "db:import:institutions": "node scripts/import-institution-directory.mjs",
     "db:import:institutions:national": "node scripts/import-institution-directory.mjs --file supabase/reference-data/wikidata-institutions-2026-12-15.csv",
