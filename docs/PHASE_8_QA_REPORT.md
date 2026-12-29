@@ -455,3 +455,28 @@ Database lint/pgTAP, REST and Storage, institution import/search, retention, dat
 ### Required resolution
 
 Do not run `qa:phase81:prepare`, `qa:phase81:browser` or `qa:phase81:test` while the loopback guard fails. The next step is a separately approved solution that causes Supabase's actual published host bindings to be explicitly `127.0.0.1`, followed by reinspection of every published service. Do not weaken the guard, set a global Docker daemon option, or use a wildcard binding to continue.
+
+## Docker Desktop binding probe — 2026-12-29
+
+A bounded port probe used the already cached `node:22-alpine` image, the marked Phase81 network, two temporary containers without volumes, and two previously unused test ports. Both exact-name probe containers were removed after the run. Their test ports are clear. No Supabase service, QA database, personal data or external host was contacted.
+
+- Default publishing requested an empty `HostIp`. Effective `NetworkSettings.Ports` showed `0.0.0.0` and `::`, and `docker port` reported IPv4 and IPv6 wildcard endpoints. `lsof` classified the listener as wildcard. Loopback returned HTTP 200, and the same service returned HTTP 200 through the Mac's active non-loopback IPv4 address.
+- Explicit publishing to `127.0.0.1` showed that address in both Docker metadata surfaces and `docker port`. `lsof` showed only an IPv4 loopback listener. Loopback returned HTTP 200 and the active non-loopback IPv4 connection failed.
+- The custom bridge's `host_binding_ipv4=127.0.0.1` option did not change the default-published probe. No Docker Desktop setting was changed programmatically and Docker Desktop was not restarted.
+
+This confirms that empty `HostIp` cannot be accepted as safe on this machine. The current central and standalone Playwright guards reject the default publishing result. Their existing tests accept an explicit `127.0.0.1` endpoint and reject IPv4 wildcard, IPv6 wildcard and other binding lines. The replacement Supabase project was not restarted after this probe. Both QA projects remain stopped and their volumes remain preserved. The Phase81 migration ledger was not queried, and no database preparation or application testing was performed.
+
+The next safe step requires an explicitly supported way to make Supabase's generated host-publish configuration specify `127.0.0.1`, or an owner-authorized isolated runtime that provides that behavior. After the probe result, do not try the same network-default setting again or alter global Docker configuration. Phase 8.1E remains blocked.
+
+### Independent checks after the probe
+
+Checks that do not start Docker or contact a database were completed separately:
+
+- `npm run typecheck` passed after granting the local process workspace write access. Next.js had previously received `EPERM` when the sandbox blocked writes to generated files. A fresh-output path is also available through `ZEVUNIO_NEXT_DIST_DIR=phase81-validation`; its TypeScript include globs and ESLint ignore are explicit.
+- `npm run lint` passed after excluding that generated validation directory from ESLint input.
+- `ZEVUNIO_NEXT_DIST_DIR=phase81-validation npm run build` passed with the existing webpack production command.
+- `npm run test:qa-isolation` passed 9/9 tests, including rejection of wildcard and IPv6 published bindings.
+- `npm audit --audit-level=low` passed with 0 reported vulnerabilities after the first restricted-network attempt could not resolve the npm registry.
+- `git diff --check` is recorded after the final documentation edits.
+
+Database lint, pgTAP, REST/Storage, retention, institution/search suites, browser/accessibility tests, CSP compatibility and migration-ledger inspection remain unrun. The wildcard probe is the stopping condition, so these results must not be inferred from prior baseline runs.

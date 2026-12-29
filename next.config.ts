@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  distDir:
+    process.env.ZEVUNIO_NEXT_DIST_DIR === "phase81-validation"
+      ? ".next-phase81-validation"
+      : ".next",
   experimental: {
     // Supports a validated 5 MB optional event poster plus the text form.
     serverActions: { bodySizeLimit: "6mb" },

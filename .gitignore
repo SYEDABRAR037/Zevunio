@@ -5,6 +5,7 @@
 
 # Next.js output
 /.next
+/.next-phase81-validation
 /out
 /build
 /dist
