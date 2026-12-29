@@ -22,30 +22,129 @@ This roadmap is a proposed sequence. Each phase should have acceptance criteria 
 **Implementation and validation:** normalized schema, local Supabase configuration, generated-type browser/server clients, migration, RLS and private storage policies, synthetic fixtures, pgTAP tests and local REST/Storage authorization tests are in place. The managed `storage.objects` RLS ownership error was fixed by removing the redundant `ALTER TABLE` while preserving Storage policies. Local reset applied migration and seed successfully. Schema lint passed. All 45 pgTAP assertions and ten direct REST/Storage security checks passed, including private binary download denial and cleanup of a synthetic PDF fixture. Application lint, typecheck and webpack build passed. `npm audit` reported zero vulnerabilities.
 
 ## Phase 3 — Identity and verification
-- Implement student onboarding and college ID submission using synthetic test fixtures.
-- Add private storage controls, size/type validation, access audit, review flow and deletion behavior.
-- Implement organiser verification and administrator review tools.
-- Gate platform access on verified student status.
 
-Before enabling real verification or public access, complete privacy/legal review of retention, deletion and backup limits, under-18 eligibility/consent/safety, reviewer access, upload validation/scanning and scheduled expiry/cleanup workers. Phase 3 has not started.
+### 3A — Authentication and design system (complete locally)
+- Responsive public landing page, brand tokens and reusable accessible UI primitives.
+- Student and organiser entry points, email/password signup and login, confirmation, resend, recovery, password update and logout.
+- Supabase SSR session refresh, claims-based server identity, safe callback redirects and protected dashboard/settings shell.
+- Local Mailpit browser coverage and a forward-only signup-profile trigger migration.
 
-## Phase 4 — Opportunity lifecycle
-- Implement organiser opportunity creation, editing and publication.
-- Implement verified-student submissions and moderation queues.
-- Model and validate eligibility criteria, categories, dates and official registration links.
-- Add audit history and administrative controls.
+**Validation:** Fresh local reset and seed, database lint, 45 pgTAP assertions, ten REST/Storage checks, four browser tests, lint, strict typecheck, webpack build and dependency audit. See `docs/TESTING.md` for exact results.
 
-## Phase 5 — Discovery and engagement
-- Build search, filters, profile interests, eligibility-aware discovery and bookmarks.
-- Add deadline reminder preferences and delivery infrastructure with opt-in controls.
-- Build student, organiser and administrator dashboards.
-- Measure discovery quality with privacy-conscious analytics.
+### 3B — Student and organiser onboarding (complete locally)
+- Database-driven multi-step student profile setup with active college/branch/interest options, searchable selection, expected graduation year and provisional adult-only pilot acknowledgement without DOB collection.
+- Missing-college request flow; proposals stay pending and are rate-limited per account.
+- Organiser application and dashboard shell; metadata is private to members/reviewers, owner membership is scoped to the application, and no global organiser role or publishing permission is granted.
+- Verification status page, protected navigation, responsive shells and loading skeletons.
+- Academic changes after approval preserve the prior verified snapshot and immediately gate active discovery until re-review. The discovery view enforces that gate independently of owner-row RLS.
 
-## Phase 6 — Launch readiness
-- Conduct threat modeling, authorization and RLS review, accessibility audit and load testing.
-- Finalize privacy notices, support, incident response, backups and operational runbooks.
-- Validate production environment and release controls before deployment.
+**Validation:** Local reset and lint passed; all 64 pgTAP assertions and 10 direct REST/Storage checks passed; generated local DB types, lint, strict typecheck, webpack build, four Playwright tests and `npm audit` (zero known vulnerabilities) passed. The local-only bootstrap created synthetic student, organiser, moderator and admin test accounts with passwords kept in an ignored owner-only file. See `docs/TESTING.md`.
+
+### 3C — Verification uploads and reviewer workflows (complete locally; production intake disabled)
+- Server-mediated image decoding and re-encoding with local-only upload gates; direct identity-bucket Storage writes are denied.
+- Reviewer-only queue, request-time role checks, authenticated no-store evidence retrieval, reviewer-confirmed academic attributes, approve/reject/revoke decisions and redacted audit history.
+- Student and organisation submission/resubmission paths serialize through service-only upload reservations.
+
+### 3D — Retention and security validation (complete locally; production scheduler pending)
+- Private cleanup queue, configurable provisional retention defaults, object-path tracking for abandoned uploads, local approval expiry execution and a one-shot/polling maintenance worker.
+- Storage API deletion is confirmed before database references are cleared. Fixed-category error handling, exponential retry backoff, leases, idempotency and two-worker claim concurrency are tested locally.
+- Expanded pgTAP, REST/Storage and Playwright tests run only against disposable local services with synthetic identities/images.
+
+**Phase 3C–3D historical validation:** 84 pgTAP assertions, 12 REST/Storage checks, retention integration, strict typecheck, lint, webpack build and five Playwright tests passed before Phase 3.1. The latest results below supersede those counts.
+
+### 3.1 — Confirmation, onboarding UX and institution directory (implemented locally)
+- Student and organiser signup show a dedicated confirmation step after a successful Auth request, with secure email display, correct-email editing, generic resend feedback, server cooldown and development-only Mailpit guidance.
+- Student college and programme selection use accessible, database-backed, debounced comboboxes. Search APIs are bounded, no-store, RLS-backed and available during unverified onboarding. General programmes are labeled as such.
+- Onboarding draft progress persists between steps. Missing-institution requests are contextual and reviewer-moderated, with duplicate checks and approve/reject/merge operations.
+- Missing institution-specific programme options can be requested for review. Reviewer approval records an official source and typical duration; general catalogue entries remain clearly labeled.
+- Migration `20261215050000_institution_directory.sql` adds source metadata and aliases, trigram search, general programme options and restricted request-review functions while preserving existing college UUIDs.
+- The current source-linked import contains two institutions in Maharashtra. Nationwide coverage is not established. AISHE's current website policy requires Ministry permission for reproduction; its directory is a search interface, while the OGD downloadable college resources are dated 2011–13. The current subset remains flagged for redistribution permission review. See [INSTITUTION_DIRECTORY.md](INSTITUTION_DIRECTORY.md).
+
+**Phase 3.1 historical status:** its 109 pgTAP assertion and 16 REST/Storage results are superseded by Phase 3.2 below. The eight-test browser suite was expanded in Phase 3.2.
+
+### 3.2 — Simplified academic onboarding and national reference directory (implemented locally)
+- Student institution selection includes `Other — Add my institution`. Custom institution and academic details remain unverified profile claims. The separate student-facing institution request form is retired without deleting historical request or audit records. Reviewers may associate a claim with an existing record or create a sourced canonical record as part of verification.
+- The visible academic level choices are Class 11, Class 12 and 1st–4th Year. Higher-secondary level is represented separately in the database. Existing longer-programme academic years remain preserved, though years above four cannot currently be newly selected in the UI.
+- Course and specialization are separate dependent searches backed by 75 course/qualification records, 14 higher-secondary stream records and 293 specialization options. General catalog entries do not claim institution-specific availability. Custom claims do not affect eligibility.
+- Imported a local CC0 Wikidata snapshot of 26,281 entities as supplementary, unverified data. Together with two curated source-linked records and two synthetic seed records, local `colleges` contains 26,285 rows. The snapshot contains direct labels for 35 of 36 states/union territories, missing Ladakh. This is incomplete reference data and does not establish official recognition or nationwide coverage.
+- AIKosh lists an AISHE university dataset as OGL-India and gives a 19 September 2025 version date, but its unauthenticated file download required login and direct object access was denied. No restrictions were bypassed. See [INSTITUTION_DIRECTORY.md](INSTITUTION_DIRECTORY.md) for source and license findings.
+
+**Phase 3.2 exit validation:** the local database, API/Storage, retention, browser, lint, typecheck, build and audit checks passed. Exact outcomes are recorded in [TESTING.md](TESTING.md). Phase 3.2 is complete locally. Phase 4 has not started. Production document intake, an authorized official directory feed, legal/privacy review and under-18 policy remain unresolved.
+
+Before accepting real verification documents or enabling public student access, complete privacy/legal review of retention, deletion and backup limits, under-18 eligibility/consent/safety, reviewer access, upload abuse controls/scanning, production email and supervised expiry/cleanup scheduling.
+
+### 3.3A — Administrator student management and mandatory profile completion (implemented locally)
+- Added administrator-only `/admin/students` directory and `/admin/students/[id]` profile detail routes. Database-backed statistics, bounded search/filter/pagination and the existing revocation workflow are available to administrators. The verification review queue remains unchanged.
+- Approved students require current verification and complete stored profile data before dashboard and opportunity-feed access. PostgreSQL recalculates completion, and opportunity RLS blocks direct API access by incomplete, expired, revoked or academically stale accounts.
+- Added a four-step profile experience, private photo handling, required biography, skills, interests and self-reported LinkedIn, Instagram and GitHub URLs, with optional portfolio and achievements.
+- Migration `20261215070000_student_profile_completion.sql` adds three RLS-enabled tables, restricted profile and admin RPCs, and a private photo bucket. It preserves existing account, institution, academic and verification records.
+- Mandatory social links may exclude students and should be reconsidered with accessibility and privacy review. Real profile photos and identity-document intake remain disabled outside local development.
+
+**Phase 3.3A validation:** Local reset and lint passed, 157 pgTAP and 26 REST/Storage checks passed, retention integration and 9 Playwright tests passed, and lint/typecheck/webpack build/audit passed. Detailed results are in [TESTING.md](TESTING.md).
+
+### 3.3B — Interest expansion and verification experience (implemented locally)
+- Expanded the shared interest taxonomy to 65 active entries in grouped categories and created 20 opportunity-type preferences linked to existing opportunity categories. Custom interests are private user choices. Interests, skills, preferences and verified academic eligibility remain separate.
+- Reused the interest selector in onboarding and mandatory profile completion/editing, added Explore Everything, selection counts, search, selected-state chips and clear-all behavior. Database-derived profile completion accepts a valid interest, custom interest or Explore Everything without weakening any other requirement.
+- Updated the status page for pending, approved, rejected, expired and revoked states. Pending refresh uses live user-scoped no-store status data and visible-tab polling. Trusted verification decisions create redacted, deduplicated in-app notifications.
+- Migration `20261215080000_interests_preferences_and_status_updates.sql` adds five RLS-enabled application tables, safe reference data grants, owner-scoped preference RPC and notification transition trigger. Existing interest IDs and student selections remain stable. No referral schema or rewards code was added.
+- Phase 7.1 is reserved for a future referral system and Z Points. The proposed 100-point reward is provisional/configurable, subject to eligibility, fraud controls and a separately approved rewards policy.
+
+**Phase 3.3B exit validation:** See [TESTING.md](TESTING.md) for actual local migration, 188 pgTAP, REST/Storage, retention, Playwright, lint/typecheck/build and audit outcomes. No hosted database, production email, real identity document, paid service or public deployment was used.
+
+## Phase 4 — Opportunity Radar and student discovery
+
+### 4A — Opportunity data and lifecycle (implemented locally)
+- Extended the existing listing, type, eligibility and moderation model through forward-only migrations. Added subject-interest and skill-tag relations, safe URL rules, searchable content, registration-open time, host metadata and private ranking configuration.
+- Current status is derived from publication state and trusted database timestamps. Expired and cancelled listings are excluded without scheduled cleanup.
+- Preserved earlier opportunity identifiers and all account data. Added 50 deterministic fictional listings through a loopback-only idempotent importer.
+
+### 4B — Student dashboard and Opportunity Radar (implemented locally)
+- Replaced the student placeholder with a personalized dashboard showing ranked recommendations, deadlines, recent and upcoming listings, saved items, verification status and student submission entry.
+- Current verification, approved academic snapshot and mandatory profile completion remain required before the dashboard or opportunities can be accessed.
+
+### 4C — Search, filters and details (implemented locally)
+- Added bounded database-backed search, URL-persisted filters, paginated results and a protected detail page with IST date display, eligibility explanations, status and deadline countdown.
+- Direct URLs and API requests use current server/database authorization. Registration links must be HTTPS and are rechecked at the outbound route.
+
+### 4D — Saved opportunities and external registration (implemented locally)
+- Added account-scoped bookmarks with live open, opening-soon, closed, unavailable and cancelled status.
+- External registration is clearly distinguished from Zevunio registration. Placeholder `.invalid` links are disabled. The app does not claim a click equals a completed registration and does not process payments.
+
+### 4E — Student submissions and reporting (implemented locally)
+- Verified students with complete profiles can submit listings. Every student submission begins in moderation and cannot be edited or self-approved after submission.
+- A limited reviewer queue supports row-locked approval or rejection. Students can inspect their own submission history. Reports are accepted with bounded reason codes and duplicate-open reports are constrained. Full report triage and organiser publishing are future work.
+- Optional student posters are server-decoded, re-encoded and private. Malware scanning and retryable opportunity-poster orphan cleanup remain unresolved.
+
+### 4F — Security, accessibility and performance validation (validated locally)
+- RLS, direct API denial, cross-account checks, reviewed routes, accessibility and responsive student flows were tested with synthetic fixtures.
+- The default deterministic ranking weights are deployment-owned configuration in a non-exposed private table. Current weights reward subject-interest, opportunity-type and listed-skill matches, deadline urgency and recency. Eligibility is applied first and uses reviewer-approved academic snapshots.
+- Detailed results and remaining checks are recorded in [TESTING.md](TESTING.md), [SECURITY.md](SECURITY.md), [OPPORTUNITY_ENGINE.md](OPPORTUNITY_ENGINE.md), [RECOMMENDATION_ENGINE.md](RECOMMENDATION_ENGINE.md) and [SEARCH_AND_FILTERS.md](SEARCH_AND_FILTERS.md).
+
+Phase 4 is a local implementation milestone. It does not complete organiser publication, full report triage, production privacy review, malware scanning, production upload enablement, hosted scheduling, production deployment or a complete load test.
+
+## Phase 5 — Organiser publishing
+- Build verified-organiser event authoring and editing workflows on the existing organisation ownership model.
+- Add controlled drafts, preview, eligibility authoring, publication review and change history.
+- Revisit organiser verification evidence and ongoing review requirements before allowing real-world publication.
+
+## Phase 6 — Moderation and launch readiness
+- Build complete report triage, escalation, abuse handling, appeals and moderation operations.
+- Conduct threat modeling, RLS and authorization review, accessibility audit and realistic load testing.
+- Finalize privacy notices, data retention/deletion, support, incident response, backups and release controls before public deployment.
+- Complete legal/privacy review, under-18 policy, malware scanning decision, upload and account-erasure cleanup, and operational scheduling before real identity documents or profile photos are accepted.
 
 ## Phase 7 — Mobile and community capabilities
-- Publish a stable, versioned API contract and Flutter clients for Android and iOS.
+- Publish a stable, versioned shared-backend contract and Flutter clients for Android and iOS.
 - Explore communities, networking and teammate discovery with explicit privacy and safety safeguards.
+
+### Phase 7.1 — Referral system and Z Points (planned only)
+- Generate unique student referral codes and shareable referral links.
+- Make referred accounts reward-eligible only after email confirmation, student ID verification and mandatory profile completion.
+- Provide referral history, pending/successful counts and point transaction history.
+- Prevent self-referrals and duplicate awards. Add fraud review, reversals and an audit trail before rewards are activated. Consider milestone rewards only after a separate policy review.
+- Proposed initial award is 100 Z Points for a successful referral. Keep the amount configurable and provisional. Points have no cash value unless an approved future rewards policy explicitly changes this.
+- No referral schema, UI, reward ledger or redemption system was added during Phase 4.
+
+## Phase 10 — Open Source and Project Collaboration Hub (documented only)
+
+See [OPEN_SOURCE_COLLABORATION.md](OPEN_SOURCE_COLLABORATION.md) for future project publishing, team formation, issue management, secure GitHub integration and verified contribution portfolios. No collaboration schema or product implementation is included in Phase 4.

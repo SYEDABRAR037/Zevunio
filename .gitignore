@@ -14,6 +14,7 @@
 # Local environment and credentials
 .env*
 !.env.example
+/.local-test-credentials.json
 
 # Logs and diagnostics
 npm-debug.log*
@@ -35,6 +36,7 @@ next-env.d.ts
 /coverage
 /playwright-report
 /test-results
+/.qa
 
 # Local database artifacts
 *.dump

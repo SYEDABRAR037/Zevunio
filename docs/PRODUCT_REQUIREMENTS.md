@@ -2,18 +2,42 @@
 
 **Product:** Zevunio
 **Tagline:** Discover beyond your campus.
-**Status:** Phase 1 product baseline
+**Status:** Phases 3A–3D, onboarding and directory refinements, Phase 3.3A mandatory profile completion, Phase 3.3B interest and verification improvements, and Phase 4 student discovery are implemented locally. Identity and profile-image upload/review endpoints remain local-only. Opportunity posters are local synthetic-only. No real documents, personal images, production services or production credentials are used.
 
 ## Vision
 Build a scalable, secure, pan-India student opportunity discovery and networking platform. Help college students find relevant opportunities and act before registration deadlines pass.
 
 ## Audiences and roles
-- **Student:** A college student who must complete college ID verification before receiving platform access. Students can build a profile, discover eligible opportunities, save opportunities, receive deadline reminders, register using official links, and submit opportunities for moderation.
+- **Student:** A higher-secondary, undergraduate, postgraduate or other eligible student who must complete college or school affiliation verification before protected platform access. Students can build a profile, discover eligible opportunities, save opportunities, receive deadline reminders, register using official links, and submit opportunities for moderation.
 - **Organiser:** A verified individual or organisation allowed to create and manage opportunities. Organisers define eligibility criteria and provide an official registration link.
 - **Administrator/moderator:** Reviews student submissions and handles verification, moderation, abuse reports and platform operations with least-privilege access.
 
+## Current implementation status
+
+Phase 3A provides the public introduction, student and organiser account entry points, email/password authentication, confirmation and recovery. Phases 3B–3D add onboarding, local-only identity verification, review and document cleanup. Phases 3.1–3.3B add a supplementary institution directory, academic claims, mandatory profile completion, interests, opportunity preferences and verification notifications. Phase 4 adds protected student discovery, deterministic recommendations, search, filters, detail pages, bookmarks, safe external registration, student submissions, reports and a limited reviewer queue. Opportunity listings and student submissions in local test data are synthetic. Organiser signup remains a route preference only and does not grant publishing access. Real identity documents, production profile photos and production poster uploads remain disabled.
+
+Class 11 and Class 12 selections are supported for synthetic local testing under the same provisional adult-only pilot gate. Academic year is not used as age proof. Zevunio does not currently support real under-18 accounts or collect minors' identity documents. These policies require legal and privacy review before launch.
+
+Phase 3.3A adds administrator-only student search and profile detail routes, plus mandatory post-verification student profile completion. Required details include a profile photograph, 20–500 character biography, at least one skill and interest, and self-reported LinkedIn, Instagram and GitHub profile URLs. Academic data comes from reviewer-approved snapshots. Profile and social details remain private to the student and authorised administrators. Requiring three social links may exclude students who lack or avoid those accounts. This is an explicit, reviewable product decision and must be evaluated for accessibility and proportionality before launch.
+
+Phase 3.3B expands the database-managed interest catalog and adds separate opportunity-type preferences. Students may select grouped interests, add private custom interests, or explicitly choose Explore Everything. Opportunity preferences default to all types when none are selected. These are discovery preferences only and never affect identity verification or academic eligibility. Interest selections are part of mandatory profile completion and can be edited later. Verification status now communicates pending, approved, rejected, expired and revoked states, refreshes pending applications from current server records, and displays redacted in-app decision notifications.
+
+## Student interests and discovery preferences
+
+Interests represent subjects and activities a student wants to explore. Skills represent self-reported abilities and remain a separate profile field. Custom interest labels are private to the student and do not automatically enter Zevunio's shared catalog. `Explore Everything` is an explicit discovery preference that still applies current verification, profile-completion and opportunity eligibility checks. Opportunity-type preferences are independently selected from the opportunity category taxonomy and an empty selection means all opportunity types.
+
 ## Opportunity types
-Hackathons, college fests, internships, scholarships, workshops, competitions, seminars and other student-relevant opportunities.
+The database-managed taxonomy includes hackathons, ideathons, coding and robotics competitions, technical and cultural fests, internships, workshops, bootcamps, scholarships, fellowships, research, conferences, seminars, entrepreneurship and case competitions, sports, gaming and esports, networking, volunteering, career development and other student opportunities.
+
+## Phase 4 student discovery requirements
+
+- Protected opportunity access requires current approved student verification, complete mandatory profile data, current reviewer-approved academic snapshots and database eligibility checks.
+- Opportunity Radar uses deterministic, explainable scoring after eligibility. Subject interests, opportunity-type preferences and listed skills are ranking preferences only. Configurable weights are stored outside the exposed API schema.
+- Students can search and filter bounded result pages, open protected details, bookmark listings, report concerns and follow official HTTPS registration links hosted outside Zevunio.
+- Current publication and deadline state is evaluated from database timestamps. Expired registration, ended events, cancelled and unpublished listings are excluded from active discovery without relying on scheduled cleanup.
+- Student-submitted opportunities remain pending until a reviewer decision. Student authors cannot self-approve, and approval does not verify event hosts.
+- The current reviewer queue is limited to student-submitted listing approval/rejection. Full report triage and verified-organiser publishing remain future phases.
+- Recommendations and demo opportunities do not guarantee event quality, eligibility for self-assessed conditions, or external registration success.
 
 ## Confirmed functional requirements
 1. Require college ID verification before enabling student platform access.
@@ -57,3 +81,11 @@ Production authentication and verification, actual ID-document collection, oppor
 - What organiser verification evidence and review cadence are required?
 - What moderation service levels and escalation paths are expected?
 - What privacy, consent and data residency requirements apply to launch regions?
+
+## Future Phase 7.1 referral system and Z Points
+
+The referral system is approved for future planning only. It is not implemented in Phase 4. Proposed requirements include unique student codes and shareable links, referral history and pending/successful counts, reward transaction history, duplicate and self-referral prevention, fraud review and reward reversal. A referred student would become reward-eligible only after email confirmation, student ID approval and mandatory profile completion. Possible milestone rewards may be considered later. The proposed initial reward is 100 Z Points per successful referral, kept configurable and provisional. Points have no cash value unless a separately approved future rewards policy says otherwise.
+
+## Future Phase 10 open-source collaboration
+
+Open Source Project Hub, Project Ideas and Team Formation, issue and contributor management, secure least-privilege GitHub integration, verified contribution portfolios and possible contribution rewards are documented in [OPEN_SOURCE_COLLABORATION.md](OPEN_SOURCE_COLLABORATION.md). This is a roadmap requirement only. Phase 4 adds no collaboration database, screens, OAuth integration or credentials.
