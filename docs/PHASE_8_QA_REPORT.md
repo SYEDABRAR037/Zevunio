@@ -513,11 +513,11 @@ The CI source copy omits the tracked `institutions.csv` because redistribution p
 
 ### Validation completed for the correction
 
-- `npm run test:qa-diagnostics`: 19 passed, 0 failed.
+- `npm run test:qa-diagnostics`: 21 passed, 0 failed.
 - `npm run test:request-auth-header`: 5 passed, 0 failed.
 - `npm run test:review-communications`: 14 passed, 0 failed.
 - `npm run test:qa-isolation`: 11 passed, 0 failed.
-- Total focused stateless tests: 49 passed, 0 failed.
+- Total focused stateless tests: 51 passed, 0 failed.
 - `node --check` passed for `scripts/qa-diagnostics.mjs`, `scripts/qa-isolated.mjs`, `scripts/test-supabase-rest.mjs`, `scripts/test-notification-worker.mjs`, and `scripts/test-qa-diagnostics.mjs`.
 - No local database, Supabase stack, REST/Storage suite, worker integration, Playwright suite, web build, or complete hosted runner was executed for these corrections.
 
@@ -533,3 +533,4 @@ The CI source copy omits the tracked `institutions.csv` because redistribution p
 | Android and iOS | Not changed by this correction. | Native acceptance remains separately outstanding. |
 
 Phase 8.1 is not complete. Phase 9 is not started. The next workflow execution should be a single manual run against the corrected branch head. No database assertions or security policies were removed or weakened.
+
