@@ -57,6 +57,7 @@
     "qa:existing-project": "node scripts/qa-existing-project.mjs",
     "qa:isolated:stop": "node scripts/qa-isolated.mjs stop",
     "qa:phase81:start": "node scripts/qa-isolated-profile.mjs phase81 start",
+    "qa:phase81:github-preflight": "node scripts/qa-github-preflight.mjs",
     "qa:phase81:prepare": "node scripts/qa-isolated-profile.mjs phase81 prepare",
     "qa:phase81:browser": "node scripts/qa-isolated-profile.mjs phase81 browser",
     "qa:phase81:test": "node scripts/qa-isolated-profile.mjs phase81 test",

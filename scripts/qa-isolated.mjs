@@ -3,12 +3,37 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { QA_CONTAINER, QA_PORTS, QA_PROFILE, QA_PROFILE_NAME, QA_PROJECT_ID, assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
+import {
+  QA_CONTAINER,
+  QA_PORTS,
+  QA_PROFILE,
+  QA_PROFILE_NAME,
+  QA_PROJECT_ID,
+  assertIsolatedQaEnvironment,
+  assertLoopbackProbeEvidence,
+  assertPublicDataOnlyQaRunner,
+  shouldExcludePermissionReviewDataset,
+} from "./qa-isolated-env.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const qaRoot = join(repositoryRoot, ".qa", QA_PROFILE.rootName);
 const projectRoot = join(qaRoot, "project");
 const markerPath = join(qaRoot, ".zevunio-disposable.json");
+const publicDataOnly = process.env.ZEVUNIO_QA_PUBLIC_DATA_ONLY === "1";
+
+function maskGithubValue(value) {
+  if (process.env.GITHUB_ACTIONS !== "true" || typeof value !== "string" || value.length < 8 || /[\r\n]/.test(value)) return;
+  process.stdout.write("::add-mask::" + value + String.fromCharCode(10));
+}
+
+function maskSyntheticCredentialPasswords() {
+  const credentialsPath = join(projectRoot, ".local-test-credentials.json");
+  if (!existsSync(credentialsPath)) return;
+  const credentials = JSON.parse(readFileSync(credentialsPath, "utf8"));
+  for (const credential of Object.values(credentials)) {
+    if (credential && typeof credential === "object" && "password" in credential) maskGithubValue(credential.password);
+  }
+}
 
 function say(message) {
   process.stdout.write(`${message}\n`);
@@ -19,6 +44,8 @@ function redact(text) {
     .replace(/\b(sb_secret_[A-Za-z0-9_-]+)/g, "[REDACTED_SECRET]")
     .replace(/\b(sb_publishable_[A-Za-z0-9_-]+)/g, "[REDACTED_PUBLISHABLE_KEY]")
     .replace(/\beyJ[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b/g, "[REDACTED_JWT]")
+    .replace(/((?:[?&#]|\b)(?:access_token|refresh_token|token_hash|token|code|password)=)[^&#\s]+/gi, "$1[REDACTED_AUTH_VALUE]")
+    .replace(/(postgres(?:ql)?:\/\/[^:\s/]+:)[^@\s]+(@)/gi, "$1[REDACTED_PASSWORD]$2")
     .replace(/^(SECRET_KEY|SERVICE_ROLE_KEY|ANON_KEY|JWT_SECRET|S3_PROTOCOL_ACCESS_KEY_ID|S3_PROTOCOL_ACCESS_KEY_SECRET)=.*$/gm, "$1=[REDACTED]");
 }
 
@@ -97,6 +124,7 @@ function shouldCopy(sourcePath) {
   // not belong in the isolated source snapshot.
   const blocked = new Set([".git", ".next", ".dart_tool", ".gradle", "build", "node_modules", ".qa", ".supabase", ".vercel", ".codex", ".agents", "test-results", "playwright-report", "coverage", "dist", "out"]);
   if (parts.some((part) => blocked.has(part) || part === ".temp")) return false;
+  if (shouldExcludePermissionReviewDataset(rel, publicDataOnly)) return false;
   const name = parts.at(-1) ?? "";
   if (name.startsWith(".env") && name !== ".env.example") return false;
   if (name === ".local-test-credentials.json" || name.endsWith(".dump") || name.endsWith(".backup")) return false;
@@ -212,7 +240,7 @@ function processEnvironment(marker, status = {}) {
   ].join("\n");
   writeFileSync(join(projectRoot, ".env.local"), content, { mode: 0o600 });
   chmodSync(join(projectRoot, ".env.local"), 0o600);
-  return { ...process.env, ...parseEnvFile(content), SUPABASE_TELEMETRY_DISABLED: "true" };
+  return { ...process.env, ...parseEnvFile(content), SUPABASE_TELEMETRY_DISABLED: "1" };
 }
 
 function restApiIsHealthy() {
@@ -276,6 +304,108 @@ function ensureQaNetwork(marker) {
   return marker;
 }
 
+function verifyLoopbackNetworkPublishing(marker) {
+  if (!QA_PROFILE.loopbackOnly) return marker;
+  if (marker.loopbackProbe?.passed === true && marker.loopbackProbe.networkId === marker.networkId) {
+    say("Reusing the passing loopback probe evidence for the same marked Docker network.");
+    return marker;
+  }
+
+  const port = 57981;
+  const probeName = "zevunio-" + QA_PROFILE_NAME + "-binding-" + marker.markerId.slice(0, 10);
+  const priorListener = run("ss", ["-ltnH", "sport = :" + port], { quiet: true }).trim();
+  if (priorListener) throw new Error("The reserved loopback probe port is already in use on the GitHub runner.");
+  let evidence;
+  try {
+    run("docker", [
+      "run", "--detach", "--name", probeName, "--network", QA_PROFILE.networkName,
+      "--publish", port + ":8080", "node:22-alpine", "node", "-e",
+      "require('http').createServer((_req,res)=>{res.writeHead(200,{'content-type':'text/plain'});res.end('zevunio-loopback-probe-ready')}).listen(8080,'0.0.0.0')",
+    ], { quiet: true });
+
+    let responseBody = "";
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      try {
+        responseBody = run("curl", [
+          "--fail", "--silent", "--show-error", "--max-time", "2",
+          "http://127.0.0.1:" + port + "/",
+        ], { quiet: true }).trim();
+        if (responseBody) break;
+      } catch {
+        // The next bounded attempt allows the harmless probe server to start.
+      }
+      execFileSync("sleep", ["0.25"], { stdio: "ignore" });
+    }
+    if (responseBody !== "zevunio-loopback-probe-ready") {
+      throw new Error("The harmless Docker loopback probe did not answer on 127.0.0.1.");
+    }
+
+    const inspected = run("docker", [
+      "inspect", "--format", "{{json .HostConfig.PortBindings}}|{{json .NetworkSettings.Ports}}", probeName,
+    ], { quiet: true }).trim();
+    const delimiter = inspected.indexOf("|");
+    if (delimiter < 1) throw new Error("Docker did not return the expected compact loopback probe inspection.");
+    let hostConfigBindings;
+    let effectiveBindings;
+    try {
+      hostConfigBindings = JSON.parse(inspected.slice(0, delimiter));
+      effectiveBindings = JSON.parse(inspected.slice(delimiter + 1));
+    } catch {
+      throw new Error("Docker returned malformed loopback probe binding evidence.");
+    }
+    const dockerPortOutput = run("docker", ["port", probeName, "8080/tcp"], { quiet: true });
+    const listenerOutput = run("ss", ["-ltnH", "sport = :" + port], { quiet: true });
+    evidence = assertLoopbackProbeEvidence({
+      expectedPort: port,
+      dockerPortOutput,
+      hostConfigBindings,
+      effectiveBindings,
+      listenerOutput,
+    });
+
+    const route = run("ip", ["-4", "route", "get", "1.1.1.1"], { quiet: true });
+    const sourceAddress = route.match(/\bsrc\s+([0-9.]+)/)?.[1];
+    if (!sourceAddress || sourceAddress.startsWith("127.")) {
+      throw new Error("The GitHub runner did not expose a usable non-loopback IPv4 address for the binding probe.");
+    }
+    let nonLoopbackReached = false;
+    try {
+      execFileSync("curl", [
+        "--noproxy", "*", "--fail", "--silent", "--show-error", "--connect-timeout", "1", "--max-time", "2",
+        "--output", "/dev/null", "http://" + sourceAddress + ":" + port + "/",
+      ], { encoding: "utf8", stdio: ["ignore", "ignore", "ignore"] });
+      nonLoopbackReached = true;
+    } catch {
+      nonLoopbackReached = false;
+    }
+    if (nonLoopbackReached) {
+      throw new Error("The harmless probe was reachable through a non-loopback runner address.");
+    }
+  } finally {
+    try {
+      run("docker", ["rm", "--force", probeName], { quiet: true });
+    } catch {
+      // Cleanup is limited to this marker-derived, short-lived probe container.
+    }
+  }
+
+  marker.loopbackProbe = {
+    passed: true,
+    networkId: marker.networkId,
+    port,
+    dockerEffectiveHost: "127.0.0.1",
+    listenerCount: evidence.listenerCount,
+    loopbackReachable: true,
+    nonLoopbackRejected: true,
+    testedAt: new Date().toISOString(),
+  };
+  writeMarker(marker);
+  say("Docker loopback probe passed: effective 127.0.0.1:" + port
+    + " mapping, loopback HTTP response, non-loopback connection refused, "
+    + evidence.listenerCount + " host socket listener(s) observed.");
+  return marker;
+}
+
 function stopNewQaContainersGracefully() {
   if (!QA_PROFILE.loopbackOnly) return;
   const permitted = ["studio", "analytics", "vector", "edge_runtime", "inbucket", "kong", "rest", "realtime", "auth", "storage", "pg_meta", "db"]
@@ -295,6 +425,7 @@ function stopNewQaContainersGracefully() {
 
 function writeEnvironmentFromStatus(marker) {
   const status = environmentFromSupabaseStatus();
+  for (const value of Object.values(status)) maskGithubValue(value);
   let apiPort;
   let databasePort;
   try {
@@ -314,6 +445,7 @@ function writeEnvironmentFromStatus(marker) {
 
 function startSupabase(marker) {
   marker = ensureQaNetwork(marker);
+  marker = verifyLoopbackNetworkPublishing(marker);
   if (!statusIsRunning()) {
     say(`Starting isolated Supabase project ${QA_PROJECT_ID} on its reserved QA ports.`);
     const args = ["supabase", "start", "--workdir", projectRoot, "--log-level", "error"];
@@ -323,7 +455,9 @@ function startSupabase(marker) {
       run("npx", args, { quiet: true });
     } catch (error) {
       if (QA_PROFILE.loopbackOnly) stopNewQaContainersGracefully();
-      throw error;
+      const details = [error?.stderr, error?.stdout].filter(Boolean).map((value) => String(value)).join("\n");
+      const safeDetails = details ? "\n" + redact(details).slice(-5000) : "";
+      throw new Error("The isolated Supabase CLI could not start or download its required official images." + safeDetails);
     }
     if (!restApiIsHealthy()) {
       // The CLI may regard the remaining containers as running and leave a
@@ -353,6 +487,7 @@ function startSupabase(marker) {
 }
 
 async function prepare() {
+  assertPublicDataOnlyQaRunner(process.env);
   const marker = existsSync(markerPath) ? (syncIsolatedSources(), readMarker()) : createIsolatedProject();
   startSupabase(marker);
   const env = loadQaEnv();
@@ -363,10 +498,15 @@ async function prepare() {
   // Database reset can stop PostgREST while leaving Kong and PostgreSQL
   // healthy. Recheck and restore the API before any REST-backed import or test.
   startSupabase(marker);
-  run("node", ["scripts/import-institution-directory.mjs", "--file", "supabase/reference-data/institutions.csv"], { env });
+  if (publicDataOnly) {
+    say("[DATA] The permission-review institution CSV is excluded from the isolated CI snapshot and will not be imported.");
+  } else {
+    run("node", ["scripts/import-institution-directory.mjs", "--file", "supabase/reference-data/institutions.csv"], { env });
+  }
   runPackage("db:import:institutions:national", env);
   runPackage("db:seed:opportunities", env);
   runPackage("db:bootstrap:test-users", env);
+  maskSyntheticCredentialPasswords();
   say(`Isolated QA project is prepared with the migration chain, public institution reference data, synthetic opportunities and synthetic role accounts. Playwright starts the app at http://127.0.0.1:${QA_PORTS.app} during browser checks.`);
 }
 
@@ -390,8 +530,9 @@ async function runFullQa() {
   const results = [];
   const checks = [
     "qa:isolated:db-lint",
+    "qa:isolated:db-migration-list",
     "qa:isolated:db-test",
-    "db:test:api",
+    publicDataOnly ? "REST and Storage authorization (public-data-only)" : "db:test:api",
     "qa:isolated:institution-search",
     "db:test:notifications",
     "db:test:review-communications",
@@ -407,7 +548,14 @@ async function runFullQa() {
   ];
   if (!QA_PROFILE.loopbackOnly) checks.splice(4, 0, "db:benchmark:notifications");
   for (const check of checks) {
-    await recordCheck(results, `npm run ${check}`, () => runPackage(check, env));
+    if (check === "REST and Storage authorization (public-data-only)") {
+      await recordCheck(results, check, () => {
+        say("\n$ node scripts/test-supabase-rest.mjs (without the permission-review CSV importer)");
+        run("node", ["scripts/test-supabase-rest.mjs"], { cwd: projectRoot, env });
+      });
+    } else {
+      await recordCheck(results, "npm run " + check, () => runPackage(check, env));
+    }
   }
   await recordCheck(results, "npm run build", () => runPackage("build", env));
   await recordCheck(results, "npm audit", () => {
@@ -441,6 +589,7 @@ function usage() {
 }
 
 async function main() {
+  assertPublicDataOnlyQaRunner(process.env);
   const action = process.argv[2];
   if (action === "start") {
     const marker = existsSync(markerPath) ? (syncIsolatedSources(), readMarker()) : createIsolatedProject();

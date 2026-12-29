@@ -136,6 +136,44 @@ export function assertQaProfileIdentity({ marker, env, profileName = QA_PROFILE_
   return { profile, apiUrl };
 }
 
+export function assertLoopbackProbeEvidence({ expectedPort, dockerPortOutput, hostConfigBindings, effectiveBindings, listenerOutput }) {
+  const dockerLines = String(dockerPortOutput ?? "").trim().split(/\r?\n/).filter(Boolean);
+  if (dockerLines.length !== 1 || !new RegExp(`->\\s*127\\.0\\.0\\.1:${expectedPort}$`).test(dockerLines[0])) {
+    throw new Error("The loopback probe did not resolve to exactly one IPv4 loopback Docker port mapping.");
+  }
+  const requested = hostConfigBindings?.["8080/tcp"];
+  if (!Array.isArray(requested) || requested.length !== 1
+    || (requested[0].HostIp && requested[0].HostIp !== "127.0.0.1")
+    || String(requested[0].HostPort) !== String(expectedPort)) {
+    throw new Error("The loopback probe's requested Docker binding is malformed or unexpected.");
+  }
+  const effective = effectiveBindings?.["8080/tcp"];
+  if (!Array.isArray(effective) || effective.length !== 1 || effective[0].HostIp !== "127.0.0.1"
+    || String(effective[0].HostPort) !== String(expectedPort)) {
+    throw new Error("The loopback probe's effective Docker binding is not IPv4 loopback only.");
+  }
+  const listeners = String(listenerOutput ?? "").trim().split(/\r?\n/).filter(Boolean);
+  if (listeners.some((line) => !new RegExp(`(?:^|\\s)127\\.0\\.0\\.1:${expectedPort}(?:\\s|$)`).test(line))) {
+    throw new Error("A wildcard, IPv6 or unexpected host listener was found for the loopback probe.");
+  }
+  return { listenerCount: listeners.length };
+}
+
+export function isPublicDataOnlyQa(env = process.env) {
+  return env.ZEVUNIO_QA_PUBLIC_DATA_ONLY === "1";
+}
+
+export function assertPublicDataOnlyQaRunner(env = process.env) {
+  if (isPublicDataOnlyQa(env) && (env.CI !== "true" || env.GITHUB_ACTIONS !== "true")) {
+    throw new Error("Public-data-only QA mode is restricted to the GitHub Actions runner.");
+  }
+  return isPublicDataOnlyQa(env);
+}
+
+export function shouldExcludePermissionReviewDataset(relativePath, publicDataOnly) {
+  return publicDataOnly && relativePath.replaceAll("\\", "/") === "supabase/reference-data/institutions.csv";
+}
+
 export function assertLoopbackPublishedBindings(bindings) {
   if (!Array.isArray(bindings) || bindings.some((line) => typeof line !== "string" || !/->\s*127\.0\.0\.1:\d+$/.test(line))) {
     throw new Error("A published QA service is not restricted to the IPv4 loopback address.");

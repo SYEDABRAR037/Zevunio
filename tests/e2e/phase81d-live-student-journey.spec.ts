@@ -80,9 +80,9 @@ async function completeSyntheticAcademicOnboarding(page: import("@playwright/tes
   await expect(page.getByRole("heading", { name: "Start with your campus." })).toBeVisible();
   await expect(page.getByLabel("Full name")).toHaveValue(name);
   const institutionSearch = page.getByLabel("Search schools, colleges and institutions");
-  const institutionOption = page.getByRole("option", { name: /Army Institute of Technology.*Pune.*Maharashtra/ });
+  const institutionOption = page.getByRole("option", { name: /Example Fictional Institute.*Bengaluru.*Karnataka/ });
   const retrySearch = page.getByRole("button", { name: "Try again" });
-  await institutionSearch.fill("Army Institute of Technology");
+  await institutionSearch.fill("Example Fictional Institute");
   let selected = false;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     await expect(institutionOption.or(retrySearch)).toBeVisible({ timeout: 20_000 });
@@ -97,7 +97,7 @@ async function completeSyntheticAcademicOnboarding(page: import("@playwright/tes
     }
   }
   if (!selected) throw new Error("The institution directory did not return the synthetic test institution after bounded retries.");
-  console.info("[phase8.1d] canonical institution search selected Army Institute of Technology");
+  console.info("[phase8.1d] canonical synthetic institution search selection passed");
   await page.getByLabel("Current class or academic year (required)").selectOption("class_12");
   await page.getByLabel("Search higher-secondary streams").fill("PCM");
   await page.getByRole("option", { name: /^PCM Science course/ }).click();

@@ -8,9 +8,12 @@ import {
   QA_REPOSITORY_ROOT,
   assertIsolatedQaEnvironment,
   assertLoopbackPublishedBindings,
+  assertLoopbackProbeEvidence,
+  assertPublicDataOnlyQaRunner,
   assertQaProfileIdentity,
   configuredServicePorts,
   resolveQaProfile,
+  shouldExcludePermissionReviewDataset,
 } from "./qa-isolated-env.mjs";
 
 test("the isolated guard rejects a relative or sibling Supabase project path before service access", () => {
@@ -110,4 +113,38 @@ test("loopback QA refuses wildcard and IPv6 published bindings", () => {
   for (const value of ["5432/tcp -> 0.0.0.0:57322", "5432/tcp -> [::]:57322", "5432/tcp -> ::1:57322"]) {
     assert.throws(() => assertLoopbackPublishedBindings([value]), /not restricted to the IPv4 loopback/);
   }
+});
+
+test("the fresh-runner loopback probe rejects wildcard and IPv6 effective mappings", () => {
+  const base = {
+    expectedPort: 57981,
+    dockerPortOutput: "8080/tcp -> 127.0.0.1:57981",
+    hostConfigBindings: { "8080/tcp": [{ HostIp: "", HostPort: "57981" }] },
+    effectiveBindings: { "8080/tcp": [{ HostIp: "127.0.0.1", HostPort: "57981" }] },
+    listenerOutput: "LISTEN 0 4096 127.0.0.1:57981 0.0.0.0:*",
+  };
+  assert.deepEqual(assertLoopbackProbeEvidence(base), { listenerCount: 1 });
+  for (const effectiveHost of ["0.0.0.0", "::", "::1"]) {
+    assert.throws(() => assertLoopbackProbeEvidence({
+      ...base,
+      effectiveBindings: { "8080/tcp": [{ HostIp: effectiveHost, HostPort: "57981" }] },
+    }), /effective Docker binding is not IPv4 loopback only/);
+  }
+  assert.throws(() => assertLoopbackProbeEvidence({
+    ...base,
+    dockerPortOutput: "8080/tcp -> 0.0.0.0:57981",
+  }), /exactly one IPv4 loopback Docker port mapping/);
+  assert.throws(() => assertLoopbackProbeEvidence({
+    ...base,
+    listenerOutput: "LISTEN 0 4096 [::]:57981 [::]:*",
+  }), /wildcard, IPv6 or unexpected host listener/);
+});
+
+test("public-data-only QA mode is GitHub-runner-only and excludes the permission-review CSV", () => {
+  assert.equal(assertPublicDataOnlyQaRunner({}), false);
+  assert.equal(assertPublicDataOnlyQaRunner({ ZEVUNIO_QA_PUBLIC_DATA_ONLY: "1", CI: "true", GITHUB_ACTIONS: "true" }), true);
+  assert.throws(() => assertPublicDataOnlyQaRunner({ ZEVUNIO_QA_PUBLIC_DATA_ONLY: "1", CI: "true" }), /restricted to the GitHub Actions runner/);
+  assert.equal(shouldExcludePermissionReviewDataset("supabase/reference-data/institutions.csv", true), true);
+  assert.equal(shouldExcludePermissionReviewDataset("supabase/reference-data/wikidata-institutions-2026-12-15.csv", true), false);
+  assert.equal(shouldExcludePermissionReviewDataset("supabase/reference-data/institutions.csv", false), false);
 });

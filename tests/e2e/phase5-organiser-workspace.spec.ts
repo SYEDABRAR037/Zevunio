@@ -106,8 +106,8 @@ test("verified organisation owner sees scoped metrics, manages a draft and creat
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Step 4 of 6: Eligibility" })).toBeVisible();
   await page.getByLabel("Add academic or location restrictions").check();
-  await page.getByLabel("Search institutions for eligibility").fill("Army Institute of Technology");
-  await page.getByRole("button", { name: /Army Institute of Technology.*Pune.*Maharashtra/ }).click();
+  await page.getByLabel("Search institutions for eligibility").fill("Example Fictional Institute");
+  await page.getByRole("button", { name: /Example Fictional Institute.*Bengaluru.*Karnataka/ }).click();
   await page.getByLabel("Undergraduate", { exact: true }).check();
   await page.getByLabel("1st Year", { exact: true }).check();
   await page.getByLabel("2nd Year", { exact: true }).check();
@@ -115,8 +115,8 @@ test("verified organisation owner sees scoped metrics, manages a draft and creat
   await page.getByLabel("B.E.", { exact: true }).check();
   const eligibleBranch = page.locator('input[name="eligible_branch_ids"]').first();
   if (await eligibleBranch.count()) await eligibleBranch.check();
-  await page.getByLabel("Maharashtra", { exact: true }).check();
-  await expect(page.getByText("Army Institute of Technology", { exact: true })).toBeVisible();
+  await page.getByLabel("Karnataka", { exact: true }).check();
+  await expect(page.getByText("Example Fictional Institute", { exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/phase5-opportunity-eligibility.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Step 5 of 6: Media and discovery" })).toBeVisible();
@@ -150,8 +150,8 @@ test("verified organisation owner sees scoped metrics, manages a draft and creat
   await expect(page.getByLabel("2nd Year", { exact: true })).toBeChecked();
   await expect(page.getByLabel("B.Tech", { exact: true })).toBeChecked();
   await expect(page.getByLabel("B.E.", { exact: true })).toBeChecked();
-  await expect(page.getByLabel("Maharashtra", { exact: true })).toBeChecked();
-  await expect(page.getByText("Army Institute of Technology", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Karnataka", { exact: true })).toBeChecked();
+  await expect(page.getByText("Example Fictional Institute", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Step 5 of 6: Media and discovery" })).toBeVisible();
   await expect(page.locator('img[alt="Synthetic event poster for image validation"]')).toBeVisible();

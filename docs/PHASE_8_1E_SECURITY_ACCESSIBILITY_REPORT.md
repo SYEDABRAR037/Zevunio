@@ -129,3 +129,29 @@ The current source has ten pgTAP files. The Phase 8.1D report records the last m
 - Run an appropriate Dart/native dependency advisory scan when available.
 - Complete native TalkBack and VoiceOver testing when authorized devices and toolchains are available.
 - Continue the outstanding Android/iOS native workflows and shared-backend synchronization. Phase 8.1 remains incomplete, and Phase 9 has not started.
+
+
+## GitHub Actions implementation status — 2026-12-29
+
+The manual workflow is implemented at `.github/workflows/zevunio-qa.yml`. It targets the default branch `feature/phase-8-flutter-mobile-app`, pins checkout and Node setup actions to commit SHAs, uses standard `ubuntu-24.04`, limits permissions to `contents: read`, disables checkout credential persistence, and does not configure secrets or upload artifacts. The workflow performs a fresh capacity/tool/port/container/migration-inventory preflight. The isolated profile then performs a live harmless Docker loopback-publish test before any Supabase startup. CI-only public-data mode excludes the permission-review CSV and uses the CC0 snapshot plus synthetic fixtures.
+
+GitHub confirms public repository visibility and administrator/push permission for the connected account. Official GitHub documentation lists standard `ubuntu-24.04` public-repository runners as 4 vCPU, 16 GB RAM, 14 GB SSD and free. The current GitHub connector does not expose the repository's Actions enablement switch or runner/billing UI settings.
+
+The workflow is intentionally not represented as passed. It has not been manually dispatched from this session. The workflow dispatch control should appear after the workflow exists on the repository's default branch. The owner should confirm GitHub Actions is enabled and start **Zevunio Phase 8.1E QA** from the Actions tab on `feature/phase-8-flutter-mobile-app`. Until that run completes, evidence is absent for Ubuntu capacity, Supabase image downloads, effective host binding, fresh marker/database identity, migration ledger, SQL/API/worker results, browser suite, rendered CSP compatibility, and rendered accessibility/responsive results. No hosted run URL or screenshots exist yet.
+
+The existing public repository still tracks a curated institution CSV whose redistribution permission is unresolved. Excluding it from the CI temporary checkout prevents this workflow from importing it but does not retract it from Git history or resolve its existing public availability. No history rewrite or file deletion was performed.
+
+No local Docker, Supabase, database, Android, iOS or performance test was started for this work. Phase 8.1E remains pending hosted execution and Phase 9 has not started.
+
+### Local source-only checks for the hosted workflow
+
+The following checks ran without Docker, Supabase, database, native SDK, or local application startup:
+
+- `node --check` passed for `scripts/qa-isolated.mjs`, `scripts/qa-isolated-env.mjs`, `scripts/qa-github-preflight.mjs`, `scripts/test-institution-directory-import.mjs` and `scripts/test-qa-isolated-env.mjs`.
+- `npm run test:qa-isolation` passed 11/11, including the new loopback-publish and public-data-only guards.
+- `npm run test:request-auth-header` passed 5/5.
+- `npm run test:review-communications` passed 14/14. These are local mocked/unit tests, not provider calls.
+- Ruby Psych parsed the workflow YAML successfully. A separate attempted Node YAML parse could not run because the `yaml` package is not installed; no dependency was added for this check.
+- `git diff --check` passed.
+
+No hosted runner, migration, pgTAP, REST/Storage, retention, full Playwright, rendered accessibility, CSP runtime, web production build, Flutter or native test ran in this continuation. The hosted test status remains pending.

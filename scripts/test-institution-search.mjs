@@ -20,9 +20,9 @@ const client = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABA
 });
 
 const searches = [
-  ["Army Institute of Technology", "Army Institute of Technology"],
-  ["AIT", "Army Institute of Technology"],
-  ["Pune", "Army Institute of Technology"],
+  ["Example Fictional Institute", "Example Fictional Institute"],
+  ["EFI", "Example Fictional Institute"],
+  ["Bengaluru", "Example Fictional Institute"],
   ["IIT Bombay", "Indian Institute of Technology Bombay"],
   ["IIT Madras", "Indian Institute of Technology Madras"],
   ["IIT Hyderabad", "Indian Institute of Technology Hyderabad"],
@@ -32,7 +32,7 @@ const searches = [
   ["Andhra University", "Andhra University"],
   ["JNTU Hyderabad", "Jawaharlal Nehru Technological University"],
   ["JNTU Anantapur", "Jawaharlal Nehru Technological University"],
-  ...Array.from({ length: 5 }, () => ["Pune", "Army Institute of Technology"]),
+  ...Array.from({ length: 5 }, () => ["Bengaluru", "Example Fictional Institute"]),
 ];
 
 try {

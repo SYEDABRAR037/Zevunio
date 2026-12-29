@@ -34,6 +34,9 @@ insert into public.colleges(id,name,country_code,state,city,website_url) values
  ('20000000-0000-4000-8000-000000000001','Example Fictional Institute','IN','Karnataka','Bengaluru','https://college.example.invalid'),
  ('20000000-0000-4000-8000-000000000002','Sample Imaginary College','IN','Maharashtra','Pune','https://sample-college.example.invalid')
 on conflict (id) do nothing;
+insert into public.college_aliases(college_id,alias,source_name,source_url) values
+ ('20000000-0000-4000-8000-000000000001','EFI','Zevunio synthetic QA fixture','https://example.invalid/zevunio-synthetic-institution')
+on conflict (college_id,alias) do nothing;
 insert into public.academic_branches(id,college_id,name) values
  ('21000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Computer Science'),
  ('21000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','Design'),

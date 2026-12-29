@@ -480,3 +480,12 @@ Checks that do not start Docker or contact a database were completed separately:
 - `git diff --check` is recorded after the final documentation edits.
 
 Database lint, pgTAP, REST/Storage, retention, institution/search suites, browser/accessibility tests, CSP compatibility and migration-ledger inspection remain unrun. The wildcard probe is the stopping condition, so these results must not be inferred from prior baseline runs.
+
+
+## Phase 8.1E hosted regression follow-up
+
+An Actions workflow is defined at `.github/workflows/zevunio-qa.yml` for manual execution on the default feature branch. It runs with standard `ubuntu-24.04`, has read-only repository permission, and does not upload artifacts. The GitHub connector confirms the repository is public and the feature branch is the default. GitHub documents standard hosted Linux runners as free for public repositories. The repository-specific Actions enablement setting is not visible through the connected API.
+
+Current status is **prepared, not dispatched**. The actual Ubuntu runner resource report, Docker image downloads, network-binding probe, independent marker, migration ledger, database/API tests, browser tests, accessibility findings and CSP report-only outcome are not available yet. Prior results in this document are historical and do not count as this workflow's results. See `docs/PHASE_8_1E_SECURITY_ACCESSIBILITY_REPORT.md` for the exact coverage boundary.
+
+The CI source copy omits the tracked `institutions.csv` because redistribution permission is unresolved. CI uses the CC0 supplementary Wikidata snapshot and the synthetic seed institution instead. The tracked CSV and any historical copies remain an unresolved repository-publication concern.

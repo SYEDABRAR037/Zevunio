@@ -2,7 +2,7 @@
 
 ## Source of truth
 
-- Repository: `SYEDABRAR037/Zevunio` (keep private)
+- Repository: `SYEDABRAR037/Zevunio` (GitHub currently reports public visibility; this handover does not authorize changing visibility)
 - Development branch: `feature/phase-8-flutter-mobile-app`
 - Base commit when this handover was prepared: `b1f63dc9c18dce4bae7201dd0790492fd6fa4157`
 - Start new work from the latest verified commit on that feature branch. Do not start from an older `main` branch, merge into `main`, or rewrite history without owner approval.
@@ -26,7 +26,7 @@ The regular database has owner-created accounts and private data. Never reset it
 
 During this handover, Docker CLI `29.8.0` could not connect to the expected daemon socket, so live containers and bind mounts were not inspected. No service was restarted. The Flutter version check could not complete because the SDK attempted a cache write denied by the environment. Treat documented Flutter/Dart versions below as the last recorded baseline rather than a fresh check.
 
-Current public institution setup defaults to the dated Wikidata CC0 snapshot. Rows remain supplementary and unverified. The private repository also retains a curated two-record CSV whose redistribution permission is unresolved. Keep it in the private repository and database, but omit it from any public snapshot.
+Current public institution setup defaults to the dated Wikidata CC0 snapshot. Rows remain supplementary and unverified. The repository also retains a curated two-record CSV whose redistribution permission is unresolved. It is already present in repository history and is not cleared for redistribution. The Phase 8.1E hosted QA source copy excludes this CSV and uses the CC0 snapshot plus synthetic fixtures. Any removal or history cleanup needs a separate owner-approved licensing and data decision.
 
 ## Phase status
 
@@ -37,7 +37,7 @@ Current public institution setup defaults to the dated Wikidata CC0 snapshot. Ro
 - The authenticated 50,000-opportunity keyword search still times out with PostgreSQL SQLSTATE `57014` in the last reported performance run.
 - iOS compilation and simulator testing remain blocked by unavailable full Xcode. Android and iOS store publishing, signing, production push, and production deployment have not been done.
 - Phase 9 has not started. Production readiness has not been established.
-- A dedicated Gitleaks scan and the public-distribution dependency/asset licensing review remain outstanding. Keep this repository private.
+- A dedicated Gitleaks scan and the public-distribution dependency/asset licensing review remain outstanding. The repository currently reports public visibility. Do not change visibility in this task.
 
 These are the last supplied validation results, not tests run by the cloud environment. Re-run only in a marker-verified synthetic environment and report actual results. A read-only check on 2026-12-26 showed about 2.8 GiB free at 99% disk usage, after an earlier report of about 2.2 GiB. Free space is volatile. No cleanup or full QA run was performed during handover.
 
@@ -59,7 +59,7 @@ The mobile README documents Flutter `3.44.2` stable and Dart `3.12.2`. The curre
 
 For a fresh cloud checkout:
 
-1. Select the private `SYEDABRAR037/Zevunio` repository and `feature/phase-8-flutter-mobile-app` branch.
+1. Select the `SYEDABRAR037/Zevunio` repository and `feature/phase-8-flutter-mobile-app` branch.
 2. Confirm `git status` and the branch commit before changes. Read `AGENTS.md` and this handover.
 3. Install web dependencies with `npm ci` in the cloud workspace. Do not install dependencies or build artifacts on the nearly full Mac for this handover.
 4. For web development, create cloud-local environment values from `.env.example`. Use only local synthetic Supabase values. Never paste production or personal credentials into the repository or chat.
@@ -198,3 +198,12 @@ The existing local QA project was inspected without starting or changing it. In 
 Read-only Docker inspection found the QA database, Studio, Mailpit, API/Kong, Storage, Auth, REST, Realtime, analytics, vector and Postgres-meta containers present. Database and Studio, Mailpit and analytics were healthy. The Edge Runtime was exited. Docker port inspection showed API 56321, DB 56322, Studio 56323, Mailpit UI 56324, Mailpit SMTP 56325 and analytics 56327 bound on `0.0.0.0` and `::`. This is a broad host bind, not proof of external reachability. Supabase's local guide documents an isolated Docker bridge network with `com.docker.network.bridge.host_binding_ipv4=127.0.0.1`, started with `supabase start --network-id`; this was not applied because it changes the running environment and the original project marker remains unreadable. The regular `54322` database was not contacted.
 
 The authorization-header fallback inconsistency is fixed in source. Five stateless tests passed. Repository lint, typecheck and webpack build passed, as did npm audit with zero known findings after registry access was granted. The five Phase 8.1E browser tests were discovered but not executed because Playwright discovery did not terminate cleanly. Neither app port 3000 nor 3300 had a listener. No database or Storage test ran, no CSP was enforced, and no rendered accessibility or responsive assessment was completed. See [the Phase 8.1E report](PHASE_8_1E_SECURITY_ACCESSIBILITY_REPORT.md).
+
+
+## Phase 8.1E GitHub Actions follow-up
+
+The repository API reports the feature branch as the default branch and confirms push permission for the connected account. A manual workflow at `.github/workflows/zevunio-qa.yml` is intended to run only on that feature branch using standard GitHub-hosted Ubuntu, read-only content permission, temporary synthetic fixtures and no artifacts. GitHub documents public-repository standard runner use as free. The repository-specific Actions enablement setting is not exposed by the connector.
+
+The workflow has not yet run. After its commit is pushed, open the repository **Actions** tab, choose **Zevunio Phase 8.1E QA**, select `feature/phase-8-flutter-mobile-app` and click **Run workflow**. If Actions is disabled or GitHub presents a paid runner/billing prompt, stop and report that exact UI state. Do not use a larger runner.
+
+Its public-data-only CI source copy excludes the curated `institutions.csv` with unresolved redistribution permission, while preserving the normal local importer and using the CC0 supplementary snapshot and synthetic institution fixture. This does not remove that CSV from public repository history. The workflow summary is sanitized but public. Raw test artifacts are not uploaded. No local service is used or changed.

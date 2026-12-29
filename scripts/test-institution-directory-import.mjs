@@ -8,6 +8,11 @@ if (process.env.ZEVUNIO_QA_MODE === "1") {
   const { assertIsolatedQaEnvironment } = await import("./qa-isolated-env.mjs");
   assertIsolatedQaEnvironment({ projectRoot: process.cwd(), requireServices: true });
 }
+const publicDataOnly = process.env.ZEVUNIO_QA_PUBLIC_DATA_ONLY === "1";
+if (publicDataOnly) {
+  const { assertPublicDataOnlyQaRunner } = await import("./qa-isolated-env.mjs");
+  assertPublicDataOnlyQaRunner(process.env);
+}
 
 const importer = resolve(process.cwd(), "scripts/import-institution-directory.mjs");
 const privateCuratedCsvPath = resolve(process.cwd(), "supabase/reference-data/institutions.csv");
@@ -39,7 +44,9 @@ function queryLocalDatabase(sql) {
 }
 
 try {
-  if (existsSync(privateCuratedCsvPath)) {
+  if (publicDataOnly && existsSync(privateCuratedCsvPath)) {
+    throw new Error("Public-data-only CI snapshot unexpectedly contains the permission-review institution CSV.");
+  } else if (existsSync(privateCuratedCsvPath)) {
     const privateSource = readFileSync(privateCuratedCsvPath, "utf8");
     writeFileSync(join(tempDirectory, "private-duplicates.csv"), `${privateSource.trimEnd()}\n${privateSource.slice(privateSource.indexOf("\n") + 1).trimEnd()}\n`);
     const privateDuplicateRun = runImporter("--dry-run", "--file", join(tempDirectory, "private-duplicates.csv"));
@@ -71,7 +78,7 @@ try {
     assert.deepEqual(persisted, [2, 2, 2, 1], "both distinct curated aliases and affiliation metadata must persist exactly once");
     process.stdout.write("PASS private curated import idempotency and provenance/alias/affiliation assertions\n");
   } else {
-    process.stdout.write("SKIP private curated import assertions because the permission-review dataset is excluded from this snapshot\n");
+    process.stdout.write("SKIP permission-review CSV import assertions; CI uses the licensed CC0 snapshot and synthetic fixtures only\n");
   }
 
   const source = readFileSync(nationalCsvPath, "utf8");

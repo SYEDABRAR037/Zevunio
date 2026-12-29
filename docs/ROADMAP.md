@@ -189,3 +189,10 @@ The Flutter student app in `apps/mobile` shares the existing Supabase backend. H
 ### Phase 8.1E — Security, accessibility and full regression (incomplete)
 
 The 2026-12-29 source review added same-origin checks to cookie-authenticated student and organisation verification uploads, private no-store handling for additional authenticated routes, and baseline browser security headers. A later source-level correction made empty and malformed Authorization headers distinct from absent headers, preventing cookie fallback. Five stateless parser/Origin tests, repository lint, strict typecheck, webpack build and npm audit passed. Five browser security cases are present but were not executed. Docker inspection confirmed QA service ports are published to IPv4 and IPv6 wildcard addresses, but no binding change was made. The preserved QA marker and credentials remain unavailable as readable File Provider contents, and no marker replacement was created. No QA database was contacted or reset. Accessibility scans, complete browser/database regression and native assistive-technology testing remain outstanding. Phase 8.1 is not complete and Phase 9 has not started. See the [Phase 8.1E report](PHASE_8_1E_SECURITY_ACCESSIBILITY_REPORT.md).
+
+
+#### Phase 8.1E hosted QA follow-up
+
+The manual GitHub Actions workflow `.github/workflows/zevunio-qa.yml` has been prepared for independent synthetic web/backend regression on a standard `ubuntu-24.04` runner. It is scoped to `feature/phase-8-flutter-mobile-app`, uses public-data-only mode, verifies loopback Docker binding before startup, has no production secrets or artifact uploads, and excludes the large opportunity performance benchmark.
+
+The workflow has not been dispatched or executed in this work session. Hosted migration, SQL, REST/Storage, worker, Playwright, CSP and accessibility results remain pending. Phase 8.1 is not declared complete. Native Android acceptance and iOS testing remain separate unfinished work. Phase 9 has not started.

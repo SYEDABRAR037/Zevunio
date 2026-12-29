@@ -327,8 +327,8 @@ test("organiser registration does not grant an organiser role from the account s
     await page.getByLabel("Organisation type").selectOption("student_club");
     await page.getByLabel("Official email").fill("society@example.invalid");
     await page.getByLabel("Official website").fill("https://society.example.invalid");
-    await page.getByLabel("Search college affiliations").fill("Army Institute of Technology");
-    await page.getByRole("option", { name: /Army Institute of Technology.*Pune.*Maharashtra/ }).click();
+    await page.getByLabel("Search college affiliations").fill("Example Fictional Institute");
+    await page.getByRole("option", { name: /Example Fictional Institute.*Bengaluru.*Karnataka/ }).click();
     await page.getByLabel("Authorised representative").fill("Synthetic Zevunio Tester");
     await page.getByLabel("Representative role").fill("Synthetic Club Coordinator");
     await page.getByRole("button", { name: "Create organisation application" }).click();
@@ -448,8 +448,8 @@ test("unverified students can search the directory and resume a saved onboarding
 
   const collegeSearch = page.getByLabel("Search schools, colleges and institutions");
   for (const [query, result] of [
-    ["Army Institute of Technology", /Army Institute of Technology/], ["AIT", /Army Institute of Technology/],
-    ["Pune", /Army Institute of Technology/], ["IIT Bombay", /Indian Institute of Technology Bombay/],
+    ["Example Fictional Institute", /Example Fictional Institute/], ["EFI", /Example Fictional Institute/],
+    ["Bengaluru", /Example Fictional Institute/], ["IIT Bombay", /Indian Institute of Technology Bombay/],
     ["IIT Madras", /Indian Institute of Technology Madras/], ["IIT Hyderabad", /Indian Institute of Technology Hyderabad/],
     ["Delhi University", /University of Delhi/], ["VIT", /Vellore Institute of Technology/],
     ["Anna University", /Anna University/], ["Andhra University", /Andhra University/],
@@ -459,8 +459,8 @@ test("unverified students can search the directory and resume a saved onboarding
     await collegeSearch.fill(query);
     await expect(page.getByRole("option", { name: result }).first()).toBeVisible();
   }
-  await collegeSearch.fill("Army Institute of Technology");
-  await expect(page.getByRole("option", { name: /^Army Institute of Technology/ })).toBeVisible();
+  await collegeSearch.fill("Example Fictional Institute");
+  await expect(page.getByRole("option", { name: /^Example Fictional Institute/ })).toBeVisible();
   await page.screenshot({ path: "test-results/phase3.2-institution-search.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
   await collegeSearch.fill("No Institution With This Name 58431");
   await expect(page.getByText(/No matching results/)).toBeVisible();
@@ -471,8 +471,8 @@ test("unverified students can search the directory and resume a saved onboarding
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.unroute("**/api/onboarding/colleges**");
 
-  await collegeSearch.fill("Army Institute of Technology");
-  await page.getByRole("option", { name: /Army Institute of Technology/ }).click();
+  await collegeSearch.fill("Example Fictional Institute");
+  await page.getByRole("option", { name: /Example Fictional Institute/ }).click();
   const yearChoices = await page.locator("#academic_year option").allTextContents();
   expect(yearChoices.slice(1)).toEqual(["Class 11", "Class 12", "1st Year", "2nd Year", "3rd Year", "4th Year"]);
   const courseSearch = page.getByLabel("Search academic courses and degrees");
@@ -499,7 +499,7 @@ test("unverified students can search the directory and resume a saved onboarding
   await expect(page.getByRole("heading", { name: "What interests you?" })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByLabel("Search schools, colleges and institutions")).toHaveValue("Army Institute of Technology");
+  await expect(page.getByLabel("Search schools, colleges and institutions")).toHaveValue("Example Fictional Institute");
   await expect(page.getByLabel("Search higher-secondary streams")).toHaveValue("Other stream");
   await expect(page.getByLabel("Current class or academic year (required)")).toHaveValue("class_11");
 

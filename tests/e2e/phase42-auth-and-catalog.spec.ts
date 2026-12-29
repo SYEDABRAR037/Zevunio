@@ -114,8 +114,8 @@ test("academic onboarding exposes the six standard years and dependent course br
 
     await academicYear.selectOption("year_1");
     const institution = page.getByLabel("Search schools, colleges and institutions");
-    await institution.fill("Army Institute of Technology");
-    await page.getByRole("option", { name: /Army Institute of Technology.*Pune.*Maharashtra/ }).click();
+    await institution.fill("Example Fictional Institute");
+    await page.getByRole("option", { name: /Example Fictional Institute.*Bengaluru.*Karnataka/ }).click();
 
     const course = page.getByLabel("Search academic courses and degrees");
     const branch = page.getByLabel("Search branches and specialisations");

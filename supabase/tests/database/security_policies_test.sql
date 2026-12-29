@@ -633,7 +633,7 @@ select is((select document_path from public.student_verifications where user_id=
 
 set local role anon;
 select throws_ok(
-  $$select * from public.search_colleges('Army Institute of Technology',12,0)$$,
+  $$select * from public.search_colleges('Example Fictional Institute',12,0)$$,
   '42501', null,
   'anonymous users cannot execute authenticated directory search'
 );
@@ -647,17 +647,17 @@ select ok(
 set local role authenticated;
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
 select is(
-  (select count(*)::integer from public.search_colleges('Army Institute of Technology',12,0) where aishe_code='C-42054'),
+  (select count(*)::integer from public.search_colleges('Example Fictional Institute',12,0) where id='20000000-0000-4000-8000-000000000001'),
   1,
-  'an unverified student can find the officially sourced Army Institute of Technology record by name'
+  'an unverified student can find the synthetic institution fixture by name'
 );
 select is(
-  (select count(*)::integer from public.search_colleges('AIT',12,0) where aishe_code='C-42054'),
+  (select count(*)::integer from public.search_colleges('EFI',12,0) where id='20000000-0000-4000-8000-000000000001'),
   1,
-  'an unverified student can find the institute through its source-verified AIT alias'
+  'an unverified student can find the synthetic institution fixture through its seeded alias'
 );
 select ok(
-  exists (select 1 from public.search_colleges('Pune',20,0) where name='Army Institute of Technology' and city='Pune' and state='Maharashtra'),
+  exists (select 1 from public.search_colleges('Bengaluru',20,0) where name='Example Fictional Institute' and city='Bengaluru' and state='Karnataka'),
   'directory search matches institution city without loading the full directory'
 );
 select ok(
