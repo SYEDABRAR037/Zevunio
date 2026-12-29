@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseRequestContext } from "@/lib/supabase/request-auth";
+import { isUploadOriginAccepted } from "@/lib/supabase/request-auth-header.mjs";
 import type { SupabaseRequestContext } from "@/lib/supabase/request-auth";
 import { MAX_VERIFICATION_IMAGE_BYTES, sanitizeVerificationImage, VerificationImageError } from "@/features/verification/image-validation";
 import { verificationUploadsEnabled } from "@/features/verification/local-only";
@@ -19,15 +20,11 @@ function jsonResponse(result: UploadResult) {
 }
 
 function hasTrustedCookieOrigin(request: Request) {
-  if (request.headers.has("authorization")) return true;
-  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
-  const requestOrigin = request.headers.get("origin");
-  if (!configuredOrigin || !requestOrigin) return false;
-  try {
-    return new URL(configuredOrigin).origin === requestOrigin;
-  } catch {
-    return false;
-  }
+  return isUploadOriginAccepted({
+    authorizationHeader: request.headers.get("authorization"),
+    configuredOrigin: process.env.NEXT_PUBLIC_APP_URL,
+    requestOrigin: request.headers.get("origin"),
+  });
 }
 
 function isUploadFile(value: FormDataEntryValue | null): value is File {

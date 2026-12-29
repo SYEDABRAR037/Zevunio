@@ -105,6 +105,34 @@ export function getSyntheticUserIdForTest(email: string) {
   return getSyntheticUserId(email);
 }
 
+export function getSyntheticOrganisationIdForTest(email: string) {
+  const userId = getSyntheticUserId(email);
+  const query = `select o.id from public.organisations o join public.organisation_members m on m.organisation_id=o.id where m.user_id='${userId}' and m.permission in ('owner','admin') order by o.name limit 1`;
+  const container = process.env.ZEVUNIO_LOCAL_DB_CONTAINER;
+  if (container !== "supabase_db_ZevunioPhase41QA") throw new Error("Synthetic browser tests refuse a database without the isolated QA container marker.");
+  const organisationId = execFileSync("docker", [
+    "exec", container, "psql", "-U", "postgres", "-d", "postgres", "-Atq",
+    "-c", query,
+  ], { encoding: "utf8" }).trim();
+
+  if (!/^[0-9a-f-]{36}$/i.test(organisationId)) {
+    throw new Error("Could not find an authorised synthetic organisation membership.");
+  }
+  return organisationId;
+}
+
+export function getSyntheticOrganisationDocumentPathForTest(organisationId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(organisationId)) throw new Error("A synthetic organisation identifier is required.");
+  const container = process.env.ZEVUNIO_LOCAL_DB_CONTAINER;
+  if (container !== "supabase_db_ZevunioPhase41QA") throw new Error("Synthetic browser tests refuse a database without the isolated QA container marker.");
+  const query = `select document_path from public.organiser_verifications where organisation_id='${organisationId}' limit 1`;
+  const documentPath = execFileSync("docker", [
+    "exec", container, "psql", "-U", "postgres", "-d", "postgres", "-Atq",
+    "-c", query,
+  ], { encoding: "utf8" }).trim();
+  return documentPath || null;
+}
+
 export async function waitForAuthLink(
   request: APIRequestContext,
   email: string,

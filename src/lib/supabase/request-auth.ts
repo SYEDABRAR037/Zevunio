@@ -2,6 +2,7 @@ import "server-only";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { parseAuthorizationHeader } from "@/lib/supabase/request-auth-header.mjs";
 import type { Database } from "@/types/database.types";
 
 export type SupabaseRequestContext = {
@@ -16,19 +17,18 @@ export type SupabaseRequestContext = {
  * operations remain user-scoped, so PostgreSQL RLS still applies.
  */
 export async function createSupabaseRequestContext(request: Request): Promise<SupabaseRequestContext | null> {
-  const authorization = request.headers.get("authorization");
-  const bearer = authorization?.match(/^Bearer ([A-Za-z0-9._~-]+)$/);
-  if (authorization && !bearer) return null;
+  const authorization = parseAuthorizationHeader(request.headers.get("authorization"));
+  if (authorization.kind === "invalid") return null;
 
-  if (bearer) {
+  if (authorization.kind === "bearer") {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
     if (!url || !publishableKey || publishableKey.startsWith("sb_secret_")) return null;
     const supabase = createClient<Database>(url, publishableKey, {
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-      global: { headers: { Authorization: `Bearer ${bearer[1]}` } },
+      global: { headers: { Authorization: `Bearer ${authorization.token}` } },
     });
-    const { data, error } = await supabase.auth.getUser(bearer[1]);
+    const { data, error } = await supabase.auth.getUser(authorization.token);
     if (error || !data.user?.id) return null;
     return { supabase, userId: data.user.id, transport: "bearer" };
   }

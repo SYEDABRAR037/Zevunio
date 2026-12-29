@@ -39,6 +39,7 @@
     "db:test:notifications": "node scripts/test-notification-worker.mjs",
     "db:test:review-communications": "node scripts/test-review-communications-qa.mjs",
     "test:review-communications": "node --test scripts/test-review-communications.mjs scripts/test-review-provider-adapters.mjs",
+    "test:request-auth-header": "node --test scripts/test-request-auth-header.mjs",
     "test:qa-isolation": "node --test scripts/test-qa-isolated-env.mjs",
     "db:benchmark:notifications": "node scripts/test-notification-performance.mjs",
     "db:import:institutions": "node scripts/import-institution-directory.mjs",

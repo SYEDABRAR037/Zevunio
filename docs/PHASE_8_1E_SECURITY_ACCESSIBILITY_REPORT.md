@@ -15,7 +15,48 @@ Stateful testing was limited by unavailable files in the preserved local QA work
 | SEC-8.1E-003 | Low | HTTP response headers | The application configuration did not set baseline MIME-sniffing, framing, referrer or unused browser-feature restrictions. | Added `nosniff`, `DENY`, `strict-origin-when-cross-origin`, and a restrictive camera, microphone and geolocation Permissions Policy. | Added a homepage response-header assertion. It was discovered but not executed in Chromium. | Fixed in source, browser test not run |
 | SEC-8.1E-004 | Medium environment risk | Disposable QA database port | A previous read-only container inspection showed the isolated database port published on all host interfaces. Exposure outside the machine depends on host networking and firewall configuration. | No runtime container change was made. This task does not alter the preserved QA environment. | No network reachability test was performed. | Open environment hardening item |
 | SEC-8.1E-005 | Low defense-in-depth risk | Content Security Policy | No CSP was found. A safe policy needs testing against Next.js script/style behavior and current external resource usage. | No untested policy was added. | No CSP browser audit was run. | Open, requires compatibility-tested policy |
+| SEC-8.1E-006 | Low, source-level authorization inconsistency | Verification upload Authorization parsing | An empty `Authorization` header skipped the upload Origin check while request auth treated the same empty value as absent and could use cookies. No runtime exploit was demonstrated. | Added a shared absent/invalid/Bearer parser. Only well-formed Bearer syntax skips Origin and the token still passes Supabase Auth `getUser`; malformed values cannot fall back to cookies. | Five stateless Node tests passed. Added student and authorised-organiser browser regressions, not executed because the original QA marker is unreadable. | Fixed in source, browser regression blocked |
 | PRIV-8.1E-001 | Medium privacy | Existing Git commit metadata | The local reachable history includes author records using consumer email domains. GitHub noreply configuration for future commits does not remove existing author metadata. | The repository-local future commit identity already uses the owner-provided GitHub noreply address. No historical commit was rewritten. | Metadata was counted without printing addresses. | Existing history exposure remains |
+
+## Continuation — 2026-12-29
+
+### Authorization header edge
+
+Source inspection found an inconsistency between `upload.ts` and `request-auth.ts`. The upload route treated any present `Authorization` header as sufficient to skip the cookie Origin check. The request authentication helper used a truthiness check, so an empty header could fall through to cookie authentication. This is a source-level authorization consistency defect. No runtime exploit was demonstrated.
+
+The routes now share a parser that distinguishes an absent header from an empty or malformed header. Only a syntactically valid Bearer header can use the bearer path, and that path still calls Supabase Auth `getUser` before constructing the user-scoped request context. Cookie requests, empty headers and malformed headers require an exact configured Origin before parsing multipart data. A trusted Origin does not make a malformed Authorization header valid.
+
+Five dependency-free Node tests passed for absent/empty/malformed values, bearer token syntax and casing, exact cookie Origin checks, invalid-header behavior and bearer routing. Two additional Playwright scenarios were added for student cookie/bearer behavior and an authorised synthetic organisation member. Their rejected-image cases compare document references before and after requests. The browser scenarios were not executed because the original independent marker and credentials remain unavailable. Existing Phase 8.1D synthetic valid-image journey evidence is historical and was not rerun here.
+
+### QA recovery and service state
+
+The recovered source checkout contains no `.qa` directory. The original QA marker, `.env.local` and `.local-test-credentials.json` remain File Provider placeholders in the preserved Desktop QA path, as established by the earlier bounded metadata inspection. No hydration retry, marker replacement, credential reconstruction or symlink workaround was performed. Docker container names and ports are insufficient to prove the original independent marker or database identity. Database, Storage and migration-ledger checks therefore remain blocked. No request was sent to the regular database at port `54322`.
+
+Read-only Docker inspection found the `ZevunioPhase41QA` database, Studio, Inbucket, Kong/API, Storage, Auth, REST, Realtime, analytics, vector and Postgres-meta containers present. The database and Studio reported healthy, Inbucket and analytics reported healthy, and the Edge Runtime was exited. Docker published API `56321`, database `56322`, Studio `56323`, Mailpit UI `56324`, Mailpit SMTP `56325` and analytics `56327` on both `0.0.0.0` and `::`. This demonstrates all-interface host bindings, not external reachability. No external scan or live configuration change occurred. The app ports `3000` and `3300` had no host listener during the read-only check.
+
+Supabase's local-development guide documents starting a local stack on a Docker network created with `com.docker.network.bridge.host_binding_ipv4=127.0.0.1` and passing that network via `supabase start --network-id`. This procedure was not run because the project marker could not be checked and changing the existing stack would require a separate explicit authorization. Any future procedure must preserve the same verified project ID and named database/Storage volumes, avoid reset or volume-removal flags, and compare mounts, storage objects and migration ledger before and after. See the [Supabase local development guidance](https://supabase.com/docs/guides/local-development).
+
+### CSP and accessibility
+
+Static source review found no configured third-party script or iframe integrations. The app uses same-origin Next assets and API routes, local `blob:` image previews, Supabase API connections and externally sourced opportunity image URLs. No CSP was added. Next.js 16's local guidance says nonce-based CSP requires per-request dynamic rendering, while this app retains static public pages. No report-only or enforced CSP was compatibility-tested against rendered authenticated routes, so CSP remains open.
+
+No rendered accessibility or responsive audit was possible because neither app port had a listener and the QA marker is unreadable. Keyboard interaction, accessible naming, errors, focus, contrast, dialogs, route reflow and role-specific pages remain unverified in this continuation. No screen-reader session or WCAG conformance claim is made.
+
+### Validation in this continuation
+
+| Check | Result | Scope |
+| --- | --- | --- |
+| `npm run test:request-auth-header` | Passed, 5/5 | Stateless parser and Origin policy tests |
+| `npm run lint` | Passed | Full repository ESLint |
+| `npm run typecheck` | Passed after narrow permission escalation | Next route type generation and strict TypeScript check |
+| `npm run build` | Passed | Next.js 16.5.1 webpack production build |
+| `npm audit` | Passed, 0 known vulnerabilities | JavaScript package advisory endpoint; audit required a network-enabled retry |
+| `git diff --check` | Passed | Source diff at the time of this check; rerun after documentation edits |
+| Playwright test discovery | Five cases listed, discovery command interrupted before exit | No browser test executed |
+| Database, REST/Storage, retention, importer, notification, referral and full browser checks | Blocked/not run | Marker/configuration/credentials not readable; no stateful test attempted |
+| Flutter analysis/tests | Not run | No Flutter source changed |
+
+No migration or database operation was performed. Phase 8.1 is incomplete. Phase 9 has not started.
 
 No new critical or high-severity application defect was confirmed in the limited source review. That statement is not a penetration-test result or a claim that the full application was dynamically audited.
 
@@ -79,10 +120,11 @@ The current source has ten pgTAP files. The Phase 8.1D report records the last m
 
 ## Remaining acceptance requirements
 
-- Restore safe readability of the existing QA marker and synthetic credential files, then rerun the exact three new Chromium tests against the already existing project without resetting it.
+- Use Finder or the File Provider's supported UI to choose Download Now or Keep Downloaded for only the existing QA marker, `.env.local` and `.local-test-credentials.json`. Continue only after their dataless placeholders are materialized, owner-only permissions are confirmed, and the guard verifies the original project. Do not create substitute marker or credential files.
+- Rerun the five Phase 8.1E Chromium tests against the existing project without resetting it, then add valid synthetic image upload assertions only with disposable test accounts whose before/after Storage state is checked.
 - Run the existing SQL/API/security checks only after the marker helper confirms the project, ports and container. Do not substitute the regular database.
 - Complete browser accessibility and responsive audits across the requested role routes and viewports.
-- Review the database port binding and restrict it to loopback through an authorized environment change.
+- Restrict published QA ports to loopback through an owner-authorized, volume-preserving environment change. Supabase's documented network binding requires stopping and restarting the stack; no such change was made.
 - Design and test a CSP, or document a deliberate product security exception.
 - Run an appropriate Dart/native dependency advisory scan when available.
 - Complete native TalkBack and VoiceOver testing when authorized devices and toolchains are available.
