@@ -118,6 +118,12 @@ export function reportQaCheckpoint(id) {
   if (!/^(?:REST-\d{3}|NOTIFY-\d{3}|IMPORT-\d{3})$/.test(id)) throw new Error("Unexpected QA checkpoint identifier.");
   process.stdout.write("ZEVUNIO_QA_CHECKPOINT " + id + "\n");
 }
+export function reportQaFailure(id, failureCategory) {
+  if (!/^(?:REST|NOTIFY|IMPORT)-\d{3}(?:-[A-Z][A-Z0-9_-]{1,40})?$/.test(id) || !category(failureCategory)) {
+    throw new Error("Unexpected QA failure identifier or category.");
+  }
+  process.stdout.write("ZEVUNIO_QA_FAILURE " + id + " " + failureCategory + "\n");
+}
 function checkpointIds(group) {
   const config = CHECKPOINTS[group];
   return config ? Array.from({ length: config.total }, (_, index) => config.prefix + "-" + String(index + 1).padStart(3, "0")) : [];
@@ -157,16 +163,21 @@ function checkpointSource(group, id) {
 export function parseCheckpointResults(group, output, exitCode, signal) {
   const expected = checkpointIds(group);
   const observed = [...new Set([...String(output ?? "").matchAll(/ZEVUNIO_QA_CHECKPOINT\s+([A-Z]+-\d{3})/g)].map((item) => item[1]).filter((id) => expected.includes(id)))];
-  const failedRun = exitCode !== 0 || Boolean(signal) || observed.length !== expected.length;
+  const prefix = CHECKPOINTS[group]?.prefix;
+  const explicitFailure = [...String(output ?? "").matchAll(/ZEVUNIO_QA_FAILURE\s+((?:REST|NOTIFY|IMPORT)-\d{3}(?:-[A-Z][A-Z0-9_-]{1,40})?)\s+([a-z_]+)/g)]
+    .map((match) => ({ id: match[1], failureCategory: category(match[2]) }))
+    .find((item) => item.id.startsWith(prefix + "-") && item.failureCategory);
+  const failedRun = exitCode !== 0 || Boolean(signal) || observed.length !== expected.length || Boolean(explicitFailure);
   const missing = expected.find((id) => !observed.includes(id));
   const info = failureInfo(output, exitCode, signal);
-  const failedId = failedRun ? (missing ?? CHECKPOINTS[group].prefix + "-FINALIZE") : undefined;
-  const source = failedRun ? checkpointSource(group, missing ?? expected.at(-1)) : undefined;
+  const failedId = failedRun ? (explicitFailure?.id ?? missing ?? CHECKPOINTS[group].prefix + "-FINALIZE") : undefined;
+  const sourceCheckpoint = explicitFailure?.id.match(/^(?:REST|NOTIFY|IMPORT)-\d{3}/)?.[0] ?? missing ?? expected.at(-1);
+  const source = failedRun ? checkpointSource(group, sourceCheckpoint) : undefined;
   return validate({
     group, status: failedRun ? "failed" : "passed", exitCode, signal,
     executedTests: observed.length, passedTests: observed.length, failedTests: failedRun ? 1 : 0,
     failedTestIds: failedId ? [failedId] : [],
-    failureCategory: failedRun ? info.failureCategory : undefined,
+    failureCategory: failedRun ? (explicitFailure?.failureCategory ?? info.failureCategory) : undefined,
     sqlstate: failedRun ? info.sqlstate : undefined,
     expectedHttpStatus: failedRun ? info.expectedHttpStatus : undefined,
     actualHttpStatus: failedRun ? info.actualHttpStatus : undefined,
@@ -237,11 +248,18 @@ function safePlaywrightCategory(row) {
 export function sanitizePlaywrightReport(input) {
   if (!input || typeof input !== "object") return undefined;
   const discovered = integer(value(input, "discoveredTests", "discovered_tests"), 0, 100_000) ?? 0;
-  const raw = Array.isArray(input.tests) ? input.tests.slice(0, discovered) : [];
+  const hasTestRows = Array.isArray(input.tests);
+  const raw = hasTestRows
+    ? input.tests.filter((row) => row && typeof row === "object" && row.status === "failed").slice(0, discovered)
+    : Array.isArray(input.failures) ? input.failures.slice(0, discovered) : [];
   const failures = [];
-  for (const row of raw) {
-    if (!row || typeof row !== "object" || row.status !== "failed") continue;
+  for (let index = 0; index < raw.length; index += 1) {
+    const row = raw[index];
+    if (!row || typeof row !== "object") continue;
     const item = { category: safePlaywrightCategory(row) };
+    const id = typeof row.id === "string" && /^PLAYWRIGHT-[0-9]{3,6}$/.test(row.id)
+      ? row.id : "PLAYWRIGHT-" + String(index + 1).padStart(3, "0");
+    item.id = id;
     const safeTitle = title(row.title); if (safeTitle) item.title = safeTitle;
     const source = sourcePath(row.source, "playwright"); if (source) item.source = source;
     const line = integer(row.line, 1, 1_000_000); if (line !== undefined) item.line = line;
@@ -253,13 +271,41 @@ export function sanitizePlaywrightReport(input) {
   const notStarted = integer(value(input, "notStartedTests", "not_started_tests"), 0, discovered) ?? Math.max(0, discovered - passed - failed - skipped);
   return validate({ group: "playwright", status: failed ? "failed" : "passed", discoveredTests: discovered, executedTests: passed + failed, passedTests: passed, failedTests: failed, skippedTests: skipped, notStartedTests: notStarted, failures });
 }
+export function reconcilePlaywrightProcessResult(input, processResult = {}) {
+  const report = sanitizePlaywrightReport(input);
+  if (!report) return undefined;
+  const processPassed = processResult.passed === true;
+  const processFailure = processResult.failureDetails;
+  const failed = !processPassed || report.status !== "passed";
+  return validate({
+    ...report,
+    status: failed ? "failed" : "passed",
+    exitCode: processPassed ? 0 : (Number.isInteger(processResult.exitCode) ? processResult.exitCode : 1),
+    failureCategory: report.failure_category ?? processFailure?.failure_category ?? (failed ? "test_failure" : undefined),
+  });
+}
+export function summarizeQaChecks(input) {
+  const rows = Array.isArray(input) ? input.map(validate).filter(Boolean).filter((item) => !item.substage) : [];
+  return {
+    checks: rows.length,
+    passed: rows.filter((item) => item.status === "passed").length,
+    failed: rows.filter((item) => item.status === "failed").length,
+    not_run: rows.filter((item) => item.status === "not_run").length,
+  };
+}
 export function renderQaSummary(input) {
   const checks = Array.isArray(input?.checks) ? input.checks.map(validate).filter(Boolean) : [];
-  const lines = ["## Zevunio hosted QA diagnostics", "", "| Check | Status | Tests | Failed IDs | Failure category | Duration |", "| --- | --- | ---: | --- | --- | ---: |"];
+  const totals = summarizeQaChecks(checks);
+  const lines = [
+    "## Zevunio hosted QA diagnostics", "",
+    `Check groups: ${totals.passed}/${totals.checks} passed, ${totals.failed} failed, ${totals.not_run} not run.`, "",
+    "| Check | Status | Discovered | Executed | Passed | Failed | Skipped | Not started | Failed IDs | Failure category | Duration |",
+    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: |",
+  ];
   for (const item of checks) {
-    const count = item.executed_tests === undefined ? "—" : String(item.executed_tests);
+    const count = (key) => item[key] === undefined ? "—" : String(item[key]);
     const ids = item.failed_test_ids?.join(", ") ?? item.failures?.map((f) => f.id).filter(Boolean).join(", ") ?? "—";
-    lines.push("| " + (item.name ?? item.group) + " | " + item.status + " | " + count + " | " + (title(ids) ?? "—") + " | " + (item.failure_category ?? "—") + " | " + (item.duration_ms ?? "—") + " ms |");
+    lines.push("| " + (item.name ?? item.group) + " | " + item.status + " | " + count("discovered_tests") + " | " + count("executed_tests") + " | " + count("passed_tests") + " | " + count("failed_tests") + " | " + count("skipped_tests") + " | " + count("not_started_tests") + " | " + (title(ids) ?? "—") + " | " + (item.failure_category ?? "—") + " | " + (item.duration_ms ?? "—") + " ms |");
     for (const failure of item.failures ?? []) {
       const fields = [failure.id, failure.source, failure.line ? "line " + failure.line : undefined, failure.category, failure.sqlstate ? "SQLSTATE " + failure.sqlstate : undefined,
         failure.expected_http_status !== undefined ? "expected HTTP " + failure.expected_http_status : undefined,
