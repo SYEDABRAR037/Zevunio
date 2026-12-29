@@ -1,4 +1,4 @@
-import { reportQaCheckpoint } from "./qa-diagnostics.mjs";
+import { reportQaCheckpoint, reportQaFailure } from "./qa-diagnostics.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
@@ -108,14 +108,44 @@ try {
   const worker = spawnSync(process.execPath, [resolve(repoRoot, "scripts/notification-worker.mjs"), "--once"], {
     cwd: repoRoot, encoding: "utf8", env: { ...process.env, ZEVUNIO_QA_PROJECT_ROOT: projectRoot }, timeout: 30_000,
   });
-  if (worker.status !== 0) throw new Error(`Isolated Mailpit notification worker failed with exit ${worker.status ?? "unknown"}.`);
-  const mailpit = await fetch(`http://127.0.0.1:${QA_PORTS.mailpit}/api/v1/messages?limit=50`);
-  if (!mailpit.ok) throw new Error(`QA_HTTP expected=2xx actual=${mailpit.status}`);
-  const mailData = await mailpit.json();
-  assert.ok(JSON.stringify(mailData).toLowerCase().includes(email.toLowerCase()), "Mailpit captures only the opted-in synthetic email.");
-  const deliveredEmailCount = Number(sql(`select count(*)::text from private.notification_jobs where recipient_user_id='${userId}'
-    and opportunity_id='${opportunityId}' and channel='email' and state='delivered';`));
-  assert.ok(deliveredEmailCount >= 1, "local worker marks accepted Mailpit deliveries");
+  if (worker.error || worker.status !== 0) {
+    reportQaFailure("NOTIFY-004-WORKER", worker.error?.code === "ETIMEDOUT" ? "timeout" : "subprocess_error");
+    throw new Error("Isolated Mailpit notification worker did not complete successfully.");
+  }
+  let mailpit;
+  try {
+    mailpit = await fetch(`http://127.0.0.1:${QA_PORTS.mailpit}/api/v1/messages?limit=50`);
+  } catch {
+    reportQaFailure("NOTIFY-004-MAILPIT-API", "network_error");
+    throw new Error("Could not read the isolated Mailpit message inbox.");
+  }
+  if (!mailpit.ok) {
+    reportQaFailure("NOTIFY-004-MAILPIT-API", "assertion_mismatch");
+    throw new Error(`QA_HTTP expected=2xx actual=${mailpit.status}`);
+  }
+  let mailData;
+  try {
+    mailData = await mailpit.json();
+  } catch {
+    reportQaFailure("NOTIFY-004-MAILPIT-RECEIPT", "assertion_mismatch");
+    throw new Error("Mailpit returned an unreadable synthetic message response.");
+  }
+  if (!JSON.stringify(mailData).toLowerCase().includes(email.toLowerCase())) {
+    reportQaFailure("NOTIFY-004-MAILPIT-RECEIPT", "assertion_mismatch");
+    throw new Error("Mailpit did not capture the opted-in synthetic email.");
+  }
+  let deliveredEmailCount;
+  try {
+    deliveredEmailCount = Number(sql(`select count(*)::text from private.notification_jobs where recipient_user_id='${userId}'
+      and opportunity_id='${opportunityId}' and channel='email' and state='delivered';`));
+  } catch {
+    reportQaFailure("NOTIFY-004-PERSISTED-STATE", "database_error");
+    throw new Error("Could not verify the isolated email delivery state.");
+  }
+  if (!Number.isFinite(deliveredEmailCount) || deliveredEmailCount < 1) {
+    reportQaFailure("NOTIFY-004-PERSISTED-STATE", "assertion_mismatch");
+    throw new Error("The local worker did not persist an accepted Mailpit delivery.");
+  }
   reportQaCheckpoint("NOTIFY-004");
 
   await client.from("saved_opportunities").delete().eq("user_id", userId).eq("opportunity_id", opportunityId);
