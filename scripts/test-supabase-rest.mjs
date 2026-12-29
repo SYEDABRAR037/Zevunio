@@ -1,4 +1,4 @@
-import { reportQaCheckpoint } from "./qa-diagnostics.mjs";
+import { reportQaCheckpoint, reportQaFailure } from "./qa-diagnostics.mjs";
 import { createHmac, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -14,6 +14,7 @@ function readLocalSupabaseStatus() {
       stdio: ["ignore", "pipe", "ignore"],
     });
   } catch {
+    reportQaFailure("REST-001-STATUS", "setup_error");
     throw new Error("Could not read local Supabase status. Start the local stack first.");
   }
 
@@ -23,12 +24,20 @@ function readLocalSupabaseStatus() {
     const values = payload.env && typeof payload.env === "object" && !Array.isArray(payload.env) ? payload.env : payload;
     return { ...values, linked_project: payload.linked_project };
   } catch {
+    reportQaFailure("REST-001-STATUS", "setup_error");
     throw new Error("Local Supabase status did not return the expected JSON format.");
   }
 }
 
 const localStatus = readLocalSupabaseStatus();
-const apiUrl = new URL(localStatus.API_URL);
+let apiUrl;
+try {
+  if (typeof localStatus.API_URL !== "string") throw new Error("missing API URL");
+  apiUrl = new URL(localStatus.API_URL);
+} catch {
+  reportQaFailure("REST-001-STATUS", "setup_error");
+  throw new Error("Local Supabase status is missing a valid API URL.");
+}
 let expectedApiPort = "54321";
 if (process.env.ZEVUNIO_QA_MODE === "1") {
   const { QA_PORTS, assertIsolatedQaEnvironment } = await import("./qa-isolated-env.mjs");
@@ -41,13 +50,16 @@ if (
   !["127.0.0.1", "localhost"].includes(apiUrl.hostname) ||
   apiUrl.port !== expectedApiPort
 ) {
+  reportQaFailure("REST-001-STATUS", "setup_error");
   throw new Error("Refusing to run API security tests against a non-local Supabase URL.");
 }
 if (localStatus.linked_project != null || localStatus.linked_project_ref || existsSync(join(process.cwd(), "supabase", ".temp", "project-ref"))) {
+  reportQaFailure("REST-001-STATUS", "setup_error");
   throw new Error("Refusing to run local REST authorization tests while a hosted Supabase project is linked.");
 }
 
 if (!localStatus.ANON_KEY || !localStatus.JWT_SECRET || !localStatus.SECRET_KEY) {
+  reportQaFailure("REST-001-STATUS", "setup_error");
   throw new Error("Local Supabase status is missing synthetic test credentials.");
 }
 
