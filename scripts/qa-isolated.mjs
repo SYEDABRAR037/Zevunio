@@ -110,10 +110,14 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
     const executedTests = records.reduce((sum, item) => sum + (item.executed_tests ?? 0), 0);
     const passedTests = records.reduce((sum, item) => sum + (item.passed_tests ?? 0), 0);
     const failedTests = records.reduce((sum, item) => sum + (item.failed_tests ?? 0), 0);
+    const discoveredTests = records.reduce((sum, item) => sum + (item.discovered_tests ?? 0), 0);
+    const skippedTests = records.reduce((sum, item) => sum + (item.skipped_tests ?? 0), 0);
+    const notStartedTests = records.reduce((sum, item) => sum + (item.not_started_tests ?? 0), 0);
     const failedTestIds = records.flatMap((item) => item.failed_test_ids ?? []);
     const failureCategory = failures.find((item) => item.failure_category)?.failure_category ?? (groupStatus === "failed" ? failureDetails.failure_category : undefined);
     records.unshift({ group: "database", status: groupStatus, exit_code: passed ? 0 : exitCode, duration_ms: durationMs,
-      executed_tests: executedTests, passed_tests: passedTests, failed_tests: failedTests,
+      discovered_tests: discoveredTests, executed_tests: executedTests, passed_tests: passedTests,
+      failed_tests: failedTests, skipped_tests: skippedTests, not_started_tests: notStartedTests,
       ...(failedTestIds.length ? { failed_test_ids: failedTestIds } : {}),
       ...(failureCategory ? { failure_category: failureCategory } : {}),
       failures: failures.flatMap((item) => item.failures ?? []),
