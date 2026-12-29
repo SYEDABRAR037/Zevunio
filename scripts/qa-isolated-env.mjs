@@ -138,7 +138,9 @@ export function assertQaProfileIdentity({ marker, env, profileName = QA_PROFILE_
 
 export function assertLoopbackProbeEvidence({ expectedPort, dockerPortOutput, hostConfigBindings, effectiveBindings, listenerOutput }) {
   const dockerLines = String(dockerPortOutput ?? "").trim().split(/\r?\n/).filter(Boolean);
-  if (dockerLines.length !== 1 || !new RegExp(`->\\s*127\\.0\\.0\\.1:${expectedPort}$`).test(dockerLines[0])) {
+  const selectedPortOutput = `127.0.0.1:${expectedPort}`;
+  const listedPortOutput = `8080/tcp -> ${selectedPortOutput}`;
+  if (dockerLines.length !== 1 || ![selectedPortOutput, listedPortOutput].includes(dockerLines[0].trim())) {
     throw new Error("The loopback probe did not resolve to exactly one IPv4 loopback Docker port mapping.");
   }
   const requested = hostConfigBindings?.["8080/tcp"];

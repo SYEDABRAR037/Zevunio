@@ -115,7 +115,7 @@ test("loopback QA refuses wildcard and IPv6 published bindings", () => {
   }
 });
 
-test("the fresh-runner loopback probe rejects wildcard and IPv6 effective mappings", () => {
+test("the fresh-runner loopback probe accepts both Docker port formats and rejects unsafe mappings", () => {
   const base = {
     expectedPort: 57981,
     dockerPortOutput: "8080/tcp -> 127.0.0.1:57981",
@@ -124,6 +124,20 @@ test("the fresh-runner loopback probe rejects wildcard and IPv6 effective mappin
     listenerOutput: "LISTEN 0 4096 127.0.0.1:57981 0.0.0.0:*",
   };
   assert.deepEqual(assertLoopbackProbeEvidence(base), { listenerCount: 1 });
+  // Docker prints HOST_IP:HOST_PORT when PRIVATE_PORT is supplied, and
+  // PRIVATE_PORT -> HOST_IP:HOST_PORT when listing all published ports.
+  assert.deepEqual(assertLoopbackProbeEvidence({
+    ...base,
+    dockerPortOutput: "127.0.0.1:57981",
+  }), { listenerCount: 1 });
+  for (const dockerPortOutput of ["0.0.0.0:57981", "[::]:57981", "::1:57981"]) {
+    assert.throws(() => assertLoopbackProbeEvidence({ ...base, dockerPortOutput }),
+      /exactly one IPv4 loopback Docker port mapping/);
+  }
+  assert.throws(() => assertLoopbackProbeEvidence({
+    ...base,
+    dockerPortOutput: ["8080/tcp -> 127.0.0.1:57981", "8081/tcp -> 127.0.0.1:57982"].join(String.fromCharCode(10)),
+  }), /exactly one IPv4 loopback Docker port mapping/);
   for (const effectiveHost of ["0.0.0.0", "::", "::1"]) {
     assert.throws(() => assertLoopbackProbeEvidence({
       ...base,
