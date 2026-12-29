@@ -388,3 +388,41 @@ export async function decideSyntheticSubmissionConcurrently(opportunityTitle: st
     statusPreservedAfterRetry: afterRetry.status === finalSubmission.status && afterRetry.moderation_note === finalSubmission.moderation_note,
   };
 }
+
+/** Read-only, QA-only view of one synthetic student's verification and trusted snapshot. */
+export async function getSyntheticStudentReviewStateForTest(email: string) {
+  const userId = getSyntheticUserId(email);
+  if (!userId) throw new Error("Synthetic student identity is unavailable.");
+  const supabase = createLocalAdminClient();
+  const [{ data: profile, error: profileError }, { data: verification, error: verificationError }] = await Promise.all([
+    supabase.from("student_profiles").select("college_id, course_id, branch_id, education_level, academic_year, verified_college_id, verified_course_id, verified_branch_id, verified_education_level, verified_academic_year").eq("user_id", userId).maybeSingle(),
+    supabase.from("student_verifications").select("status, expires_at").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (profileError || verificationError) throw new Error("Could not inspect the synthetic student's review state.");
+  return { profile, verification };
+}
+
+/** Read-only ledger evidence for a referral created by a synthetic QA journey. */
+export async function getSyntheticReferralStateForTest(referredEmail: string) {
+  const referredUserId = getSyntheticUserId(referredEmail);
+  if (!referredUserId) throw new Error("Synthetic referred-student identity is unavailable.");
+  const supabase = createLocalAdminClient();
+  const { data: referral, error: referralError } = await supabase.from("student_referrals")
+    .select("id, status, review_status, referrer_user_id, referred_user_id")
+    .eq("referred_user_id", referredUserId).maybeSingle();
+  if (referralError) throw new Error("Could not inspect the synthetic referral attribution.");
+  if (!referral) return null;
+
+  const { data: ledger, error: ledgerError } = await supabase.from("z_points_ledger")
+    .select("transaction_type, points_delta")
+    .eq("referral_id", referral.id)
+    .order("created_at", { ascending: true });
+  if (ledgerError) throw new Error("Could not inspect the synthetic referral ledger.");
+  return {
+    status: referral.status,
+    reviewStatus: referral.review_status,
+    referrerUserId: referral.referrer_user_id,
+    referredUserId: referral.referred_user_id,
+    ledger: (ledger ?? []).map(({ transaction_type, points_delta }) => ({ type: transaction_type, points: points_delta })),
+  };
+}

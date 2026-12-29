@@ -234,3 +234,7 @@ The adapter request shape and setup notes were checked against the [Brevo transa
 A production activation still needs separately approved provider accounts and secrets, sender/domain authentication, current account-limit reconciliation, a deployed HTTPS callback, secret rotation and monitoring, consent and privacy review, data-retention and deletion decisions, recipient support and an owned worker schedule. Telegram provider acceptance is not a read receipt. The local application does not guarantee the advertised free allowance, and it does not automatically buy credits or upgrade an account. Automatic WhatsApp Business delivery remains future work.
 
 Phase 8.2C local implementation is validated. Phase 8.1 native acceptance remains incomplete, and Phase 9 has not started.
+
+## Phase 8.1D continuation note — 2026-12-29
+
+The later live web/API journey is recorded separately in [PHASE_8_1D_QA_REPORT.md](PHASE_8_1D_QA_REPORT.md). It does not revise the Phase 8.2C provider scope or imply native runtime validation. The 10-file/510-assertion current SQL inventory supersedes older 8-file/501 and 9-file/484 counts for the current source branch. Current isolated REST/Storage result is 46/46. Review communication integration used Mailpit and no-network mocks only. The isolated database was not reset, and no production provider or shared database was used.
