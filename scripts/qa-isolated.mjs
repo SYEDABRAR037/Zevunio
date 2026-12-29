@@ -14,7 +14,7 @@ import {
   assertPublicDataOnlyQaRunner,
   shouldExcludePermissionReviewDataset,
 } from "./qa-isolated-env.mjs";
-import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, renderQaSummary, sanitizePlaywrightReport } from "./qa-diagnostics.mjs";
+import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const qaRoot = join(repositoryRoot, ".qa", QA_PROFILE.rootName);
@@ -101,6 +101,10 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
     records = [{ ...parsed, duration_ms: durationMs }];
   } else if (diagnosticGroup === "database") {
     records = parseStructuredDiagnostics(captured);
+    if (records.length === 0 && !passed) {
+      const runnerFailure = parseSafeFailure(captured, { exitCode, signal });
+      records = [{ ...runnerFailure, group: "database_pgtap", substage: "not_run", name: "database test runner", status: "failed", failedTests: 1 }];
+    }
     const failures = records.filter((item) => item.status !== "passed");
     const groupStatus = passed && records.length > 0 && failures.length === 0 ? "passed" : "failed";
     const executedTests = records.reduce((sum, item) => sum + (item.executed_tests ?? 0), 0);
@@ -118,7 +122,10 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
     const reportPath = join(projectRoot, ".qa", "playwright-diagnostics.json");
     let report;
     try { if (existsSync(reportPath)) report = sanitizePlaywrightReport(JSON.parse(readFileSync(reportPath, "utf8"))); } catch {}
-    if (report) records = [{ ...report, duration_ms: durationMs }];
+    if (report) {
+      const reconciled = reconcilePlaywrightProcessResult(report, { passed, exitCode, signal, failureDetails });
+      records = reconciled ? [{ ...reconciled, duration_ms: durationMs }] : [];
+    }
     else records = [{ ...failureDetails, group: "playwright", status: passed ? "passed" : "failed", duration_ms: durationMs }];
   } else {
     const nodeSummary = parseNodeTestSummary(captured);
@@ -624,14 +631,18 @@ async function runFullQa() {
   const summaryPath = join(qaRoot, "qa-summary.json");
   const markdownPath = join(qaRoot, "qa-diagnostics.md");
   const report = { completedAt: new Date().toISOString(), profile: QA_PROFILE_NAME,
-    counts: { checks: results.length, passed: results.filter((item) => item.status === "passed").length, failed: results.filter((item) => item.status === "failed").length, notRun: results.filter((item) => item.status === "not_run").length },
+    counts: summarizeQaChecks(results),
     checks: results };
   writeFileSync(summaryPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
   chmodSync(summaryPath, 0o600);
   writeFileSync(markdownPath, renderQaSummary(report), { mode: 0o600 });
   chmodSync(markdownPath, 0o600);
-  const failed = results.filter((item) => item.status === "failed");
-  say(`\nQA command sequence completed: ${report.counts.passed}/${results.length} checks passed; ${failed.length} failed. Sanitized summary: ${markdownPath}`);
+  const failed = results.filter((item) => !item.substage && item.status === "failed");
+  // This summary contains only the same allowlisted, normalized fields sent to
+  // GITHUB_STEP_SUMMARY. Printing it here keeps diagnostics available in the
+  // job log while still omitting raw child output and private test data.
+  say("\n" + renderQaSummary(report));
+  say(`Sanitized local summary: ${markdownPath}`);
   if (failed.length) process.exitCode = 1;
 }
 
