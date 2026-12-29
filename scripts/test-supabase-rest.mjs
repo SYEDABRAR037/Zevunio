@@ -1,13 +1,15 @@
 import { reportQaCheckpoint } from "./qa-diagnostics.mjs";
 import { createHmac, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import sharp from "sharp";
 
 function readLocalSupabaseStatus() {
   let status;
 
   try {
-    status = execFileSync("npx", ["supabase", "status"], {
+    status = execFileSync("npx", ["supabase", "status", "--workdir", process.cwd(), "--output-format", "json"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     });
@@ -16,7 +18,10 @@ function readLocalSupabaseStatus() {
   }
 
   try {
-    return JSON.parse(status);
+    const payload = JSON.parse(status);
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("invalid status payload");
+    const values = payload.env && typeof payload.env === "object" && !Array.isArray(payload.env) ? payload.env : payload;
+    return { ...values, linked_project: payload.linked_project };
   } catch {
     throw new Error("Local Supabase status did not return the expected JSON format.");
   }
@@ -38,7 +43,7 @@ if (
 ) {
   throw new Error("Refusing to run API security tests against a non-local Supabase URL.");
 }
-if (localStatus.linked_project !== null) {
+if (localStatus.linked_project != null || localStatus.linked_project_ref || existsSync(join(process.cwd(), "supabase", ".temp", "project-ref"))) {
   throw new Error("Refusing to run local REST authorization tests while a hosted Supabase project is linked.");
 }
 
