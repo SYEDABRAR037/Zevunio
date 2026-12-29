@@ -6,6 +6,35 @@ import type { APIRequestContext } from "@playwright/test";
 import type { Database } from "@/types/database.types";
 
 const mailpitUrl = process.env.ZEVUNIO_LOCAL_MAILPIT_URL ?? "http://127.0.0.1:54324";
+const qaProfiles = {
+  phase41: { projectId: "ZevunioPhase41QA", markerVersion: 1, rootName: "phase-4.1-isolated", databasePort: 56322, apiPort: 56321, appPort: 3300, loopbackOnly: false },
+  phase81: { projectId: "ZevunioPhase81QA", markerVersion: 2, rootName: "phase-8.1-isolated", databasePort: 57322, apiPort: 57321, appPort: 3400, loopbackOnly: true, networkName: "zevunio_phase81_qa_loopback", excludedServices: ["imgproxy", "postgres-meta", "studio", "edge-runtime", "logflare", "vector", "supavisor"] },
+} as const;
+type QaProfileName = keyof typeof qaProfiles;
+type QaPortName = "apiPort" | "databasePort" | "appPort";
+
+function getQaProfile() {
+  const profileName = process.env.ZEVUNIO_QA_PROFILE ?? "phase41";
+  if (!(profileName in qaProfiles)) throw new Error("Browser tests refuse an unallowlisted isolated QA profile.");
+  return qaProfiles[profileName as QaProfileName];
+}
+
+export function getQaPort(name: QaPortName) {
+  if (process.env.ZEVUNIO_QA_MODE !== "1") return name === "apiPort" ? 54321 : name === "databasePort" ? 54322 : 3000;
+  return getQaProfile()[name];
+}
+
+export function getQaDatabaseContainer() {
+  return `supabase_db_${getQaProfile().projectId}`;
+}
+
+export function getQaProjectId() {
+  return getQaProfile().projectId;
+}
+
+export function getQaAppOrigin() {
+  return `http://127.0.0.1:${getQaPort("appPort")}`;
+}
 
 type LocalTestCredential = { email: string; password: string };
 type LocalTestCredentialLabel = "student_verified" | "student_other_verified" | "student_unverified" | "student_rejected" | "student_expired" | "student_revoked" | "organiser_verified" | "organiser_unverified" | "moderator" | "content_moderator" | "administrator";
@@ -28,7 +57,7 @@ function getLocalSupabaseUrl() {
   if (!configured) throw new Error("Local Supabase URL is missing from the test environment.");
 
   const url = new URL(configured);
-  const expectedPort = process.env.ZEVUNIO_QA_MODE === "1" ? "56321" : "54321";
+  const expectedPort = String(getQaPort("apiPort"));
   if (url.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(url.hostname) || url.port !== expectedPort) {
     throw new Error("Browser tests refuse to use a non-local Supabase project.");
   }
@@ -37,18 +66,42 @@ function getLocalSupabaseUrl() {
 }
 
 function assertQaMarkerWhenEnabled() {
+  const profile = getQaProfile();
   const root = getQaProjectRoot();
   const expectedMarker = resolve(root, "..", ".zevunio-disposable.json");
-  if (process.env.ZEVUNIO_QA_PROJECT_ROOT !== root || process.env.ZEVUNIO_QA_PROJECT_ID !== "ZevunioPhase41QA"
+  if (process.env.ZEVUNIO_QA_PROJECT_ROOT !== root || process.env.ZEVUNIO_QA_PROJECT_ID !== profile.projectId
     || process.env.ZEVUNIO_QA_MARKER_PATH !== expectedMarker || !existsSync(expectedMarker)) {
     throw new Error("Browser tests refuse to run without the independent isolated QA marker.");
   }
-  const marker = JSON.parse(readFileSync(expectedMarker, "utf8")) as { disposable?: boolean; markerVersion?: number; projectId?: string; markerId?: string; databaseContainer?: string; ports?: { api?: number; database?: number; app?: number } };
-  if (marker.disposable !== true || marker.markerVersion !== 1 || marker.projectId !== "ZevunioPhase41QA"
+  const marker = JSON.parse(readFileSync(expectedMarker, "utf8")) as { disposable?: boolean; markerVersion?: number; profile?: string; projectId?: string; markerId?: string; databaseContainer?: string; networkName?: string | null; networkId?: string | null; excludedServices?: string[]; ports?: { api?: number; database?: number; app?: number } };
+  if (marker.disposable !== true || marker.markerVersion !== profile.markerVersion || (marker.profile ?? "phase41") !== (process.env.ZEVUNIO_QA_PROFILE ?? "phase41") || marker.projectId !== profile.projectId
     || marker.markerId !== process.env.ZEVUNIO_QA_MARKER_ID
-    || marker.databaseContainer !== "supabase_db_ZevunioPhase41QA"
-    || marker.ports?.api !== 56321 || marker.ports?.database !== 56322 || marker.ports?.app !== 3300) {
+    || marker.databaseContainer !== `supabase_db_${profile.projectId}`
+    || marker.ports?.api !== profile.apiPort || marker.ports?.database !== profile.databasePort || marker.ports?.app !== profile.appPort) {
     throw new Error("The isolated browser test marker failed validation.");
+  }
+  if (profile.loopbackOnly) {
+    if (marker.networkName !== profile.networkName || !marker.networkId
+      || JSON.stringify(marker.excludedServices) !== JSON.stringify(profile.excludedServices)) {
+      throw new Error("The Phase 8.1 browser test marker is missing its network identity or service policy.");
+    }
+    const network = execFileSync("docker", ["network", "inspect", profile.networkName, "--format",
+      '{{.Id}}|{{index .Options "com.docker.network.bridge.host_binding_ipv4"}}|{{index .Labels "com.zevunio.qa.profile"}}|{{index .Labels "com.zevunio.qa.marker-id"}}'],
+    { encoding: "utf8" }).trim().split("|");
+    if (network[0] !== marker.networkId || network[1] !== "127.0.0.1" || network[2] !== "phase81" || network[3] !== marker.markerId) {
+      throw new Error("The Phase 8.1 browser test network is not the marked loopback-only network.");
+    }
+    const containers = execFileSync("docker", ["ps", "--filter", `label=com.docker.compose.project=${profile.projectId}`, "--format", "{{.Names}}"],
+      { encoding: "utf8" }).trim().split(/\r?\n/).filter(Boolean);
+    if (!containers.includes(`supabase_db_${profile.projectId}`) || !containers.includes(`supabase_kong_${profile.projectId}`)) {
+      throw new Error("The Phase 8.1 browser test database/API containers are not running.");
+    }
+    for (const name of containers) {
+      const published = execFileSync("docker", ["port", name], { encoding: "utf8" }).trim();
+      if (published && published.split(/\r?\n/).some((line) => !/->\s*127\.0\.0\.1:\d+$/.test(line))) {
+        throw new Error("The Phase 8.1 browser test refuses a service published beyond IPv4 loopback.");
+      }
+    }
   }
 }
 
@@ -57,9 +110,10 @@ function getQaProjectRoot() {
   const configuredRoot = process.env.ZEVUNIO_QA_PROJECT_ROOT;
   if (!configuredRoot) throw new Error("Browser tests refuse to run without an isolated QA project root.");
   const root = resolve(configuredRoot);
+  const profile = getQaProfile();
   const external = process.env.ZEVUNIO_QA_EXTERNAL_ROOT === "1";
   if (external) {
-    const expectedSuffix = `${sep}.qa${sep}phase-4.1-isolated${sep}project`;
+    const expectedSuffix = `${sep}.qa${sep}${profile.rootName}${sep}project`;
     if (!root.endsWith(expectedSuffix) || !existsSync(root) || realpathSync(root) !== root) {
       throw new Error("Browser tests refuse an unchecked or symlinked external QA root.");
     }
@@ -87,7 +141,7 @@ function getSyntheticUserId(email: string, required = true) {
 
   const query = `select id from auth.users where email = '${email}' limit 1`;
   const container = process.env.ZEVUNIO_LOCAL_DB_CONTAINER;
-  if (container !== "supabase_db_ZevunioPhase41QA") throw new Error("Synthetic browser tests refuse a database without the isolated QA container marker.");
+  if (container !== getQaDatabaseContainer()) throw new Error("Synthetic browser tests refuse a database without the isolated QA container marker.");
   const userId = execFileSync("docker", [
     "exec", container, "psql", "-U", "postgres", "-d", "postgres", "-Atq",
     "-c", query,
@@ -109,7 +163,7 @@ export function getSyntheticOrganisationIdForTest(email: string) {
   const userId = getSyntheticUserId(email);
   const query = `select o.id from public.organisations o join public.organisation_members m on m.organisation_id=o.id where m.user_id='${userId}' and m.permission in ('owner','admin') order by o.name limit 1`;
   const container = process.env.ZEVUNIO_LOCAL_DB_CONTAINER;
-  if (container !== "supabase_db_ZevunioPhase41QA") throw new Error("Synthetic browser tests refuse a database without the isolated QA container marker.");
+  if (container !== getQaDatabaseContainer()) throw new Error("Synthetic browser tests refuse a database without the isolated QA container marker.");
   const organisationId = execFileSync("docker", [
     "exec", container, "psql", "-U", "postgres", "-d", "postgres", "-Atq",
     "-c", query,
@@ -124,7 +178,7 @@ export function getSyntheticOrganisationIdForTest(email: string) {
 export function getSyntheticOrganisationDocumentPathForTest(organisationId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(organisationId)) throw new Error("A synthetic organisation identifier is required.");
   const container = process.env.ZEVUNIO_LOCAL_DB_CONTAINER;
-  if (container !== "supabase_db_ZevunioPhase41QA") throw new Error("Synthetic browser tests refuse a database without the isolated QA container marker.");
+  if (container !== getQaDatabaseContainer()) throw new Error("Synthetic browser tests refuse a database without the isolated QA container marker.");
   const query = `select document_path from public.organiser_verifications where organisation_id='${organisationId}' limit 1`;
   const documentPath = execFileSync("docker", [
     "exec", container, "psql", "-U", "postgres", "-d", "postgres", "-Atq",

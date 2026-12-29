@@ -4,6 +4,7 @@ import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import nextEnv from "@next/env";
 import { createClient } from "@supabase/supabase-js";
+import { QA_CONTAINER, QA_PORTS } from "./qa-isolated-env.mjs";
 import { assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 
 const projectRoot = process.env.ZEVUNIO_QA_PROJECT_ROOT;
@@ -27,7 +28,7 @@ if (!apiUrl || !secretKey?.startsWith("sb_secret_") || !publishableKey?.startsWi
 const accountClient = createClient(apiUrl, publishableKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
 const client = createClient(apiUrl, secretKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
 const container = process.env.ZEVUNIO_LOCAL_DB_CONTAINER;
-if (container !== "supabase_db_ZevunioPhase41QA") throw new Error("Refusing a non-QA database container.");
+if (container !== QA_CONTAINER) throw new Error("Refusing a non-QA database container.");
 const sql = (statement) => execFileSync("docker", ["exec", container, "psql", "-U", "postgres", "-d", "postgres", "-Atq", "-c", statement], { encoding: "utf8" }).trim();
 // Resolve the account through the local synthetic sign-in fixture instead of
 // enumerating Auth users. This keeps the worker test scoped to the one test
@@ -107,7 +108,7 @@ try {
     cwd: repoRoot, encoding: "utf8", env: { ...process.env, ZEVUNIO_QA_PROJECT_ROOT: projectRoot }, timeout: 30_000,
   });
   if (worker.status !== 0) throw new Error(`Isolated Mailpit notification worker did not complete (${String(worker.stderr).trim() || `exit ${worker.status ?? worker.signal ?? "unknown"}`}).`);
-  const mailpit = await fetch("http://127.0.0.1:56324/api/v1/messages?limit=50");
+  const mailpit = await fetch(`http://127.0.0.1:${QA_PORTS.mailpit}/api/v1/messages?limit=50`);
   if (!mailpit.ok) throw new Error("Local Mailpit message API was not reachable.");
   const mailData = await mailpit.json();
   assert.ok(JSON.stringify(mailData).toLowerCase().includes(email.toLowerCase()), "Mailpit captures only the opted-in synthetic email.");

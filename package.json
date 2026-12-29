@@ -56,6 +56,13 @@
     "qa:isolated:search-matrix": "node scripts/test-opportunity-search-matrix.mjs",
     "qa:existing-project": "node scripts/qa-existing-project.mjs",
     "qa:isolated:stop": "node scripts/qa-isolated.mjs stop",
+    "qa:phase81:start": "node scripts/qa-isolated-profile.mjs phase81 start",
+    "qa:phase81:prepare": "node scripts/qa-isolated-profile.mjs phase81 prepare",
+    "qa:phase81:browser": "node scripts/qa-isolated-profile.mjs phase81 browser",
+    "qa:phase81:test": "node scripts/qa-isolated-profile.mjs phase81 test",
+    "qa:phase81:retention": "node scripts/qa-isolated-profile.mjs phase81 retention",
+    "qa:phase81:notifications": "node scripts/qa-isolated-profile.mjs phase81 notifications",
+    "qa:phase81:stop": "node scripts/qa-isolated-profile.mjs phase81 stop",
     "qa:performance": "node scripts/test-opportunity-performance.mjs"
   },
   "dependencies": {

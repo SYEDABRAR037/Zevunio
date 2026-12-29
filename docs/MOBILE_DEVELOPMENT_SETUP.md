@@ -58,6 +58,12 @@ flutter build apk --debug --target-platform android-arm64
 
 Launch the current AVD with `flutter emulators --launch ZevunioPhase81Pixel`. The tested APK path is `apps/mobile/build/app/outputs/flutter-apk/app-debug.apk`; actual installation and launch commands are in `docs/MOBILE_BUILD_AND_RELEASE.md`. iOS Simulator builds and SPM/CocoaPods plugin integration must be validated after full Xcode installation, first-launch setup and simulator runtime installation. Do not run a production or release build with local URLs or test credentials.
 
+### Separate Phase 8.1E QA profile (currently blocked)
+
+The owner-authorized replacement profile is `ZevunioPhase81QA`. It uses `.qa/phase-8.1-isolated/project`, app port 3400, API port 57321 and database port 57322. The profile is explicitly selected through `npm run qa:phase81:start`, `prepare`, `browser`, `test` and `stop`. It has its own marker, named database and Storage volumes, and Docker network. Do not change the existing Phase41 profile or point this profile at regular port 54322.
+
+On the current Docker runtime, the custom network's configured loopback option did not produce service bindings that pass the runtime `127.0.0.1` assertion. Startup stopped only the new project's containers. The project is preserved but stopped, and no migrations or synthetic fixture setup ran. Do not run `qa:phase81:prepare`, `qa:phase81:browser` or `qa:phase81:test` until Docker publishes every service explicitly on IPv4 loopback and this is independently verified. Do not disable or loosen the guard. The Phase41 project remains stopped and unchanged. See [the Phase 8 QA report](PHASE_8_QA_REPORT.md) for exact results.
+
 ### Current storage gate (2026-12-26)
 
 The latest read-only check found 6.0 GiB available on a 228 GiB data volume at 98% capacity. This is insufficient for downloading full Xcode and is a reason to defer the complete native regression suite. The read-only audit found a 12 GiB npm content cache and about 2.0 GiB of copied isolated-QA Flutter `.dart_tool` and `build` artifacts as possible cleanup candidates. No cleanup was performed. Obtain the owner's explicit choice before removing either named cache. Preserve the Android SDK image, `ZevunioPhase81Pixel` AVD, root application builds, Docker volumes and recovery snapshots. Do not run broad Docker prune commands.

@@ -4,8 +4,9 @@ import { createHmac } from "node:crypto";
 import { buildReviewEmail } from "./lib/review-email-templates.mjs";
 import { createWhatsAppProvider } from "./lib/whatsapp-provider.mjs";
 import { verifyMetaSignature } from "./lib/whatsapp-signature.mjs";
+import { QA_PORTS } from "./qa-isolated-env.mjs";
 
-const appOrigin = "http://127.0.0.1:3300";
+const appOrigin = `http://127.0.0.1:${QA_PORTS.app}`;
 
 test("branded review email contains plain text and escaped HTML", () => {
   const email = buildReviewEmail({ subject: "New event awaiting approval — <Synthetic>", body: "Organisation <script>alert(1)</script>\nCategory · Hackathon", targetPath: "/admin/organiser-opportunities", appOrigin, templateKey: "admin_new_submission" });
@@ -13,7 +14,7 @@ test("branded review email contains plain text and escaped HTML", () => {
   assert.match(email.text, /waiting for review/);
   assert.match(email.html, /&lt;script&gt;/);
   assert.doesNotMatch(email.html, /<script>/);
-  assert.match(email.html, /http:\/\/127\.0\.0\.1:3300\/admin\/organiser-opportunities/);
+  assert.ok(email.html.includes(`${appOrigin}/admin/organiser-opportunities`));
 });
 
 test("email subjects reject header injection and targets reject open redirects", () => {

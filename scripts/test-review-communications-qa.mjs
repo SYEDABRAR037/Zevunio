@@ -4,6 +4,7 @@ import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import nextEnv from "@next/env";
 import { createClient } from "@supabase/supabase-js";
+import { QA_CONTAINER, QA_PORTS } from "./qa-isolated-env.mjs";
 import { assertIsolatedQaEnvironment, QA_REPOSITORY_ROOT } from "./qa-isolated-env.mjs";
 
 const projectRoot = process.env.ZEVUNIO_QA_PROJECT_ROOT;
@@ -24,7 +25,7 @@ const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const secretKey = process.env.SUPABASE_SECRET_KEY;
 const container = process.env.ZEVUNIO_LOCAL_DB_CONTAINER;
 if (!apiUrl || !publishableKey?.startsWith("sb_publishable_") || !secretKey?.startsWith("sb_secret_")
-  || container !== "supabase_db_ZevunioPhase41QA") throw new Error("The isolated QA service target is incomplete.");
+  || container !== QA_CONTAINER) throw new Error("The isolated QA service target is incomplete.");
 
 const userClient = createClient(apiUrl, publishableKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
 const serviceClient = createClient(apiUrl, secretKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
@@ -131,7 +132,7 @@ try {
   const completedCount = Number(sql(`select count(*)::text from private.notification_jobs
     where recipient_user_id='${userId}' and channel='review_email' and created_at>='${startedAt}' and state='accepted' and provider_status='accepted'`));
   assert.equal(completedCount, 1, "the review outbox records Mailpit provider acceptance without claiming recipient delivery");
-  const mailpit = await fetch("http://127.0.0.1:56324/api/v1/messages?limit=50");
+  const mailpit = await fetch(`http://127.0.0.1:${QA_PORTS.mailpit}/api/v1/messages?limit=50`);
   if (!mailpit.ok) throw new Error("Local Mailpit could not be queried.");
   const messages = await mailpit.json();
   assert.ok(JSON.stringify(messages).toLowerCase().includes(administrator.email.toLowerCase()), "Mailpit contains the synthetic administrator message");

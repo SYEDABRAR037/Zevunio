@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import sharp from "sharp";
 import { expect, test } from "./qa-test";
-import { deleteSyntheticAccount, getLocalTestCredential, waitForAuthLink } from "./helpers";
+import { deleteSyntheticAccount, getLocalTestCredential, getQaAppOrigin, getQaPort, waitForAuthLink } from "./helpers";
 
 test("new organiser completes confirmation and can create each database-supported organisation type", async ({ page, request }) => {
   test.setTimeout(120_000);
@@ -64,7 +64,9 @@ test("verified organisation owner sees scoped metrics, manages a draft and creat
   await page.getByRole("button", { name: "Create invitation" }).click();
   await expect(page.getByRole("status").filter({ hasText: "sent to Mailpit" })).toBeVisible();
   const invitationUrl = await page.getByLabel("One-time invitation link").inputValue();
-  expect(invitationUrl).toMatch(/^http:\/\/127\.0\.0\.1:3300\/organiser\/invitations\/accept#token=[a-f0-9]{64}$/);
+  const invitationPrefix = `${getQaAppOrigin()}/organiser/invitations/accept#token=`;
+  expect(invitationUrl.startsWith(invitationPrefix)).toBe(true);
+  expect(invitationUrl.slice(invitationPrefix.length)).toMatch(/^[a-f0-9]{64}$/);
   await page.screenshot({ path: "test-results/phase5-team-invitation.png", fullPage: true, mask: [page.getByLabel("One-time invitation link"), page.getByLabel("Confirmed account email")], style: "nextjs-portal { display: none !important; }" });
 
   const mailpit = process.env.ZEVUNIO_LOCAL_MAILPIT_URL;
@@ -153,7 +155,7 @@ test("verified organisation owner sees scoped metrics, manages a draft and creat
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Step 5 of 6: Media and discovery" })).toBeVisible();
   await expect(page.locator('img[alt="Synthetic event poster for image validation"]')).toBeVisible();
-  await expect(page.locator('img[alt="Synthetic event poster for image validation"]')).toHaveAttribute("src", /127\.0\.0\.1:56321\/storage\/v1\/object\/sign\/opportunity-banners/);
+  await expect(page.locator('img[alt="Synthetic event poster for image validation"]')).toHaveAttribute("src", new RegExp(`127\\.0\\.0\\.1:${getQaPort("apiPort")}\\/storage\\/v1\\/object\\/sign\\/opportunity-banners`));
   await page.screenshot({ path: "test-results/phase5-opportunity-poster-saved.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
   await page.screenshot({ path: "test-results/phase5-opportunity-draft-form.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
   await page.getByRole("button", { name: "Continue" }).click();

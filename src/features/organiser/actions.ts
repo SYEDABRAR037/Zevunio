@@ -326,12 +326,15 @@ export async function createOrganisationInvitationAction(_previous: OrganiserAct
   const invitationUrl = `${url.origin}${url.pathname}#token=${encodeURIComponent(invite.invitation_token)}`;
   let mailpitSent = false;
   const configuredMailpit = process.env.ZEVUNIO_LOCAL_MAILPIT_URL;
+  const expectedMailpitPort = process.env.ZEVUNIO_QA_MODE === "1"
+    ? process.env.ZEVUNIO_QA_PROFILE === "phase81" ? "57324" : "56324"
+    : "54324";
   if (configuredMailpit && (process.env.NODE_ENV === "development" || process.env.ZEVUNIO_QA_MODE === "1")) {
     try {
       const mailpit = new URL(configuredMailpit);
       const localHost = ["127.0.0.1", "localhost", "[::1]"].includes(mailpit.hostname);
       if (mailpit.protocol === "http:" && localHost && !mailpit.username && !mailpit.password
-        && ["54324", "56324"].includes(mailpit.port) && mailpit.pathname === "/" && !mailpit.search && !mailpit.hash) {
+        && mailpit.port === expectedMailpitPort && mailpit.pathname === "/" && !mailpit.search && !mailpit.hash) {
         const response = await fetch(new URL("/api/v1/send", mailpit), {
           method: "POST",
           headers: { "content-type": "application/json" },

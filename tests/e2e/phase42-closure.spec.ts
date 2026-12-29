@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, test } from "./qa-test";
-import { getLocalTestCredential, getSyntheticUserIdForTest } from "./helpers";
+import { getLocalTestCredential, getQaAppOrigin, getQaDatabaseContainer, getQaProjectId, getSyntheticUserIdForTest } from "./helpers";
 
 const require = createRequire(`${process.cwd()}/tests/e2e/phase42-closure.spec.ts`);
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -11,11 +11,11 @@ const responsiveRoleFilter = process.env.ZEVUNIO_QA_RESPONSIVE_ROLE;
 const responsiveRouteFilter = process.env.ZEVUNIO_QA_RESPONSIVE_ROUTE;
 const responsiveWidthFilter = Number(process.env.ZEVUNIO_QA_RESPONSIVE_WIDTH) || null;
 const opportunityId = "50000000-0000-4000-8000-000000000001";
-const qaRestContainer = "supabase_rest_ZevunioPhase41QA";
+const qaRestContainer = `supabase_rest_${getQaProjectId()}`;
 
 function setQaRestAvailability(available: boolean) {
   getLocalTestCredential("student_verified");
-  if (process.env.ZEVUNIO_LOCAL_DB_CONTAINER !== "supabase_db_ZevunioPhase41QA") {
+  if (process.env.ZEVUNIO_LOCAL_DB_CONTAINER !== getQaDatabaseContainer()) {
     throw new Error("The simulated PostgREST outage is restricted to the marked disposable QA project.");
   }
   const actualContainer = execFileSync("docker", ["inspect", "--format", "{{.Name}}", qaRestContainer], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -151,7 +151,7 @@ test("role-aware internal link crawl finds no broken or server-error routes", as
     { role: "moderator", label: "moderator", routes: ["/admin/verifications", "/admin/opportunity-submissions"] },
     { role: "administrator", label: "administrator", routes: ["/admin/verifications", "/admin/students", "/admin/college-requests"] },
   ];
-  const appOrigin = new URL(baseURL ?? "http://127.0.0.1:3300").origin;
+  const appOrigin = new URL(baseURL ?? getQaAppOrigin()).origin;
   const failures: string[] = [];
   let checkedLinks = 0;
   for (const sample of samples) {

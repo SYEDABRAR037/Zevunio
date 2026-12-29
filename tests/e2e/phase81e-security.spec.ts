@@ -2,12 +2,13 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "./qa-test";
 import {
   getLocalTestCredential,
+  getQaAppOrigin,
   getSyntheticOrganisationDocumentPathForTest,
   getSyntheticOrganisationIdForTest,
   getSyntheticStudentDocumentPath,
 } from "./helpers";
 
-const appOrigin = "http://127.0.0.1:3300";
+const appOrigin = getQaAppOrigin();
 const invalidSyntheticImage = {
   name: "synthetic-invalid-image.png",
   mimeType: "image/png",

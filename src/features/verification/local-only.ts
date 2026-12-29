@@ -3,37 +3,49 @@ import "server-only";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { resolve, sep } from "node:path";
 
-const QA_PROJECT_ID = "ZevunioPhase41QA";
-const QA_PORTS = { api: 56321, database: 56322, app: 3300 } as const;
-const QA_CONTAINER = `supabase_db_${QA_PROJECT_ID}`;
+const QA_PROFILES = {
+  phase41: { projectId: "ZevunioPhase41QA", markerVersion: 1, api: 56321, database: 56322, app: 3300, rootName: "phase-4.1-isolated" },
+  phase81: { projectId: "ZevunioPhase81QA", markerVersion: 2, api: 57321, database: 57322, app: 3400, rootName: "phase-8.1-isolated" },
+} as const;
+
+function selectedQaProfile() {
+  const profileName = process.env.ZEVUNIO_QA_PROFILE ?? "phase41";
+  return profileName in QA_PROFILES ? QA_PROFILES[profileName as keyof typeof QA_PROFILES] : null;
+}
 
 function isMarkedIsolatedQaEnvironment(projectRoot: string) {
+  const profile = selectedQaProfile();
+  if (!profile) return false;
+  const profileName = process.env.ZEVUNIO_QA_PROFILE ?? "phase41";
   const markerPath = resolve(projectRoot, "..", ".zevunio-disposable.json");
   if (process.env.ZEVUNIO_QA_MODE !== "1"
-    || process.env.ZEVUNIO_QA_PROJECT_ID !== QA_PROJECT_ID
+    || process.env.ZEVUNIO_QA_PROJECT_ID !== profile.projectId
+    || (process.env.ZEVUNIO_QA_PROFILE ?? "phase41") !== profileName
     || process.env.ZEVUNIO_QA_PROJECT_ROOT !== projectRoot
     || process.env.ZEVUNIO_QA_MARKER_PATH !== markerPath
-    || process.env.ZEVUNIO_LOCAL_DB_CONTAINER !== QA_CONTAINER
-    || process.env.NEXT_PUBLIC_APP_URL !== `http://127.0.0.1:${QA_PORTS.app}`
+    || process.env.ZEVUNIO_LOCAL_DB_CONTAINER !== `supabase_db_${profile.projectId}`
+    || process.env.NEXT_PUBLIC_APP_URL !== `http://127.0.0.1:${profile.app}`
     || !existsSync(markerPath)) return false;
 
   try {
     const marker = JSON.parse(readFileSync(markerPath, "utf8")) as {
       disposable?: boolean;
       markerVersion?: number;
+      profile?: string;
       markerId?: string;
       projectId?: string;
       databaseContainer?: string;
       ports?: { api?: number; database?: number; app?: number };
     };
     return marker.disposable === true
-      && marker.markerVersion === 1
+      && marker.markerVersion === profile.markerVersion
+      && (marker.profile ?? "phase41") === profileName
       && marker.markerId === process.env.ZEVUNIO_QA_MARKER_ID
-      && marker.projectId === QA_PROJECT_ID
-      && marker.databaseContainer === QA_CONTAINER
-      && marker.ports?.api === QA_PORTS.api
-      && marker.ports?.database === QA_PORTS.database
-      && marker.ports?.app === QA_PORTS.app;
+      && marker.projectId === profile.projectId
+      && marker.databaseContainer === `supabase_db_${profile.projectId}`
+      && marker.ports?.api === profile.api
+      && marker.ports?.database === profile.database
+      && marker.ports?.app === profile.app;
   } catch {
     return false;
   }
@@ -52,7 +64,9 @@ export function verificationUploadsEnabled() {
   const projectRoot = process.env.ZEVUNIO_QA_MODE === "1" && configuredRoot
     ? resolve(configuredRoot)
     : checkoutRoot;
-  const expectedExternalSuffix = `${sep}.qa${sep}phase-4.1-isolated${sep}project`;
+  const profile = selectedQaProfile();
+  if (!profile) return false;
+  const expectedExternalSuffix = `${sep}.qa${sep}${profile.rootName}${sep}project`;
   let projectRootMatchesConfiguration = projectRoot === checkoutRoot;
   if (externalQaRoot) {
     try {
@@ -72,7 +86,7 @@ export function verificationUploadsEnabled() {
     const url = new URL(configuredUrl);
     if (url.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(url.hostname)) return false;
     if (url.port === "54321") return !productionMode;
-    if (url.port !== String(QA_PORTS.api)) return false;
+    if (url.port !== String(profile.api)) return false;
     return markedQaEnvironment;
   } catch {
     return false;

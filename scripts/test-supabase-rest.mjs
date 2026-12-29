@@ -23,9 +23,10 @@ function readLocalSupabaseStatus() {
 
 const localStatus = readLocalSupabaseStatus();
 const apiUrl = new URL(localStatus.API_URL);
-const expectedApiPort = process.env.ZEVUNIO_QA_MODE === "1" ? "56321" : "54321";
+let expectedApiPort = "54321";
 if (process.env.ZEVUNIO_QA_MODE === "1") {
-  const { assertIsolatedQaEnvironment } = await import("./qa-isolated-env.mjs");
+  const { QA_PORTS, assertIsolatedQaEnvironment } = await import("./qa-isolated-env.mjs");
+  expectedApiPort = String(QA_PORTS.api);
   assertIsolatedQaEnvironment({ projectRoot: process.cwd(), requireServices: true });
 }
 

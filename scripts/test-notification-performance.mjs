@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import nextEnv from "@next/env";
 import { createClient } from "@supabase/supabase-js";
+import { QA_CONTAINER, QA_PROJECT_ID } from "./qa-isolated-env.mjs";
 import { assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 
 const projectRoot = process.env.ZEVUNIO_QA_PROJECT_ROOT;
@@ -24,7 +25,7 @@ if (!url || !publishable?.startsWith("sb_publishable_") || !secret?.startsWith("
 const userClient = createClient(url, publishable, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
 const service = createClient(url, secret, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
 const container = process.env.ZEVUNIO_LOCAL_DB_CONTAINER;
-if (container !== "supabase_db_ZevunioPhase41QA") throw new Error("Refusing a non-QA database container.");
+if (container !== QA_CONTAINER) throw new Error("Refusing a non-QA database container.");
 const sql = (statement) => execFileSync("docker", ["exec", container, "psql", "-U", "postgres", "-d", "postgres", "-Atq", "-c", statement], { encoding: "utf8" }).trim();
 const literal = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const pctl = (numbers, quantile) => numbers[Math.max(0, Math.ceil(numbers.length * quantile) - 1)];
@@ -225,7 +226,7 @@ try {
 assert.equal(Object.keys(timing).length, 8, "all notification operation measurements should be recorded");
 const reportPath = resolve(projectRoot, "notification-performance.json");
 mkdirSync(projectRoot, { recursive: true });
-writeFileSync(reportPath, `${JSON.stringify({ generated_at: new Date().toISOString(), project: "ZevunioPhase41QA", rows_per_inbox_sample: 120,
+writeFileSync(reportPath, `${JSON.stringify({ generated_at: new Date().toISOString(), project: QA_PROJECT_ID, rows_per_inbox_sample: 120,
   measured_samples_each: 7, opportunity_id_is_synthetic: true, measurements: timing }, null, 2)}\n`, { mode: 0o600 });
 chmodSync(reportPath, 0o600);
 console.log(`Saved synthetic notification performance results to ignored QA path: ${reportPath}`);

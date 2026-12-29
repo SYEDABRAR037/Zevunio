@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
+import { QA_PORTS } from "./qa-isolated-env.mjs";
 
 nextEnv.loadEnvConfig(process.cwd());
 assertIsolatedQaEnvironment({ projectRoot: process.cwd(), requireServices: true });
@@ -11,7 +12,7 @@ const apiUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const secretKey = process.env.SUPABASE_SECRET_KEY;
 const credentialsPath = resolve(process.cwd(), ".local-test-credentials.json");
-if (!apiUrl || !publishableKey || !secretKey || new URL(apiUrl).port !== "56321") {
+if (!apiUrl || !publishableKey || !secretKey || new URL(apiUrl).port !== String(QA_PORTS.api)) {
   throw new Error("The isolated synthetic search-test credentials are incomplete.");
 }
 const credentials = JSON.parse(readFileSync(credentialsPath, "utf8"));

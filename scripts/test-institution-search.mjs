@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createClient } from "@supabase/supabase-js";
-import { assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
+import { QA_PROJECT_ROOT, assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 
-const qaProjectRoot = resolve(process.cwd(), ".qa/phase-4.1-isolated/project");
+const qaProjectRoot = QA_PROJECT_ROOT;
 const parseEnv = (source) => Object.fromEntries(source.split(/\r?\n/).filter((line) => line && !line.startsWith("#")).map((line) => {
   const delimiter = line.indexOf("=");
   return [line.slice(0, delimiter), line.slice(delimiter + 1).replace(/^"|"$/g, "")];

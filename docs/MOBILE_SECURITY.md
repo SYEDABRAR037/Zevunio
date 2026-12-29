@@ -49,3 +49,9 @@ No authorization, Storage policy, client credential, or database behavior was ch
 ### Verification status read failure behavior
 
 The mobile verification screen now fails closed at the UI boundary when the initial status request fails. It displays retry guidance and offers no document-upload control until the current database-backed status has loaded. A later refresh failure preserves the previously loaded status. This UI behavior does not replace server-side upload lifecycle checks, Auth verification, or Storage policies. Three widget regressions cover initial failure, retry, and later-refresh failure. Flutter analysis and the full 16-test Flutter suite passed in the local source checkout.
+
+## Independent Phase 8.1 QA network gate — 2026-12-29
+
+The `phase81` QA profile is separate from the preserved Phase41 project. It creates a marked Docker bridge with `com.docker.network.bridge.host_binding_ipv4=127.0.0.1` and requires runtime inspection to show every published service bound to IPv4 loopback. A start attempt on this machine produced service containers whose configured Docker `HostIp` values were empty. The profile rejected the result and stopped only its own containers. No service was accepted as safely local, and no database reset or migration was run.
+
+Keep the check fail-closed. An empty or wildcard host address does not establish loopback-only exposure. Do not bypass the guard, alter Docker's global binding configuration, or run the application/API against this project until effective service bindings explicitly satisfy the guard. Keep `.qa/phase-8.1-isolated` ignored, with owner-only marker and `.env.local` permissions. The project is not currently usable for authenticated QA.

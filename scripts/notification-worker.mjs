@@ -3,25 +3,25 @@ import { createClient } from "@supabase/supabase-js";
 import { connect } from "node:net";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
 import { assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 import { buildReviewEmail } from "./lib/review-email-templates.mjs";
 import { createWhatsAppProvider } from "./lib/whatsapp-provider.mjs";
 import { createEmailProvider } from "./lib/email-provider.mjs";
 import { createTelegramProvider } from "./lib/telegram-provider.mjs";
+import { QA_PORTS, QA_PROJECT_ROOT } from "./qa-isolated-env.mjs";
 
-const qaProjectRoot = process.env.ZEVUNIO_QA_PROJECT_ROOT ?? join(process.cwd(), ".qa", "phase-4.1-isolated", "project");
+const qaProjectRoot = process.env.ZEVUNIO_QA_PROJECT_ROOT ?? QA_PROJECT_ROOT;
 nextEnv.loadEnvConfig(qaProjectRoot, true);
 assertIsolatedQaEnvironment({ projectRoot: qaProjectRoot, requireServices: true });
 const apiUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const secretKey = process.env.SUPABASE_SECRET_KEY;
 if (!apiUrl || !secretKey?.startsWith("sb_secret_")) throw new Error("Local QA service credentials are unavailable.");
 const api = new URL(apiUrl);
-if (api.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(api.hostname) || api.port !== "56321") {
+if (api.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(api.hostname) || api.port !== String(QA_PORTS.api)) {
   throw new Error("Notification worker refused a non-QA API target.");
 }
-const appUrl = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://127.0.0.1:3300");
-if (appUrl.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(appUrl.hostname) || appUrl.port !== "3300") {
+const appUrl = new URL(process.env.NEXT_PUBLIC_APP_URL ?? `http://127.0.0.1:${QA_PORTS.app}`);
+if (appUrl.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(appUrl.hostname) || appUrl.port !== String(QA_PORTS.app)) {
   throw new Error("Notification worker refused a non-QA application origin.");
 }
 const client = createClient(apiUrl, secretKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
@@ -33,8 +33,8 @@ function escapeHtml(value) {
 async function smtpSend({ to, subject, text, html, path }) {
   if (!to.toLowerCase().endsWith("@example.invalid")) throw new Error("recipient_not_synthetic");
   const smtpHost = "127.0.0.1";
-  const smtpPort = Number(process.env.ZEVUNIO_QA_SMTP_PORT ?? "56325");
-  if (smtpPort !== 56325) throw new Error("smtp_port_not_qa");
+  const smtpPort = Number(process.env.ZEVUNIO_QA_SMTP_PORT ?? QA_PORTS.smtp);
+  if (smtpPort !== QA_PORTS.smtp) throw new Error("smtp_port_not_qa");
   const socket = connect({ host: smtpHost, port: smtpPort });
   socket.setEncoding("utf8");
   const reader = createInterface({ input: socket });

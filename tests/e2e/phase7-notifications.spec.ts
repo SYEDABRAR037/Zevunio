@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "./qa-test";
-import { getLocalTestCredential, getSyntheticUserIdForTest } from "./helpers";
+import { getLocalTestCredential, getQaDatabaseContainer, getSyntheticUserIdForTest } from "./helpers";
 
-const container = "supabase_db_ZevunioPhase41QA";
+const container = getQaDatabaseContainer();
 const psql = (sql: string) => execFileSync("docker", ["exec", container, "psql", "-U", "postgres", "-d", "postgres", "-Atq", "-c", sql], { encoding: "utf8" }).trim();
 
 async function signIn(page: import("@playwright/test").Page) {
@@ -119,7 +119,9 @@ test("synthetic organiser and administrator notifications stay in their own inbo
 });
 
 test("local Mailpit preview is reachable without contacting an external mail service", async ({ page }) => {
-  await page.goto("http://127.0.0.1:56324");
+  const mailpitUrl = process.env.ZEVUNIO_LOCAL_MAILPIT_URL;
+  if (!mailpitUrl) throw new Error("The marker-verified local Mailpit URL is missing.");
+  await page.goto(mailpitUrl);
   await expect(page.locator("body")).toContainText("Mailpit");
   await page.screenshot({ path: "test-results/phase7-local-mailpit-preview.png", fullPage: true });
 });

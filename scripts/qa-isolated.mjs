@@ -3,10 +3,10 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { QA_CONTAINER, QA_PORTS, QA_PROJECT_ID, assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
+import { QA_CONTAINER, QA_PORTS, QA_PROFILE, QA_PROFILE_NAME, QA_PROJECT_ID, assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const qaRoot = join(repositoryRoot, ".qa", "phase-4.1-isolated");
+const qaRoot = join(repositoryRoot, ".qa", QA_PROFILE.rootName);
 const projectRoot = join(qaRoot, "project");
 const markerPath = join(qaRoot, ".zevunio-disposable.json");
 
@@ -111,12 +111,12 @@ function updateIsolatedSupabaseConfig() {
     [/"port"\s*:\s*54321/, `"port": ${QA_PORTS.api}`],
     [/"port"\s*:\s*54322/, `"port": ${QA_PORTS.database}`],
     [/"shadow_port"\s*:\s*54320/, `"shadow_port": ${QA_PORTS.shadow}`],
-    [/"port"\s*:\s*54329/, `"port": 56329`],
+    [/"port"\s*:\s*54329/, `"port": ${QA_PORTS.pooler}`],
     [/"port"\s*:\s*54323/, `"port": ${QA_PORTS.studio}`],
     [/"port"\s*:\s*54324/, `"port": ${QA_PORTS.mailpit}`],
-    [/"smtp_port"\s*:\s*54325/, `"smtp_port": 56325`],
+    [/"smtp_port"\s*:\s*54325/, `"smtp_port": ${QA_PORTS.smtp}`],
     [/"port"\s*:\s*54327/, `"port": ${QA_PORTS.analytics}`],
-    [/"inspector_port"\s*:\s*8083/, `"inspector_port": 56328`],
+    [/"inspector_port"\s*:\s*8083/, `"inspector_port": ${QA_PORTS.edgeInspector}`],
     [/http:\/\/127\.0\.0\.1:3000/g, `http://127.0.0.1:${QA_PORTS.app}`],
     [/http:\/\/localhost:3000/g, `http://localhost:${QA_PORTS.app}`],
   ];
@@ -153,12 +153,16 @@ function createIsolatedProject() {
   updateIsolatedSupabaseConfig();
   const marker = {
     disposable: true,
-    markerVersion: 1,
+    markerVersion: QA_PROFILE.markerVersion,
+    profile: QA_PROFILE_NAME,
     markerId: randomBytes(24).toString("hex"),
     projectId: QA_PROJECT_ID,
     databaseContainer: QA_CONTAINER,
+    networkName: QA_PROFILE.networkName,
+    networkId: null,
     createdAt: new Date().toISOString(),
-    ports: { ...QA_PORTS, shadow: QA_PORTS.shadow, studio: QA_PORTS.studio, mailpit: QA_PORTS.mailpit },
+    ports: { ...QA_PORTS },
+    excludedServices: [...QA_PROFILE.excludeServices],
   };
   writeFileSync(markerPath, `${JSON.stringify(marker, null, 2)}\n`, { mode: 0o600, flag: "wx" });
   chmodSync(markerPath, 0o600);
@@ -180,7 +184,10 @@ function syncIsolatedSources() {
 function readMarker() {
   if (!existsSync(markerPath) || !existsSync(projectRoot)) throw new Error("No initialized isolated QA project exists.");
   const marker = JSON.parse(readFileSync(markerPath, "utf8"));
-  if (marker.disposable !== true || marker.markerVersion !== 1 || marker.projectId !== QA_PROJECT_ID || marker.databaseContainer !== QA_CONTAINER) {
+  if (marker.disposable !== true || marker.markerVersion !== QA_PROFILE.markerVersion
+    || (marker.profile ?? "phase41") !== QA_PROFILE_NAME || marker.projectId !== QA_PROJECT_ID
+    || marker.databaseContainer !== QA_CONTAINER || marker.ports?.api !== QA_PORTS.api
+    || marker.ports?.database !== QA_PORTS.database || marker.ports?.app !== QA_PORTS.app) {
     throw new Error("The QA directory marker is invalid. No files or databases were changed.");
   }
   return marker;
@@ -188,10 +195,11 @@ function readMarker() {
 
 function processEnvironment(marker, status = {}) {
   const content = [
-    "NEXT_PUBLIC_APP_URL=http://127.0.0.1:3300",
+    `NEXT_PUBLIC_APP_URL=http://127.0.0.1:${QA_PORTS.app}`,
     `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:${QA_PORTS.api}`,
     `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${status.PUBLISHABLE_KEY ?? ""}`,
     `SUPABASE_SECRET_KEY=${status.SECRET_KEY ?? ""}`,
+    `ZEVUNIO_QA_PROFILE=${QA_PROFILE_NAME}`,
     `ZEVUNIO_QA_MODE=1`,
     `ZEVUNIO_QA_PROJECT_ID=${QA_PROJECT_ID}`,
     `ZEVUNIO_QA_PROJECT_ROOT=${projectRoot}`,
@@ -233,6 +241,58 @@ function statusIsRunning() {
   }
 }
 
+function writeMarker(marker) {
+  writeFileSync(markerPath, `${JSON.stringify(marker, null, 2)}\n`, { mode: 0o600 });
+  chmodSync(markerPath, 0o600);
+}
+
+function ensureQaNetwork(marker) {
+  if (!QA_PROFILE.loopbackOnly) return marker;
+  if (!QA_PROFILE.networkName || marker.networkName !== QA_PROFILE.networkName) {
+    throw new Error("The selected QA profile has no independently configured loopback network.");
+  }
+  const names = run("docker", ["network", "ls", "--filter", `name=^${QA_PROFILE.networkName}$`, "--format", "{{.Name}}"], { quiet: true }).trim().split(/\r?\n/).filter(Boolean);
+  if (names.length > 1 || (names.length === 1 && names[0] !== QA_PROFILE.networkName)) {
+    throw new Error("A similarly named Docker network exists; refusing to attach the disposable project.");
+  }
+  if (names.length === 0) {
+    if (marker.networkId) throw new Error("The marker references a missing QA network. Refusing to replace its identity.");
+    marker.networkId = run("docker", [
+      "network", "create", "--driver", "bridge",
+      "--opt", "com.docker.network.bridge.host_binding_ipv4=127.0.0.1",
+      "--label", `com.zevunio.qa.profile=${QA_PROFILE_NAME}`,
+      "--label", `com.zevunio.qa.marker-id=${marker.markerId}`,
+      QA_PROFILE.networkName,
+    ], { quiet: true }).trim();
+  }
+  const inspected = run("docker", ["network", "inspect", QA_PROFILE.networkName, "--format",
+    '{{.Id}}|{{index .Options "com.docker.network.bridge.host_binding_ipv4"}}|{{index .Labels "com.zevunio.qa.profile"}}|{{index .Labels "com.zevunio.qa.marker-id"}}'], { quiet: true }).trim().split("|");
+  if (inspected[1] !== "127.0.0.1" || inspected[2] !== QA_PROFILE_NAME || inspected[3] !== marker.markerId
+    || (marker.networkId && marker.networkId !== inspected[0])) {
+    throw new Error("The QA network identity or localhost-only binding could not be verified.");
+  }
+  marker.networkId = inspected[0];
+  writeMarker(marker);
+  return marker;
+}
+
+function stopNewQaContainersGracefully() {
+  if (!QA_PROFILE.loopbackOnly) return;
+  const permitted = ["studio", "analytics", "vector", "edge_runtime", "inbucket", "kong", "rest", "realtime", "auth", "storage", "pg_meta", "db"]
+    .map((service) => `supabase_${service}_${QA_PROJECT_ID}`);
+  const running = run("docker", ["ps", "--filter", `label=com.docker.compose.project=${QA_PROJECT_ID}`, "--format", "{{.Names}}"], { quiet: true })
+    .trim().split(/\r?\n/).filter(Boolean);
+  if (running.some((name) => !permitted.includes(name))) {
+    throw new Error("The disposable project has an unexpected container. Refusing automated shutdown.");
+  }
+  const order = permitted.filter((name) => name !== `supabase_db_${QA_PROJECT_ID}`);
+  order.push(`supabase_db_${QA_PROJECT_ID}`);
+  for (const name of order) {
+    if (!running.includes(name)) continue;
+    run("docker", ["stop", "--timeout", "300", name], { quiet: true });
+  }
+}
+
 function writeEnvironmentFromStatus(marker) {
   const status = environmentFromSupabaseStatus();
   let apiPort;
@@ -253,9 +313,18 @@ function writeEnvironmentFromStatus(marker) {
 }
 
 function startSupabase(marker) {
+  marker = ensureQaNetwork(marker);
   if (!statusIsRunning()) {
     say(`Starting isolated Supabase project ${QA_PROJECT_ID} on its reserved QA ports.`);
-    run("npx", ["supabase", "start", "--workdir", projectRoot, "--log-level", "error"], { quiet: true });
+    const args = ["supabase", "start", "--workdir", projectRoot, "--log-level", "error"];
+    if (marker.networkId) args.push("--network-id", marker.networkId);
+    if (QA_PROFILE.excludeServices.length) args.push("--exclude", QA_PROFILE.excludeServices.join(","));
+    try {
+      run("npx", args, { quiet: true });
+    } catch (error) {
+      if (QA_PROFILE.loopbackOnly) stopNewQaContainersGracefully();
+      throw error;
+    }
     if (!restApiIsHealthy()) {
       // The CLI may regard the remaining containers as running and leave a
       // cleanly-exited PostgREST container stopped. Start only this project's
@@ -268,10 +337,18 @@ function startSupabase(marker) {
         // surfacing container configuration or environment values.
       }
     }
-    if (!restApiIsHealthy()) throw new Error("The isolated PostgREST service did not become healthy on its reserved loopback port.");
+    if (!restApiIsHealthy()) {
+      if (QA_PROFILE.loopbackOnly) stopNewQaContainersGracefully();
+      throw new Error("The isolated PostgREST service did not become healthy on its reserved loopback port.");
+    }
   }
   const env = writeEnvironmentFromStatus(marker);
-  assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env });
+  try {
+    assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env });
+  } catch (error) {
+    if (QA_PROFILE.loopbackOnly) stopNewQaContainersGracefully();
+    throw error;
+  }
   return env;
 }
 
@@ -311,7 +388,25 @@ async function runFullQa() {
     rmSync(artifactPath, { recursive: true, force: true });
   }
   const results = [];
-  for (const check of ["qa:isolated:db-lint", "qa:isolated:db-test", "db:test:api", "db:test:notifications", "db:benchmark:notifications", "qa:isolated:academic-catalog", "qa:isolated:search-matrix", "qa:isolated:db-types", "db:test:retention", "lint", "typecheck"]) {
+  const checks = [
+    "qa:isolated:db-lint",
+    "qa:isolated:db-test",
+    "db:test:api",
+    "qa:isolated:institution-search",
+    "db:test:notifications",
+    "db:test:review-communications",
+    "test:review-communications",
+    "test:request-auth-header",
+    "test:qa-isolation",
+    "qa:isolated:academic-catalog",
+    "qa:isolated:search-matrix",
+    "qa:isolated:db-types",
+    "db:test:retention",
+    "lint",
+    "typecheck",
+  ];
+  if (!QA_PROFILE.loopbackOnly) checks.splice(4, 0, "db:benchmark:notifications");
+  for (const check of checks) {
     await recordCheck(results, `npm run ${check}`, () => runPackage(check, env));
   }
   await recordCheck(results, "npm run build", () => runPackage("build", env));
@@ -320,9 +415,14 @@ async function runFullQa() {
     run("npm", ["audit"], { cwd: projectRoot, env });
   });
   await recordCheck(results, "Playwright browser suite", () => runNpx(["playwright", "test"], env));
-  await recordCheck(results, "authenticated opportunity performance suite", () => runPackage("qa:performance", env));
+  if (!QA_PROFILE.loopbackOnly) {
+    await recordCheck(results, "authenticated opportunity performance suite", () => runPackage("qa:performance", env));
+  } else {
+    say("\n[SKIP] 50,000-opportunity benchmark is excluded by the Phase 8.1 owner authorization.");
+  }
+  await recordCheck(results, "volume-preserving stop of the isolated Supabase project", () => stopIsolatedProject());
   const summaryPath = join(qaRoot, "qa-summary.json");
-  writeFileSync(summaryPath, `${JSON.stringify({ completedAt: new Date().toISOString(), projectId: QA_PROJECT_ID, results }, null, 2)}\n`, { mode: 0o600 });
+  writeFileSync(summaryPath, `${JSON.stringify({ completedAt: new Date().toISOString(), profile: QA_PROFILE_NAME, projectId: QA_PROJECT_ID, notRun: QA_PROFILE.loopbackOnly ? ["50,000-opportunity performance benchmark"] : [], results }, null, 2)}\n`, { mode: 0o600 });
   chmodSync(summaryPath, 0o600);
   const failed = results.filter((result) => result.status !== "passed");
   say(`\nQA command sequence completed: ${results.length - failed.length}/${results.length} checks passed; ${failed.length} failed. Summary: ${summaryPath}`);
@@ -333,7 +433,7 @@ async function stopIsolatedProject() {
   const marker = readMarker();
   assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env: loadQaEnv() });
   run("npx", ["supabase", "stop", "--project-id", marker.projectId, "--workdir", projectRoot], { quiet: true });
-  say(`Stopped only the isolated Supabase project ${marker.projectId}; its disposable volumes and local test report remain under .qa/phase-4.1-isolated/.`);
+  say(`Stopped only the isolated ${QA_PROFILE_NAME} Supabase project ${marker.projectId}; its disposable volumes and local test report remain under .qa/${QA_PROFILE.rootName}/.`);
 }
 
 function usage() {

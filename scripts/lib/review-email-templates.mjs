@@ -1,3 +1,5 @@
+import { QA_PORTS } from "../qa-isolated-env.mjs";
+
 const copy = {
   admin_new_submission: "A new organisation event is waiting for review.",
   admin_resubmission: "An updated organisation event has been submitted for review.",
@@ -22,7 +24,7 @@ export function buildReviewEmail({ subject, body, targetPath, appOrigin, templat
   const key = String(templateKey ?? "");
   if (!cleanSubject || !copy[key]) throw new Error("review_email_template_invalid");
   const origin = new URL(appOrigin);
-  if (origin.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(origin.hostname) || origin.port !== "3300") {
+  if (origin.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(origin.hostname) || origin.port !== String(QA_PORTS.app)) {
     throw new Error("review_email_origin_not_qa");
   }
   if (typeof targetPath !== "string" || !targetPath.startsWith("/") || targetPath.startsWith("//") || /[\r\n\u0000-\u001f]/.test(targetPath)) {

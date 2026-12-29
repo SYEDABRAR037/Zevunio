@@ -123,7 +123,7 @@ export function ReviewCommunicationSettingsForm({ settings, telegramStatus, emai
     </form>
     {isAdministrator && <section className="mt-10 border-t border-slate-200 pt-7">
       <h2 className="text-lg font-semibold text-brand-ink">Local synthetic QA</h2>
-      <p className="mt-2 text-sm leading-6 text-slate-600">This control is available only when the application is explicitly connected to the isolated QA API on port 56321 and app on port 3300. The worker sends Mailpit messages only to fictional accounts.</p>
+      <p className="mt-2 text-sm leading-6 text-slate-600">This control is available only when the application is connected to the explicitly selected, marker-verified local QA profile. The worker sends Mailpit messages only to fictional accounts.</p>
       {qaAvailable ? <form action={queueSyntheticReviewCommunicationTest} className="mt-3"><button className="min-h-10 rounded-xl border border-brand-primary px-4 text-sm font-semibold text-brand-primary-contrast hover:bg-violet-50" type="submit">Queue a synthetic test notification</button></form>
         : <p className="mt-3 text-sm text-slate-600"><ShieldCheck aria-hidden="true" className="mr-1 inline size-4" />The synthetic test control is unavailable outside the isolated QA application.</p>}
     </section>}

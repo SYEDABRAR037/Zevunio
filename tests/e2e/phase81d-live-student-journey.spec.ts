@@ -5,6 +5,8 @@ import type { Database } from "@/types/database.types";
 import { expect, test } from "./qa-test";
 import {
   getLocalTestCredential,
+  getQaAppOrigin,
+  getQaPort,
   getSyntheticProfilePhotoPath,
   getSyntheticReferralStateForTest,
   getSyntheticStudentDocumentPath,
@@ -27,7 +29,7 @@ function mobileClient() {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const parsed = url ? new URL(url) : null;
   if (process.env.ZEVUNIO_QA_MODE !== "1" || !url || !key || !parsed
-    || !["127.0.0.1", "localhost"].includes(parsed.hostname) || parsed.port !== "56321") {
+    || !["127.0.0.1", "localhost"].includes(parsed.hostname) || parsed.port !== String(getQaPort("apiPort"))) {
     throw new Error("The Phase 8.1D mobile-contract test requires the marker-verified local publishable client configuration.");
   }
   return createClient<Database>(url, key, {
@@ -141,7 +143,7 @@ test("live web and authenticated mobile API student journey qualifies and revers
   const administrator = getLocalTestCredential("administrator");
   const verificationReviewer = getLocalTestCredential("moderator");
   const baseURL = process.env.NEXT_PUBLIC_APP_URL;
-  if (baseURL !== "http://127.0.0.1:3300") throw new Error("The live student journey may run only against the marker-verified QA application.");
+  if (baseURL !== getQaAppOrigin()) throw new Error("The live student journey may run only against the marker-verified QA application.");
   const referrerContext = await browser.newContext({ baseURL });
   const adminContext = await browser.newContext({ baseURL });
   const referrerPage = await referrerContext.newPage();

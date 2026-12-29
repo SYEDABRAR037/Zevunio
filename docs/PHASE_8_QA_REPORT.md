@@ -426,3 +426,32 @@ All ten current source pgTAP files (510 assertions) passed using rollback-only d
 ## Phase 8.1E security and accessibility continuation — 2026-12-29
 
 This continuation added same-origin checks to both cookie-authenticated verification upload endpoints, extended explicit no-store response handling to additional private routes, and added conservative application-wide browser security headers. Three Chromium regressions were added for the headers, private-page cache policy and cross-origin upload denial. They were discovered but not run because the marker-bound QA configuration and synthetic credentials were unavailable as readable File Provider contents. No database, owner account, native runtime or external provider was used. The full scope and findings are in [PHASE_8_1E_SECURITY_ACCESSIBILITY_REPORT.md](PHASE_8_1E_SECURITY_ACCESSIBILITY_REPORT.md). Phase 8.1 remains incomplete. Phase 9 has not started.
+
+## Independent QA profile recovery — 2026-12-29
+
+The owner authorized a separate `ZevunioPhase81QA` project under `.qa/phase-8.1-isolated/project`, with API/database ports 57321/57322 and app port 3400. The existing `ZevunioPhase41QA` project was left stopped and intact. The regular project at 54322 and all other Docker projects were not reset, restarted or queried for account data. No migration or fixture seeding ran in the new project.
+
+The new profile is explicitly allowlisted and has a distinct project ID, marker, Docker bridge network and named PostgreSQL/Storage volumes. Its copied Supabase configuration and owner-only local environment were created. Docker reported an 8.32 GB memory limit, about 4,915 MiB in running containers at preflight, 11 GiB host free space, and all ten reserved host ports free. No images, caches or volumes were deleted.
+
+### Startup defect and safety outcome
+
+The first start reached the new Supabase containers, then the QA guard rejected the copied config because its parser omitted `shadow_port`. The profile stopped only its own containers with a 300-second Docker stop timeout. A unit regression was added and the parser now includes `shadow_port`.
+
+The second start reached the runtime host-binding check and was rejected. The dedicated network reports the intended `com.docker.network.bridge.host_binding_ipv4=127.0.0.1` option, while the newly created Supabase containers expose empty `HostIp` entries in Docker's configured `PortBindings`. The guard therefore could not certify IPv4-loopback-only publication and stopped only the new project containers. The new project remains stopped. Its fresh database and Storage volumes, marker and network are preserved. No migration, database reset, fixture import, application launch or authenticated test followed.
+
+Docker's bridge documentation says the network option changes the default host address for published ports when the publishing request omits one. Supabase CLI documents `--network-id` as selecting a Docker network and `--exclude` for optional services. The installed CLI accepted both options, but the effective Supabase service bindings did not meet the project's runtime loopback assertion. See [Docker bridge network options](https://docs.docker.com/engine/network/drivers/bridge/) and [Supabase CLI reference](https://supabase.com/docs/reference/cli/global-flags).
+
+### Executed checks
+
+- QA profile and guard unit tests passed 9/9. These cover profile separation, wrong project/marker/ports, credential presence, host binding rejection, and parsing of the shadow database port.
+- Review communication and provider adapter unit tests passed 14/14.
+- Request authentication-header tests passed 5/5.
+- JavaScript syntax checks passed for the changed QA profile and guard modules.
+- Docker preflight confirmed the original Phase41 containers were stopped. Its Analytics container remains at the previously acknowledged exit code 137. No old container or volume was modified.
+- The direct Playwright helper now checks the Phase81 marker, network labels and every running project container's published bindings. This prevents a standalone browser invocation from skipping the central runner's loopback gate. TypeScript and targeted ESLint checks passed for this change. Browser execution remains blocked by the service-binding finding above.
+
+Database lint/pgTAP, REST and Storage, institution import/search, retention, database-backed notification and referral integrations, Playwright, rendered accessibility, responsive testing and CSP compatibility were not run because a verified safe service binding was unavailable. `npm run lint` passed. The `npm run typecheck` script stopped in `next typegen` with `EPERM` while writing `.next/types/routes.d.ts`; direct `npx tsc --noEmit --tsBuildInfoFile /private/tmp/zevunio-phase81-typecheck.tsbuildinfo` passed. The production build was not run. `npm audit --audit-level=low` passed with 0 vulnerabilities after the sandboxed registry request failed and an approved read-only retry succeeded. Android and iOS tasks were not started. Phase 8.1 remains incomplete. Phase 9 has not started.
+
+### Required resolution
+
+Do not run `qa:phase81:prepare`, `qa:phase81:browser` or `qa:phase81:test` while the loopback guard fails. The next step is a separately approved solution that causes Supabase's actual published host bindings to be explicitly `127.0.0.1`, followed by reinspection of every published service. Do not weaken the guard, set a global Docker daemon option, or use a wildcard binding to continue.

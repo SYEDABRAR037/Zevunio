@@ -1,5 +1,5 @@
 import { requireAdministrator } from "@/features/auth/server/access";
-import { getReviewProviderStatus, isIsolatedQaSupabaseUrl, isTelegramDeliveryConfigured, isTelegramLinkingConfigured } from "@/features/notifications/review-communication-config";
+import { getReviewProviderStatus, isIsolatedQaAppOrigin, isIsolatedQaSupabaseUrl, isTelegramDeliveryConfigured, isTelegramLinkingConfigured } from "@/features/notifications/review-communication-config";
 import { ReviewCommunicationSettingsForm, type RecentReviewDelivery, type ReviewCommunicationSettings } from "@/features/notifications/review-communication-settings";
 import type { TelegramLinkStatus } from "@/features/notifications/telegram-link-panel";
 
@@ -28,6 +28,6 @@ export default async function AdminReviewNotificationSettingsPage({ searchParams
   const settings = result.data ? { ...defaults, ...(result.data as unknown as ReviewCommunicationSettings) } : defaults;
   const telegramStatus = telegram.data ? { ...telegramDefaults, ...(telegram.data as unknown as TelegramLinkStatus) } : telegramDefaults;
   return <ReviewCommunicationSettingsForm settings={settings} telegramStatus={telegramStatus} providerStatus={getReviewProviderStatus()} telegramLinkingConfigured={isTelegramLinkingConfigured()} telegramTestConfigured={isTelegramDeliveryConfigured()} emailBudget={(budget.data?.[0] ?? null) as Parameters<typeof ReviewCommunicationSettingsForm>[0]["emailBudget"]} returnPath="/admin/settings/notifications" isAdministrator qaAvailable={
-    isIsolatedQaSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) && process.env.NEXT_PUBLIC_APP_URL === "http://127.0.0.1:3300"
+    isIsolatedQaSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) && isIsolatedQaAppOrigin(process.env.NEXT_PUBLIC_APP_URL)
   } recentDelivery={(deliveries.data ?? []) as RecentReviewDelivery[]} notice={params.saved ? "saved" : params.test === "queued" ? "queued" : params.error ? `error-${params.error}` : undefined} />;
 }

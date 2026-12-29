@@ -1,8 +1,29 @@
-export function isIsolatedQaSupabaseUrl(value: string | undefined) {
+function selectedQaPorts(env: NodeJS.ProcessEnv = process.env) {
+  const profile = env.ZEVUNIO_QA_PROFILE ?? "phase41";
+  if (profile === "phase41") return { api: "56321", app: "3300" };
+  if (profile === "phase81") return { api: "57321", app: "3400" };
+  return null;
+}
+
+export function isIsolatedQaSupabaseUrl(value: string | undefined, env: NodeJS.ProcessEnv = process.env) {
   if (!value) return false;
+  const ports = selectedQaPorts(env);
+  if (!ports) return false;
   try {
     const url = new URL(value);
-    return url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname) && url.port === "56321";
+    return url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname) && url.port === ports.api;
+  } catch {
+    return false;
+  }
+}
+
+export function isIsolatedQaAppOrigin(value: string | undefined, env: NodeJS.ProcessEnv = process.env) {
+  const ports = selectedQaPorts(env);
+  if (!value || !ports) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname)
+      && url.port === ports.app && url.pathname === "/" && !url.username && !url.password && !url.search && !url.hash;
   } catch {
     return false;
   }
@@ -24,7 +45,7 @@ export function isTelegramDeliveryConfigured(env: NodeJS.ProcessEnv = process.en
 }
 
 export function getReviewProviderStatus(env: NodeJS.ProcessEnv = process.env): ReviewProviderStatus {
-  const qa = isIsolatedQaSupabaseUrl(env.NEXT_PUBLIC_SUPABASE_URL) && env.NEXT_PUBLIC_APP_URL === "http://127.0.0.1:3300";
+  const qa = isIsolatedQaSupabaseUrl(env.NEXT_PUBLIC_SUPABASE_URL, env) && isIsolatedQaAppOrigin(env.NEXT_PUBLIC_APP_URL, env);
   const brevoConfigured = Boolean(env.BREVO_API_KEY && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.BREVO_SENDER_EMAIL ?? ""));
   const brevoEnabled = brevoConfigured && env.ZEVUNIO_BREVO_ENABLED === "true" && env.ZEVUNIO_EXTERNAL_DELIVERY_APPROVED === "true";
   const telegramDeliveryConfigured = isTelegramDeliveryConfigured(env);

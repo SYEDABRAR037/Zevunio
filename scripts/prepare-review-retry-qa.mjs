@@ -4,6 +4,7 @@ import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import nextEnv from "@next/env";
 import { createClient } from "@supabase/supabase-js";
+import { QA_CONTAINER } from "./qa-isolated-env.mjs";
 import { assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 
 const projectRoot = process.env.ZEVUNIO_QA_PROJECT_ROOT;
@@ -24,7 +25,7 @@ const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const secretKey = process.env.SUPABASE_SECRET_KEY;
 const container = process.env.ZEVUNIO_LOCAL_DB_CONTAINER;
 if (!apiUrl || !publishableKey?.startsWith("sb_publishable_") || !secretKey?.startsWith("sb_secret_")
-  || container !== "supabase_db_ZevunioPhase41QA") throw new Error("The isolated QA target is incomplete.");
+  || container !== QA_CONTAINER) throw new Error("The isolated QA target is incomplete.");
 
 const userClient = createClient(apiUrl, publishableKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
 const serviceClient = createClient(apiUrl, secretKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });

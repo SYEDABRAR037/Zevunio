@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdministrator, requireAuthenticatedUser } from "@/features/auth/server/access";
-import { isIsolatedQaSupabaseUrl, isTelegramLinkingConfigured } from "@/features/notifications/review-communication-config";
+import { isIsolatedQaAppOrigin, isIsolatedQaSupabaseUrl, isTelegramLinkingConfigured } from "@/features/notifications/review-communication-config";
 
 function checked(formData: FormData, key: string) { return formData.get(key) === "on"; }
 function route(formData: FormData) {
@@ -88,7 +88,7 @@ export async function disconnectTelegramAction() {
 
 export async function queueSyntheticReviewCommunicationTest() {
   const { supabase } = await requireAdministrator("/admin/settings/notifications");
-  if (!isIsolatedQaSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) || process.env.NEXT_PUBLIC_APP_URL !== "http://127.0.0.1:3300") {
+  if (!isIsolatedQaSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) || !isIsolatedQaAppOrigin(process.env.NEXT_PUBLIC_APP_URL)) {
     redirect("/admin/settings/notifications?error=qa_only");
   }
   const { data: opportunity, error: opportunityError } = await supabase.from("opportunities").select("id")

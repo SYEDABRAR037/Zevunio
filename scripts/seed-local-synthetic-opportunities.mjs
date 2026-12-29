@@ -7,9 +7,10 @@ nextEnv.loadEnvConfig(process.cwd());
 const apiUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 if (!apiUrl) throw new Error("The local Supabase URL must be configured in the ignored environment file.");
 const localUrl = new URL(apiUrl);
-const expectedApiPort = process.env.ZEVUNIO_QA_MODE === "1" ? "56321" : "54321";
+let expectedApiPort = "54321";
 if (process.env.ZEVUNIO_QA_MODE === "1") {
-  const { assertIsolatedQaEnvironment } = await import("./qa-isolated-env.mjs");
+  const { QA_PORTS, assertIsolatedQaEnvironment } = await import("./qa-isolated-env.mjs");
+  expectedApiPort = String(QA_PORTS.api);
   assertIsolatedQaEnvironment({ projectRoot: process.cwd(), requireServices: true });
 }
 if (localUrl.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(localUrl.hostname) || localUrl.port !== expectedApiPort) {

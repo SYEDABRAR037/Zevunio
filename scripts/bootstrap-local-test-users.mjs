@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import nextEnv from "@next/env";
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
+import { QA_PORTS, assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 
 const { loadEnvConfig } = nextEnv;
 loadEnvConfig(process.cwd());
@@ -19,12 +20,11 @@ const parsedApiUrl = new URL(apiUrl);
 if (process.env.ZEVUNIO_QA_MODE !== "1") {
   throw new Error("Synthetic role-account rotation is permitted only in the marked isolated QA environment.");
 }
-const { assertIsolatedQaEnvironment } = await import("./qa-isolated-env.mjs");
 assertIsolatedQaEnvironment({ projectRoot: process.cwd(), requireServices: true });
 if (
   parsedApiUrl.protocol !== "http:"
   || !["127.0.0.1", "localhost"].includes(parsedApiUrl.hostname)
-  || parsedApiUrl.port !== "56321"
+  || parsedApiUrl.port !== String(QA_PORTS.api)
   || !secretKey.startsWith("sb_secret_")
 ) {
   throw new Error("Refusing to modify accounts unless the Supabase API URL and key are local-development values.");
