@@ -67,9 +67,9 @@ At 50,000 rows, the Opportunity Radar p95 was under the prior 500 ms engineering
 
 Screenshots and HTML reports are local synthetic test artifacts under the ignored `.qa/phase-4.1-isolated/project/test-results/` and `playwright-report/` directories. They are intentionally excluded from Git.
 
-- [Student referrals and share controls](/Users/syedabrarahmed/Desktop/Zevunio/.qa/phase-4.1-isolated/project/test-results/phase71-student-referrals.png)
-- [Referral signup invitation](/Users/syedabrarahmed/Desktop/Zevunio/.qa/phase-4.1-isolated/project/test-results/phase71-signup-invitation.png)
-- [Administrator referral controls](/Users/syedabrarahmed/Desktop/Zevunio/.qa/phase-4.1-isolated/project/test-results/phase71-admin-referrals.png)
+- Student referrals and share controls screenshot, retained only as an ignored local QA artifact
+- Referral signup invitation screenshot, retained only as an ignored local QA artifact
+- Administrator referral controls screenshot, retained only as an ignored local QA artifact
 - Full test report: `.qa/phase-4.1-isolated/project/playwright-report/index.html`
 - Runner summary and measurements: `.qa/phase-4.1-isolated/qa-summary.json` and `.qa/phase-4.1-isolated/performance.json`
 

@@ -18,6 +18,18 @@ function jsonResponse(result: UploadResult) {
   });
 }
 
+function hasTrustedCookieOrigin(request: Request) {
+  if (request.headers.has("authorization")) return true;
+  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
+  const requestOrigin = request.headers.get("origin");
+  if (!configuredOrigin || !requestOrigin) return false;
+  try {
+    return new URL(configuredOrigin).origin === requestOrigin;
+  } catch {
+    return false;
+  }
+}
+
 function isUploadFile(value: FormDataEntryValue | null): value is File {
   return value !== null && typeof value !== "string" && typeof value.arrayBuffer === "function";
 }
@@ -61,6 +73,7 @@ async function cleanupObject(admin: ReturnType<typeof createSupabaseAdminClient>
 
 export async function submitStudentVerificationImage(request: Request) {
   if (!verificationUploadsEnabled()) return jsonResponse({ status: 404, message: "Verification uploads are disabled." });
+  if (!hasTrustedCookieOrigin(request)) return jsonResponse({ status: 403, message: "Request origin was not accepted." });
   const parsed = await readUpload(request);
   if ("status" in parsed) return jsonResponse(parsed);
 
@@ -120,6 +133,7 @@ export async function submitStudentVerificationImage(request: Request) {
 
 export async function submitOrganisationVerificationImage(request: Request, organisationId: string) {
   if (!verificationUploadsEnabled()) return jsonResponse({ status: 404, message: "Verification uploads are disabled." });
+  if (!hasTrustedCookieOrigin(request)) return jsonResponse({ status: 403, message: "Request origin was not accepted." });
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(organisationId)) {
     return jsonResponse({ status: 404, message: "Organisation application was not found." });
   }

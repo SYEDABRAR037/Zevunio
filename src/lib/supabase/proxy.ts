@@ -2,7 +2,25 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/types/database.types";
 
-const privateRoutePrefixes = ["/dashboard", "/explore", "/saved", "/submissions", "/opportunities", "/settings", "/onboarding", "/verification", "/organiser", "/admin"];
+const privateRoutePrefixes = [
+  "/dashboard",
+  "/explore",
+  "/saved",
+  "/submissions",
+  "/opportunities",
+  "/settings",
+  "/onboarding",
+  "/verification",
+  "/organiser",
+  "/admin",
+  "/account",
+  "/profile",
+  "/notifications",
+  "/referrals",
+  "/signup/check-email",
+  "/signup/resend",
+  "/reset-password",
+];
 
 export async function updateSupabaseSession(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
