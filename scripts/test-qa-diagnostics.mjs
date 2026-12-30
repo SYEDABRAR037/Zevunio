@@ -187,8 +187,8 @@ test("pgTAP requires a valid plan and one observed result per planned assertion"
   assert.equal(assertionFailure.failed_tests, 1);
 });
 
-test("ten successful SQL diagnostics aggregate exactly 510 passing assertions", () => {
-  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230];
+test("twelve successful SQL diagnostics aggregate exactly 602 passing assertions", () => {
+  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 54, 38];
   const records = plannedPerFile.map((count) => ({
     diagnostic: {
       status: "passed",
@@ -202,31 +202,31 @@ test("ten successful SQL diagnostics aggregate exactly 510 passing assertions", 
     processError: false,
   }));
 
-  assert.deepEqual(aggregatePgTapDiagnostics(records, 10, 510), {
+  assert.deepEqual(aggregatePgTapDiagnostics(records, 12, 602), {
     status: "passed",
-    fileCount: 10,
-    executedAssertions: 510,
-    passedAssertions: 510,
+    fileCount: 12,
+    executedAssertions: 602,
+    passedAssertions: 602,
     failedAssertions: 0,
   });
   assert.equal(aggregatePgTapDiagnostics(records.map((record, index) => index === 0
     ? { ...record, processStatus: 1 }
-    : record), 10, 510).status, "failed");
-  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 10, 510).status, "failed");
+    : record), 12, 602).status, "failed");
+  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 12, 602).status, "failed");
 });
 
-test("the isolated database runner uses guarded rollback-only psql and enforces the 510 assertion inventory", () => {
+test("the isolated database runner uses guarded rollback-only psql and enforces the 602 assertion inventory", () => {
   const runner = readFileSync(new URL("./qa-isolated-database.mjs", import.meta.url), "utf8");
   const diagnostics = readFileSync(new URL("./qa-diagnostics.mjs", import.meta.url), "utf8");
   const files = readdirSync(new URL("../supabase/tests/database/", import.meta.url)).filter((file) => file.endsWith(".sql"));
   const planned = files.reduce((sum, file) => sum + Number(readFileSync(new URL("../supabase/tests/database/" + file, import.meta.url), "utf8").match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0), 0);
-  assert.equal(files.length, 10);
-  assert.equal(planned, 510);
+  assert.equal(files.length, 12);
+  assert.equal(planned, 602);
   assert.match(runner, /assertIsolatedQaEnvironment\(\{ projectRoot: QA_PROJECT_ROOT, requireServices: true, env \}\)/);
   assert.match(runner, /"docker", \["exec", "-i", QA_CONTAINER, "psql"/);
   assert.match(runner, /"--set=ON_ERROR_STOP=1"/);
   assert.match(runner, /diagnostic\.status !== "passed"/);
-  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 10, 510\)/);
+  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 12, 602\)/);
   assert.match(diagnostics, /diagnostic\.executed_tests/);
   assert.match(diagnostics, /diagnostic\.passed_tests/);
   assert.match(diagnostics, /diagnostic\.failed_tests/);
@@ -342,7 +342,7 @@ test("hosted workflow remains manual-only, read-only and artifact-free", () => {
   assert.match(workflow, /@249970729cb0ef3589644e2896645e5dc5ba9c38/);
 });
 
-test("focused Playwright mode selects five exact known failures and rejects an incomplete selection", () => {
+test("focused Playwright mode selects exact known failures and rejects an incomplete selection", () => {
   const runner = readFileSync(new URL("./qa-isolated.mjs", import.meta.url), "utf8");
   const expectedTitles = [
     "student confirms email, logs in, gets protected access, and recovers a password",
@@ -350,9 +350,12 @@ test("focused Playwright mode selects five exact known failures and rejects an i
     "web and mobile bookmark and notification preference changes share persisted state",
     "student upload distinguishes cookie, empty/malformed Authorization, invalid bearer, and valid bearer modes",
     "authorised organiser cookie uploads require the trusted origin and do not mutate evidence on rejection",
+    "ambassador intake remains disabled and the public page clearly shows its unavailable state",
+    "ambassador dashboard is student-gated and administrator settings keep campaign publishing disabled",
+    "administrator ambassador work queues render while ordinary students cannot open them",
   ];
   for (const title of expectedTitles) assert.ok(runner.includes(title), "focused suite includes " + title);
-  assert.match(runner, /report\?\.discovered_tests !== 5/);
+  assert.match(runner, /report\?\.discovered_tests !== 8/);
   assert.match(runner, /PLAYWRIGHT-FOCUSED-INVENTORY/);
 });
 

@@ -1,0 +1,58 @@
+import Link from "next/link";
+import { ArrowLeft, ListChecks, ShieldCheck } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { requireAdministrator } from "@/features/auth/server/access";
+import { getAdminAmbassadorConfiguration, getAdminAmbassadorProgrammes } from "@/features/ambassadors/server/data";
+import { getAdminAmbassadorCampaigns, getAdminAmbassadorTaskAssignees, getAdminAmbassadorTasks } from "@/features/ambassadors/server/workspace-data";
+import { createAmbassadorTaskAction, setAmbassadorTaskStatusAction } from "@/features/ambassadors/workspace-actions";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Ambassador task assignments" };
+const categories = [
+  ["campus_promotion", "Campus promotion"], ["instagram_content", "Instagram content"], ["linkedin_content", "LinkedIn content"],
+  ["promotional_reels", "Promotional Reels"], ["poster_distribution", "Campus poster distribution"],
+  ["awareness_session", "Opportunity-awareness session"], ["club_outreach", "College club outreach"],
+  ["opportunity_promotion", "Verified opportunity promotion"], ["student_feedback", "Student feedback"],
+  ["training_completion", "Training completion"], ["campus_partnership", "Campus partnership"],
+];
+const date = (value: string) => new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) + " IST";
+
+export default async function AdminAmbassadorTasksPage(props: PageProps<"/admin/ambassadors/tasks">) {
+  const { supabase } = await requireAdministrator("/admin/ambassadors/tasks");
+  const query = await props.searchParams;
+  const offset = Math.max(0, Math.min(100000, Number.parseInt(typeof query.offset === "string" ? query.offset : "0", 10) || 0));
+  const [config, programmes, campaigns, assignees, tasks] = await Promise.all([
+    getAdminAmbassadorConfiguration(supabase), getAdminAmbassadorProgrammes(supabase),
+    getAdminAmbassadorCampaigns(supabase), getAdminAmbassadorTaskAssignees(supabase), getAdminAmbassadorTasks(supabase, offset),
+  ]);
+  const activeCampaigns = campaigns.rows.filter((item) => item.status === "active");
+  const notice = typeof query.notice === "string" ? query.notice.slice(0, 180) : "";
+  return <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
+    <Link href="/admin/ambassadors" className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-slate-600"><ArrowLeft aria-hidden="true" className="size-4"/>Ambassador administration</Link>
+    <header><p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-700">Administrator workspace</p><h1 className="mt-2 text-3xl font-semibold text-brand-ink">Task assignments</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Assignments are scoped to active memberships. Evidence is text or a public HTTPS URL and is never fetched. File uploads and automatic approval are unavailable.</p></header>
+    <nav aria-label="Campaign administration" className="flex flex-wrap gap-2"><Link href="/admin/ambassadors/campaigns" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-3 text-sm font-semibold">Campaigns</Link><Link href="/admin/ambassadors/campaigns/resources" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-3 text-sm font-semibold">Approved resources</Link><Link href="/admin/ambassadors/reviews" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-3 text-sm font-semibold">Contribution review</Link></nav>
+    {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{notice}</p>}
+    {!config.campaigns_enabled && <Card className="border-amber-200 bg-amber-50 p-4"><p className="flex items-center gap-2 text-sm font-semibold text-amber-950"><ShieldCheck aria-hidden="true" className="size-4"/>Task publishing is disabled by the private default-off feature gate.</p><p className="mt-1 text-sm text-amber-900">The database rejects task creation and reactivation until a separately approved owner operation. No UI here can enable it.</p></Card>}
+    <section aria-labelledby="create-task"><h2 id="create-task" className="text-xl font-semibold text-brand-ink">Create and assign a task</h2>{programmes.flatMap((programme) => programme.cohorts.map((cohort) => {
+      const candidates = assignees.rows.filter((member) => member.cohort_id === cohort.cohort_id);
+      const scopedCampaigns = activeCampaigns.filter((campaign) => campaign.cohort_id === cohort.cohort_id);
+      return <Card key={cohort.cohort_id} className="mt-3 p-5"><p className="text-xs font-bold uppercase tracking-wide text-violet-700">{programme.name} · {cohort.name} · {cohort.status}</p>
+        {candidates.length === 0 ? <p className="mt-3 text-sm text-slate-600">No current active, eligible ambassadors are available in this cohort.</p> : <form action={createAmbassadorTaskAction} className="mt-4 grid gap-4">
+          <input type="hidden" name="cohort_id" value={cohort.cohort_id}/>
+          <fieldset className="rounded-xl border border-slate-200 p-3"><legend className="px-1 text-xs font-bold">Active assignees</legend><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{candidates.map((member) => <label key={member.membership_id} className="flex min-h-10 items-start gap-2 rounded-lg bg-slate-50 p-2 text-sm"><input type="checkbox" name="membership_id" value={member.membership_id} className="mt-1 size-4 accent-violet-700"/><span className="font-medium text-slate-800">{member.student_name}<span className="block text-xs font-normal text-slate-500">{member.college_name}</span></span></label>)}</div></fieldset>
+          <div className="grid gap-3 md:grid-cols-2"><label className="text-sm font-semibold">Task title<input required name="title" minLength={3} maxLength={160} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 px-3 font-normal"/></label><label className="text-sm font-semibold">Task category<select name="category" className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-normal">{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="text-sm font-semibold md:col-span-2">Description<textarea required name="description" minLength={20} maxLength={8000} rows={3} className="mt-1 block w-full rounded-lg border border-slate-300 p-3 font-normal"/></label>
+            <label className="text-sm font-semibold md:col-span-2">Instructions<textarea required name="instructions" minLength={20} maxLength={8000} rows={3} className="mt-1 block w-full rounded-lg border border-slate-300 p-3 font-normal"/></label>
+            <label className="text-sm font-semibold">Estimated effort in minutes<input required type="number" name="estimated_minutes" min={5} max={600} defaultValue={30} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 px-3 font-normal"/></label><label className="text-sm font-semibold">Deadline (India time)<input required type="datetime-local" name="due_at" className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 px-3 font-normal"/></label>
+            <label className="text-sm font-semibold">Active campaign (optional)<select name="campaign_id" defaultValue="" className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-normal"><option value="">No campaign association</option>{scopedCampaigns.map((campaign) => <option key={campaign.campaign_id} value={campaign.campaign_id}>{campaign.title}</option>)}</select></label><label className="text-sm font-semibold">Maximum submissions<input required type="number" name="submission_limit" min={1} max={10} defaultValue={3} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 px-3 font-normal"/></label>
+            <label className="text-sm font-semibold">Evidence requirements<textarea required name="evidence_requirements" minLength={10} maxLength={3000} rows={2} className="mt-1 block w-full rounded-lg border border-slate-300 p-3 font-normal"/></label><label className="text-sm font-semibold">Review criteria<textarea required name="review_criteria" minLength={10} maxLength={3000} rows={2} className="mt-1 block w-full rounded-lg border border-slate-300 p-3 font-normal"/></label>
+          </div><button disabled={!config.campaigns_enabled} className="min-h-11 justify-self-start rounded-lg bg-brand-ink px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Assign task</button>
+        </form>}
+      </Card>;
+    }))}</section>
+    <section aria-labelledby="task-list"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 id="task-list" className="text-xl font-semibold text-brand-ink">Task lifecycle</h2><p className="mt-1 text-sm text-slate-600">{tasks.total} records · 25 per page.</p></div><Link href="/admin/ambassadors/reviews" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm font-semibold"><ListChecks aria-hidden="true" className="size-4"/>Submission review queue</Link></div>
+      {tasks.rows.length === 0 ? <Card className="mt-3 border-dashed p-5 text-sm text-slate-600">No tasks have been created.</Card> : <div className="mt-3 space-y-3">{tasks.rows.map((task) => {const next = task.status === "assigned" ? ["paused", "completed", "cancelled"] : task.status === "paused" ? ["assigned", "cancelled"] : []; return <Card key={task.task_id} className="p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-violet-700">{task.cohort_name} · {task.category.replaceAll("_", " ")}</p><h3 className="mt-1 font-semibold text-brand-ink">{task.title}</h3><p className="mt-2 text-sm text-slate-600">{task.campaign_title ?? "No campaign"} · {task.assignee_count} assignees · due {date(task.due_at)}</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold capitalize text-slate-700">{task.status}</span></div>{next.length > 0 && <form action={setAmbassadorTaskStatusAction} className="mt-4 grid gap-2 sm:grid-cols-[220px_1fr_auto]"><input type="hidden" name="task_id" value={task.task_id}/><label className="sr-only" htmlFor={`task-state-${task.task_id}`}>Next status for {task.title}</label><select id={`task-state-${task.task_id}`} name="status" className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm">{next.map((status) => <option key={status} value={status}>{status}</option>)}</select><label className="sr-only" htmlFor={`task-reason-${task.task_id}`}>Cancellation reason for {task.title}</label><input id={`task-reason-${task.task_id}`} name="reason" maxLength={1000} placeholder="Cancellation reason when cancelling" className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm"/><button className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-semibold">Record transition</button></form>}</Card>;})}</div>}
+      {tasks.total > 25 && <nav aria-label="Task pages" className="flex justify-end gap-2"><Link href={`/admin/ambassadors/tasks?offset=${Math.max(0, offset - 25)}`} className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-3 text-sm font-semibold">Previous</Link><Link href={`/admin/ambassadors/tasks?offset=${offset + 25}`} className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-3 text-sm font-semibold">Next</Link></nav>}
+    </section>
+  </main>;
+}

@@ -32,6 +32,7 @@ const AdminApplication = z.object({ application_id: z.string().uuid(), applicant
     new_status: z.string(), applicant_feedback: z.string().nullable(), internal_note: z.string().nullable(), actor_kind: z.string(), created_at: z.string() })) });
 const Membership = z.object({ membership_id: z.string().uuid(), applicant_user_id: z.string().uuid(), applicant_name: z.string(),
   programme_name: z.string(), cohort_name: z.string(), college_name: z.string(), status: z.string(), training_completed: z.boolean(),
+  training_review_status: z.enum(["pending", "approved", "changes_requested"]),
   permissions: z.array(z.string()), status_reason: z.string().nullable(), updated_at: z.string() });
 const MyMembership = z.object({ membership_id: z.string().uuid(), programme_name: z.string(), cohort_name: z.string(), college_name: z.string(),
   status: z.string(), training_completed: z.boolean(), permissions: z.array(z.string()), starts_at: z.string(), ends_at: z.string(),
@@ -68,7 +69,7 @@ export async function getAvailableAmbassadorCohorts(client: SupabaseClient<Datab
   return call(client, "my_campus_ambassador_available_cohorts", {}, z.array(AvailableCohort));
 }
 export async function getAdminAmbassadorConfiguration(client: SupabaseClient<Database>) {
-  return call(client, "admin_campus_ambassador_configuration", {}, z.object({ applications_enabled: z.boolean(), enablement: z.string() }));
+  return call(client, "admin_campus_ambassador_configuration", {}, z.object({ applications_enabled: z.boolean(), campaigns_enabled: z.boolean(), enablement: z.string() }));
 }
 export async function getAdminAmbassadorProgrammes(client: SupabaseClient<Database>) {
   return call(client, "admin_campus_ambassador_programmes", {}, z.array(AdminProgramme));

@@ -51,8 +51,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" ]]; then
-            echo "Select the reviewed feature/phase-8-flutter-mobile-app branch." >&2
+          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" \
+             && "$GITHUB_REF" != "refs/heads/feature/phase-9d-campus-ambassador" ]]; then
+            echo "Select the reviewed Phase 8 or Phase 9D feature branch." >&2
             exit 1
           fi
           echo "Commit: $GITHUB_SHA"
@@ -89,7 +90,7 @@ jobs:
           {
             echo "## Zevunio Phase 8.1E"
             echo
-            echo "- Branch: feature/phase-8-flutter-mobile-app"
+            echo "- Branch: ${GITHUB_REF#refs/heads/}"
             echo "- QA scope: ${ZEVUNIO_QA_SCOPE:-full}"
             echo "- Commit: $GITHUB_SHA"
             echo "- Isolated QA outcome: ${QA_OUTCOME:-not-started}"

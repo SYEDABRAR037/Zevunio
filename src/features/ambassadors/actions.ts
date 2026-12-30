@@ -201,14 +201,13 @@ export async function updateAmbassadorMembershipAction(formData: FormData) {
   const reason = field(formData, "reason");
   const rawPermissions = formData.getAll("permission").filter((value): value is string => typeof value === "string");
   const permissions = z.array(z.enum(["campus_outreach", "campaign_reporting", "approved_resource_access"])).max(3).safeParse(rawPermissions);
-  const markTraining = field(formData, "training_complete") === "yes";
   if (!membership.success || !status.success || !permissions.success || (reason && (reason.length < 8 || reason.length > 1000))
       || (["suspended", "withdrawn", "expired", "revoked"].includes(status.success ? status.data : "") && reason.length < 8)) {
     notice("/admin/ambassadors", "Provide a valid membership status, scoped permission and required reason.");
   }
   const result = await invoke(supabase, "admin_update_campus_ambassador_membership", {
     p_membership_id: membership.data, p_status: status.data, p_reason: reason || null,
-    p_scoped_permissions: permissions.data, p_mark_training_complete: markTraining,
+    p_scoped_permissions: permissions.data, p_mark_training_complete: false,
   });
   if (result.error) notice("/admin/ambassadors", "Activation requires completed training, an active cohort and current eligibility.");
   revalidatePath("/admin/ambassadors");

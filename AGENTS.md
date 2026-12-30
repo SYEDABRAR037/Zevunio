@@ -292,7 +292,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Phase 8.1E GitHub-hosted QA
 
-- `.github/workflows/zevunio-qa.yml` is manual-only (`workflow_dispatch`) and targets the default feature branch `feature/phase-8-flutter-mobile-app`. It uses a standard GitHub-hosted Ubuntu runner, a 120-minute job bound, read-only repository permissions, no production credentials and no artifact upload.
+- `.github/workflows/zevunio-qa.yml` is manual-only (`workflow_dispatch`) and explicitly permits the reviewed `feature/phase-8-flutter-mobile-app` and `feature/phase-9d-campus-ambassador` branches. It uses a standard GitHub-hosted Ubuntu runner, a 120-minute job bound, read-only repository permissions, no production credentials and no artifact upload. Do not dispatch automatically as part of development.
 - `ZEVUNIO_QA_PUBLIC_DATA_ONLY=1` is allowed only when both `CI=true` and `GITHUB_ACTIONS=true`. The runner excludes `supabase/reference-data/institutions.csv`, whose redistribution status remains unresolved, and retains the documented CC0 Wikidata snapshot plus synthetic fixtures. Do not copy that permission-review CSV into the CI source snapshot or claim its data is cleared for redistribution.
 - The fresh-runner preflight checks Linux, Node 22, npm 10, locked Supabase CLI version, available disk/RAM, reserved ports, empty project-specific Docker names, and the current migration/pgTAP inventories before project startup. It does not contact local or hosted Supabase endpoints.
 - The Phase 8.1 profile creates a runner-temporary independent marker, checks a harmless Docker published-port probe is effectively IPv4 loopback-only, and revalidates service mappings before test access. A failed network check must stop the run before database preparation. Do not weaken the check to accommodate runner behavior.
@@ -313,3 +313,12 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## Offline production-readiness preparation
 
 - During hosted Android QA, offline planning is permitted for deletion scope, privacy/age policy, document-safety decisions, retention and backup recovery, production configuration review, deployment controls, monitoring and incident operations. Do not deploy, activate production providers, enable real document intake, modify owner data, or implement irreversible erasure until policy and recovery rules are approved.
+
+## Phase 9D Campus Ambassador workspace
+
+- Continue only in the dedicated `feature/phase-9d-campus-ambassador` worktree. Preserve the Phase 8 branch and original Desktop checkout. The manual workflow must remain manual-only and hosted synthetic QA only; never dispatch Android or use regular DB port `54322`.
+- Phase 9D migrations are forward-only. The programme foundation and workspace migrations are not accepted until the manual owner-dispatched isolated QA reports actual migration lint, all planned pgTAP assertions, REST/Storage and browser results. Keep public application intake and campaign/task flags disabled by default.
+- Training answer keys stay private. Membership activation requires reviewed required modules, current verified-student eligibility and programme dates. Task evidence accepts privacy-safe text, aggregate counts and credential-free HTTPS strings only. Do not create evidence buckets or fetch submitted URLs.
+- Campaign/task RPCs must retain current authorization checks, row locks, stale revision prevention, bounded lists and source-event notification deduplication. Existing in-app preferences are user-owned. Real email, Telegram, WhatsApp, paid services and production recruitment remain disabled.
+- Current campaign administration requires global platform-administrator authority. Do not treat organisation or ambassador membership as admin. Do not grant programme staff global roles. Delegated programme-scoped staff permissions, task deadline scheduling and programme announcements remain explicit blockers before pilot enablement.
+- Do not start Phase 9D.3 referral analytics, Phase 9D.4 recognition, 9D.5 Flutter integration, or 9D.7 pilot operations until their dependencies and the prior validation gates are satisfied.

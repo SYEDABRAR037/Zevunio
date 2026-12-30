@@ -19,8 +19,8 @@ function command(binary, args) {
 if (process.env.GITHUB_ACTIONS !== "true" || process.env.CI !== "true") {
   fail("this preflight is restricted to a GitHub-hosted Actions runner.");
 }
-if (process.env.GITHUB_REF !== "refs/heads/feature/phase-8-flutter-mobile-app") {
-  fail("select refs/heads/feature/phase-8-flutter-mobile-app before dispatch.");
+if (!new Set(["refs/heads/feature/phase-8-flutter-mobile-app", "refs/heads/feature/phase-9d-campus-ambassador"]).has(process.env.GITHUB_REF)) {
+  fail("select an explicitly authorized Zevunio Phase 8 or Phase 9D feature branch before dispatch.");
 }
 if (process.env.ZEVUNIO_QA_PROFILE !== "phase81" || process.env.ZEVUNIO_QA_PUBLIC_DATA_ONLY !== "1") {
   fail("the phase81 profile and public-data-only policy must both be enabled.");
@@ -70,7 +70,7 @@ console.log("Node.js " + process.version + ", npm " + npmVersion + ", locked Sup
 
 const migrationCount = readdirSync(resolve("supabase/migrations")).filter((name) => name.endsWith(".sql")).length;
 const sqlTestCount = readdirSync(resolve("supabase/tests/database")).filter((name) => name.endsWith(".sql")).length;
-assert.equal(migrationCount, 62, "The reviewed feature branch should contain exactly 62 migrations.");
-assert.equal(sqlTestCount, 10, "The reviewed branch should contain ten pgTAP SQL files.");
+assert.equal(migrationCount, 64, "The reviewed Phase 9D branch should contain exactly 64 migrations.");
+assert.equal(sqlTestCount, 12, "The reviewed Phase 9D branch should contain twelve pgTAP SQL files.");
 console.log("Migration inventory: " + migrationCount + " SQL migrations. pgTAP inventory: " + sqlTestCount + " SQL files.");
 console.log("Preflight passed. No local services or database endpoints were contacted.");

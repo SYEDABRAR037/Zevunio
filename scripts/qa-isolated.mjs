@@ -131,10 +131,10 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
       records = reconciled ? [{ ...reconciled, duration_ms: durationMs }] : [];
     }
     else records = [{ ...failureDetails, group: "playwright", status: passed ? "passed" : "failed", duration_ms: durationMs }];
-    if (process.env.ZEVUNIO_QA_SCOPE === "focused" && report?.discovered_tests !== 5) {
+    if (process.env.ZEVUNIO_QA_SCOPE === "focused" && report?.discovered_tests !== 8) {
       records = [{ group: "playwright", status: "failed", discovered_tests: report?.discovered_tests ?? 0,
         executed_tests: report?.executed_tests ?? 0, passed_tests: report?.passed_tests ?? 0,
-        failed_tests: 1, not_started_tests: Math.max(0, 5 - (report?.discovered_tests ?? 0)),
+        failed_tests: 1, not_started_tests: Math.max(0, 8 - (report?.discovered_tests ?? 0)),
         failed_test_ids: ["PLAYWRIGHT-FOCUSED-INVENTORY"], failure_category: "setup_error",
         failures: [{ id: "PLAYWRIGHT-FOCUSED-INVENTORY", category: "setup_error" }], duration_ms: durationMs }];
     }
@@ -580,7 +580,7 @@ async function prepare() {
 async function runFullQa() {
   const qaScope = process.env.ZEVUNIO_QA_SCOPE ?? "full";
   if (!["focused", "full"].includes(qaScope)) throw new Error("QA scope must be focused or full.");
-  const focusedPlaywrightGrep = "student confirms email, logs in, gets protected access, and recovers a password|live web and authenticated mobile API student journey qualifies and reverses one referral reward|web and mobile bookmark and notification preference changes share persisted state|student upload distinguishes cookie, empty/malformed Authorization, invalid bearer, and valid bearer modes|authorised organiser cookie uploads require the trusted origin and do not mutate evidence on rejection";
+  const focusedPlaywrightGrep = "student confirms email, logs in, gets protected access, and recovers a password|live web and authenticated mobile API student journey qualifies and reverses one referral reward|web and mobile bookmark and notification preference changes share persisted state|student upload distinguishes cookie, empty/malformed Authorization, invalid bearer, and valid bearer modes|authorised organiser cookie uploads require the trusted origin and do not mutate evidence on rejection|ambassador intake remains disabled and the public page clearly shows its unavailable state|ambassador dashboard is student-gated and administrator settings keep campaign publishing disabled|administrator ambassador work queues render while ordinary students cannot open them";
   // Every run starts from a known marker-verified disposable database. Browser and
   // retention scenarios intentionally create persistent history, so merely
   // reusing the marked project's current database makes later runs depend on

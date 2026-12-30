@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BellRing, Save } from "lucide-react";
 import { requireAuthenticatedUser } from "@/features/auth/server/access";
-import { saveNotificationPreferences } from "@/features/notifications/actions";
+import { saveCampusAmbassadorNotificationPreference, saveNotificationPreferences } from "@/features/notifications/actions";
 
 export const dynamic = "force-dynamic";
 const reminderOptions: ReadonlyArray<{ hours: number; label: string }> = [
@@ -17,6 +17,8 @@ export default async function NotificationPreferencesPage({ searchParams }: { se
     searchParams,
   ]);
   if (error) throw new Error("Notification preferences are temporarily unavailable.");
+  const ambassadorPreference = (data as (typeof data & { in_app_campus_ambassador_updates?: boolean }) | null)
+    ?.in_app_campus_ambassador_updates ?? true;
   const p = data ?? {
     in_app_opportunity_alerts: false,
     deadline_reminders_enabled: true,
@@ -65,5 +67,16 @@ export default async function NotificationPreferencesPage({ searchParams }: { se
       <button className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-violet-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"><Save aria-hidden="true" className="size-4" />Save preferences</button>
       <p className="text-xs text-slate-500"><BellRing aria-hidden="true" className="mr-1 inline size-3.5" />Essential account and safety updates cannot be disabled here.</p>
     </form>
+    <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
+      <h2 className="text-lg font-semibold text-brand-ink">Campus Ambassador programme updates</h2>
+      <p className="mt-1 text-sm leading-6 text-slate-600">Optional in-app updates for training, assigned campaigns, tasks and review decisions. Account safety notices remain available.</p>
+      <form action={saveCampusAmbassadorNotificationPreference} className="mt-4 flex flex-wrap items-center justify-between gap-4">
+        <label className="flex min-h-11 items-center gap-3 text-sm font-medium text-brand-ink">
+          <input type="checkbox" name="in_app_campus_ambassador_updates" defaultChecked={ambassadorPreference} className="size-4 accent-violet-600" />
+          Show Campus Ambassador updates in Zevunio
+        </label>
+        <button className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-brand-primary px-4 text-sm font-semibold text-brand-primary-contrast hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">Save programme preference</button>
+      </form>
+    </section>
   </div>;
 }

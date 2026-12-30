@@ -211,12 +211,12 @@ select lives_ok($$select public.admin_set_campus_ambassador_programme_status((se
   'administrator can activate a programme with an in-date open cohort');
 select lives_ok($$select public.admin_set_campus_ambassador_cohort_status((select id from phase_9d_test_cohort),'active')$$,
   'administrator can activate an in-date cohort after programme activation');
-select lives_ok($$select public.admin_update_campus_ambassador_membership((select id from phase_9d_test_membership),
+select throws_ok($$select public.admin_update_campus_ambassador_membership((select id from phase_9d_test_membership),
   'active',null,array['campus_outreach','campaign_reporting'],true)$$,
-  'administrator can activate membership after marking training complete');
+  '55000',null,'administrator cannot bypass required module completion and training review');
 reset role;
-select ok(private.is_active_campus_ambassador('10000000-0000-4000-8000-000000000001',(select id from phase_9d_test_cohort)),
-  'active membership requires and reports current verified-student eligibility');
+select ok(not private.is_active_campus_ambassador('10000000-0000-4000-8000-000000000001',(select id from phase_9d_test_cohort)),
+  'training-pending membership remains inactive until verified training review');
 reset role;
 select is((select count(*)::integer from public.notifications where source_event_key like 'campus-ambassador:decision:%'),2,
   'administrator decisions create one deduplicated notification per authoritative decision');

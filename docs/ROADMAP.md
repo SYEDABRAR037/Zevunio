@@ -229,7 +229,9 @@ The Campus Ambassador programme is an optional growth module. It must not delay 
 
 See [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md) for precise statuses, source paths, validation and the next task. The earlier comprehensive Phase 9D prompt was not available in the checkpoint materials, so later module acceptance criteria remain pending recovery.
 
-### 9D.2–9D.7 — gated follow-on modules
+### 9D.2 — ambassador workspace source implementation
 
-Ambassador dashboard/training/campaigns/tasks/evidence review, referral attribution integration, aggregate analytics and Campus Impact Score, recognition/certificates/resources/partnership proposals, Flutter integration, complete security/privacy regression, and controlled pilot preparation remain pending or deferred. Do not duplicate the existing referral or Z Points implementation, collect private classmate information, create incentivized ratings, or enable live applications before the documented gates pass.
+Source now includes student training and knowledge checks, administrator training review, a membership-gated ambassador dashboard, campaign discovery, admin campaign/task/resource controls, task drafts/submission/review history, in-app event notifications and a notification preference. It has not passed hosted database/API/browser acceptance. Applications, campaigns and tasks remain disabled by default. Administrator controls currently require the platform administrator role; delegated programme-staff permissions remain a pre-pilot blocker. Deadline reminder scheduling and programme announcements are also pending.
+
+Phase 9D.3 referral attribution, campaign links/QR codes, aggregate analytics and Campus Impact Score remain pending. Reuse existing referral and Z Points systems. Phase 9D.4 recognition and partnerships, 9D.5 Flutter integration, 9D.6 full security/privacy/mobile acceptance and 9D.7 controlled pilot preparation remain pending. Do not collect private classmate information, create incentivized ratings, or enable live recruitment before documented gates pass.
 

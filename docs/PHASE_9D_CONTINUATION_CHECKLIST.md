@@ -1,57 +1,64 @@
 # Phase 9D Campus Ambassador continuation checklist
 
-This checklist is the resume point for the Phase 9D worktree. It is based on the verified Phase 8 checkpoint `f6b2fb1c5ee97fbee68a568cdf784215f7cbc96b`. No Phase 8 branch, Desktop checkout, database, QA project, or account was changed by this work.
+This is the current resume point for the dedicated `feature/phase-9d-campus-ambassador` worktree. It is based on Phase 8 commit `f6b2fb1c5ee97fbee68a568cdf784215f7cbc96b`. The Phase 8 worktree and original Desktop checkout are separate and must remain untouched. No local database, Docker service, recovery archive, owner account, or production provider was used for this continuation.
 
 ## Current checkpoint
 
-- Branch: `feature/phase-9d-campus-ambassador`
-- Base: `feature/phase-8-flutter-mobile-app` at `f6b2fb1c5ee97fbee68a568cdf784215f7cbc96b`
-- Current state: Phase 9D.1 foundation is implemented in source, pending isolated database and browser validation.
-- Migration: `20261230000000_campus_ambassador_programme_foundation.sql`
-- pgTAP file: `supabase/tests/database/phase_9d_campus_ambassador_test.sql` (54 planned assertions, not executed)
-- Real application intake: disabled by the private feature flag. No public API grants direct access to that flag.
-- Phase 9D.1 source checkpoint commit: `909422a4e16376b8f382145656890c6d66b29947`.
-- Remote branch: not published. Do not push this unvalidated migration until its SQL and authorization tests pass in the authorized marker-verified disposable environment.
+- Branch: `feature/phase-9d-campus-ambassador`.
+- Phase 9D.1 foundation: source and hosted-QA configuration are prepared, but database/API/browser acceptance is pending.
+- Phase 9D.2: source implementation is present in this branch. Its migration has not been applied or tested. Source checks below are the only validation claimed.
+- New migration: `supabase/migrations/20261230010000_campus_ambassador_workspace.sql`.
+- New rollback-only SQL file: `supabase/tests/database/phase_9d2_workspace_test.sql`.
+- Migration inventory: 64 files. SQL test inventory: 12 files, 602 planned assertions after the 9D.2 file is included. The pre-existing 510 assertions are retained. Counts are source inventory, not executed results.
+- Application intake and campaign/task publication remain private-feature-flag disabled by default. No UI or API function in this change enables those flags.
+- The manual GitHub workflow is configured for this dedicated branch only. Do not dispatch it automatically. Database and browser acceptance need the owner’s manual workflow dispatch.
 
-## Phase 9D.1 — Programme foundations
+## Phase 9D.1 — foundation and pending acceptance
 
-| Work item | Status | Relevant files | Validation and blockers |
+| Work item | Status | Files and evidence | Next action / blocker |
 | --- | --- | --- | --- |
-| Forward-only programme, cohort, policy, campus capacity, application, history and membership schema | Implemented but untested | `supabase/migrations/20261230000000_campus_ambassador_programme_foundation.sql` | Not applied or linted. Requires the independent marker-verified QA database. No shared or regular database was contacted. |
-| RLS, revoked direct table grants, private eligibility checks and narrow RPC grants | Implemented but untested | Migration above; `supabase/tests/database/phase_9d_campus_ambassador_test.sql` | 54 rollback-only assertions are authored but unrun. Verify function signatures, grants, owner bypass behavior and all migration SQL in isolated QA. |
-| Global server-enforced application flag defaults off | Implemented but untested | Migration; admin configuration panel in `src/app/(protected)/admin/ambassadors/page.tsx` | No student or administrator API can enable intake. Enabling requires a separately reviewed owner operation and production readiness approval. |
-| Eligibility from current student role, approved/unexpired verification, reviewer-approved campus and academic fields, adult-pilot acknowledgement and restrictions | Implemented but untested | `private.campus_ambassador_student_eligible` in migration | Requires database tests for expired/revoked verification, restrictions, stale academics, forged campus values and non-student roles. |
-| Public programme landing and verified-campus application workspace | Implemented but untested | `src/app/ambassadors/page.tsx`; `src/app/(protected)/ambassadors/apply/page.tsx`; `src/features/ambassadors/server/data.ts`; `src/features/ambassadors/actions.ts` | ESLint, strict TypeScript and webpack production build pass after current changes. Browser and authenticated API validation remain blocked until isolated environment is available. |
-| Draft, submit, status, feedback and withdrawal workflows | Implemented but untested | Application actions and page; migration RPCs | Draft save and submit use current form text. Database checks require three responses of at least 50 characters and acceptance of latest immutable terms/conduct versions. Test duplicate applications, stale policy IDs and resubmission. |
-| Administrator programme/cohort setup, edit, policy versioning, campus capacities, queue, decisions and scoped membership management | Implemented but untested | `src/app/(protected)/admin/ambassadors/page.tsx`; `src/features/ambassadors/actions.ts`; admin RPCs in migration | Validate all role, self-review, stale decision, capacity concurrency and audit cases in isolated QA. Application and membership lists are bounded and paginated. |
-| Capacity-safe selection and one scoped training-pending membership | Implemented but untested | `public.admin_review_campus_ambassador_application` in migration | Application and cohort rows are locked. Campus row is also locked before global/campus capacity counts. Verify concurrent reviewers and capacity boundaries. |
-| Training, activation, suspension, withdrawal, expiry and revocation | Implemented but untested | Membership RPCs in migration; student membership display and admin controls | Activation rechecks current student eligibility, programme/cohort dates and training. Prove no global role or verification privilege is created. |
-| Decision notifications and audit history | Implemented but untested | Migration notification inserts; application history and `public.audit_logs` | Notifications use unique source event keys and exclude internal notes. Verify retry behavior, applicant-visible feedback isolation and audit payloads. |
-| Source-level code quality | Validated | Ambassador TypeScript/route source | `npm run lint` passed with zero errors and one pre-existing warning in `scripts/test-supabase-rest.mjs`; `npm run typecheck`, `npm run build` and `git diff --check` passed. `npm audit` could not reach `registry.npmjs.org` (`ENOTFOUND`), so no current audit result is claimed. |
+| Private programme, cohort, versioned policy, canonical campus capacity, application, history and membership schema | Implemented, database untested | `20261230000000_campus_ambassador_programme_foundation.sql`; 54 planned assertions in `phase_9d_campus_ambassador_test.sql` | Apply the whole chain only to the manually authorized, independently marker-verified hosted synthetic QA project. |
+| Current verified-student eligibility, capacity-safe selection, admin review, scoped membership permissions and audit | Implemented, security tests unexecuted | Foundation migration and original 54-assertion test | Run the full database, REST/Storage and focused browser group. Do not treat static checks as proof of RLS or transaction behavior. |
+| Intake disabled by default and no student flag enablement | Implemented, database assertion unexecuted | Foundation migration; admin settings in `/admin/ambassadors` | Verify flag default and API denial in hosted QA. Live recruitment remains out of scope. |
+| Manual-only dedicated hosted QA branch allowance, pinning and public-data-only fixture rules | Prepared, workflow unexecuted | `.github/workflows/zevunio-qa.yml`, `scripts/qa-github-preflight.mjs`, `scripts/qa-isolated-database.mjs`, `scripts/qa-isolated.mjs`, `scripts/test-qa-diagnostics.mjs` | Verify pushed branch and workflow dispatch controls. Owner must dispatch the workflow once. |
+| Source-level checks | Passed in this continuation | `npm run test:qa-diagnostics` 26/26; `npm run test:qa-isolation` 11/11; `npm run test:review-communications` 14/14; `npm run test:request-auth-header` 5/5; ESLint 0 errors with one existing unused-variable warning; strict typecheck passed; webpack build passed | These results are stateless/source checks only. They do not validate migration/RLS behavior or browser workflows. |
+| Database lint and all 602 SQL assertions | Not run | 64 migration files, 12 SQL files, 602 planned assertions in current source inventory | Hosted disposable QA only. No local DB command or reset. |
+| REST/Storage authorization and focused recruitment/ambassador browser workflows | Not run | Existing role and isolation harness plus the added 9D.2 Playwright cases | Hosted QA only. Retain all existing 510 SQL assertions and security checks. |
 
-## Required Phase 9D.1 isolated validation
+## Phase 9D.2 — source implementation and validation state
 
-1. Confirm a dedicated QA project and independent marker for this branch. Do not repoint this branch at regular DB port `54322` or reset any preserved QA project.
-2. Apply the full migration chain to that disposable database only. Run database lint and all existing pgTAP, REST/Storage, retention, importer, and application checks without removing assertions.
-3. Run the new 54-assertion pgTAP file and add adversarial cases for forged affiliation, role escalation, current eligibility, policy acceptance, self-review, stale/concurrent decisions, global and per-campus capacity, membership activation, and notification deduplication.
-4. Run Playwright coverage for anonymous/public visibility, unverified and verified students, intake disabled, draft persistence, submission, duplicate prevention, applicant feedback privacy, administrator creation/edit/review, pagination, membership lifecycle, role isolation and mobile layout.
-5. Review the migration and source diff for data preservation, direct grants, search paths, stable locks and no owner-account data. A local checkpoint commit may preserve the implementation, but do not publish it before isolated database/security acceptance.
-
-## Phase 9D.2–9D.7
-
-The earlier comprehensive Phase 9D prompt was not present in the accessible checkpoint materials. The current user request names the following later modules. Their detailed acceptance criteria must be recovered before implementation. Do not start a dependent module merely to fill screens or tables.
-
-| Module | Status | Dependencies | Exact next work |
+| Work item | Status | Files | Actual test result / next action |
 | --- | --- | --- | --- |
-| 9D.2 Ambassador dashboard, training, campaigns, tasks and evidence review | Pending | 9D.1 schema and isolated validation; original detailed spec | Recover the original requirements, define training/campaign/task states and evidence privacy, then design restricted RPCs and RLS tests. |
-| 9D.3 Referral integration, campaign links, QR codes, aggregate analytics and Campus Impact Score | Pending | 9D.2 campaigns and measurement model | Reuse the existing referral system and Z Points ledger. Do not duplicate them or use personal-level analytics. |
-| 9D.4 Recognition, certificates, approved resources, leaderboards and partnership proposals | Pending | 9D.2 training and 9D.3 trusted activity evidence | Define eligibility, privacy, resource approval and anti-gaming policy before implementation. |
-| 9D.5 Flutter integration and shared web/mobile state | Deferred | Stable 9D API and native test backend | Wait for physical Android testing with synthetic backend. Hosted emulator troubleshooting stays deferred. Do not claim iOS validation. |
-| 9D.6 Security, privacy and full regression | Pending | 9D.1–9D.5 scope settled | Run complete isolated DB/API/browser/mobile regression, threat review, privacy and accessibility checks. |
-| 9D.7 Controlled pilot preparation | Blocked | 9D.6 pass and privacy/legal/operations approval | Keep real applications disabled until the owner approves readiness and operating controls. |
+| Training catalogue, knowledge checks, progress and selection-to-training boundary | Implemented, untested | Workspace migration; `/ambassadors/training`; `workspace-data.ts`; workspace actions | Correct answers are omitted from the student RPC. A `changes_requested` review reopens required modules. Validate attempt limits, answer handling, review and transaction behavior in hosted QA. |
+| Training review and membership activation gate | Implemented, untested | Workspace migration; `/admin/ambassadors`; `phase_9d_campus_ambassador_test.sql`; new pgTAP file | Activation requires reviewed completion, current student eligibility and active programme/cohort dates. Admin review cannot mark training complete through the legacy checkbox. Run hosted assertions. |
+| Student dashboard and counts | Implemented, untested | `/ambassadors/dashboard`; workspace data RPCs | The page uses current membership/task state. Referral analytics and Impact Score remain marked unavailable until 9D.3. Verify empty, restricted, expired, error and current-member states. |
+| Campaign creation, state transitions and campus scope | Implemented, untested | `/admin/ambassadors/campaigns`; workspace actions and migration | Draft creation is possible for administrators. Scheduling/activation/task publication are blocked by the private default-off campaign gate. Campaigns are queried by cohort and canonical campus. Run negative and positive hosted tests. |
+| Campaign discovery, resources and details | Implemented, untested | `/ambassadors/campaigns`, `/ambassadors/campaigns/[id]`, `/admin/ambassadors/campaigns/resources` | Scheduled campaigns can appear before their start date when they are in scope. Resource links are credential-free HTTPS and are not fetched. Verify selected campus and membership gates. |
+| Task assignment, lifecycle, draft, submit and review history | Implemented, untested | `/admin/ambassadors/tasks`, `/admin/ambassadors/reviews`, `/ambassadors/tasks`, `/ambassadors/tasks/[id]`, `/ambassadors/contributions`, workspace migration | Assignment, revision, deadline, row-lock, current-revision and submission-limit checks exist. Evidence is text/aggregate count/public HTTPS URL only. No file upload or arbitrary URL fetching. Test race, stale submission, self-review, retry and history. |
+| Administrator workspace and review filters | Implemented, untested | Training queue, campaign/task/resource pages, review page, workspace data/actions | Administrator-only UI and database RPC checks are in place. Current 9D.1 has no separate programme-staff assignment model. Access is platform-administrator scoped, not delegated per programme. Programme-scoped staff support is a pilot blocker and must be designed before enabling this for non-administrator staff. |
+| Notifications and preferences | Partially implemented, untested | Workspace migration; `/settings/notifications`; notification action | Training assignment/completion/review, activation, campaign/task assignment, submission/review and cancellation events use dedupe keys and the existing in-app inbox. A self-owned in-app preference defaults on. Deadline reminders and programme announcements do not yet have a scheduler/trigger. Do not describe them as implemented. |
+| Feature flags and evidence privacy | Implemented in source, untested | Private feature flag, server RPCs and workspace migration | Campaign/task publication defaults off. No evidence bucket exists. Manual enablement and real recruitment are not authorized. Validate grants, disabled-gate behavior and direct REST denial in hosted QA. |
+| New database tests | Authored, unexecuted | `phase_9d2_workspace_test.sql` | 38 planned structural/security assertions. The full chain now contains 602 planned SQL assertions. None of these 38 has passed until hosted execution. |
+| Focused browser test | Authored, unexecuted | `tests/e2e/phase9d-ambassadors.spec.ts` | Includes public disabled state, student gate/admin disabled state, administrator route smoke and student denial. It is added to the focused hosted test selection. No browser test result is claimed. |
+| Source lint, strict TypeScript and production build | Passed in this continuation | New and modified application/test/config files | Lint passed with zero errors and one pre-existing warning; `npm run typecheck` and `npm run build` passed. Database-backed routes remain unvalidated until hosted QA. |
 
-## Independent release blockers
+## Hosted QA dispatch procedure
 
-Campus Ambassador work is optional growth functionality and must not hold the initial website or Android release hostage. Keep the website/Android release gates in `docs/RELEASE_READINESS.md` separate. In particular, hosted Android emulator acceptance was explicitly deferred. Do not dispatch more hosted emulator jobs. Plan later physical-device testing using synthetic accounts and a separately authorized synthetic backend. iOS native acceptance is also incomplete.
+1. Confirm the pushed branch is `feature/phase-9d-campus-ambassador` and its SHA matches the reviewed commit.
+2. In GitHub Actions, open **Zevunio isolated QA**, select **Run workflow**, choose `feature/phase-9d-campus-ambassador`, and select the normal full scope. This is a manual action by the owner. Do not select an Android workflow.
+3. The workflow must retain read-only repository permissions, pinned actions, a fresh hosted disposable project, independent marker verification, loopback-only service bindings, public-data-only institution fixtures and synthetic accounts. Stop if GitHub prompts for paid runners or any guard fails.
+4. Review database inventory, all 602 SQL assertions, REST/Storage checks, application checks and the focused 9D browser cases. Record the actual workflow URL and failures. Do not call 9D.1 or 9D.2 validated from the existence of a workflow file.
 
-Existing mandatory production blockers remain privacy/legal and age policy, account deletion, verification-document scanning/retention/backup handling, production hosting and secrets, migration/restore operations, monitoring/incident response, accessibility review, Android signing/store distribution and iOS build/runtime acceptance. No production provider, paid service, database reset or deployment is authorized by this checklist.
+## Scope and unresolved gates
+
+- No application intake, campaign publishing, task assignment or real ambassador recruitment is enabled.
+- Programme access is currently restricted to platform administrators. A separate programme-staff assignment and programme-local authorization model is not present. Do not grant staff global admin roles as a workaround.
+- Upcoming task-deadline notification scheduling and programme announcement delivery remain unimplemented. Existing transaction notifications are in-app only; Brevo, Telegram and WhatsApp remain disabled.
+- Evidence files, photos, classmate identity details, contact lists and unredacted attendance sheets are unsupported and must not be requested.
+- Referral attribution, campaign links/QR codes, conversion analytics, fraud reconciliation and Campus Impact Score are Phase 9D.3, not part of this change.
+- Phase 9D.4 recognition/partnerships, 9D.5 Flutter, 9D.6 complete privacy/security/mobile acceptance and 9D.7 controlled pilot remain pending. Preserve future Open Source Collaboration and networking requirements.
+- No public deployment, provider activation, paid resources, Android workflow, local Docker/Supabase action or shared-database migration is authorized by this continuation.
+
+## Next task
+
+Complete stateless source and workflow checks, inspect the exact staged diff for secrets/private data, commit and push only this dedicated feature branch, then give the owner the manual hosted QA dispatch steps above. After hosted results arrive, fix confirmed defects and re-run the affected checks. Do not start Phase 9D.3 or call Phase 9D.1/9D.2 fully accepted before hosted database/API/browser evidence exists.
