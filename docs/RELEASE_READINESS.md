@@ -4,20 +4,20 @@ This document is a planning checklist. It does not authorize deployment, paid su
 
 ## Release gate status
 
-As of the latest hosted checks on the `feature/phase-8-flutter-mobile-app` branch, Phase 8.1 remains incomplete. Runs [52572596909](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52572596909) and [52572645895](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52572645895) used commit `b4969703a8d7cf0f6552978a5e39fe93c6907f80` and failed in database regression, REST-001, NOTIFY-004, and Playwright. The logs available through the connected integration expose those group markers, while the job-summary body is unavailable there. The next hosted run must surface safe details in both job logs and the job summary.
+The latest hosted web/backend acceptance is workflow [#9](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52667396623), run against `feature/phase-8-flutter-mobile-app` at commit `770b6d44889b10867b2e11d563073bf17256458c`. It passed 20/20 groups and 60/60 Playwright tests. The ten SQL test files executed all 510/510 pgTAP assertions. The hosted diagnostic table separately shows 513/513 aggregate database records, while the TAP inventory remains 510 assertions. Institution import passed 3/3, REST/Storage 46/46, notification integration 5/5, review-communication unit tests 14/14, auth-header 5/5, and QA-isolation 11/11. Database lint, migration inventory, type generation, retention, lint, strict typecheck, webpack build, and npm audit also passed. Previous failed runs are historical and superseded by workflow #9.
 
-The REST test source contains a confirmed CLI output mismatch. It parses JSON while calling `supabase status` without a machine-readable output flag. Current [Supabase status documentation](https://supabase.com/docs/reference/cli/supabase-status) says the default is `pretty` and documents JSON output. The corrected call is included with the diagnostics changes. The database, notification delivery, and browser failures remain unconfirmed until their detailed results are available. Do not mark them fixed or passed based on source inspection alone. The documented [`supabase test db [path]` command](https://supabase.com/docs/reference/cli/supabase-test-db) accepts a test path and runs each test in a transaction. The current isolated wrapper uses one rollback-only SQL file at a time; no SQL assertions were removed.
+Hosted web and backend regression is accepted. Phase 8.1 is still incomplete because native Android runtime workflows and iOS validation remain separate acceptance gates. This workflow did not use the owner's local database or activate production providers.
 
 ## Phase 9 launch blockers
 
 | Area | Required before production | Current disposition |
 | --- | --- | --- |
-| Phase 8.1 regression | Pass the marker-isolated database, REST/Storage, worker, Playwright, and security checks. Resolve all failures and preserve assertions. | Blocked by the four groups above. |
-| Web acceptance | Run synthetic student, organiser, reviewer, and administrator journeys. Verify role gates, current verification, profile completion, moderation, referrals, notifications, and external links. | Hosted regression incomplete. |
-| CSP and browser security | Verify CSP against the production build and all required auth, image, upload, and callback flows. Review no-store handling and redirects. | Compatibility evidence still required. |
-| Accessibility and responsive UI | Complete automated scans plus keyboard and assistive-technology review at supported viewports. Record limitations. | No full WCAG conformance claim. |
-| Android | Finish native auth callbacks, image-picker recovery, upload, profile completion, bookmarks, notifications, referral flow, account switching, and real web/mobile synchronization on synthetic accounts. | Separate native acceptance gate. |
-| iOS | Build, install, launch, and test the Simulator app, then verify native workflows and synchronization. | Full Xcode and Simulator are absent in the inspected environment. |
+| Phase 8.1 hosted regression | Pass the marker-isolated database, REST/Storage, worker, Playwright, and security checks. | Passed in workflow #9 at `770b6d4`, 20/20 groups and 60/60 browser tests. |
+| Web acceptance | Run synthetic student, organiser, reviewer, and administrator journeys. Verify role gates, current verification, profile completion, moderation, referrals, notifications, and external links. | Hosted browser and backend suites passed. Production deployment and real-user beta acceptance have not occurred. |
+| CSP and browser security | Verify candidate CSP compatibility and determine enforcement readiness against production flows. | Candidate report-only browser test passed. No production CSP is enforced, and production-origin verification remains required. |
+| Accessibility and responsive UI | Complete automated scans plus keyboard and assistive-technology review at supported viewports. Record limitations. | Hosted axe scan and browser viewport checks passed. No full WCAG conformance claim. Android TalkBack and iOS VoiceOver were not tested. |
+| Android | Finish native auth callbacks, image-picker recovery, upload, profile completion, bookmarks, notifications, referral flow, account switching, and real web/mobile synchronization on synthetic accounts. | Flutter analysis and 36 unit/widget/contract tests passed. Debug APK built. No device was attached, installed or launched in this validation. Native journey and synchronization remain open. |
+| iOS | Build, install, launch, and test the Simulator app, then verify native workflows and synchronization. | Full Xcode and Simulator are absent. macOS 15.8.5 meets Apple's Xcode 26.3 minimum, but installation and simulator runtime remain owner-authorized work. |
 | Production hosting | Select hosting, configure trusted origins and redirects, secrets, environment separation, observability, rollback, and availability targets. | No deployment or provider activation authorized. |
 | Domain and DNS | Register/approve a domain, configure DNS/TLS, trusted auth callback URLs, email sender domains, and security records. | Domain and external DNS changes require owner approval. |
 | Production Supabase | Select region and plan, establish least-privilege credentials, configure RLS/storage, operational monitoring, and cost limits. | No production project or paid resource authorized. |
@@ -40,13 +40,13 @@ A production domain, hosting, database compute/storage/egress, email at launch s
 
 ## Native environment snapshot
 
-A bounded resource preflight reported about 44 GiB free. The recovered development checkout was clean on the feature branch and one commit behind the verified GitHub head before synchronization. Full Xcode was absent. The active developer directory was Command Line Tools, and `xcodebuild` and `simctl` were unavailable. macOS was 15.8.5. Apple's Xcode 26.3 requirements include macOS 15.6 or later, so that version is OS-compatible. The App Store listing reports a 3.2 GB Xcode download, with Simulator runtimes separate. No installation was attempted. Flutter's version command could not update its SDK cache under the current permissions, and `adb`/`emulator` were not on PATH in this shell. No emulator was started.
+A bounded preflight on 2026-12-30 measured 45 GiB free on a 228 GiB volume at 79% capacity. After the debug build, 40 GiB remained. The preferred feature checkout was clean at the accepted workflow commit. Flutter 3.44.2 and Dart 3.12.2 are installed. Flutter analysis and all 36 unit/widget/contract tests passed, and a debug APK build succeeded at `apps/mobile/build/app/outputs/flutter-apk/app-debug.apk`. The existing `ZevunioPhase81Pixel` AVD definition and Android SDK components are present. ADB listed no connected devices; no emulator was launched, installed or wiped. Full Xcode is absent, the active developer directory is Command Line Tools, and `simctl` is unavailable. macOS is 15.8.5. Apple lists Xcode 26.3 as supporting macOS 15.6 and later, so this OS version is compatible. No Xcode or simulator runtime installation was attempted. The exact installed size including simulator runtimes has not been verified.
 
-The earlier Android picker ANR remains a test item. Do not repeatedly restart the emulator. Reproduce with a bounded native scenario, preserve logs, and inspect platform/plugin output before changing picker code.
+The earlier Android picker ANR remains a test item. Do not repeatedly restart the emulator. Reproduce with a bounded native scenario only after a safe synthetic backend is available, preserve logs, and inspect platform/plugin output before changing picker code.
 
 ## Proposed initial release sequence
 
-1. Complete hosted regression and the web acceptance checklist with synthetic accounts.
+1. Keep the hosted web/backend acceptance recorded at workflow #9. The synthetic role, security, and browser regression gate is complete for commit `770b6d4`.
 2. Run a private, invite-controlled web beta after privacy, security, support, rollback, and provider decisions are approved.
 3. Complete Android native acceptance and a staged Android distribution only after signing and store requirements are approved.
 4. Complete iOS Simulator and native acceptance, then consider distribution after required signing and membership approvals.
@@ -67,3 +67,13 @@ The initial product should stay focused on verified student onboarding, trusted 
 - **Measurement:** Track aggregate verified signup conversion, onboarding completion, opportunity views, saves, outbound registration clicks, submissions, moderation outcomes, notification opt-outs, and retention. A click is not an event registration. Minimize data, define retention, restrict access, and do not use private student attributes for advertising.
 
 This roadmap is documentation only. It does not add marketing instrumentation or new product features.
+
+## Shortest safe website and Android release path
+
+1. Resolve the local mobile QA boundary. The preserved local Docker QA services have previously failed effective loopback-binding checks. Do not restart them. Before creating or starting another backend, approve a specific isolated project, exact ports, loopback enforcement, marker identity, storage/database isolation, resource budget, and teardown procedure.
+2. Use that authorized synthetic environment to finish Android installation and runtime acceptance. Cover callbacks, onboarding, image picker/upload, reviewer decisions, profile completion, referral qualification/reversal, notification and bookmark mutations, account switching, and persisted web/Android synchronization. Capture only synthetic evidence. Reproduce the picker ANR once with logs and avoid emulator wipes or repeated restarts.
+3. Complete manual keyboard and native assistive-technology review, production CSP validation, dependency advisory review for Dart/native packages, and production privacy/security decisions.
+4. Complete mandatory production work before any real users: legal/privacy and under-18 policy, account deletion, secure document intake and scanning decisions, retention/backups, production secrets and hosting, forward-migration/restore rehearsal, support/incident operations, provider configuration, monitoring, and rollback.
+5. After owner approval, prepare Android signing custody, privacy/data-safety disclosures, and a staged distribution plan. Keep iOS separately gated until Xcode/Simulator and native acceptance are complete.
+
+Phase 10 collaboration, Phase 11 communities, optional marketing integrations, and advanced growth features are not initial launch blockers unless product scope changes. This checklist does not authorize production activation or deployment.

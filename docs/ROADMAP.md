@@ -209,3 +209,9 @@ A lightweight local source test set passed 51 of 51 checks, grouped as 21 diagno
 
 The next action is one manual run of the existing workflow against the corrected branch head. Do not launch duplicate runs. Review its safe job-log and job-summary details before changing database, notification, or browser behavior.
 
+## Phase 8.1E final hosted acceptance — 2026-12-30
+
+The preceding pending-run note is superseded by workflow [#9](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52667396623) on commit `770b6d44889b10867b2e11d563073bf17256458c`. Full hosted web/backend QA passed 20/20 groups and 60/60 Playwright tests. All 510/510 SQL pgTAP assertions passed; REST/Storage passed 46/46, institution import 3/3, notifications 5/5, review communication 14/14, auth-header 5/5, and QA-isolation 11/11. Hosted web/backend regression is complete for this source commit.
+
+Phase 8.1 mobile acceptance remains open. Local Flutter analysis and 36 unit/widget/contract tests passed, and the Android debug APK built. No Android device was attached or launched, no authenticated native workflow or web/mobile synchronization ran, and the picker ANR was not investigated. Full Xcode/iOS Simulator and native accessibility tests remain unavailable. Do not start Phase 9 production implementation until the owner directs the remaining acceptance and launch gates. Phase 10 collaboration and Phase 11 communities remain deferred.
+

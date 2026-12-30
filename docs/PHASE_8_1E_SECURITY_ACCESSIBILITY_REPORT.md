@@ -155,3 +155,9 @@ The following checks ran without Docker, Supabase, database, native SDK, or loca
 - `git diff --check` passed.
 
 No hosted runner, migration, pgTAP, REST/Storage, retention, full Playwright, rendered accessibility, CSP runtime, web production build, Flutter or native test ran in this continuation. The hosted test status remains pending.
+
+## Final hosted acceptance update — 2026-12-30
+
+The preceding pending-status statements are historical and are superseded by workflow [#9](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52667396623) at commit `770b6d44889b10867b2e11d563073bf17256458c`. The full hosted run passed 20/20 groups and 60/60 Playwright tests, including the report-only candidate CSP route test and the representative automated axe scan. Ten SQL test files passed 510/510 pgTAP assertions, REST/Storage passed 46/46, notifications passed 5/5, and review communication tests passed 14/14.
+
+This provides hosted browser evidence for the candidate report-only policy and automated scans at the tested routes and viewport. No enforced production CSP was deployed or validated. The axe scan does not establish full WCAG 2.2 AA conformance. Keyboard-only and manual assistive-technology testing, Android TalkBack, iOS VoiceOver, and native responsive/accessibility checks remain incomplete. Local Flutter analysis, 36 unit/widget/contract tests, and an Android debug APK build passed after that hosted run. No Android device was attached or launched. Phase 8.1 native acceptance remains open.

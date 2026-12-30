@@ -40,3 +40,9 @@ iOS Simulator build remains blocked because full Xcode is not installed and the 
 Production app identifiers, Apple/Google signing, store accounts, legal/privacy review, production endpoint configuration, hosted email/push and live media intake are intentionally not configured. A development debug build is not production-ready.
 
 On 2026-12-26, a fresh disk check measured 6.0 GiB available and 98% volume capacity. `xcodebuild -version` still reports that full Xcode is required, `xcrun simctl` is unavailable and no `pod` executable is installed. No download or installation was attempted. Defer Xcode until the owner approves a safe, explicitly scoped cache cleanup and there is sufficient free space for Xcode and a Simulator runtime.
+
+## 2026-12-30 build check
+
+Without changing dependencies, `flutter build apk --debug --no-pub` completed successfully with Flutter 3.44.2/Dart 3.12.2. The generated debug artifact is `apps/mobile/build/app/outputs/flutter-apk/app-debug.apk`. It was not installed or launched and is not a signed release artifact. The host had 45 GiB before the build and 40 GiB after it. The `ZevunioPhase81Pixel` AVD exists, while the ADB device list was empty. Native runtime acceptance remains open.
+
+Full Xcode remains absent and `simctl` is unavailable. Apple lists Xcode 26.3 as compatible with macOS Sequoia 15.6 or later, so macOS 15.8.5 meets that version requirement. Installation, first-launch/license setup, Swift Package Manager or CocoaPods resolution, Simulator runtime download, iOS build, and iOS testing were not performed. Xcode installation still requires separate owner approval.
