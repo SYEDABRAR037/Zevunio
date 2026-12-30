@@ -417,3 +417,11 @@ After those runs, the local source-only suite passed 51/51: `test:qa-diagnostics
 
 The REST test now asks Supabase CLI for JSON output with an explicit project workdir. The CLI reference documents pretty output as the default and provides JSON output. Database diagnostics remain file-scoped and rollback-only. The notification test reports a safe stage marker. The Playwright summary preserves normalized failures and cannot turn a failed subprocess into a pass. Review `docs/PHASE_8_QA_REPORT.md` for the group-by-group evidence. A single manual hosted run is still required before resolving the runtime failures.
 
+
+### Phase 8.1E targeted hosted QA
+
+The manual GitHub Actions workflow accepts `scope=focused|full` and defaults to `focused`. Focused mode is intended to resolve the five known Playwright failures efficiently while still running marker-verified disposable database initialization, all 510 rollback-only pgTAP assertions, REST/Storage authorization, notification worker integration, lint, typecheck, webpack build and dependency audit. The focused browser inventory fails closed unless exactly the five intended tests are selected. It is not full release acceptance. Use `scope=full` for the complete suite after focused defects are resolved.
+
+Database TAP assertions execute via `psql` inside the exact marker-verified isolated QA database container. Each SQL file must begin with `BEGIN` and end with `ROLLBACK`. The runner verifies all ten files and 510 planned assertions, then requires a complete matching TAP plan and all assertions passed. It rejects SQL errors, incomplete output and failed TAP lines even if a client exits zero. Never run this flow against the shared local database.
+
+Notification email integration validates a newly arrived Mailpit message for the exact synthetic recipient and the database provider state `accepted`, including provider message ID and acceptance timestamp. Provider acceptance is distinct from final recipient delivery.

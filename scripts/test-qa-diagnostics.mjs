@@ -13,13 +13,14 @@ import {
   sanitizePlaywrightReport,
   summarizeQaChecks,
 } from "./qa-diagnostics.mjs";
+import { safeFailureDetail } from "./qa-playwright-reporter.mjs";
 
 test("pgTAP failures include executed count, failing assertion IDs, SQLSTATE, file, and tracked line", () => {
   const sql = "begin;\nselect plan(2);\nselect ok(true, 'first');\nselect is(1, 2, 'second');\nselect * from finish();\nrollback;";
   const result = parsePgTapResult({
     sourceFile: "supabase/tests/database/security_policies_test.sql",
     sqlSource: sql,
-    output: "ok 1 - first\nnot ok 2 - second\n# have: 4\n# want: 5\n# Looks like you failed 1 test of 2\nSQLSTATE: 42501",
+    output: "1..2\nok 1 - first\nnot ok 2 - second\n# have: 4\n# want: 5\n# Looks like you failed 1 test of 2\nSQLSTATE: 42501",
     exitCode: 1,
   });
   assert.equal(result.status, "failed");
@@ -167,6 +168,48 @@ test("pgTAP runner errors do not masquerade as failed assertions", () => {
   assert.equal(result.failed_test_ids?.length ?? 0, 0);
 });
 
+test("pgTAP requires a valid plan and one observed result per planned assertion", () => {
+  const sql = "begin;\nselect plan(3);\nselect ok(true, 'one');\nselect ok(true, 'two');\nselect ok(true, 'three');\nrollback;";
+  const noResults = parsePgTapResult({ sourceFile: "supabase/tests/database/sample_test.sql", sqlSource: sql, output: "1..3\n", exitCode: 0 });
+  assert.equal(noResults.status, "failed");
+  assert.equal(noResults.executed_tests, 0);
+  assert.equal(noResults.passed_tests, 0);
+  assert.equal(noResults.not_started_tests, 3);
+  assert.equal(noResults.failure_category, "setup_error");
+  const partial = parsePgTapResult({ sourceFile: "supabase/tests/database/sample_test.sql", sqlSource: sql, output: "1..3\nok 1 - one\nok 2 - two\n", exitCode: 0 });
+  assert.equal(partial.status, "failed");
+  assert.equal(partial.executed_tests, 2);
+  assert.equal(partial.passed_tests, 2);
+  assert.equal(partial.not_started_tests, 1);
+  const assertionFailure = parsePgTapResult({ sourceFile: "supabase/tests/database/sample_test.sql", sqlSource: "begin;\nselect plan(2);\nselect ok(true, 'one');\nselect ok(false, 'two');\nrollback;", output: "1..2\nok 1 - one\nnot ok 2 - two\n", exitCode: 0 });
+  assert.equal(assertionFailure.status, "failed");
+  assert.equal(assertionFailure.failed_tests, 1);
+});
+
+test("the isolated database runner uses guarded rollback-only psql and enforces the 510 assertion inventory", () => {
+  const runner = readFileSync(new URL("./qa-isolated-database.mjs", import.meta.url), "utf8");
+  const files = readdirSync(new URL("../supabase/tests/database/", import.meta.url)).filter((file) => file.endsWith(".sql"));
+  const planned = files.reduce((sum, file) => sum + Number(readFileSync(new URL("../supabase/tests/database/" + file, import.meta.url), "utf8").match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0), 0);
+  assert.equal(files.length, 10);
+  assert.equal(planned, 510);
+  assert.match(runner, /assertIsolatedQaEnvironment\(\{ projectRoot: QA_PROJECT_ROOT, requireServices: true, env \}\)/);
+  assert.match(runner, /"docker", \["exec", "-i", QA_CONTAINER, "psql"/);
+  assert.match(runner, /"--set=ON_ERROR_STOP=1"/);
+  assert.match(runner, /diagnostic\.status !== "passed"/);
+  assert.match(runner, /executedAssertions !== 510 \|\| passedAssertions !== 510/);
+  assert.doesNotMatch(runner, /supabase", "test", "db"/);
+});
+
+test("focused Playwright summaries keep only safe HTTP expectation details and redact private content", () => {
+  const detail = safeFailureDetail({ name: "AssertionError", message: "Expected: 403\nReceived: 401\nstudent@example.invalid https://host.invalid/reset?token=private-token" });
+  assert.equal(detail, "Expected: 403; Received: 401");
+  assert.equal(safeFailureDetail({ name: "AssertionError", message: "Expected: approved\nReceived: pending\nSyed Abrar" }), "Expected: approved; Received: pending");
+  assert.equal(safeFailureDetail({ name: "TimeoutError", message: "Timeout 10000ms exceeded while waiting for user@example.invalid" }), "Timeout 10000 ms");
+  const report = sanitizePlaywrightReport({ discoveredTests: 1, passedTests: 0, failedTests: 1, skippedTests: 0, tests: [{ status: "failed", title: "safe", source: "tests/e2e/auth.spec.ts", line: 84, category: "assertion_mismatch", detail }] });
+  assert.equal(report.failures[0].detail, "Expected 403 Received 401");
+  assert.match(renderQaSummary({ checks: [report] }), /Expected 403 Received 401/);
+});
+
 test("REST authorization test requests explicit Supabase status JSON and fixed workdir", () => {
   const source = readFileSync(new URL("./test-supabase-rest.mjs", import.meta.url), "utf8");
   assert.match(source, /\["supabase", "status", "--workdir", process\.cwd\(\), "--output-format", "json"\]/);
@@ -256,12 +299,28 @@ test("tracked pgTAP SQL files map every planned assertion to a source line", () 
 test("hosted workflow remains manual-only, read-only and artifact-free", () => {
   const workflow = readFileSync(new URL("../.github/workflows/zevunio-qa.yml", import.meta.url), "utf8");
   assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /default: focused/);
+  assert.match(workflow, /ZEVUNIO_QA_SCOPE: \$\{\{ inputs\.scope \}\}/);
   assert.doesNotMatch(workflow, /^\s*(?:push|pull_request):/m);
   assert.match(workflow, /permissions:\n  contents: read/);
   assert.doesNotMatch(workflow, /actions\/upload-artifact/);
   assert.match(workflow, /qa-diagnostics\.md/);
   assert.match(workflow, /@d23441a48e516b6c34aea4fa41551a30e30af803/);
   assert.match(workflow, /@249970729cb0ef3589644e2896645e5dc5ba9c38/);
+});
+
+test("focused Playwright mode selects five exact known failures and rejects an incomplete selection", () => {
+  const runner = readFileSync(new URL("./qa-isolated.mjs", import.meta.url), "utf8");
+  const expectedTitles = [
+    "student confirms email, logs in, gets protected access, and recovers a password",
+    "live web and authenticated mobile API student journey qualifies and reverses one referral reward",
+    "web and mobile bookmark and notification preference changes share persisted state",
+    "student upload distinguishes cookie, empty/malformed Authorization, invalid bearer, and valid bearer modes",
+    "authorised organiser cookie uploads require the trusted origin and do not mutate evidence on rejection",
+  ];
+  for (const title of expectedTitles) assert.ok(runner.includes(title), "focused suite includes " + title);
+  assert.match(runner, /report\?\.discovered_tests !== 5/);
+  assert.match(runner, /PLAYWRIGHT-FOCUSED-INVENTORY/);
 });
 
 test("REST, notification, and public institution checkpoints are stable and unique", () => {
@@ -275,4 +334,10 @@ test("REST, notification, and public institution checkpoints are stable and uniq
   const notificationTest = readFileSync(new URL("./test-notification-worker.mjs", root), "utf8");
   assert.match(notificationTest, /reportQaFailure\("NOTIFY-004-WORKER"/);
   assert.match(notificationTest, /reportQaFailure\("NOTIFY-004-MAILPIT-RECEIPT"/);
+  assert.match(notificationTest, /state='accepted' and provider_status='accepted'/);
+  assert.match(notificationTest, /provider_message_id/);
+  assert.match(notificationTest, /provider_accepted_at is not null/);
+  assert.match(notificationTest, /hasMailpitReceiptForExactRecipient/);
+  assert.match(notificationTest, /previouslySeenMailpitIds/);
+  assert.match(notificationTest, /state='accepted'/);
 });

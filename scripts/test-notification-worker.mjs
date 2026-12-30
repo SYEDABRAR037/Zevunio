@@ -7,6 +7,7 @@ import nextEnv from "@next/env";
 import { createClient } from "@supabase/supabase-js";
 import { QA_CONTAINER, QA_PORTS } from "./qa-isolated-env.mjs";
 import { assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
+import { hasMailpitReceiptForExactRecipient } from "./lib/mailpit-message.mjs";
 
 const projectRoot = process.env.ZEVUNIO_QA_PROJECT_ROOT;
 if (!projectRoot) throw new Error("QA project environment is required.");
@@ -104,6 +105,18 @@ try {
 
   sql(`update private.notification_jobs set scheduled_for=statement_timestamp()-interval '2 seconds'
     where recipient_user_id='${userId}' and opportunity_id='${opportunityId}' and channel='email' and state='pending';`);
+  let previouslySeenMailpitIds;
+  try {
+    const before = await fetch(`http://127.0.0.1:${QA_PORTS.mailpit}/api/v1/messages?limit=50`);
+    if (!before.ok) throw new Error("Mailpit is unavailable.");
+    const beforeData = await before.json();
+    previouslySeenMailpitIds = new Set(Array.isArray(beforeData?.messages)
+      ? beforeData.messages.map((message) => message?.ID).filter((id) => typeof id === "string" && id.trim() !== "")
+      : []);
+  } catch {
+    reportQaFailure("NOTIFY-004-MAILPIT-API", "network_error");
+    throw new Error("Could not establish the isolated Mailpit receipt baseline.");
+  }
   const repoRoot = resolve(projectRoot, "../../..");
   const worker = spawnSync(process.execPath, [resolve(repoRoot, "scripts/notification-worker.mjs"), "--once"], {
     cwd: repoRoot, encoding: "utf8", env: { ...process.env, ZEVUNIO_QA_PROJECT_ROOT: projectRoot }, timeout: 30_000,
@@ -130,21 +143,23 @@ try {
     reportQaFailure("NOTIFY-004-MAILPIT-RECEIPT", "assertion_mismatch");
     throw new Error("Mailpit returned an unreadable synthetic message response.");
   }
-  if (!JSON.stringify(mailData).toLowerCase().includes(email.toLowerCase())) {
+  if (!hasMailpitReceiptForExactRecipient(mailData, email, previouslySeenMailpitIds)) {
     reportQaFailure("NOTIFY-004-MAILPIT-RECEIPT", "assertion_mismatch");
-    throw new Error("Mailpit did not capture the opted-in synthetic email.");
+    throw new Error("Mailpit did not capture a new message addressed to the opted-in synthetic account.");
   }
-  let deliveredEmailCount;
+  let acceptedEmailCount;
   try {
-    deliveredEmailCount = Number(sql(`select count(*)::text from private.notification_jobs where recipient_user_id='${userId}'
-      and opportunity_id='${opportunityId}' and channel='email' and state='delivered';`));
+    acceptedEmailCount = Number(sql(`select count(*)::text from private.notification_jobs where recipient_user_id='${userId}'
+      and opportunity_id='${opportunityId}' and kind='deadline_reminder' and channel='email'
+      and state='accepted' and provider_status='accepted' and nullif(btrim(provider_message_id),'') is not null
+      and provider_accepted_at is not null and created_at >= '${runStartedAt}';`));
   } catch {
     reportQaFailure("NOTIFY-004-PERSISTED-STATE", "database_error");
-    throw new Error("Could not verify the isolated email delivery state.");
+    throw new Error("Could not verify the isolated accepted email provider state.");
   }
-  if (!Number.isFinite(deliveredEmailCount) || deliveredEmailCount < 1) {
+  if (acceptedEmailCount !== 1) {
     reportQaFailure("NOTIFY-004-PERSISTED-STATE", "assertion_mismatch");
-    throw new Error("The local worker did not persist an accepted Mailpit delivery.");
+    throw new Error("The worker must persist exactly one accepted provider result with an ID and acceptance timestamp.");
   }
   reportQaCheckpoint("NOTIFY-004");
 

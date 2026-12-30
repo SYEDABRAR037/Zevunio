@@ -534,3 +534,17 @@ The CI source copy omits the tracked `institutions.csv` because redistribution p
 
 Phase 8.1 is not complete. Phase 9 is not started. The next workflow execution should be a single manual run against the corrected branch head. No database assertions or security policies were removed or weakened.
 
+
+## Targeted correction after hosted run 52601883900
+
+Run 5 used `cf69acdff2f318316e9ed9a91f52ebee3256c44` and completed 17/20 grouped checks. REST/Storage passed 46/46, the institution importer passed 3/3, and lint, typecheck, webpack build and npm audit passed. It reported 510 planned pgTAP assertions with zero executed, notification checkpoint `NOTIFY-004-PERSISTED-STATE`, and five Playwright failures. The available workflow logs contained only sanitized test IDs, source lines and categories, so they did not establish the underlying browser assertions. No application authorization changes are inferred from those summaries.
+
+The SQL harness is corrected to verify the marker-identified disposable project, execute each rollback-only SQL file through `psql` in the exact QA database container, parse TAP output, and fail unless the planned inventory is exactly 510 and all 510 assertions execute and pass. It also fails on SQL/process errors, incomplete TAP output, or any `not ok` assertion even when the process exits zero. This correction has source-level tests only until the next hosted focused run.
+
+The notification integration assertion now matches the implemented provider lifecycle. It requires a newly observed Mailpit message addressed to the synthetic account and exactly one persisted notification job in `accepted` state with `provider_status='accepted'`, a provider message ID, and `provider_accepted_at`. It does not call provider acceptance final delivery. Consent, deduplication, retry and authorization behavior are unchanged. The worker integration has not yet been executed against hosted QA.
+
+The manual workflow now offers `focused` and `full` scopes and defaults to `focused`. Focused mode retains marker-verified database preparation, all SQL assertions, REST/Storage, notification integration, lint, strict typecheck, build and dependency audit, plus the five named browser cases. Safe diagnostics may disclose only status numbers, selected lifecycle-state words, timeouts and source locations. A fail-closed inventory check requires exactly five focused browser tests. The five browser causes remain unconfirmed until a hosted run produces these diagnostics.
+
+Targeted local source tests passed 29/29, including SQL inventory/rollback checks, malformed and partial TAP rejection, exact Mailpit recipient/new-message matching, diagnostic redaction and focused browser inventory. Node syntax checks and `package.json` parsing passed. These results do not validate the hosted database, REST/Storage, worker, browser, build or audit stages.
+
+Phase 8.1E remains open. Do not use focused-mode success as full release acceptance. The shortest next step is one manual `focused` workflow dispatch on the corrected feature branch, then review its exact five browser outcomes. If those pass, run `full` once for release acceptance before public launch.

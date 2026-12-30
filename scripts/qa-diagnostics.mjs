@@ -22,6 +22,8 @@ function title(value) {
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email omitted]")
     .replace(/(?:\+?\d[\d ().-]{7,}\d)/g, "[number omitted]")
     .replace(/https?:\/\/[^\s<>]+/gi, "[URL omitted]")
+    .replace(/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, "[id omitted]")
+    .replace(/([?&](?:token|code|state|access_token)=)[^&#\s]+/gi, "$1[redacted]")
     .replace(/(?:\/Users\/|\/home\/|[A-Z]:\\)[^\s<>]+/g, "[path omitted]")
     .replace(/[\r\n\u0000-\u001f\u007f]/g, " ").replace(/::/g, " ")
     .replace(/[^A-Za-z0-9 .,_()'/-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 140);
@@ -92,6 +94,7 @@ function validate(input) {
       const itemActual = integer(value(entry, "actualHttpStatus", "actual_http_status"), 100, 599); if (itemActual !== undefined) item.actual_http_status = itemActual;
       const nestedExpectedValue = integer(value(entry, "expectedValue", "expected_value"), -1_000_000_000, 1_000_000_000); if (nestedExpectedValue !== undefined) item.expected_value = nestedExpectedValue;
       const nestedActualValue = integer(value(entry, "actualValue", "actual_value"), -1_000_000_000, 1_000_000_000); if (nestedActualValue !== undefined) item.actual_value = nestedActualValue;
+      const detail = title(entry.detail); if (detail) item.detail = detail;
       return Object.keys(item).length ? [item] : [];
     });
     if (failures.length) out.failures = failures;
@@ -208,9 +211,17 @@ export function parsePgTapResult({ sourceFile, sqlSource, output, exitCode, sign
   const planned = Number(sqlSource?.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0);
   const okIds = [...text.matchAll(/^\s*ok\s+(\d+)\b/gim)].map((match) => Number(match[1]));
   const notOkIds = [...text.matchAll(/^\s*not\s+ok\s+(\d+)\b/gim)].map((match) => Number(match[1]));
-  const failedRun = exitCode !== 0 || Boolean(signal);
-  const executedTests = !failedRun && planned ? planned : okIds.length + notOkIds.length;
+  const observedPlan = [...text.matchAll(/^\s*1\.\.(\d+)\s*$/gim)].map((match) => Number(match[1])).at(-1);
+  const executedTests = okIds.length + notOkIds.length;
+  const hasCompleteTapOutput = planned > 0 && observedPlan === planned && executedTests === planned;
+  const assertionFailure = notOkIds.length > 0;
+  const failedRun = exitCode !== 0 || Boolean(signal) || !hasCompleteTapOutput || assertionFailure;
   const info = failureInfo(text, exitCode, signal);
+  const failureCategory = failedRun
+    ? assertionFailure ? "assertion_mismatch"
+      : exitCode !== 0 || signal ? info.failureCategory ?? "subprocess_error"
+        : "setup_error"
+    : undefined;
   const actualValueMatch = notOkIds.length === 1 ? text.match(/^\s*#\s*have:\s*(-?\d+)\s*$/im) : undefined;
   const expectedValueMatch = notOkIds.length === 1 ? text.match(/^\s*#\s*want:\s*(-?\d+)\s*$/im) : undefined;
   const actualValue = actualValueMatch ? Number(actualValueMatch[1]) : undefined;
@@ -225,7 +236,7 @@ export function parsePgTapResult({ sourceFile, sqlSource, output, exitCode, sign
     failedTests: notOkIds.length,
     skippedTests: 0,
     notStartedTests: Math.max(0, planned - executedTests),
-    failedTestIds: ids, failureCategory: failedRun ? info.failureCategory : undefined, sqlstate: info.sqlstate,
+    failedTestIds: ids, failureCategory, sqlstate: info.sqlstate,
     sourceFiles: source ? [source] : [], failures,
   });
 }
@@ -272,6 +283,7 @@ export function sanitizePlaywrightReport(input) {
     const safeTitle = title(row.title); if (safeTitle) item.title = safeTitle;
     const source = sourcePath(row.source, "playwright"); if (source) item.source = source;
     const line = integer(row.line, 1, 1_000_000); if (line !== undefined) item.line = line;
+    const detail = title(row.detail); if (detail) item.detail = detail;
     failures.push(item);
   }
   const passed = integer(value(input, "passedTests", "passed_tests"), 0, discovered) ?? 0;
@@ -320,7 +332,7 @@ export function renderQaSummary(input) {
         failure.expected_http_status !== undefined ? "expected HTTP " + failure.expected_http_status : undefined,
         failure.actual_http_status !== undefined ? "actual HTTP " + failure.actual_http_status : undefined,
         failure.expected_value !== undefined ? "expected value " + failure.expected_value : undefined,
-        failure.actual_value !== undefined ? "actual value " + failure.actual_value : undefined].filter(Boolean);
+        failure.actual_value !== undefined ? "actual value " + failure.actual_value : undefined, failure.detail].filter(Boolean);
       lines.push("  - " + (title(fields.join(" · ")) ?? "Failure details omitted"));
     }
   }

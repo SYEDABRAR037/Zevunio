@@ -131,6 +131,13 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
       records = reconciled ? [{ ...reconciled, duration_ms: durationMs }] : [];
     }
     else records = [{ ...failureDetails, group: "playwright", status: passed ? "passed" : "failed", duration_ms: durationMs }];
+    if (process.env.ZEVUNIO_QA_SCOPE === "focused" && report?.discovered_tests !== 5) {
+      records = [{ group: "playwright", status: "failed", discovered_tests: report?.discovered_tests ?? 0,
+        executed_tests: report?.executed_tests ?? 0, passed_tests: report?.passed_tests ?? 0,
+        failed_tests: 1, not_started_tests: Math.max(0, 5 - (report?.discovered_tests ?? 0)),
+        failed_test_ids: ["PLAYWRIGHT-FOCUSED-INVENTORY"], failure_category: "setup_error",
+        failures: [{ id: "PLAYWRIGHT-FOCUSED-INVENTORY", category: "setup_error" }], duration_ms: durationMs }];
+    }
   } else {
     const nodeSummary = parseNodeTestSummary(captured);
     const safeGroup = label.includes("db-lint") ? "database_lint" : label.includes("db-migration-list") ? "migration_list" : label.includes("db-types") ? "database_types"
@@ -571,7 +578,10 @@ async function prepare() {
 }
 
 async function runFullQa() {
-  // A complete regression run must start from a known state. Browser and
+  const qaScope = process.env.ZEVUNIO_QA_SCOPE ?? "full";
+  if (!["focused", "full"].includes(qaScope)) throw new Error("QA scope must be focused or full.");
+  const focusedPlaywrightGrep = "student confirms email, logs in, gets protected access, and recovers a password|live web and authenticated mobile API student journey qualifies and reverses one referral reward|web and mobile bookmark and notification preference changes share persisted state|student upload distinguishes cookie, empty/malformed Authorization, invalid bearer, and valid bearer modes|authorised organiser cookie uploads require the trusted origin and do not mutate evidence on rejection";
+  // Every run starts from a known marker-verified disposable database. Browser and
   // retention scenarios intentionally create persistent history, so merely
   // reusing the marked project's current database makes later runs depend on
   // which scenarios were run previously. prepare() verifies the independent
@@ -591,7 +601,16 @@ async function runFullQa() {
   env.ZEVUNIO_QA_PLAYWRIGHT_REPORT = join(projectRoot, ".qa", "playwright-diagnostics.json");
   const playwrightDiagnosticPath = env.ZEVUNIO_QA_PLAYWRIGHT_REPORT;
   if (existsSync(playwrightDiagnosticPath)) rmSync(playwrightDiagnosticPath, { force: true });
-  const checks = [
+  const focusedChecks = [
+    "qa:isolated:db-lint",
+    "qa:isolated:db-migration-list",
+    "qa:isolated:db-test",
+    publicDataOnly ? "REST and Storage authorization (public-data-only)" : "db:test:api",
+    "db:test:notifications",
+    "lint",
+    "typecheck",
+  ];
+  const fullChecks = [
     "qa:isolated:db-lint",
     "qa:isolated:db-migration-list",
     "qa:isolated:db-test",
@@ -609,6 +628,7 @@ async function runFullQa() {
     "lint",
     "typecheck",
   ];
+  const checks = qaScope === "focused" ? focusedChecks : fullChecks;
   if (!QA_PROFILE.loopbackOnly) checks.splice(4, 0, "db:benchmark:notifications");
   for (const check of checks) {
     if (check === "REST and Storage authorization (public-data-only)") {
@@ -625,7 +645,14 @@ async function runFullQa() {
     say("$ npm audit");
     run("npm", ["audit"], { cwd: projectRoot, env });
   });
-  await recordCheck(results, "Playwright browser suite", () => runNpx(["playwright", "test"], env), "playwright");
+  const playwrightArgs = ["playwright", "test"];
+  if (qaScope === "focused") playwrightArgs.push(
+    "tests/e2e/auth.spec.ts",
+    "tests/e2e/phase81d-live-student-journey.spec.ts",
+    "tests/e2e/phase81e-security.spec.ts",
+    "--grep", focusedPlaywrightGrep,
+  );
+  await recordCheck(results, qaScope === "focused" ? "Focused Playwright failures" : "Playwright browser suite", () => runNpx(playwrightArgs, env), "playwright");
   if (!QA_PROFILE.loopbackOnly) {
     await recordCheck(results, "authenticated opportunity performance suite", () => runPackage("qa:performance", env));
   } else {
@@ -634,7 +661,7 @@ async function runFullQa() {
   await recordCheck(results, "volume-preserving stop of the isolated Supabase project", () => stopIsolatedProject());
   const summaryPath = join(qaRoot, "qa-summary.json");
   const markdownPath = join(qaRoot, "qa-diagnostics.md");
-  const report = { completedAt: new Date().toISOString(), profile: QA_PROFILE_NAME,
+  const report = { completedAt: new Date().toISOString(), profile: QA_PROFILE_NAME, scope: qaScope,
     counts: summarizeQaChecks(results),
     checks: results };
   writeFileSync(summaryPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
@@ -645,6 +672,7 @@ async function runFullQa() {
   // This summary contains only the same allowlisted, normalized fields sent to
   // GITHUB_STEP_SUMMARY. Printing it here keeps diagnostics available in the
   // job log while still omitting raw child output and private test data.
+  say(`\nQA scope: ${qaScope === "focused" ? "focused fixes, not full release acceptance" : "full acceptance"}`);
   say("\n" + renderQaSummary(report));
   say(`Sanitized local summary: ${markdownPath}`);
   if (failed.length) process.exitCode = 1;

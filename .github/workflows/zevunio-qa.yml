@@ -2,6 +2,15 @@ name: Zevunio Phase 8.1E QA
 
 on:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: "Focused known failures or the complete release-acceptance suite"
+        type: choice
+        required: true
+        default: focused
+        options:
+          - focused
+          - full
 
 permissions:
   contents: read
@@ -23,6 +32,7 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       ZEVUNIO_QA_PROFILE: phase81
       ZEVUNIO_QA_PUBLIC_DATA_ONLY: "1"
+      ZEVUNIO_QA_SCOPE: ${{ inputs.scope }}
     steps:
       - name: Checkout reviewed feature branch
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -62,6 +72,7 @@ jobs:
           npm run test:request-auth-header
           npm run test:review-communications
           npm run test:qa-isolation
+          npm run test:mailpit-message
 
       - name: Install Chromium and required Linux libraries
         run: npx playwright install --with-deps chromium
@@ -79,6 +90,7 @@ jobs:
             echo "## Zevunio Phase 8.1E"
             echo
             echo "- Branch: feature/phase-8-flutter-mobile-app"
+            echo "- QA scope: ${ZEVUNIO_QA_SCOPE:-full}"
             echo "- Commit: $GITHUB_SHA"
             echo "- Isolated QA outcome: ${QA_OUTCOME:-not-started}"
             echo "- Runner artifacts and raw browser traces were not uploaded."

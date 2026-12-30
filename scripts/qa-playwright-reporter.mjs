@@ -10,22 +10,38 @@ function categoryFor(error) {
   if (name === "AssertionError" || /expect\(/.test(message)) return "assertion_mismatch";
   return "test_failure";
 }
-function safeLocation(test) {
-  const file = test.location?.file;
+function safeLocation(test, error) {
+  const location = error?.location ?? test.location;
+  const file = location?.file;
   if (typeof file !== "string") return {};
   const root = resolve(process.cwd());
   const rel = relative(root, resolve(file)).split(sep).join("/");
   if (!/^tests\/e2e\/[A-Za-z0-9_./-]+\.(?:spec|test)\.[cm]?[jt]sx?$/.test(rel) || rel.includes("..")) return {};
-  const line = Number(test.location?.line);
+  const line = Number(location?.line);
   return { source: rel, ...(Number.isInteger(line) && line > 0 ? { line } : {}) };
+}
+export function safeFailureDetail(error) {
+  const message = typeof error?.message === "string" ? error.message : "";
+  const detail = message.split(/\r?\n/).flatMap((line) => {
+    const match = line.trim().match(/^(Expected|Received):\s*(\d{1,8}|true|false|null|undefined|approved|pending|rejected|expired|revoked|incomplete|complete|accepted|delivered|published|cancelled|draft|open|closed)\s*$/i);
+    return match ? [`${match[1]}: ${match[2]}`] : [];
+  });
+  if (detail.length) return detail.slice(0, 2).join("; ");
+  const timeout = message.match(/Timeout\s+(\d+)\s*ms exceeded/i);
+  return timeout ? `Timeout ${timeout[1]} ms` : undefined;
 }
 export default class ZevunioSafeQaReporter {
   constructor() { this.discovered = 0; this.results = []; }
   onBegin(_config, suite) { this.discovered = suite.allTests().length; }
   onTestEnd(test, result) {
     const state = result.status === "passed" ? "passed" : result.status === "skipped" ? "skipped" : "failed";
-    const row = { status: state, title: test.title, ...safeLocation(test) };
-    if (state === "failed") row.category = categoryFor(result.error ?? result.errors?.[0]);
+    const error = result.error ?? result.errors?.[0];
+    const row = { status: state, title: test.title, ...safeLocation(test, error) };
+    if (state === "failed") {
+      row.category = categoryFor(error);
+      const detail = safeFailureDetail(error);
+      if (detail) row.detail = detail;
+    }
     this.results.push(row);
   }
   onEnd() {

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { QA_PROJECT_ROOT, assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
+import { QA_CONTAINER, QA_PROJECT_ROOT, assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 import { emitQaDiagnostic, parseCheckpointResults, parsePgTapResult } from "./qa-diagnostics.mjs";
 
 function readEnvFile(path) {
@@ -16,8 +16,8 @@ function readEnvFile(path) {
 function outputOf(result) {
   return [result?.stdout, result?.stderr].map((value) => Buffer.isBuffer(value) ? value.toString("utf8") : String(value ?? "")).join("\n");
 }
-function commandResult(command, args, env, timeout) {
-  return spawnSync(command, args, { cwd: QA_PROJECT_ROOT, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 16 * 1024 * 1024, ...(timeout ? { timeout } : {}) });
+function commandResult(command, args, env, timeout, input) {
+  return spawnSync(command, args, { cwd: QA_PROJECT_ROOT, env, encoding: "utf8", stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], maxBuffer: 16 * 1024 * 1024, ...(timeout ? { timeout } : {}), ...(input === undefined ? {} : { input }) });
 }
 
 const envPath = resolve(QA_PROJECT_ROOT, ".env.local");
@@ -74,25 +74,46 @@ if (importerStatus !== 0 || importer.error) {
       failures: unsafeFiles.map((file) => ({ id: "PGTAP-ROLLBACK-GUARD", source: "supabase/tests/database/" + file, category: "setup_error" })) });
     process.exitCode = 1;
   } else {
-    // Each selected file is explicitly rollback-only, so per-file execution isolates fixtures and identifies failures without persistent changes.
-    let failed = false;
-    for (const file of files) {
-      const relativeFile = "supabase/tests/database/" + file;
-      const sqlSource = readFileSync(resolve(testDirectory, file), "utf8");
-      const pgtapStarted = Date.now();
-      const result = commandResult("npx", ["supabase", "test", "db", relativeFile, "--workdir", QA_PROJECT_ROOT], env, 600_000);
-      const pgtapDurationMs = Date.now() - pgtapStarted;
-      const status = result.status ?? 1;
-      const diagnostic = parsePgTapResult({
-        sourceFile: relativeFile,
-        sqlSource,
-        output: outputOf(result) + (result.error?.code ? "\n" + String(result.error.code) : ""),
-        exitCode: status,
-        signal: result.signal ?? undefined,
-      });
-      emitQaDiagnostic({ ...diagnostic, duration_ms: pgtapDurationMs });
-      if (status !== 0 || result.error) failed = true;
+    const plannedAssertions = files.reduce((sum, file) => {
+      const source = readFileSync(resolve(testDirectory, file), "utf8");
+      return sum + Number(source.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0);
+    }, 0);
+    if (files.length !== 10 || plannedAssertions !== 510) {
+      emitQaDiagnostic({ group: "database_pgtap", substage: "inventory", status: "failed", name: "pgTAP inventory",
+        discoveredTests: 510, executedTests: 0, passedTests: 0, failedTests: 1, notStartedTests: 510,
+        failedTestIds: ["PGTAP-INVENTORY"], failureCategory: "setup_error" });
+      process.exitCode = 1;
+    } else {
+      let failed = false;
+      let executedAssertions = 0;
+      let passedAssertions = 0;
+      let failedAssertions = 0;
+      for (const file of files) {
+        const relativeFile = "supabase/tests/database/" + file;
+        const sqlSource = readFileSync(resolve(testDirectory, file), "utf8");
+        const pgtapStarted = Date.now();
+        // The isolated-project guard above verifies the marker, service ports, project identity,
+        // and exact database container before this rollback-only SQL is streamed to psql.
+        const result = commandResult("docker", ["exec", "-i", QA_CONTAINER, "psql", "--no-psqlrc", "--set=ON_ERROR_STOP=1", "--no-password", "--username=postgres", "--dbname=postgres"], env, 600_000, sqlSource);
+        const pgtapDurationMs = Date.now() - pgtapStarted;
+        const status = result.status ?? 1;
+        const diagnostic = parsePgTapResult({
+          sourceFile: relativeFile,
+          sqlSource,
+          output: outputOf(result) + (result.error?.code ? "\n" + String(result.error.code) : ""),
+          exitCode: status,
+          signal: result.signal ?? undefined,
+        });
+        emitQaDiagnostic({ ...diagnostic, duration_ms: pgtapDurationMs });
+        executedAssertions += diagnostic.executedTests ?? 0;
+        passedAssertions += diagnostic.passedTests ?? 0;
+        failedAssertions += diagnostic.failedTests ?? 0;
+        if (status !== 0 || result.error || diagnostic.status !== "passed") failed = true;
+      }
+      // A clean process exit is insufficient. The complete expected TAP inventory
+      // must have emitted and passed every assertion exactly once.
+      if (executedAssertions !== 510 || passedAssertions !== 510 || failedAssertions !== 0) failed = true;
+      if (failed) process.exitCode = 1;
     }
-    if (failed) process.exitCode = 1;
   }
 }
