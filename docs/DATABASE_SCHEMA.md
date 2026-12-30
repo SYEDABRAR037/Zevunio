@@ -259,3 +259,13 @@ The complete migration chain and notification policies passed in the isolated QA
 ## Mobile client
 
 Phase 8 added no migrations, tables, views, policies or database functions. The Flutter client calls existing user-scoped Supabase RPCs and RLS-protected tables. Native image uploads use existing Next.js server routes. See [MOBILE_API_CONTRACT.md](MOBILE_API_CONTRACT.md).
+
+## Phase 9D.1 Campus Ambassador foundation — pending isolated validation
+
+Forward-only migration `20261230000000_campus_ambassador_programme_foundation.sql` adds private-schema records for the singleton disabled-by-default intake flag, programmes, cohorts, immutable versioned terms/conduct policies, canonical college capacity per cohort, student applications, review history and programme memberships. All new tables have RLS enabled and direct grants revoked from API roles and `service_role`. Public and authenticated workflows use narrowly granted RPCs that recheck current role and account state. Do not call this migration validated or apply it to a shared database until the independent marked QA project has passed database lint and the full migration/test chain.
+
+Application affiliation is copied from the student's reviewer-approved `student_profiles.verified_college_id`. The eligibility predicate also checks confirmed, non-deleted, unbanned Auth state; the current student role; unexpired approved verification; active canonical college; approved academic year and graduation snapshot; the existing adult-pilot attestation; no pending academic reverification; and current account/student restrictions. Student text is stored only in the private application and never creates a directory record.
+
+Selection serializes on the application and cohort and locks the configured campus row before checking global and campus capacity. It creates one unique `training_pending` membership. Activation requires completed training, current approved student eligibility and active programme/cohort dates. Membership permissions are limited to programme-scoped capabilities and do not alter `public.user_roles`. Application decisions, lifecycle changes and withdrawals write redacted audit events; trusted notifications use unique source event keys.
+
+The migration includes 54 rollback-only pgTAP assertions in `supabase/tests/database/phase_9d_campus_ambassador_test.sql`. Those assertions are authored but have not run. See [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md) for the exact state and required isolated validation.

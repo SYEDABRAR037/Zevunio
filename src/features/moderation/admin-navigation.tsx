@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, AlertTriangle, BellRing, Building2, ClipboardList, FileSearch, Gift, Scale, ShieldAlert, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Activity, AlertTriangle, BellRing, Building2, ClipboardList, FileSearch, Gift, GraduationCap, Scale, ShieldAlert, ShieldCheck, type LucideIcon } from "lucide-react";
 
 type NavigationLink = readonly [href: string, label: string, icon: LucideIcon];
 
@@ -18,6 +18,7 @@ const administratorLinks: readonly NavigationLink[] = [
   ["/admin/audit", "Audit history", Activity],
   ["/admin/referrals", "Referrals and points", Gift],
   ["/admin/settings/notifications", "Review alerts", BellRing],
+  ["/admin/ambassadors", "Campus ambassadors", GraduationCap],
 ];
 
 export function AdminNavigation({ administrator = false }: { administrator?: boolean }) {

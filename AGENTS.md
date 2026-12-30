@@ -134,6 +134,15 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
+## Phase 9D continuation checkpoint
+
+- Resume Campus Ambassador work from `docs/PHASE_9D_CONTINUATION_CHECKLIST.md` in the dedicated `feature/phase-9d-campus-ambassador` worktree. Do not alter the Phase 8 checkout or another active worktree.
+- Phase 9D.1 source includes migration `20261230000000_campus_ambassador_programme_foundation.sql`, public/student/admin routes, restricted RPC wrappers and 54 planned rollback-only pgTAP assertions. The migration and stateful tests are not validated until applied to the independent marker-verified disposable QA project. Never point these checks at the regular database, reset a preserved QA database or infer permissions from localhost alone.
+- Campus Ambassador application intake defaults to false in a non-exposed private flag. Do not add a client/API flag writer or use a service-role secret from route code. Current reviewer-approved student affiliation is authoritative; never accept an institution ID from the student as eligibility evidence.
+- Membership grants only its allowlisted programme-scoped permissions. It must never create or modify global `user_roles`, organisation membership, moderator/administrator privileges or verification capability.
+- Hosted Android emulator troubleshooting remains deferred by owner instruction. Do not dispatch another emulator workflow. Physical-device testing later requires a synthetic backend and owner-authorized setup. Do not claim Android or iOS native acceptance from Flutter tests or a debug APK build.
+- At the start of each continuation, read the checklist and take the earliest dependency-ready item. The detailed original Phase 9D prompt was not in the checkpoint materials, so later module acceptance criteria are pending recovery; do not invent them. Keep Campus Ambassador work separate from initial release blockers.
+
 ## Phase 4 opportunity discovery implementation
 
 - Student opportunity access requires current verification, complete mandatory profile data and the reviewer-approved academic snapshot. Preserve those gates in route checks, invoker RPCs, views and RLS.

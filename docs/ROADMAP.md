@@ -215,3 +215,21 @@ The preceding pending-run note is superseded by workflow [#9](https://github.com
 
 Phase 8.1 mobile acceptance remains open. Local Flutter analysis and 36 unit/widget/contract tests passed, and the Android debug APK built. No Android device was attached or launched, no authenticated native workflow or web/mobile synchronization ran, and the picker ANR was not investigated. Full Xcode/iOS Simulator and native accessibility tests remain unavailable. Do not start Phase 9 production implementation until the owner directs the remaining acceptance and launch gates. Phase 10 collaboration and Phase 11 communities remain deferred.
 
+## Phase 9D — Campus Ambassador and campus growth foundation (in progress)
+
+The Campus Ambassador programme is an optional growth module. It must not delay the initial website or Android release while Phase 8 native acceptance and production readiness remain separate gates. Hosted Android emulator troubleshooting is deferred by owner direction. Future device acceptance should use an authorized physical Android device and synthetic backend. iOS acceptance remains incomplete.
+
+### 9D.1 — Programme foundations (implemented in source, isolated validation pending)
+
+- Added a forward-only private-schema foundation for programme definitions, cohorts, versioned terms/conduct policies, canonical verified-campus capacity, applications, immutable review history and scoped memberships.
+- Added public landing, verified-student application/status, administrator setup/review, lifecycle, campus-capacity and membership controls. Draft text is persisted before submission and the exact submitted text is reviewed.
+- Eligibility derives from current Auth/account state, student role, current approved verification, reviewer-approved canonical institution and academic snapshots, the provisional adult-pilot acknowledgement, and account/student restrictions. Campus is never selected from a browser claim.
+- Intake defaults to disabled in a private feature flag. No public or administrator-facing RPC enables it. Decision operations are row-locked, capacity-aware, audited and notification-deduplicated. Selection creates only programme-scoped training-pending membership.
+- Migration `20261230000000_campus_ambassador_programme_foundation.sql` and 54 rollback-only pgTAP assertions are authored but have not been applied or executed. Source lint/typecheck/build must not be confused with database/browser acceptance.
+
+See [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md) for precise statuses, source paths, validation and the next task. The earlier comprehensive Phase 9D prompt was not available in the checkpoint materials, so later module acceptance criteria remain pending recovery.
+
+### 9D.2–9D.7 — gated follow-on modules
+
+Ambassador dashboard/training/campaigns/tasks/evidence review, referral attribution integration, aggregate analytics and Campus Impact Score, recognition/certificates/resources/partnership proposals, Flutter integration, complete security/privacy regression, and controlled pilot preparation remain pending or deferred. Do not duplicate the existing referral or Z Points implementation, collect private classmate information, create incentivized ratings, or enable live applications before the documented gates pass.
+

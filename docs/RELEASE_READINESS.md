@@ -91,3 +91,7 @@ This roadmap is documentation only. It does not add marketing instrumentation or
 5. After owner approval, prepare Android signing custody, privacy/data-safety disclosures, and a staged distribution plan. Keep iOS separately gated until Xcode/Simulator and native acceptance are complete.
 
 Phase 10 collaboration, Phase 11 communities, optional marketing integrations, and advanced growth features are not initial launch blockers unless product scope changes. This checklist does not authorize production activation or deployment.
+
+## Campus Ambassador scope separation
+
+Campus Ambassador programme development is an optional growth module. It is not required for the initial website/Android release and must not delay release work that can proceed independently. The Phase 9D.1 implementation is source-only until migration, RLS, lifecycle, capacity and browser tests pass in the marker-verified disposable QA environment. Intake remains disabled by a private flag. Phase 8.1 Android runtime acceptance and iOS native acceptance remain open; hosted emulator troubleshooting is deferred. Do not claim mobile acceptance from a web/backend suite or a debug APK build.
