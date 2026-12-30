@@ -24,7 +24,7 @@ Corrections in the current source change:
 - The administrator browser expectation now checks the actual overview heading and confirms the disabled intake and campaign/task states together. No feature flag or authorization behavior changed.
 - The Explore loading fallback now uses `role="status"` for its accessible name and busy state. The existing axe test remains enabled.
 - Isolated database lint now requests Supabase CLI JSON output. The safe diagnostic parser reads the CLI `Result` and `Issue` structure, preferring error-level findings, and emits only function, line and SQLSTATE/category metadata. Raw SQL, message, hint and context fields remain excluded. The current installed CLI help confirms `--output-format json` is supported. The two new migrations were reviewed at source level; no additional lint defect is established without executing `plpgsql_check` against the hosted disposable database.
-- The audit fix is blocked locally. `npm view minimatch@11.0.25 ...` could not resolve `registry.npmjs.org` (`ENOTFOUND`), and the official package metadata endpoint was unavailable to the inspection tool. No package or lockfile value was fabricated or changed. The vulnerability remains unresolved until a trusted registry is reachable and the lockfile can be regenerated and verified.
+- The dependency advisory is resolved in the lockfile. `npm explain minimatch --all` identified `@typescript-eslint/typescript-estree@8.76.0` declaring `minimatch: ^11.0.1`. The first registry lookup failed with `ENOTFOUND`, then the narrowly scoped network retry to the official npm registry succeeded. `npm update minimatch --package-lock-only --ignore-scripts --no-audit --no-fund` selected 11.0.31, updated only that nested dependency and its refreshed nested dependency ranges, and left `package.json` plus the separate root minimatch 3.1.5 unchanged. The lockfile’s 11.0.31 tarball URL and integrity were confirmed against `npm view minimatch@11.0.31`. Package-lock-based `npm audit` then reported zero vulnerabilities.
 
 Actual source validation for this correction set:
 
@@ -38,10 +38,10 @@ Actual source validation for this correction set:
 | `npm run lint` | Passed with zero errors and one existing unused-variable warning at `scripts/test-supabase-rest.mjs:585`. |
 | `npm run typecheck` | Passed. |
 | `npm run build` | Passed with the preserved webpack build. |
+| `npm audit --package-lock-only` | Passed, zero vulnerabilities. |
 | Hosted database lint, pgTAP, REST/Storage, notifications and Playwright | Not rerun. These require the owner-dispatched isolated hosted workflow. |
-| `npm audit` | Not rerun successfully. The local npm registry DNS failure prevents a trustworthy dependency update or fresh audit. |
 
-The default sandbox initially rejected Next.js generated-file writes in this worktree. The requested typecheck/build were rerun with the narrowly scoped permission to write `.next` artifacts and both passed. No local database, Docker service, workflow dispatch, Phase 9D.3 implementation or shared migration was performed.
+The default sandbox initially rejected Next.js generated-file writes in this worktree. The requested typecheck/build were rerun with the narrowly scoped permission to write `.next` artifacts and both passed. This worktree’s `node_modules` is a symlink to the separate development workspace, so no install was run there and it may still contain the prior minimatch version. The lockfile-only audit validates the dependency graph that clean CI installs will use. No local database, Docker service, workflow dispatch, Phase 9D.3 implementation or shared migration was performed.
 
 ## Workflow #10 targeted QA findings and corrections
 
@@ -59,7 +59,7 @@ The local `npm audit` attempt in the Phase 9D worktree could not reach `registry
 
 Prior stateless validation passed QA diagnostics 28/28, isolation guards 11/11, review communication 14/14, and auth-header checks 5/5. Current targeted stateless results are recorded after the hosted corrections section when available. ESLint had previously completed with zero errors and one existing unused-variable warning at `scripts/test-supabase-rest.mjs:585`. Strict typecheck and webpack production build had passed in the prior continuation. Playwright discovery listed nine selected tests across five files. A `--list` result validates selection only; it is not browser execution. No database lint, pgTAP, API/Storage, database-backed browser tests or workflow dispatch was performed in this continuation.
 
-The next owner-dispatched hosted run should use the manual **Zevunio isolated QA** workflow on `feature/phase-9d-campus-ambassador` with the **focused** scope. It should report nine focused browser tests, run the retained database, REST/Storage and notification checks under the existing marker and loopback guards, and stop the disposable project as before. Focused success is not full Phase 9D.1/9D.2 acceptance. A full hosted workflow is still required after focused defects are resolved and the dependency advisory is patched.
+The next owner-dispatched hosted run should use the manual **Zevunio isolated QA** workflow on `feature/phase-9d-campus-ambassador` with the **focused** scope. It should report nine focused browser tests, run the retained database, REST/Storage and notification checks under the existing marker and loopback guards, and stop the disposable project as before. Focused success is not full Phase 9D.1/9D.2 acceptance. A full hosted workflow is still required after focused defects are resolved.
 
 ## Phase 9D.1 — foundation and pending acceptance
 
@@ -95,7 +95,7 @@ The next owner-dispatched hosted run should use the manual **Zevunio isolated QA
 1. Confirm the pushed branch is `feature/phase-9d-campus-ambassador` and its SHA matches the reviewed commit.
 2. In GitHub Actions, open **Zevunio isolated QA**, select **Run workflow**, choose `feature/phase-9d-campus-ambassador`, and select the focused scope first. This is a manual action by the owner. Do not select an Android workflow.
 3. The workflow must retain read-only repository permissions, pinned actions, a fresh hosted disposable project, independent marker verification, loopback-only service bindings, public-data-only institution fixtures and synthetic accounts. Stop if GitHub prompts for paid runners or any guard fails.
-4. Review database inventory, all 604 SQL assertions, REST/Storage checks, application checks and the focused 9D browser cases. Record the actual workflow URL and failures. Do not call 9D.1 or 9D.2 validated from the existence of a workflow file. If focused QA passes, run the full acceptance workflow once. The `minimatch` advisory must first be resolved with a registry-backed reproducible lockfile update or accepted as an explicit release blocker.
+4. Review database inventory, all 604 SQL assertions, REST/Storage checks, application checks and the focused 9D browser cases. Record the actual workflow URL and failures. Do not call 9D.1 or 9D.2 validated from the existence of a workflow file. If focused QA passes, run the full acceptance workflow once.
 
 ## Scope and unresolved gates
 
@@ -109,4 +109,4 @@ The next owner-dispatched hosted run should use the manual **Zevunio isolated QA
 
 ## Next task
 
-The owner’s next action is a manual focused hosted QA dispatch against the pushed correction commit. Then resolve the remaining dependency advisory through trusted registry access and run one full hosted acceptance workflow. Do not start Phase 9D.3 or call Phase 9D.1/9D.2 fully accepted before hosted database/API/browser evidence exists.
+The dependency advisory is resolved in `package-lock.json` and the requested stateless checks passed. The owner’s next action is a manual focused hosted QA dispatch against the pushed correction commit. If that passes, run one full hosted acceptance workflow. Do not start Phase 9D.3 or call Phase 9D.1/9D.2 fully accepted before hosted database/API/browser evidence exists.
