@@ -1,5 +1,5 @@
 begin;
-select plan(56);
+select plan(59);
 
 select ok((select applications_enabled=false from private.campus_ambassador_feature_flags where singleton),
   'Campus Ambassador applications default to disabled');
@@ -80,8 +80,11 @@ create temporary table phase_9d_test_conduct(id uuid primary key);
 create temporary table phase_9d_test_application_one(id uuid primary key);
 create temporary table phase_9d_test_application_two(id uuid primary key);
 create temporary table phase_9d_test_membership(id uuid primary key);
+create temporary table phase_9d_test_campaign(id uuid primary key);
+create temporary table phase_9d_test_task(id uuid primary key);
 grant select,insert,update on phase_9d_test_cohort,phase_9d_test_terms,phase_9d_test_conduct,
-  phase_9d_test_application_one,phase_9d_test_application_two,phase_9d_test_membership to authenticated;
+  phase_9d_test_application_one,phase_9d_test_application_two,phase_9d_test_membership,
+  phase_9d_test_campaign,phase_9d_test_task to authenticated;
 set local role authenticated;
 set local request.jwt.claim.role='authenticated';
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
@@ -260,6 +263,55 @@ reset role;
 set local role anon;
 select throws_ok($$select * from private.campus_ambassador_applications$$,
   '42501',null,'anonymous API cannot read private applications directly');
+reset role;
+
+-- Exercise all three row-locking student RPCs against rollback-only synthetic
+-- rows and current eligible identities. Training review and membership
+-- activation still pass through their existing authorization RPCs.
+insert into private.campus_ambassador_training_progress
+  (membership_id,module_key,module_version,status,attempts,best_score,completed_at,updated_at)
+select (select id from phase_9d_test_membership),m.module_key,m.version,'completed',1,m.passing_score,
+  statement_timestamp(),statement_timestamp()
+from private.campus_ambassador_training_modules m where m.active and m.required;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select public.admin_review_campus_ambassador_training((select id from phase_9d_test_membership),'approved',
+  'Synthetic runtime fixture has completed required modules.');
+select public.admin_update_campus_ambassador_membership((select id from phase_9d_test_membership),'active',null,
+  array['campus_outreach'],false);
+reset role;
+update private.campus_ambassador_feature_flags set campaigns_enabled=true where singleton;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+insert into phase_9d_test_campaign(id)
+select public.admin_create_campus_ambassador_campaign((select id from phase_9d_test_cohort),
+  'Synthetic runtime campaign','A rollback-only campaign used to exercise membership-scoped reads.',
+  'Verify an active student can retrieve a permitted campaign.',statement_timestamp()-interval '1 minute',
+  statement_timestamp()+interval '1 day',array['campus'],'Use only the synthetic campaign instructions.',
+  'Complete a privacy-safe campus awareness task.','Review the submitted synthetic summary.',
+  array['20000000-0000-4000-8000-000000000001'::uuid]);
+select public.admin_transition_campus_ambassador_campaign((select id from phase_9d_test_campaign),'scheduled',null);
+select public.admin_transition_campus_ambassador_campaign((select id from phase_9d_test_campaign),'active',null);
+insert into phase_9d_test_task(id)
+select public.admin_create_campus_ambassador_task((select id from phase_9d_test_cohort),
+  (select id from phase_9d_test_campaign),'campus_promotion','Synthetic runtime task',
+  'A rollback-only task used to verify scoped student task access.',
+  'Share only the approved synthetic campaign information.',15,statement_timestamp()+interval '1 day',
+  '20000000-0000-4000-8000-000000000001'::uuid,
+  'Provide a short privacy-safe summary of the activity.',
+  'Review accuracy, policy compliance and completeness.',3,array[(select id from phase_9d_test_membership)]::uuid[]);
+reset role;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select is(jsonb_array_length(public.my_campus_ambassador_training((select id from phase_9d_test_membership))->'modules'),9,
+  'eligible student can retrieve the reviewed training projection through the row-locking RPC');
+select is(jsonb_array_length(public.my_campus_ambassador_campaigns((select id from phase_9d_test_membership))),1,
+  'active eligible member can retrieve the in-scope campaign through the row-locking RPC');
+select is((public.my_campus_ambassador_tasks((select id from phase_9d_test_membership),25,0,null)->>'total')::integer,1,
+  'active eligible member can retrieve the assigned task through the row-locking RPC');
 reset role;
 
 select ok(not exists(select 1 from public.user_roles where user_id='10000000-0000-4000-8000-000000000007'

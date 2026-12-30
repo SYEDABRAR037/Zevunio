@@ -5,14 +5,22 @@ This is the current resume point for the dedicated `feature/phase-9d-campus-amba
 ## Current checkpoint
 
 - Branch: `feature/phase-9d-campus-ambassador`.
-- Workflow #11 baseline commit: `658f0ea0c3a97c754863cc4acd93bea7b29a0565`. The current correction set is based on that commit and is validated locally as recorded below.
+- Latest synchronized remote commit before this correction: `d2ac5b71b32758d7280e0a1b38827e955656e0ff`. It includes the 65-migration and 608-assertion inventories. Workflow #12 ran earlier against `87ff74ed3afad57520675475dc009fa371ad718f`.
 - Phase 9D.1 foundation: source and hosted-QA configuration are prepared, but database/API/browser acceptance is pending.
 - Phase 9D.2: source implementation is present in this branch. Its migration has not been applied or tested. Source checks below are the only validation claimed.
-- New migration: `supabase/migrations/20261230010000_campus_ambassador_workspace.sql`.
+- New migrations: `supabase/migrations/20261230010000_campus_ambassador_workspace.sql` and `supabase/migrations/20261230020000_campus_ambassador_locking_rpc_volatility.sql`.
 - New rollback-only SQL file: `supabase/tests/database/phase_9d2_workspace_test.sql`.
-- Migration inventory: 64 files. Current SQL test inventory: 12 files, 604 planned assertions after adding two Phase 9D.1 lifecycle checks. The pre-existing 510 assertions are retained. Counts are source inventory, not executed results.
+- Current source inventory: 65 migrations, 12 SQL files and 608 planned assertions. The pre-existing 510 assertions are retained. Counts are source inventory, not executed results.
 - Application intake and campaign/task publication remain private-feature-flag disabled by default. No UI or API function in this change enables those flags.
 - The manual GitHub workflow is configured for this dedicated branch only. Do not dispatch it automatically. Database and browser acceptance need the owner’s manual workflow dispatch.
+
+## Workflow #12 and row-lock volatility correction
+
+Workflow #12 ([52808617501](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52808617501)) ran against `87ff74ed3afad57520675475dc009fa371ad718f`, before the latest two inventory commits. Its hosted diagnostics reported 10/11 groups passed, 604/604 pgTAP assertions, 46/46 REST/Storage checks, 5/5 notification checks, 9/9 focused Playwright tests, and a passing dependency audit. Database lint was the only failed group. The workflow did not run against the current 65-migration/608-assertion source inventory.
+
+The forward-only migration `20261230020000_campus_ambassador_locking_rpc_volatility.sql` changes only `provolatile` for `public.my_campus_ambassador_training(uuid)`, `public.my_campus_ambassador_campaigns(uuid)`, and `public.my_campus_ambassador_tasks(uuid,integer,integer,uuid)`. Their `FOR SHARE` locks, function bodies, role checks, grants, and feature-flag logic are retained. A source scan found no other `STABLE` migration-defined function body with `FOR SHARE`, `FOR UPDATE`, `FOR KEY SHARE`, or `FOR NO KEY UPDATE`.
+
+Current source regressions add one pgTAP assertion that all three functions are `VOLATILE`, plus rollback-only authenticated runtime reads for training, an in-scope campaign, and an assigned task. The synthetic student must complete the existing training review and membership activation guards before campaign and task access. Test plans are 59 assertions in `phase_9d_campus_ambassador_test.sql` and 39 in `phase_9d2_workspace_test.sql`, bringing the 12-file inventory to 608. These new SQL assertions and the migration have not yet run in hosted QA.
 
 ## Workflow #11 targeted corrections
 
@@ -20,13 +28,13 @@ Run #11 ([52800692728](https://github.com/SYEDABRAR037/Zevunio/actions/runs/5280
 
 Corrections in the current source change:
 
-- The Phase 9D.1 rollback-only SQL test now asserts that an open cohort cannot activate directly, closes applications through the authorized lifecycle RPC, then activates the programme and cohort in order. Its planned count is 56, bringing the source inventory to 604. Lifecycle enforcement and training/membership gates are unchanged.
+- The Phase 9D.1 rollback-only SQL test first added an invalid-transition assertion and now plans 59 after the three runtime student-RPC checks. At its earlier 56-assertion state, the source inventory was 604. Lifecycle enforcement and training/membership gates are unchanged.
 - The administrator browser expectation now checks the actual overview heading and confirms the disabled intake and campaign/task states together. No feature flag or authorization behavior changed.
 - The Explore loading fallback now uses `role="status"` for its accessible name and busy state. The existing axe test remains enabled.
 - Isolated database lint now requests Supabase CLI JSON output. The safe diagnostic parser reads the CLI `Result` and `Issue` structure, preferring error-level findings, and emits only function, line and SQLSTATE/category metadata. Raw SQL, message, hint and context fields remain excluded. The current installed CLI help confirms `--output-format json` is supported. The two new migrations were reviewed at source level; no additional lint defect is established without executing `plpgsql_check` against the hosted disposable database.
 - The dependency advisory is resolved in the lockfile. `npm explain minimatch --all` identified `@typescript-eslint/typescript-estree@8.76.0` declaring `minimatch: ^11.0.1`. The first registry lookup failed with `ENOTFOUND`, then the narrowly scoped network retry to the official npm registry succeeded. `npm update minimatch --package-lock-only --ignore-scripts --no-audit --no-fund` selected 11.0.31, updated only that nested dependency and its refreshed nested dependency ranges, and left `package.json` plus the separate root minimatch 3.1.5 unchanged. The lockfile’s 11.0.31 tarball URL and integrity were confirmed against `npm view minimatch@11.0.31`. Package-lock-based `npm audit` then reported zero vulnerabilities.
 
-Actual source validation for this correction set:
+Source validation for the preceding correction set, before the row-lock volatility follow-up:
 
 | Check | Result |
 | --- | --- |
@@ -42,6 +50,20 @@ Actual source validation for this correction set:
 | Hosted database lint, pgTAP, REST/Storage, notifications and Playwright | Not rerun. These require the owner-dispatched isolated hosted workflow. |
 
 The default sandbox initially rejected Next.js generated-file writes in this worktree. The requested typecheck/build were rerun with the narrowly scoped permission to write `.next` artifacts and both passed. This worktree’s `node_modules` is a symlink to the separate development workspace, so no install was run there and it may still contain the prior minimatch version. The lockfile-only audit validates the dependency graph that clean CI installs will use. No local database, Docker service, workflow dispatch, Phase 9D.3 implementation or shared migration was performed.
+
+## Volatility correction source validation
+
+These checks ran after the latest source changes. They do not substitute for the hosted SQL migration, lint, pgTAP or API run.
+
+| Check | Actual result |
+| --- | --- |
+| `npm run test:qa-diagnostics` | 31/31 passed, including the exact 608-assertion inventory, the volatility migration declarations and the three authenticated training/campaign/task runtime-call assertions in rollback-only SQL. |
+| `npm run test:qa-isolation` | 11/11 passed. |
+| `npm run lint` | Passed with zero errors and one pre-existing unused-variable warning at `scripts/test-supabase-rest.mjs:585`. |
+| `npm run typecheck` | Passed after Next.js generated route types in the worktree. |
+| `npm run build` | Webpack production build passed. |
+| Static migration audit | Found exactly the three expected `STABLE` plus row-lock functions in the migration chain. No other matching function was found. |
+| Hosted database lint, pgTAP, REST/Storage and browser tests | Not run for this correction commit. One full hosted workflow is still required. |
 
 ## Workflow #10 targeted QA findings and corrections
 
@@ -59,19 +81,19 @@ The local `npm audit` attempt in the Phase 9D worktree could not reach `registry
 
 Prior stateless validation passed QA diagnostics 28/28, isolation guards 11/11, review communication 14/14, and auth-header checks 5/5. Current targeted stateless results are recorded after the hosted corrections section when available. ESLint had previously completed with zero errors and one existing unused-variable warning at `scripts/test-supabase-rest.mjs:585`. Strict typecheck and webpack production build had passed in the prior continuation. Playwright discovery listed nine selected tests across five files. A `--list` result validates selection only; it is not browser execution. No database lint, pgTAP, API/Storage, database-backed browser tests or workflow dispatch was performed in this continuation.
 
-The next owner-dispatched hosted run should use the manual **Zevunio isolated QA** workflow on `feature/phase-9d-campus-ambassador` with the **focused** scope. It should report nine focused browser tests, run the retained database, REST/Storage and notification checks under the existing marker and loopback guards, and stop the disposable project as before. Focused success is not full Phase 9D.1/9D.2 acceptance. A full hosted workflow is still required after focused defects are resolved.
+The next owner-dispatched hosted run should use the manual **Zevunio isolated QA** workflow on `feature/phase-9d-campus-ambassador` with the **full** scope. The focused browser suite already passed on the preceding source commit, so a separate focused run would repeat work. Full acceptance must include database lint and all 608 SQL assertions under the existing marker and loopback guards, then stop the disposable project as before.
 
 ## Phase 9D.1 — foundation and pending acceptance
 
 | Work item | Status | Files and evidence | Next action / blocker |
 | --- | --- | --- | --- |
-| Private programme, cohort, versioned policy, canonical campus capacity, application, history and membership schema | Implemented, database untested | `20261230000000_campus_ambassador_programme_foundation.sql`; 56 planned assertions in `phase_9d_campus_ambassador_test.sql`, including an invalid open-to-active transition denial | Apply the whole chain only to the manually authorized, independently marker-verified hosted synthetic QA project. |
-| Current verified-student eligibility, capacity-safe selection, admin review, scoped membership permissions and audit | Implemented, security tests unexecuted | Foundation migration and 56-assertion test | Run the full database, REST/Storage and focused browser group. Do not treat static checks as proof of RLS or transaction behavior. |
+| Private programme, cohort, versioned policy, canonical campus capacity, application, history and membership schema | Implemented, database untested | `20261230000000_campus_ambassador_programme_foundation.sql`; 59 planned assertions in `phase_9d_campus_ambassador_test.sql`, including invalid lifecycle denial and row-locking RPC runtime reads | Validate through one manually authorized, independently marker-verified full hosted workflow. |
+| Current verified-student eligibility, capacity-safe selection, admin review, scoped membership permissions and audit | Implemented, security tests unexecuted | Foundation migration and 59-assertion test | Run the full hosted workflow. Do not treat static checks as proof of RLS or transaction behavior. |
 | Intake disabled by default and no student flag enablement | Implemented, database assertion unexecuted | Foundation migration; admin settings in `/admin/ambassadors` | Verify flag default and API denial in hosted QA. Live recruitment remains out of scope. |
-| Manual-only hosted QA branch allowance, pinning and public-data-only fixture rules | Workflow #11 ran under the existing isolation guards | `.github/workflows/zevunio-qa.yml`, preflight and isolated runner; run #11 used the tested baseline commit recorded above | Dispatch one focused workflow for these corrections, then one full acceptance workflow if focused checks pass. |
-| Source-level checks | Passed for the current correction set | QA diagnostics 30/30; QA isolation 11/11; review communications 14/14; auth-header 5/5; Mailpit-message 4/4; lint zero errors with one existing warning; typecheck and webpack build passed | Stateless/source checks do not establish migration, RLS, browser runtime or hosted lint behavior. |
-| Database lint and all 604 SQL assertions | Pending hosted rerun | 64 migration files, 12 SQL files, 604 planned assertions. Run #11 baseline was 601/602, with the single failure in assertion 41 of the Phase 9D.1 file. | Hosted disposable QA only. No local DB command or reset. |
-| REST/Storage authorization and focused recruitment/ambassador browser workflows | Baseline passed REST/Storage 46/46; Playwright 7/9 | Run #11 had the administrator overview expectation failure and the `/explore` axe violation; their source fixes are not yet browser-validated. | Hosted QA only. Retain all existing 510 SQL assertions and security checks. |
+| Manual-only hosted QA branch allowance, pinning and public-data-only fixture rules | Workflow #12 ran under the existing isolation guards | `.github/workflows/zevunio-qa.yml`, preflight and isolated runner; workflow #12 validated the earlier 604 assertion source | Run one full hosted workflow against this correction commit. |
+| Source-level checks | Passed for the current correction set | QA diagnostics 31/31; QA isolation 11/11; lint zero errors with one pre-existing warning; typecheck and webpack build passed | Stateless/source checks do not establish migration, RLS, browser runtime or hosted lint behavior. |
+| Database lint and all 608 SQL assertions | Pending full hosted rerun | 65 migration files, 12 SQL files, 608 planned assertions. Workflow #12 passed the older 604 assertion inventory but failed only database lint. New volatility and positive-path RPC assertions are source-only so far. | Run one full hosted workflow against the pushed correction commit. Do not use local DB/Docker. |
+| REST/Storage authorization and focused recruitment/ambassador browser workflows | Workflow #12 passed REST/Storage 46/46 and focused Playwright 9/9 | Run #12 validated the earlier source commit. | Re-run as part of the full hosted workflow to validate the current commit. Retain all original security assertions. |
 
 ## Phase 9D.2 — source implementation and validation state
 
@@ -86,16 +108,16 @@ The next owner-dispatched hosted run should use the manual **Zevunio isolated QA
 | Administrator workspace and review filters | Implemented, untested | Training queue, campaign/task/resource pages, review page, workspace data/actions | Administrator-only UI and database RPC checks are in place. Current 9D.1 has no separate programme-staff assignment model. Access is platform-administrator scoped, not delegated per programme. Programme-scoped staff support is a pilot blocker and must be designed before enabling this for non-administrator staff. |
 | Notifications and preferences | Partially implemented, untested | Workspace migration; `/settings/notifications`; notification action | Training assignment/completion/review, activation, campaign/task assignment, submission/review and cancellation events use dedupe keys and the existing in-app inbox. A self-owned in-app preference defaults on. Deadline reminders and programme announcements do not yet have a scheduler/trigger. Do not describe them as implemented. |
 | Feature flags and evidence privacy | Implemented in source, untested | Private feature flag, server RPCs and workspace migration | Campaign/task publication defaults off. No evidence bucket exists. Manual enablement and real recruitment are not authorized. Validate grants, disabled-gate behavior and direct REST denial in hosted QA. |
-| New database tests | Hosted baseline passed, correction rerun pending | `phase_9d2_workspace_test.sql` | Run #11 reported 38/38 for this file. The full current source chain contains 604 planned SQL assertions. |
-| Focused browser tests | Two source corrections applied, rerun pending | `tests/e2e/phase9d-ambassadors.spec.ts` and Explore loading fallback | Run #11 reported 7/9 focused browser tests. Source discovery lists three tests in the ambassador file. No browser scenario has been rerun locally. |
+| New database tests | Source added, hosted execution pending | `phase_9d2_workspace_test.sql` now plans 39; `phase_9d_campus_ambassador_test.sql` now plans 59 and exercises the three row-locking student RPCs. | Full hosted workflow only. |
+| Focused browser tests | Latest earlier hosted result passed 9/9 | `tests/e2e/phase9d-ambassadors.spec.ts` and Explore loading fallback | Current branch has not rerun browser tests since the new SQL-only correction. Re-run within the full hosted workflow. |
 | Source lint, strict TypeScript and production build | Passed in this continuation | New and modified application/test/config files | Lint passed with zero errors and one pre-existing warning; `npm run typecheck` and `npm run build` passed. Database-backed routes remain unvalidated until hosted QA. |
 
 ## Hosted QA dispatch procedure
 
 1. Confirm the pushed branch is `feature/phase-9d-campus-ambassador` and its SHA matches the reviewed commit.
-2. In GitHub Actions, open **Zevunio isolated QA**, select **Run workflow**, choose `feature/phase-9d-campus-ambassador`, and select the focused scope first. This is a manual action by the owner. Do not select an Android workflow.
+2. In GitHub Actions, open **Zevunio isolated QA**, select **Run workflow**, choose `feature/phase-9d-campus-ambassador`, and select the full acceptance scope. This is a manual action by the owner. Do not select an Android workflow.
 3. The workflow must retain read-only repository permissions, pinned actions, a fresh hosted disposable project, independent marker verification, loopback-only service bindings, public-data-only institution fixtures and synthetic accounts. Stop if GitHub prompts for paid runners or any guard fails.
-4. Review database inventory, all 604 SQL assertions, REST/Storage checks, application checks and the focused 9D browser cases. Record the actual workflow URL and failures. Do not call 9D.1 or 9D.2 validated from the existence of a workflow file. If focused QA passes, run the full acceptance workflow once.
+4. Review lint, migration inventory, all 608 SQL assertions, REST/Storage checks, notification checks, application checks and the focused 9D browser cases. Record the actual workflow URL and failures. Do not call 9D.1 or 9D.2 validated from source or static checks alone. If full hosted acceptance passes, Phase 9D.3 can be considered for separate owner-authorized development.
 
 ## Scope and unresolved gates
 
@@ -109,4 +131,4 @@ The next owner-dispatched hosted run should use the manual **Zevunio isolated QA
 
 ## Next task
 
-The dependency advisory is resolved in `package-lock.json` and the requested stateless checks passed. The owner’s next action is a manual focused hosted QA dispatch against the pushed correction commit. If that passes, run one full hosted acceptance workflow. Do not start Phase 9D.3 or call Phase 9D.1/9D.2 fully accepted before hosted database/API/browser evidence exists.
+The dependency advisory is resolved in `package-lock.json`. The next action is one manual **full hosted acceptance** dispatch against the pushed correction commit. It must apply the 65-migration chain, pass database lint, execute all 608 pgTAP assertions, then run the existing REST/Storage, notification, focused browser, lint, typecheck, build and dependency-audit checks. Do not run a separate focused workflow. Do not start Phase 9D.3 or call Phase 9D.1/9D.2 fully accepted before this hosted evidence exists.

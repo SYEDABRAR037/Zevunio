@@ -1,5 +1,5 @@
 begin;
-select plan(38);
+select plan(39);
 
 select ok(has_schema_privilege('authenticated','private','USAGE')
   and not exists (
@@ -75,6 +75,17 @@ select is((select array_agg(module_key order by display_order) from private.camp
   'training topics cover the approved ambassador curriculum');
 select ok(has_function_privilege('authenticated','public.my_campus_ambassador_training(uuid)','execute'),
   'authenticated users can request only their membership-scoped training projection');
+select ok((select count(*)=3 and coalesce(bool_and(p.provolatile='v'
+      and has_function_privilege('authenticated',p.oid,'execute')
+      and not has_function_privilege('anon',p.oid,'execute')
+      and pg_get_functiondef(p.oid) ilike '%FOR SHARE%'),false)
+  from pg_proc p
+  where p.oid=any(array[
+    'public.my_campus_ambassador_training(uuid)'::regprocedure,
+    'public.my_campus_ambassador_campaigns(uuid)'::regprocedure,
+    'public.my_campus_ambassador_tasks(uuid,integer,integer,uuid)'::regprocedure
+  ]::oid[])),
+  'all membership read RPCs retain authenticated-only FOR SHARE access and are VOLATILE');
 select ok(not has_function_privilege('anon','public.my_campus_ambassador_training(uuid)','execute'),
   'anonymous users cannot retrieve training content');
 select ok(has_function_privilege('authenticated','public.complete_campus_ambassador_training_module(uuid,text,jsonb)','execute'),

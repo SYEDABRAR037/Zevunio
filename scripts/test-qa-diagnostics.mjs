@@ -189,8 +189,8 @@ test("pgTAP requires a valid plan and one observed result per planned assertion"
   assert.equal(assertionFailure.failed_tests, 1);
 });
 
-test("twelve successful SQL diagnostics aggregate exactly 604 passing assertions", () => {
-  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 56, 38];
+test("twelve successful SQL diagnostics aggregate exactly 608 passing assertions", () => {
+  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 59, 39];
   const records = plannedPerFile.map((count) => ({
     diagnostic: {
       status: "passed",
@@ -204,31 +204,31 @@ test("twelve successful SQL diagnostics aggregate exactly 604 passing assertions
     processError: false,
   }));
 
-  assert.deepEqual(aggregatePgTapDiagnostics(records, 12, 604), {
+  assert.deepEqual(aggregatePgTapDiagnostics(records, 12, 608), {
     status: "passed",
     fileCount: 12,
-    executedAssertions: 604,
-    passedAssertions: 604,
+    executedAssertions: 608,
+    passedAssertions: 608,
     failedAssertions: 0,
   });
   assert.equal(aggregatePgTapDiagnostics(records.map((record, index) => index === 0
     ? { ...record, processStatus: 1 }
-    : record), 12, 604).status, "failed");
-  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 12, 604).status, "failed");
+    : record), 12, 608).status, "failed");
+  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 12, 608).status, "failed");
 });
 
-test("the isolated database runner uses guarded rollback-only psql and enforces the 604 assertion inventory", () => {
+test("the isolated database runner uses guarded rollback-only psql and enforces the 608 assertion inventory", () => {
   const runner = readFileSync(new URL("./qa-isolated-database.mjs", import.meta.url), "utf8");
   const diagnostics = readFileSync(new URL("./qa-diagnostics.mjs", import.meta.url), "utf8");
   const files = readdirSync(new URL("../supabase/tests/database/", import.meta.url)).filter((file) => file.endsWith(".sql"));
   const planned = files.reduce((sum, file) => sum + Number(readFileSync(new URL("../supabase/tests/database/" + file, import.meta.url), "utf8").match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0), 0);
   assert.equal(files.length, 12);
-  assert.equal(planned, 604);
+  assert.equal(planned, 608);
   assert.match(runner, /assertIsolatedQaEnvironment\(\{ projectRoot: QA_PROJECT_ROOT, requireServices: true, env \}\)/);
   assert.match(runner, /"docker", \["exec", "-i", QA_CONTAINER, "psql"/);
   assert.match(runner, /"--set=ON_ERROR_STOP=1"/);
   assert.match(runner, /diagnostic\.status !== "passed"/);
-  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 12, 604\)/);
+  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 12, 608\)/);
   assert.match(runner, /"--output-format", "json"/);
   assert.match(diagnostics, /diagnostic\.executed_tests/);
   assert.match(diagnostics, /diagnostic\.passed_tests/);
@@ -244,7 +244,7 @@ test("an open ambassador cohort must close before activation and rejected transi
   const activateCohort = source.indexOf("'active')$$,\n  'administrator activates the in-date cohort after the programme is active and applications are closed'");
   assert.ok(rejectedDirectActivation >= 0 && rejectedDirectActivation < closeApplications);
   assert.ok(closeApplications < activateProgramme && activateProgramme < activateCohort);
-  assert.match(source, /select plan\(56\)/);
+  assert.match(source, /select plan\(59\)/);
 });
 
 test("Explore loading status uses a status role for its accessible busy label", () => {
@@ -267,6 +267,24 @@ test("Phase 9D SQL tests respect shared private-schema grants and restore truste
   assert.ok(persistedRead > 0 && privateRoleReset >= 0 && privateRoleReset < persistedRead);
   assert.ok(restoreAuthenticated > privateRoleReset && restoreAuthenticated < followupAdminRpc);
   assert.match(foundation, /where dedupe_key like 'campus-ambassador:%' or dedupe_key like 'ambassador-training-assigned:%'\),5/);
+});
+
+test("Phase 9D covers volatile row-locking RPCs and student training, campaign, and task reads", () => {
+  const workspace = readFileSync(new URL("../supabase/tests/database/phase_9d2_workspace_test.sql", import.meta.url), "utf8");
+  const foundation = readFileSync(new URL("../supabase/tests/database/phase_9d_campus_ambassador_test.sql", import.meta.url), "utf8");
+  const volatilityMigration = readFileSync(new URL("../supabase/migrations/20261230020000_campus_ambassador_locking_rpc_volatility.sql", import.meta.url), "utf8");
+  assert.match(workspace, /select plan\(39\)/);
+  assert.match(workspace, /all membership read RPCs retain authenticated-only FOR SHARE access and are VOLATILE/);
+  assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_training\(uuid\) volatile/i);
+  assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_campaigns\(uuid\) volatile/i);
+  assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_tasks\(uuid, integer, integer, uuid\) volatile/i);
+  assert.match(foundation, /select plan\(59\)/);
+  for (const rpc of ["training", "campaigns", "tasks"]) {
+    assert.match(foundation, new RegExp("public\\.my_campus_ambassador_" + rpc + "\\("));
+  }
+  assert.match(foundation, /select is\(jsonb_array_length\(public\.my_campus_ambassador_training/);
+  assert.match(foundation, /select is\(jsonb_array_length\(public\.my_campus_ambassador_campaigns/);
+  assert.match(foundation, /select is\(\(public\.my_campus_ambassador_tasks/);
 });
 
 test("focused Playwright summaries keep only safe HTTP expectation details and redact private content", () => {
