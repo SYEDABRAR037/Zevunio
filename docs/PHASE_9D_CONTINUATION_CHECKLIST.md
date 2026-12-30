@@ -5,6 +5,7 @@ This is the current resume point for the dedicated `feature/phase-9d-campus-amba
 ## Current checkpoint
 
 - Branch: `feature/phase-9d-campus-ambassador`.
+- Source implementation commit: `a657870f4e58a79dc28ac6194e2c55aae1c5cfee`; the dedicated remote branch matched this commit immediately after its push. A checklist-only follow-up records the owner handoff.
 - Phase 9D.1 foundation: source and hosted-QA configuration are prepared, but database/API/browser acceptance is pending.
 - Phase 9D.2: source implementation is present in this branch. Its migration has not been applied or tested. Source checks below are the only validation claimed.
 - New migration: `supabase/migrations/20261230010000_campus_ambassador_workspace.sql`.
@@ -20,7 +21,7 @@ This is the current resume point for the dedicated `feature/phase-9d-campus-amba
 | Private programme, cohort, versioned policy, canonical campus capacity, application, history and membership schema | Implemented, database untested | `20261230000000_campus_ambassador_programme_foundation.sql`; 54 planned assertions in `phase_9d_campus_ambassador_test.sql` | Apply the whole chain only to the manually authorized, independently marker-verified hosted synthetic QA project. |
 | Current verified-student eligibility, capacity-safe selection, admin review, scoped membership permissions and audit | Implemented, security tests unexecuted | Foundation migration and original 54-assertion test | Run the full database, REST/Storage and focused browser group. Do not treat static checks as proof of RLS or transaction behavior. |
 | Intake disabled by default and no student flag enablement | Implemented, database assertion unexecuted | Foundation migration; admin settings in `/admin/ambassadors` | Verify flag default and API denial in hosted QA. Live recruitment remains out of scope. |
-| Manual-only dedicated hosted QA branch allowance, pinning and public-data-only fixture rules | Prepared, workflow unexecuted | `.github/workflows/zevunio-qa.yml`, `scripts/qa-github-preflight.mjs`, `scripts/qa-isolated-database.mjs`, `scripts/qa-isolated.mjs`, `scripts/test-qa-diagnostics.mjs` | Verify pushed branch and workflow dispatch controls. Owner must dispatch the workflow once. |
+| Manual-only dedicated hosted QA branch allowance, pinning and public-data-only fixture rules | Pushed and statically checked, workflow unexecuted | `.github/workflows/zevunio-qa.yml`, `scripts/qa-github-preflight.mjs`, `scripts/qa-isolated-database.mjs`, `scripts/qa-isolated.mjs`, `scripts/test-qa-diagnostics.mjs`; remote head matched source commit `a657870f4e58a79dc28ac6194e2c55aae1c5cfee` immediately after its push | Owner must dispatch the workflow once. No workflow was dispatched during this continuation. |
 | Source-level checks | Passed in this continuation | `npm run test:qa-diagnostics` 26/26; `npm run test:qa-isolation` 11/11; `npm run test:review-communications` 14/14; `npm run test:request-auth-header` 5/5; ESLint 0 errors with one existing unused-variable warning; strict typecheck passed; webpack build passed | These results are stateless/source checks only. They do not validate migration/RLS behavior or browser workflows. |
 | Database lint and all 602 SQL assertions | Not run | 64 migration files, 12 SQL files, 602 planned assertions in current source inventory | Hosted disposable QA only. No local DB command or reset. |
 | REST/Storage authorization and focused recruitment/ambassador browser workflows | Not run | Existing role and isolation harness plus the added 9D.2 Playwright cases | Hosted QA only. Retain all existing 510 SQL assertions and security checks. |
@@ -61,4 +62,4 @@ This is the current resume point for the dedicated `feature/phase-9d-campus-amba
 
 ## Next task
 
-Complete stateless source and workflow checks, inspect the exact staged diff for secrets/private data, commit and push only this dedicated feature branch, then give the owner the manual hosted QA dispatch steps above. After hosted results arrive, fix confirmed defects and re-run the affected checks. Do not start Phase 9D.3 or call Phase 9D.1/9D.2 fully accepted before hosted database/API/browser evidence exists.
+The stateless source checks, staged-path review, commit and push are complete. The owner’s next action is the manual hosted QA dispatch above. After hosted results arrive, fix confirmed defects and re-run the affected checks. Do not start Phase 9D.3 or call Phase 9D.1/9D.2 fully accepted before hosted database/API/browser evidence exists.
