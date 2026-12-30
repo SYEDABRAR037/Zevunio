@@ -2,6 +2,20 @@
 
 This document is a planning checklist. It does not authorize deployment, paid subscriptions, provider activation, production document intake, or app-store submission.
 
+## Offline release preparation while native acceptance is pending
+
+The following work can be specified and reviewed offline. It does not authorize Phase 9 feature activation, production data access, migration against owner data, external service setup, paid resources or deployment.
+
+1. **Privacy and age eligibility decisions.** Obtain privacy/legal review first. Keep the existing provisional adult-only restriction and real identity-document intake disabled. Define notices, consent, appeal, guardian and safety requirements before building minor-account behavior.
+2. **Account deletion data map.** Inventory Auth, profiles, Storage, referrals and point ledgers, notifications, submissions, moderation cases, audit obligations and backups. Record which records must be erased, retained, anonymized or excluded from immediate deletion. Implement destructive deletion only after the policy and recoverability rules are approved, with isolated synthetic end-to-end tests.
+3. **Document upload safety.** Keep production upload routes disabled. Finalize a threat model and operational decision for content scanning, reviewer access, object replacement, rejection, abuse limits and breach response. Do not claim scanning until a real integrated scanner is tested.
+4. **Retention and recovery.** Rehearse deletion retries and restoration with synthetic copies only. Set document and profile-media retention, backup expiry/deletion limits, recovery roles and audit expectations. Keep the seven-day reviewed and 30-day unreviewed document values provisional pending privacy review.
+5. **Production environment validation.** Prepare a redacted configuration checklist for HTTPS origins, redirect allowlists, environment separation, least-privilege keys, disabled-by-default provider flags and required secret-store references. Validate configuration without printing or exporting secret values. Do not create a production project.
+6. **Deployment and monitoring preparation.** Document health/readiness checks, alert thresholds, redacted logging, access review, rollback, incident ownership and support escalation. Keep all production endpoints and provider credentials absent until approved.
+7. **Native dependency security.** Before a signed Android release, run an advisory scanner against the Dart lockfile and the resolved Android Gradle dependency graph. The existing package review is targeted, and `npm audit` does not cover Dart or native Android dependencies.
+
+The Phase81 hosted Android workflow is only a synthetic acceptance tool. It does not satisfy any of these launch requirements or complete Phase 8.1 by itself.
+
 ## Release gate status
 
 The latest hosted web/backend acceptance is workflow [#9](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52667396623), run against `feature/phase-8-flutter-mobile-app` at commit `770b6d44889b10867b2e11d563073bf17256458c`. It passed 20/20 groups and 60/60 Playwright tests. The ten SQL test files executed all 510/510 pgTAP assertions. The hosted diagnostic table separately shows 513/513 aggregate database records, while the TAP inventory remains 510 assertions. Institution import passed 3/3, REST/Storage 46/46, notification integration 5/5, review-communication unit tests 14/14, auth-header 5/5, and QA-isolation 11/11. Database lint, migration inventory, type generation, retention, lint, strict typecheck, webpack build, and npm audit also passed. Previous failed runs are historical and superseded by workflow #9.

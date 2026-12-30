@@ -9,6 +9,10 @@ import '../../app/theme.dart';
 import '../../config/app_config.dart';
 
 const _emailPattern = r'^[^\s@]+@[^\s@]+\.[^\s@]+$';
+const _qaMailpitPort = String.fromEnvironment(
+  'ZEVUNIO_QA_MAILPIT_PORT',
+  defaultValue: '56324',
+);
 final RegExp _validEmail = RegExp(_emailPattern);
 final RegExp _strongPassword = RegExp(
   r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{12,}$',
@@ -526,7 +530,7 @@ class _MailpitHint extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Local development only: open Mailpit in a browser at the development host on port 56324 (isolated QA) or 54324 (regular local).',
+              'Local development only: open Mailpit in a browser at the development host on port $_qaMailpitPort (isolated QA) or 54324 (regular local).',
             ),
           ),
         ],

@@ -1,11 +1,11 @@
 import { chmodSync, existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
-import { assertIsolatedQaEnvironment, QA_CONTAINER, QA_PORTS, QA_PROJECT_ID } from './qa-isolated-env.mjs';
+import { assertIsolatedQaEnvironment, QA_CONTAINER, QA_PORTS, QA_PROFILE, QA_PROFILE_NAME, QA_PROJECT_ID } from './qa-isolated-env.mjs';
 
 const root = process.cwd();
 process.env.PATH = [dirname(process.execPath), resolve(root, 'node_modules/.bin'), process.env.PATH || ''].join(':');
-const qaRoot = resolve(root, '.qa/phase-4.1-isolated');
+const qaRoot = resolve(root, '.qa', QA_PROFILE.rootName);
 const projectRoot = resolve(qaRoot, 'project');
 const markerPath = resolve(qaRoot, '.zevunio-disposable.json');
 const envPath = resolve(projectRoot, '.env.local');
@@ -66,7 +66,7 @@ try {
 } catch {
   fail('The isolated QA marker, environment or synthetic account file is unavailable.');
 }
-if (marker.disposable !== true || marker.markerVersion !== 1 || marker.projectId !== QA_PROJECT_ID || marker.databaseContainer !== QA_CONTAINER || marker.ports?.api !== QA_PORTS.api || marker.ports?.database !== QA_PORTS.database || marker.ports?.app !== QA_PORTS.app) {
+if (marker.disposable !== true || marker.markerVersion !== QA_PROFILE.markerVersion || (marker.profile ?? 'phase41') !== QA_PROFILE_NAME || marker.projectId !== QA_PROJECT_ID || marker.databaseContainer !== QA_CONTAINER || marker.ports?.api !== QA_PORTS.api || marker.ports?.database !== QA_PORTS.database || marker.ports?.app !== QA_PORTS.app) {
   fail('The independent disposable QA marker did not match the reserved project and ports.');
 }
 assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env });
@@ -78,9 +78,9 @@ try {
     signal: AbortSignal.timeout(3000),
     redirect: 'manual',
   });
-  if (response.status !== 200) fail(`The isolated QA web app did not answer with HTTP 200 on port ${QA_PORTS.app}. Start it with npm --prefix .qa/phase-4.1-isolated/project run start -- --hostname 127.0.0.1 --port ${QA_PORTS.app}.`);
+  if (response.status !== 200) fail(`The isolated QA web app did not answer with HTTP 200 on port ${QA_PORTS.app}. Start it with npm --prefix .qa/${QA_PROFILE.rootName}/project run start -- --hostname 127.0.0.1 --port ${QA_PORTS.app}.`);
 } catch {
-  fail(`The isolated QA web app is not available on port ${QA_PORTS.app}. Start it with npm --prefix .qa/phase-4.1-isolated/project run start -- --hostname 127.0.0.1 --port ${QA_PORTS.app}.`);
+  fail(`The isolated QA web app is not available on port ${QA_PORTS.app}. Start it with npm --prefix .qa/${QA_PROFILE.rootName}/project run start -- --hostname 127.0.0.1 --port ${QA_PORTS.app}.`);
 }
 const userFileMode = statSync(credentialsPath).mode & 0o777;
 if ((userFileMode & 0o077) !== 0) fail('Synthetic credentials must remain owner-only.');
@@ -162,6 +162,9 @@ try {
     const args = [
       'drive', '--driver=integration_test/qa_driver.dart', `--target=integration_test/${target}`, '-d', deviceId,
       '--dart-define=ZEVUNIO_ENV=qa',
+      `--dart-define=ZEVUNIO_QA_API_PORT=${QA_PORTS.api}`,
+      `--dart-define=ZEVUNIO_QA_APP_PORT=${QA_PORTS.app}`,
+      `--dart-define=ZEVUNIO_QA_MAILPIT_PORT=${QA_PORTS.mailpit}`,
       `--dart-define=SUPABASE_URL=http://10.0.2.2:${QA_PORTS.api}`,
       `--dart-define=SUPABASE_PUBLISHABLE_KEY=${env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}`,
       `--dart-define=ZEVUNIO_SITE_ORIGIN=http://10.0.2.2:${QA_PORTS.app}`,

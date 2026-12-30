@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
+import { QA_CONTAINER, QA_PORTS, QA_PROFILE, QA_PROFILE_NAME, QA_PROJECT_ID } from "./qa-isolated-env.mjs";
 
 const root = process.cwd();
 const mode = process.argv[2];
@@ -30,20 +31,21 @@ let envPath;
 let apiPort;
 let appPort;
 if (mode === "qa") {
-  const markerPath = resolve(root, ".qa/phase-4.1-isolated/.zevunio-disposable.json");
-  const projectRoot = resolve(root, ".qa/phase-4.1-isolated/project");
+  const qaRoot = resolve(root, ".qa", QA_PROFILE.rootName);
+  const markerPath = resolve(qaRoot, ".zevunio-disposable.json");
+  const projectRoot = resolve(qaRoot, "project");
   let marker;
   try {
     marker = JSON.parse(readFileSync(markerPath, "utf8"));
   } catch {
     fail("The isolated QA marker is unavailable. Run the approved QA setup first.");
   }
-  if (marker.disposable !== true || marker.markerVersion !== 1 || marker.projectId !== "ZevunioPhase41QA" || marker.databaseContainer !== "supabase_db_ZevunioPhase41QA" || marker.ports?.api !== 56321 || marker.ports?.database !== 56322 || marker.ports?.app !== 3300) {
+  if (marker.disposable !== true || marker.markerVersion !== QA_PROFILE.markerVersion || (marker.profile ?? "phase41") !== QA_PROFILE_NAME || marker.projectId !== QA_PROJECT_ID || marker.databaseContainer !== QA_CONTAINER || marker.ports?.api !== QA_PORTS.api || marker.ports?.database !== QA_PORTS.database || marker.ports?.app !== QA_PORTS.app) {
     fail("The isolated QA marker did not match the reserved project and ports.");
   }
   envPath = resolve(projectRoot, ".env.local");
-  apiPort = "56321";
-  appPort = "3300";
+  apiPort = String(QA_PORTS.api);
+  appPort = String(QA_PORTS.app);
 } else {
   envPath = resolve(root, ".env.local");
   apiPort = "54321";
@@ -79,6 +81,13 @@ const flutterArgs = [
   `--dart-define=SUPABASE_PUBLISHABLE_KEY=${publishableKey}`,
   `--dart-define=ZEVUNIO_SITE_ORIGIN=http://${host}:${appPort}`,
 ];
+if (mode === "qa") {
+  flutterArgs.push(
+    `--dart-define=ZEVUNIO_QA_API_PORT=${QA_PORTS.api}`,
+    `--dart-define=ZEVUNIO_QA_APP_PORT=${QA_PORTS.app}`,
+    `--dart-define=ZEVUNIO_QA_MAILPIT_PORT=${QA_PORTS.mailpit}`,
+  );
+}
 
 if (dryRun) {
   console.log(JSON.stringify({ mode, platform, apiHost: host, apiPort, appPort, privilegedKeyIncluded: false, command: "flutter run (public key omitted)" }));

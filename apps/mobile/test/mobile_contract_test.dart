@@ -18,6 +18,34 @@ void main() {
       expect(config.configurationProblem, isNull);
     });
 
+    test('accepts only the reserved Phase 8.1 QA endpoint tuple', () {
+      const config = AppConfig(
+        environment: 'qa',
+        supabaseUrl: 'http://10.0.2.2:57321',
+        publishableKey: 'sb_publishable_qa_placeholder',
+        siteOrigin: 'http://10.0.2.2:3400',
+        qaApiPort: 57321,
+        qaAppPort: 3400,
+        qaMailpitPort: 57324,
+      );
+
+      expect(config.configurationProblem, isNull);
+    });
+
+    test('rejects a partially mismatched Phase 8.1 QA port tuple', () {
+      const config = AppConfig(
+        environment: 'qa',
+        supabaseUrl: 'http://10.0.2.2:57321',
+        publishableKey: 'sb_publishable_qa_placeholder',
+        siteOrigin: 'http://10.0.2.2:3300',
+        qaApiPort: 57321,
+        qaAppPort: 3300,
+        qaMailpitPort: 57324,
+      );
+
+      expect(config.configurationProblem, contains('reserved local QA'));
+    });
+
     test('rejects privileged credentials in client configuration', () {
       const config = AppConfig(
         environment: 'qa',

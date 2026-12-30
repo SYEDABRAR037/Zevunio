@@ -8,18 +8,30 @@ class AppConfig {
     required this.supabaseUrl,
     required this.publishableKey,
     required this.siteOrigin,
+    this.qaApiPort = 56321,
+    this.qaAppPort = 3300,
+    this.qaMailpitPort = 56324,
   });
 
   final String environment;
   final String supabaseUrl;
   final String publishableKey;
   final String siteOrigin;
+  final int qaApiPort;
+  final int qaAppPort;
+  final int qaMailpitPort;
 
   static const fromBuild = AppConfig(
     environment: String.fromEnvironment('ZEVUNIO_ENV'),
     supabaseUrl: String.fromEnvironment('SUPABASE_URL'),
     publishableKey: String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY'),
     siteOrigin: String.fromEnvironment('ZEVUNIO_SITE_ORIGIN'),
+    qaApiPort: int.fromEnvironment('ZEVUNIO_QA_API_PORT', defaultValue: 56321),
+    qaAppPort: int.fromEnvironment('ZEVUNIO_QA_APP_PORT', defaultValue: 3300),
+    qaMailpitPort: int.fromEnvironment(
+      'ZEVUNIO_QA_MAILPIT_PORT',
+      defaultValue: 56324,
+    ),
   );
 
   bool get isConfigured =>
@@ -48,12 +60,17 @@ class AppConfig {
     }
     if (environment == 'qa') {
       final localHosts = {'127.0.0.1', 'localhost', '10.0.2.2'};
+      final phase41Ports =
+          qaApiPort == 56321 && qaAppPort == 3300 && qaMailpitPort == 56324;
+      final phase81Ports =
+          qaApiPort == 57321 && qaAppPort == 3400 && qaMailpitPort == 57324;
       if (api.scheme != 'http' ||
           !localHosts.contains(api.host) ||
-          api.port != 56321 ||
+          api.port != qaApiPort ||
           site.scheme != 'http' ||
           !localHosts.contains(site.host) ||
-          site.port != 3300) {
+          site.port != qaAppPort ||
+          (!phase41Ports && !phase81Ports)) {
         return 'Isolated QA builds may connect only to the reserved local QA API and app ports.';
       }
     }

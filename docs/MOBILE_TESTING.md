@@ -1,8 +1,12 @@
 # Mobile testing
 
+## Hosted Android workflow preparation
+
+The separate manual-only workflow described in PHASE_8_1_ANDROID_HOSTED_QA.md is intended for a fresh GitHub-hosted Ubuntu runner. It selects the existing marker-guarded Phase81 profile and checks runner RAM, disk and KVM before expensive setup. The workflow source has been added but no Android run has occurred yet. Dispatch smoke before focused. The local Mac Phase81 project, ports, Docker state and databases remain outside this workflow.
+
 ## Final student journey integration — 2026-12-28
 
-The dedicated cross-platform scenario is implemented as `apps/mobile/integration_test/qa_student_journey_test.dart`, coordinated by `scripts/mobile-qa-student-journey.mjs` and selected with `npm run mobile:qa:student-journey`. Before each run it checks the independent `ZevunioPhase41QA` marker and service ports. The host-side Playwright process keeps administrator credentials out of Dart defines and uses only synthetic `example.invalid` accounts. Flutter builds from an ignored source-only QA workspace so it cannot overwrite the existing root APK. The isolated build copy is restricted to the connected emulator's `arm64-v8a` ABI.
+The dedicated cross-platform scenario is implemented as `apps/mobile/integration_test/qa_student_journey_test.dart`, coordinated by `scripts/mobile-qa-student-journey.mjs` and selected with `npm run mobile:qa:student-journey`. The runner selects its marker and ports from the explicit QA profile. Local runs retain the Phase41 defaults, while the hosted Android workflow selects the independent Phase81 profile. The host-side Playwright process keeps administrator credentials out of Dart defines and uses only synthetic `example.invalid` accounts. Flutter builds from an ignored source-only QA workspace so it cannot overwrite the existing root APK. The isolated build copy is restricted to the connected emulator's `arm64-v8a` ABI.
 
 The full journey remains **incomplete**. The latest actual Android run used a freshly generated synthetic `example.invalid` account and the marker-verified QA backend. Registration, Mailpit confirmation, the native callback, AIT search and selection, `1st Year`, B.Tech, Computer Engineering, and persisted onboarding all completed. Academic claims remained unverified, and the protected dashboard request was denied with SQLSTATE `42501` as required.
 

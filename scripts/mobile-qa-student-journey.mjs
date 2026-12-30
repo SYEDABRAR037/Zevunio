@@ -4,10 +4,10 @@ import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
-import { assertIsolatedQaEnvironment, QA_CONTAINER, QA_PORTS, QA_PROJECT_ID } from './qa-isolated-env.mjs';
+import { assertIsolatedQaEnvironment, QA_CONTAINER, QA_PORTS, QA_PROFILE, QA_PROFILE_NAME, QA_PROJECT_ID } from './qa-isolated-env.mjs';
 
 const root = process.cwd();
-const qaRoot = resolve(root, '.qa/phase-4.1-isolated');
+const qaRoot = resolve(root, '.qa', QA_PROFILE.rootName);
 const projectRoot = resolve(qaRoot, 'project');
 const markerPath = resolve(qaRoot, '.zevunio-disposable.json');
 const envPath = resolve(projectRoot, '.env.local');
@@ -45,10 +45,10 @@ function readVerifiedQaEnvironment() {
   } catch {
     fail('The independent disposable QA marker or local environment file is unavailable.');
   }
-  if (marker.disposable !== true || marker.markerVersion !== 1 || marker.projectId !== QA_PROJECT_ID ||
+  if (marker.disposable !== true || marker.markerVersion !== QA_PROFILE.markerVersion || (marker.profile ?? 'phase41') !== QA_PROFILE_NAME || marker.projectId !== QA_PROJECT_ID ||
       marker.databaseContainer !== QA_CONTAINER || marker.ports?.api !== QA_PORTS.api ||
       marker.ports?.database !== QA_PORTS.database || marker.ports?.app !== QA_PORTS.app) {
-    fail('Independent disposable-project marker did not match the reserved ZevunioPhase41QA services.');
+    fail('Independent disposable-project marker did not match the reserved ' + QA_PROJECT_ID + ' services.');
   }
   assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env });
   return env;
@@ -213,6 +213,8 @@ async function runAdb(deviceId, args, { encoding = 'utf8', timeoutMs = 12_000, s
 }
 
 function prepareJourneyFlutterWorkspace(integrationTarget = 'qa_student_journey_test.dart') {
+  const androidAbi = process.env.ZEVUNIO_ANDROID_ABI ?? 'arm64-v8a';
+  if (!['arm64-v8a', 'x86_64'].includes(androidAbi)) fail('The Android integration ABI is not allowlisted.');
   mkdirSync(journeyFlutterRoot, { recursive: true });
   const trackedFiles = execFileSync('git', ['ls-files', '-z', 'apps/mobile'], {
     cwd: root,
@@ -230,13 +232,13 @@ function prepareJourneyFlutterWorkspace(integrationTarget = 'qa_student_journey_
       const destinationBytes = readFileSync(destinationPath);
       if (sourceBytes.equals(destinationBytes)) continue;
       if (relativePath === 'android/app/build.gradle.kts') {
-        const arm64BuildOverride = '        ndk {\n            abiFilters += setOf("arm64-v8a")\n        }\n';
-        if (destinationBytes.toString('utf8').replace(arm64BuildOverride, '') === sourceBytes.toString('utf8')) continue;
+        const isolatedBuildOverride = '        ndk {\n            abiFilters += setOf("' + androidAbi + '")\n        }\n';
+        if (destinationBytes.toString('utf8').replace(isolatedBuildOverride, '') === sourceBytes.toString('utf8')) continue;
       }
     }
     copyFileSync(sourcePath, destinationPath);
   }
-  // This test is new and intentionally remains untracked until reviewed.
+  // Copy only the requested native target into the ignored QA build workspace.
   if (!/^[a-z0-9_]+\.dart$/.test(integrationTarget)) fail('The requested native integration target name is invalid.');
   const journeyTestPath = resolve(root, 'apps/mobile/integration_test', integrationTarget);
   if (!existsSync(journeyTestPath)) fail(`The native integration target ${integrationTarget} is missing.`);
@@ -247,15 +249,14 @@ function prepareJourneyFlutterWorkspace(integrationTarget = 'qa_student_journey_
     copyFileSync(journeyTestPath, journeyDestination);
   }
 
-  // The disposable emulator is arm64-v8a. Flutter drive does not expose a
-  // build-dir flag, so keep the runtime-only build efficient by filtering
-  // native output in this ignored workspace copy, never in tracked source.
+  // Flutter drive has no build-dir flag, so constrain runtime-only native
+  // output to the selected ABI in this ignored workspace copy.
   const gradlePath = resolve(journeyFlutterRoot, 'android/app/build.gradle.kts');
   let gradleSource = readFileSync(gradlePath, 'utf8');
   if (!gradleSource.includes('abiFilters')) {
     const versionLine = '        versionName = flutter.versionName';
     if (!gradleSource.includes(versionLine)) fail('Could not locate the isolated Android defaultConfig insertion point.');
-    gradleSource = gradleSource.replace(versionLine, `${versionLine}\n        ndk {\n            abiFilters += setOf("arm64-v8a")\n        }`);
+    gradleSource = gradleSource.replace(versionLine, versionLine + '\n        ndk {\n            abiFilters += setOf("' + androidAbi + '")\n        }');
     writeFileSync(gradlePath, gradleSource);
   }
 }
@@ -526,6 +527,9 @@ function runFlutter(deviceId, definesPath, env, secrets, { target = 'qa_student_
   if (env?.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
     args.push(
       '--dart-define=ZEVUNIO_ENV=qa',
+      `--dart-define=ZEVUNIO_QA_API_PORT=${QA_PORTS.api}`,
+      `--dart-define=ZEVUNIO_QA_APP_PORT=${QA_PORTS.app}`,
+      `--dart-define=ZEVUNIO_QA_MAILPIT_PORT=${QA_PORTS.mailpit}`,
       `--dart-define=SUPABASE_URL=http://10.0.2.2:${QA_PORTS.api}`,
       `--dart-define=SUPABASE_PUBLISHABLE_KEY=${env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}`,
       `--dart-define=ZEVUNIO_SITE_ORIGIN=http://10.0.2.2:${QA_PORTS.app}`,

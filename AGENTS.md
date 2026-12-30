@@ -290,3 +290,17 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Synthetic runner credentials are generated locally and masked before subsequent command output. Never add shell tracing, raw logs, screenshots, browser traces, database dumps or credential files to the workflow. Public workflow logs remain public.
 - GitHub documents standard hosted runners as free for public repositories. Repository-specific Actions enablement is not available from the current connector. Check the UI before dispatch and stop if GitHub requests billing or a paid runner.
 - A workflow definition is not evidence of execution. Record an Actions result only after a real manual run, and distinguish not-run, blocked and passed checks. No local Docker, database, Android or iOS operation is part of this CI workflow. The 50,000-row opportunity benchmark is excluded.
+
+## Phase 8.1 hosted Android QA preparation
+
+- The separate .github/workflows/zevunio-android-qa.yml workflow is manual-only with contents: read, no artifacts, and a 120-minute limit. It must remain independent of the web regression workflow.
+- The workflow runs only on feature/phase-8-flutter-mobile-app and checks public repository status, RAM, free disk, x86 virtualization flags, and /dev/kvm before toolchain or emulator work. It enables KVM only on the ephemeral runner. A failed resource or isolation check is a blocked run, never a pass.
+- It uses Flutter 3.44.2, pinned setup actions, the locked mobile dependency graph, and a Pixel 7/API 36/Google APIs/x86_64 emulator. The emulator uses the supported 10.0.2.2 host alias for API 57321, app 3400, and Mailpit 57324.
+- Set ZEVUNIO_QA_PROFILE=phase81 and public-data-only mode. The native runner derives .qa/phase-8.1-isolated from the selected profile and validates its independent marker, project ID, database container, port set and loopback bindings. Preserve Phase41 as the default and preserve the Phase81 authentication and RLS guards. Never fall back to the shared database or wildcard bindings.
+- Use generated synthetic adult accounts and synthetic image bytes, Mailpit, and notification mocks. Keep real Brevo/Telegram delivery disabled. Do not upload screenshots, traces, APKs, credentials, raw logs, database data or evidence files.
+- The default smoke scope runs one authenticated runtime scenario. The focused scope runs the additional native auth, onboarding, mutation, submission/report, access-gate, and verification/profile/referral journeys. A workflow definition is not an execution result. Report emulator and physical-device coverage separately.
+- Local Phase81 creation/start/reset and preserved local services remain governed by the existing explicit owner authorization and loopback safeguards. Do not operate on the Mac's shared DB or original QA state as part of this workflow.
+
+## Offline production-readiness preparation
+
+- During hosted Android QA, offline planning is permitted for deletion scope, privacy/age policy, document-safety decisions, retention and backup recovery, production configuration review, deployment controls, monitoring and incident operations. Do not deploy, activate production providers, enable real document intake, modify owner data, or implement irreversible erasure until policy and recovery rules are approved.

@@ -1,5 +1,11 @@
 # Mobile build and release
 
+## Hosted Android acceptance
+
+The manual-only Android hosted QA workflow is documented in PHASE_8_1_ANDROID_HOSTED_QA.md. It uses the public standard ubuntu-24.04 runner, checks capacity and KVM before setup, and runs an API 36 x86_64 emulator against a fresh marker-verified Phase81 synthetic backend. It installs no signing credentials and uploads no APK or QA evidence. The smoke and focused workflow scopes have not yet been run, so the local debug APK build is still distinct from hosted installation and runtime acceptance.
+
+Flutter's QA endpoint guard permits only two explicit disposable local tuples. Phase41 is API 56321, app 3300, Mailpit 56324. Phase81 is API 57321, app 3400, Mailpit 57324. The native test helpers derive these values from the selected profile and preserve the marker checks.
+
 ## Development build
 
 Regenerate the native launcher and launch-screen assets after editing `apps/mobile/assets/zevunio_app_icon.svg` with `npm run mobile:icons` from the repository root.

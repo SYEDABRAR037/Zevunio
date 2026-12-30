@@ -119,7 +119,7 @@ Future<Uri?> _mailpitAuthLink(String email, String expectedType) async {
       final searchUri = Uri(
         scheme: 'http',
         host: '10.0.2.2',
-        port: 56324,
+        port: qaMailpitPort,
         path: '/api/v1/search',
         queryParameters: {'query': email, 'kind': 'to'},
       );
@@ -159,7 +159,7 @@ Future<Uri?> _mailpitAuthLink(String email, String expectedType) async {
               Uri(
                 scheme: 'http',
                 host: '10.0.2.2',
-                port: 56324,
+                port: qaMailpitPort,
                 path: '/api/v1/message/$messageId',
               ),
             );
@@ -182,7 +182,7 @@ Future<Uri?> _mailpitAuthLink(String email, String expectedType) async {
               if (candidate != null &&
                   candidate.scheme == 'http' &&
                   candidate.host == '127.0.0.1' &&
-                  candidate.port == 56321 &&
+                  candidate.port == qaApiPort &&
                   candidate.path == '/auth/v1/verify' &&
                   candidate.queryParameters['type'] == expectedType &&
                   (candidate.queryParameters['token']?.isNotEmpty ?? false) &&

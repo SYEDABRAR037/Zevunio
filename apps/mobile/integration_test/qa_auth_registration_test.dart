@@ -17,7 +17,7 @@ Future<bool> _mailpitReceived(String email) async {
     final uri = Uri(
       scheme: 'http',
       host: '10.0.2.2',
-      port: 56324,
+      port: qaMailpitPort,
       path: '/api/v1/search',
       queryParameters: {'query': email, 'kind': 'to'},
     );
@@ -58,7 +58,7 @@ Future<Uri?> _mailpitAuthLink(String email, String expectedType) async {
       final searchUri = Uri(
         scheme: 'http',
         host: '10.0.2.2',
-        port: 56324,
+        port: qaMailpitPort,
         path: '/api/v1/search',
         queryParameters: {'query': email, 'kind': 'to'},
       );
@@ -99,7 +99,7 @@ Future<Uri?> _mailpitAuthLink(String email, String expectedType) async {
             final detailUri = Uri(
               scheme: 'http',
               host: '10.0.2.2',
-              port: 56324,
+              port: qaMailpitPort,
               path: '/api/v1/message/$messageId',
             );
             final detailRequest = await client.getUrl(detailUri);
@@ -122,7 +122,7 @@ Future<Uri?> _mailpitAuthLink(String email, String expectedType) async {
               if (candidate == null ||
                   candidate.scheme != 'http' ||
                   candidate.host != '127.0.0.1' ||
-                  candidate.port != 56321 ||
+                  candidate.port != qaApiPort ||
                   candidate.path != '/auth/v1/verify' ||
                   candidate.queryParameters['type'] != expectedType ||
                   candidate.queryParameters['token'].isNullOrEmpty ||
@@ -270,7 +270,10 @@ void main() {
       expect(find.text(email), findsOneWidget);
       expect(find.text('Correct email address'), findsOneWidget);
       expect(find.text('Back to sign in'), findsOneWidget);
-      expect(find.textContaining('port 56324 (isolated QA)'), findsOneWidget);
+      expect(
+        find.textContaining('port $qaMailpitPort (isolated QA)'),
+        findsOneWidget,
+      );
       expect(await _mailpitReceived(email), isTrue);
       final deliveredConfirmation = await _mailpitAuthLink(email, 'signup');
       expect(deliveredConfirmation, isNotNull);

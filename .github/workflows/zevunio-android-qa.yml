@@ -1,0 +1,343 @@
+name: Zevunio Phase 8.1 Android hosted QA
+
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Run one authenticated native smoke scenario or the focused Android journey set
+        type: choice
+        required: true
+        default: smoke
+        options:
+          - smoke
+          - focused
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zevunio-android-phase81-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Isolated synthetic Android runtime acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      CI: "true"
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+      ZEVUNIO_QA_PROFILE: phase81
+      ZEVUNIO_QA_PUBLIC_DATA_ONLY: "1"
+      ZEVUNIO_ANDROID_ABI: x86_64
+      ZEVUNIO_ANDROID_QA_SCOPE: ${{ inputs.scope }}
+      ZEVUNIO_EXTERNAL_DELIVERY_APPROVED: "0"
+      ZEVUNIO_BREVO_ENABLED: "0"
+      ZEVUNIO_TELEGRAM_SEND_ENABLED: "0"
+      GITHUB_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
+    steps:
+      - name: Check out the manually selected feature branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check public-runner capacity and KVM before builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" ]]; then
+            echo "Select feature/phase-8-flutter-mobile-app before dispatch." >&2
+            exit 1
+          fi
+          if [[ "$GITHUB_REPOSITORY_VISIBILITY" != "public" ]]; then
+            echo "This workflow is limited to the standard free public-repository runner." >&2
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          gib = 1024 ** 3
+          stat = os.statvfs("/")
+          free_bytes = stat.f_bavail * stat.f_frsize
+          memory_bytes = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+          processors = os.cpu_count() or 0
+          kvm = pathlib.Path("/dev/kvm")
+          print(f"Runner preflight: {free_bytes / gib:.1f} GiB free disk, {memory_bytes / gib:.1f} GiB RAM, {processors} CPUs.")
+          if free_bytes < 10 * gib:
+              sys.exit("Need at least 10 GiB free before toolchain, isolated Supabase and emulator setup.")
+          if memory_bytes < 12 * gib or processors < 4:
+              sys.exit("Need at least 12 GiB RAM and four virtual CPUs for this bounded native run.")
+          if not kvm.exists() or not kvm.is_char_device():
+              sys.exit("The standard runner did not expose the Android KVM device.")
+          java_version = subprocess.check_output(["java", "-version"], stderr=subprocess.STDOUT, text=True)
+          match = re.search(r'version\s+"(?:1\.)?(\d+)', java_version)
+          java_major = int(match.group(1)) if match else 0
+          if not 17 <= java_major <= 25:
+              sys.exit("The runner Java version is outside the verified Gradle compatibility range 17–25.")
+          print(f"Java {java_major} is available for the Android Gradle build.")
+          cpuinfo = pathlib.Path("/proc/cpuinfo").read_text(errors="ignore").lower()
+          if "vmx" not in cpuinfo and "svm" not in cpuinfo:
+              sys.exit("The runner does not expose an x86 virtualization flag.")
+          PY
+          echo "Selected commit: $GITHUB_SHA"
+          uname -a
+          java -version
+
+      - name: Enable Android emulator KVM access on this ephemeral runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Install locked repository dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify Phase81 QA preflight
+        run: npm run qa:phase81:github-preflight
+
+      - name: Set up Flutter 3.44.2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: "3.44.2"
+          cache: false
+          pub-cache: "false"
+
+      - name: Resolve and verify Flutter dependencies
+        working-directory: apps/mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter --version
+          dart --version
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter test --no-pub
+
+      - name: Recheck resources before creating the isolated backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import sys
+          stat = os.statvfs("/")
+          free_bytes = stat.f_bavail * stat.f_frsize
+          print(f"Free disk before isolated backend: {free_bytes / (1024 ** 3):.1f} GiB.")
+          if free_bytes < 8 * 1024 ** 3:
+              sys.exit("Less than 8 GiB is free before isolated Supabase setup. Stopping before Docker image downloads.")
+          PY
+
+      - name: Start and prepare the separate marker-verified Phase81 backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run qa:phase81:start
+          npm run qa:phase81:prepare
+
+      - name: Build and start the isolated web application
+        shell: bash
+        run: |
+          set -euo pipefail
+          qa_project="$GITHUB_WORKSPACE/.qa/phase-8.1-isolated/project"
+          npm --prefix "$qa_project" run build
+          cd "$qa_project"
+          nohup node ./node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3400 \
+            > "$RUNNER_TEMP/zevunio-android-qa-web.log" 2>&1 </dev/null &
+          echo "$!" > "$RUNNER_TEMP/zevunio-android-qa-web.pid"
+          ready=0
+          for attempt in $(seq 1 90); do
+            if curl --noproxy '*' --fail --silent --max-time 2 http://127.0.0.1:3400/ >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$ready" != "1" ]]; then
+            echo "The isolated web app did not become ready on its reserved loopback port." >&2
+            exit 1
+          fi
+
+      - name: Install lockfile-matched Chromium for the focused web review
+        if: inputs.scope == 'focused'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import sys
+          stat = os.statvfs("/")
+          free_bytes = stat.f_bavail * stat.f_frsize
+          print(f"Free disk before focused Chromium setup: {free_bytes / (1024 ** 3):.1f} GiB.")
+          if free_bytes < 7 * 1024 ** 3:
+              sys.exit("Less than 7 GiB remains before the host-side review browser and Android system image. Stopping before browser installation.")
+          PY
+          npx playwright install --with-deps chromium
+
+      - name: Recheck capacity and install the pinned Android SDK image
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import sys
+          stat = os.statvfs("/")
+          free_bytes = stat.f_bavail * stat.f_frsize
+          print(f"Free disk before Android emulator setup: {free_bytes / (1024 ** 3):.1f} GiB.")
+          if free_bytes < 5 * 1024 ** 3:
+              sys.exit("Less than 5 GiB remains for the Android system image and native build. Emulator setup was not started.")
+          PY
+          : "${ANDROID_HOME:=${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager" ]]; then
+            echo "The runner's pinned Android SDK Manager is unavailable at the expected SDK path." >&2
+            exit 1
+          fi
+          set +o pipefail
+          yes | "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" \
+            "emulator" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "system-images;android-36;google_apis;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          test -r /dev/kvm && test -w /dev/kvm
+
+      - name: Boot Pixel 7 API 36 x86_64 emulator and run synthetic native scenarios
+        shell: bash
+        run: |
+          set -euo pipefail
+          avdmanager="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          if [[ ! -x "$avdmanager" ]]; then
+            echo "The runner's Android Virtual Device Manager is unavailable." >&2
+            exit 1
+          fi
+          printf 'no\n' | "$avdmanager" create avd \
+            --force \
+            --name zevunio-phase81-android \
+            --package 'system-images;android-36;google_apis;x86_64' \
+            --device pixel_7
+          avd_config="$HOME/.android/avd/zevunio-phase81-android.avd/config.ini"
+          if [[ ! -f "$avd_config" ]]; then
+            echo "The Pixel 7 AVD configuration was not created." >&2
+            exit 1
+          fi
+          printf '\nhw.cpu.ncore=2\nhw.ramSize=4096\ndisk.dataPartition.size=4G\nhw.gpu.enabled=yes\nhw.gpu.mode=swiftshader_indirect\n' >> "$avd_config"
+          "$ANDROID_HOME/emulator/emulator" \
+            -avd zevunio-phase81-android \
+            -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect \
+            > "$RUNNER_TEMP/zevunio-android-emulator.log" 2>&1 &
+          emulator_pid=$!
+          cleanup_emulator() {
+            kill -TERM "$emulator_pid" 2>/dev/null || true
+            wait "$emulator_pid" 2>/dev/null || true
+          }
+          trap cleanup_emulator EXIT
+          timeout 600 adb wait-for-device
+          booted=0
+          for attempt in $(seq 1 600); do
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; then
+              booted=1
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$booted" != "1" ]]; then
+            echo "The Android emulator did not complete boot within ten minutes." >&2
+            exit 1
+          fi
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb devices -l
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "36"
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = "x86_64"
+          results="$RUNNER_TEMP/zevunio-android-native-results.tsv"
+          : > "$results"
+          failures=0
+          run_scenario() {
+            name="$1"
+            shift
+            if "$@"; then
+              printf '%s\tpassed\n' "$name" >> "$results"
+            else
+              printf '%s\tfailed\n' "$name" >> "$results"
+              failures=$((failures + 1))
+            fi
+          }
+          run_scenario "native-runtime-smoke" npm run mobile:qa:integration -- --only=qa_runtime_test.dart
+          if [[ "$ZEVUNIO_ANDROID_QA_SCOPE" == "focused" ]]; then
+            run_scenario "authentication-callbacks" npm run mobile:qa:integration -- --only=qa_auth_registration_test.dart
+            run_scenario "academic-onboarding" npm run mobile:qa:integration -- --only=qa_onboarding_test.dart
+            run_scenario "bookmarks-and-notifications" npm run mobile:qa:integration -- --only=qa_mutations_test.dart
+            run_scenario "submissions-and-reports" npm run mobile:qa:integration -- --only=qa_submission_report_test.dart
+            run_scenario "access-gates-and-account-isolation" npm run mobile:qa:integration -- --only=qa_access_gate_test.dart
+            run_scenario "verification-profile-and-referral-journey" npm run mobile:qa:student-journey
+          fi
+          exit "$failures"
+
+      - name: Write privacy-safe Android run summary
+        if: always()
+        shell: bash
+        env:
+          SELECTED_SCOPE: ${{ inputs.scope }}
+        run: |
+          {
+            echo "## Zevunio Phase 8.1 hosted Android QA"
+            echo
+            echo "- Scope: $SELECTED_SCOPE"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Device target: Pixel 7 profile, Android API 36, x86_64 emulator"
+            echo "- Backend: marker-protected ZevunioPhase81QA with loopback-only published ports"
+            echo "- Real notification providers: disabled"
+            echo "- Raw logs, screenshots, traces, accounts and document bytes: not uploaded"
+            echo
+            echo "### Native scenarios"
+            results="$RUNNER_TEMP/zevunio-android-native-results.tsv"
+            if [[ -f "$results" ]]; then
+              while IFS=$'\t' read -r scenario status; do
+                [[ -n "$scenario" ]] && echo "- $scenario: $status"
+              done < "$results"
+            else
+              echo "No Android scenario result file was produced. Emulator setup or earlier preflight did not reach test execution."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop the exact temporary Phase81 project and isolated web process
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          pid_file="$RUNNER_TEMP/zevunio-android-qa-web.pid"
+          if [[ -f "$pid_file" ]]; then
+            pid="$(cat "$pid_file")"
+            if [[ "$pid" =~ ^[0-9]+$ ]]; then kill -TERM "$pid" 2>/dev/null; fi
+          fi
+          marker="$GITHUB_WORKSPACE/.qa/phase-8.1-isolated/.zevunio-disposable.json"
+          if [[ -f "$marker" ]]; then npm run qa:phase81:stop >/dev/null 2>&1; fi

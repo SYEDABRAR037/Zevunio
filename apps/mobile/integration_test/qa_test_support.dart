@@ -7,6 +7,19 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zevunio_mobile/data/repository.dart';
 import 'package:zevunio_mobile/main.dart' as app;
 
+const qaApiPort = int.fromEnvironment(
+  'ZEVUNIO_QA_API_PORT',
+  defaultValue: 56321,
+);
+const qaAppPort = int.fromEnvironment(
+  'ZEVUNIO_QA_APP_PORT',
+  defaultValue: 3300,
+);
+const qaMailpitPort = int.fromEnvironment(
+  'ZEVUNIO_QA_MAILPIT_PORT',
+  defaultValue: 56324,
+);
+
 var _surfaceConverted = false;
 
 Future<void> settleQaUi(WidgetTester tester, [int seconds = 60]) async {
