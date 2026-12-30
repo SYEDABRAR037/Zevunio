@@ -438,6 +438,7 @@ test("web and mobile bookmark and notification preference changes share persiste
   const mobile = await signInMobile(student.email, student.password);
   await signInWeb(page, student.email, student.password, "/dashboard");
   let opportunityId: string | null = null;
+  let retainedOpportunityId: string | null = null;
   let originalPreferences: { in_app_event_reminders: boolean; in_app_deadline_reminders: boolean } | null = null;
 
   try {
@@ -448,32 +449,45 @@ test("web and mobile bookmark and notification preference changes share persiste
     const dashboard = await mobile.client.rpc("get_opportunity_dashboard");
     if (dashboard.error || dashboard.data.length === 0) throw new Error("No eligible synthetic opportunity was available.");
 
-    let opportunity: { id: string; title: string } | null = null;
+    const opportunities: Array<{ id: string; title: string }> = [];
     for (const candidate of dashboard.data) {
       const saved = await mobile.client.from("saved_opportunities").select("opportunity_id")
         .eq("user_id", userId).eq("opportunity_id", candidate.id).maybeSingle();
       if (saved.error) throw new Error("The synthetic saved-opportunity state could not be read.");
-      if (!saved.data) {
-        opportunity = { id: candidate.id, title: candidate.title };
-        break;
-      }
+      if (!saved.data) opportunities.push({ id: candidate.id, title: candidate.title });
+      if (opportunities.length === 2) break;
     }
-    if (!opportunity) throw new Error("No currently unsaved eligible synthetic opportunity was available.");
+    if (opportunities.length !== 2) throw new Error("Two currently unsaved eligible synthetic opportunities were not available.");
+    const [opportunity, retainedOpportunity] = opportunities;
     opportunityId = opportunity.id;
+    retainedOpportunityId = retainedOpportunity.id;
 
-    const mobileSave = await mobile.client.from("saved_opportunities").upsert({ user_id: userId, opportunity_id: opportunity.id }, {
-      onConflict: "user_id,opportunity_id", ignoreDuplicates: true,
-    });
-    expect(mobileSave.error).toBeNull();
+    const mobileSaves = await mobile.client.from("saved_opportunities").upsert([
+      { user_id: userId, opportunity_id: opportunity.id },
+      { user_id: userId, opportunity_id: retainedOpportunity.id },
+    ], { onConflict: "user_id,opportunity_id", ignoreDuplicates: true });
+    expect(mobileSaves.error).toBeNull();
     await page.goto("/saved");
     await expect(page.getByRole("heading", { name: opportunity.title, exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Remove from saved opportunities" }).click();
+    await expect(page.getByRole("heading", { name: retainedOpportunity.title, exact: true })).toBeVisible();
+    const savedOpportunityItem = (id: string) => page.getByRole("listitem").filter({
+      has: page.locator(`a[href="/opportunities/${id}"]`),
+    });
+    const selectedOpportunityItem = savedOpportunityItem(opportunity.id);
+    await expect(selectedOpportunityItem).toHaveCount(1);
+    await selectedOpportunityItem.getByRole("button", { name: "Remove from saved opportunities" }).click();
+    await expect(selectedOpportunityItem).toHaveCount(0);
+    await expect(savedOpportunityItem(retainedOpportunity.id)).toHaveCount(1);
     await expect.poll(async () => {
       const row = await mobile.client.from("saved_opportunities").select("opportunity_id")
         .eq("user_id", userId).eq("opportunity_id", opportunity.id).maybeSingle();
       if (row.error) throw row.error;
       return row.data;
     }).toBeNull();
+    const retainedBookmark = await mobile.client.from("saved_opportunities").select("opportunity_id")
+      .eq("user_id", userId).eq("opportunity_id", retainedOpportunity.id).maybeSingle();
+    expect(retainedBookmark.error).toBeNull();
+    expect(retainedBookmark.data?.opportunity_id).toBe(retainedOpportunity.id);
 
     await page.goto(`/opportunities/${opportunity.id}`);
     const save = page.getByRole("button", { name: "Save opportunity" });
@@ -487,6 +501,7 @@ test("web and mobile bookmark and notification preference changes share persiste
     expect(mobileRemove.error).toBeNull();
     await page.goto("/saved");
     await expect(page.getByRole("heading", { name: opportunity.title, exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: retainedOpportunity.title, exact: true })).toBeVisible();
 
     const preferencesBefore = await mobile.client.from("notification_preferences")
       .select("in_app_event_reminders,in_app_deadline_reminders").eq("user_id", userId).maybeSingle();
@@ -518,6 +533,10 @@ test("web and mobile bookmark and notification preference changes share persiste
       const removed = await mobile.client.from("saved_opportunities").delete().eq("user_id", userId).eq("opportunity_id", opportunityId);
       if (removed.error) throw new Error("The isolated bookmark synchronization fixture could not be cleaned up.");
     }
+    if (retainedOpportunityId) {
+      const removed = await mobile.client.from("saved_opportunities").delete().eq("user_id", userId).eq("opportunity_id", retainedOpportunityId);
+      if (removed.error) throw new Error("The retained bookmark regression fixture could not be cleaned up.");
+    }
     if (originalPreferences) {
       const restored = await mobile.client.from("notification_preferences").update(originalPreferences).eq("user_id", userId);
       if (restored.error) throw new Error("The isolated notification preference fixture could not be restored.");
@@ -526,6 +545,11 @@ test("web and mobile bookmark and notification preference changes share persiste
       const remainingBookmark = await mobile.client.from("saved_opportunities").select("opportunity_id")
         .eq("user_id", userId).eq("opportunity_id", opportunityId).maybeSingle();
       if (remainingBookmark.error || remainingBookmark.data) throw new Error("The bookmark synchronization fixture remains after cleanup.");
+    }
+    if (retainedOpportunityId) {
+      const remainingBookmark = await mobile.client.from("saved_opportunities").select("opportunity_id")
+        .eq("user_id", userId).eq("opportunity_id", retainedOpportunityId).maybeSingle();
+      if (remainingBookmark.error || remainingBookmark.data) throw new Error("The retained bookmark regression fixture remains after cleanup.");
     }
     if (originalPreferences) {
       const restoredPreferences = await mobile.client.from("notification_preferences")
