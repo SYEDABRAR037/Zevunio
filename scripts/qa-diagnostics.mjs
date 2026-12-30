@@ -280,6 +280,80 @@ export function parseSafeFailure(output, { exitCode, signal } = {}) {
   const info = failureInfo(output, exitCode ?? 1, signal);
   return validate({ group: "other_check", status: "failed", exitCode, signal, failureCategory: info.failureCategory, sqlstate: info.sqlstate, expectedHttpStatus: info.expectedHttpStatus, actualHttpStatus: info.actualHttpStatus });
 }
+export function safeDatabaseLintDiagnostic(output) {
+  const text = String(output ?? "");
+  const sqlstate = text.match(/\b(?:SQLSTATE(?:\s+code)?\s*[:=]?|ERROR\s*:?\s*)([0-9A-Z]{5})\b/i)?.[1]?.toUpperCase();
+  const migration = text.match(/\b(202\d{10,}_[A-Za-z0-9_-]+\.sql)\b/i)?.[1];
+  const routine = text.match(/\b(?:function|procedure|routine)\s+["']?((?:public|private)\.[A-Za-z_][A-Za-z0-9_$]*)["']?\s*\(/i)?.[1]
+    ?? text.match(/\b((?:public|private)\.[A-Za-z_][A-Za-z0-9_$]*)\s*\(/i)?.[1];
+  const line = Number(text.match(/\b(?:at\s+)?line\s*[:=]?\s*(\d+)\b/i)?.[1]);
+  const category = sqlstate === "42702" ? "ambiguous_identifier"
+    : sqlstate === "42601" ? "syntax_error"
+      : sqlstate === "42703" ? "undefined_column"
+        : sqlstate === "42883" ? "undefined_function"
+          : sqlstate === "42P01" ? "undefined_table"
+            : sqlstate === "42501" ? "permission_denied"
+              : sqlstate ? "database_error" : /\b(?:ERROR|FATAL):/i.test(text) ? "sql_lint_error" : "diagnostic_unavailable";
+  return {
+    ...(migration ? { migration } : {}),
+    ...(routine ? { routine } : {}),
+    ...(Number.isInteger(line) && line > 0 && line <= 1_000_000 ? { line } : {}),
+    ...(sqlstate ? { sqlstate } : {}),
+    category,
+  };
+}
+function firstJsonObject(text) {
+  const start = text.indexOf("{");
+  if (start < 0) return undefined;
+  let depth = 0;
+  let quoted = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const character = text[index];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === '"') quoted = false;
+      continue;
+    }
+    if (character === '"') quoted = true;
+    else if (character === "{") depth += 1;
+    else if (character === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        try { return JSON.parse(text.slice(start, index + 1)); } catch { return undefined; }
+      }
+    }
+  }
+  return undefined;
+}
+export function safeNpmAuditDiagnostic(output) {
+  const text = String(output ?? "");
+  const report = firstJsonObject(text);
+  if (report?.error) {
+    const code = typeof report.error.code === "string" && /^[A-Z0-9_-]{2,40}$/.test(report.error.code) ? report.error.code : undefined;
+    return { kind: "audit_service_error", ...(code ? { code } : {}), category: "tool_error" };
+  }
+  if (report?.vulnerabilities && typeof report.vulnerabilities === "object") {
+    const items = Object.entries(report.vulnerabilities).flatMap(([name, value]) => {
+      if (!value || typeof value !== "object") return [];
+      const safeName = /^(@[a-z0-9._-]+\/)?[a-z0-9._-]+$/i.test(name) ? name : "package name omitted";
+      const severity = ["critical", "high", "moderate", "low", "info"].includes(value.severity) ? value.severity : "unknown";
+      const range = typeof value.range === "string" && /^[A-Za-z0-9.*<>=~^|, -]{1,100}$/.test(value.range) ? value.range : "range unavailable";
+      const advisories = [...new Set((value.via ?? []).flatMap((entry) => {
+        const source = typeof entry === "string" ? entry : `${entry?.title ?? ""} ${entry?.url ?? ""}`;
+        return source.match(/(?:GHSA-[A-Za-z0-9-]{8,}|CVE-\d{4}-\d{4,})/gi) ?? [];
+      }))].slice(0, 10);
+      return [{ name: safeName, severity, range, advisories }];
+    });
+    const total = report.metadata?.vulnerabilities?.total;
+    return { kind: "vulnerability_report", total: Number.isInteger(total) && total >= 0 ? total : items.length, items };
+  }
+  const networkCode = text.match(/\b(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ECONNABORTED)\b/)?.[1];
+  return networkCode
+    ? { kind: "registry_unavailable", code: networkCode, category: "network_error" }
+    : { kind: "audit_result_unavailable", category: "tool_error" };
+}
 export function parseNodeTestSummary(output) {
   const text = String(output ?? "");
   const read = (key) => { const match = text.match(new RegExp("(?:^|\\n)\\s*#\\s*" + key + "\\s+(\\d+)(?:\\s|$)", "i")); return match ? Number(match[1]) : undefined; };

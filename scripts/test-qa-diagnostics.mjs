@@ -11,6 +11,8 @@ import {
   parseStructuredDiagnostics,
   reconcilePlaywrightProcessResult,
   renderQaSummary,
+  safeDatabaseLintDiagnostic,
+  safeNpmAuditDiagnostic,
   sanitizePlaywrightReport,
   summarizeQaChecks,
 } from "./qa-diagnostics.mjs";
@@ -233,14 +235,48 @@ test("the isolated database runner uses guarded rollback-only psql and enforces 
   assert.doesNotMatch(runner, /supabase", "test", "db"/);
 });
 
+test("Phase 9D SQL tests respect shared private-schema grants and restore trusted role context", () => {
+  const workspace = readFileSync(new URL("../supabase/tests/database/phase_9d2_workspace_test.sql", import.meta.url), "utf8");
+  assert.match(workspace, /has_schema_privilege\('authenticated','private','USAGE'\)/);
+  assert.match(workspace, /has_table_privilege\(api_role\.role_name,ambassador_table\.table_name,'select'\)/);
+  assert.match(workspace, /has_function_privilege\(api_role\.role_name,p\.oid,'execute'\)/);
+  assert.doesNotMatch(workspace, /not has_schema_privilege\('authenticated','private','USAGE'\)/);
+
+  const foundation = readFileSync(new URL("../supabase/tests/database/phase_9d_campus_ambassador_test.sql", import.meta.url), "utf8");
+  const persistedRead = foundation.indexOf("select is((select status from private.campus_ambassador_applications where id=(select id from phase_9d_test_application_two))");
+  const privateRoleReset = foundation.lastIndexOf("reset role;", persistedRead);
+  const restoreAuthenticated = foundation.indexOf("set local role authenticated;", privateRoleReset);
+  const followupAdminRpc = foundation.indexOf("select ok(public.admin_review_campus_ambassador_application", persistedRead);
+  assert.ok(persistedRead > 0 && privateRoleReset >= 0 && privateRoleReset < persistedRead);
+  assert.ok(restoreAuthenticated > privateRoleReset && restoreAuthenticated < followupAdminRpc);
+  assert.match(foundation, /where dedupe_key like 'campus-ambassador:%' or dedupe_key like 'ambassador-training-assigned:%'\),5/);
+});
+
 test("focused Playwright summaries keep only safe HTTP expectation details and redact private content", () => {
   const detail = safeFailureDetail({ name: "AssertionError", message: "Expected: 403\nReceived: 401\nstudent@example.invalid https://host.invalid/reset?token=private-token" });
   assert.equal(detail, "Expected: 403; Received: 401");
   assert.equal(safeFailureDetail({ name: "AssertionError", message: "Expected: approved\nReceived: pending\nSyed Abrar" }), "Expected: approved; Received: pending");
   assert.equal(safeFailureDetail({ name: "TimeoutError", message: "Timeout 10000ms exceeded while waiting for user@example.invalid" }), "Timeout 10000 ms");
+  assert.equal(safeFailureDetail({ name: "AssertionError", message: "ZEVUNIO_A11Y_DIAGNOSTIC /login|color-contrast|serious,/admin/students/[id]|label|moderate" }), "Axe /login color-contrast serious; /admin/students/[id] label moderate");
+  assert.equal(safeFailureDetail({ name: "AssertionError", message: "ZEVUNIO_A11Y_DIAGNOSTIC https://private.invalid|color-contrast|serious" }), undefined);
   const report = sanitizePlaywrightReport({ discoveredTests: 1, passedTests: 0, failedTests: 1, skippedTests: 0, tests: [{ status: "failed", title: "safe", source: "tests/e2e/auth.spec.ts", line: 84, category: "assertion_mismatch", detail }] });
   assert.equal(report.failures[0].detail, "Expected 403 Received 401");
   assert.match(renderQaSummary({ checks: [report] }), /Expected 403 Received 401/);
+});
+
+test("database lint and npm audit failures expose only privacy-safe root-cause fields", () => {
+  assert.deepEqual(safeDatabaseLintDiagnostic("ERROR: 42702: ambiguous identifier in function public.synthetic_rpc() at line 17\nsupabase/migrations/20261230010000_campus_ambassador_workspace.sql"), {
+    migration: "20261230010000_campus_ambassador_workspace.sql",
+    routine: "public.synthetic_rpc",
+    line: 17,
+    sqlstate: "42702",
+    category: "ambiguous_identifier",
+  });
+  assert.deepEqual(safeDatabaseLintDiagnostic("lint child exited without structured output"), { category: "diagnostic_unavailable" });
+  assert.deepEqual(safeNpmAuditDiagnostic("npm error audit endpoint returned an error (ENOTFOUND)"), { kind: "registry_unavailable", code: "ENOTFOUND", category: "network_error" });
+  assert.deepEqual(safeNpmAuditDiagnostic(JSON.stringify({ error: { code: "EAI_AGAIN", summary: "registry unavailable" } })), { kind: "audit_service_error", code: "EAI_AGAIN", category: "tool_error" });
+  const audit = safeNpmAuditDiagnostic(JSON.stringify({ metadata: { vulnerabilities: { total: 1 } }, vulnerabilities: { sample: { severity: "high", range: "<2.3.4", via: [{ title: "Sample advisory", url: "https://github.com/advisories/GHSA-abcd-efgh-ijkl" }] } } }));
+  assert.deepEqual(audit, { kind: "vulnerability_report", total: 1, items: [{ name: "sample", severity: "high", range: "<2.3.4", advisories: ["GHSA-abcd-efgh-ijkl"] }] });
 });
 
 test("REST authorization test requests explicit Supabase status JSON and fixed workdir", () => {
@@ -353,9 +389,12 @@ test("focused Playwright mode selects exact known failures and rejects an incomp
     "ambassador intake remains disabled and the public page clearly shows its unavailable state",
     "ambassador dashboard is student-gated and administrator settings keep campaign publishing disabled",
     "administrator ambassador work queues render while ordinary students cannot open them",
+    "axe scans representative public, student and administrator screens for WCAG 2.2 A/AA issues",
   ];
   for (const title of expectedTitles) assert.ok(runner.includes(title), "focused suite includes " + title);
-  assert.match(runner, /report\?\.discovered_tests !== 8/);
+  assert.match(runner, /report\?\.discovered_tests !== 9/);
+  assert.match(runner, /tests\/e2e\/phase42-closure\.spec\.ts/);
+  assert.match(runner, /tests\/e2e\/phase9d-ambassadors\.spec\.ts/);
   assert.match(runner, /PLAYWRIGHT-FOCUSED-INVENTORY/);
 });
 

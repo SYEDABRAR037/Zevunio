@@ -14,6 +14,24 @@ This is the current resume point for the dedicated `feature/phase-9d-campus-amba
 - Application intake and campaign/task publication remain private-feature-flag disabled by default. No UI or API function in this change enables those flags.
 - The manual GitHub workflow is configured for this dedicated branch only. Do not dispatch it automatically. Database and browser acceptance need the owner’s manual workflow dispatch.
 
+## Workflow #10 targeted QA findings and corrections
+
+Run #10 (`52795491121`, tested commit `8c59def1b6e1d6043314c8d671a51996ecb934d2`) finished with 16/20 check groups passed. The existing SQL suite reported 510/510 passed. The new Phase 9D.1 test reported 34/54, Phase 9D.2 reported 37/38, REST/Storage reported 46/46 and notification checks reported 5/5. Playwright reported 60/63 with three failures. Lint, typecheck and webpack build passed. Database lint and dependency audit failed, but the available workflow log only supplied generic failure categories and no downloadable diagnostic artifacts.
+
+Confirmed corrections prepared in this continuation:
+
+- The Phase 9D.2 assertion now respects the existing shared `private` schema `USAGE` grant. It checks direct table privileges and selected internal helper execution privileges instead. The established schema grant is preserved.
+- The Phase 9D.1 rollback-only SQL test resets the elevated role before reading private persisted state, then restores the authenticated administrator context before the next review RPC. The notification assertion includes the training-assignment notification added by the workflow.
+- The ambassador browser login helper now uses the role-appropriate post-login route and waits for the signed-in state. This addresses the two observed login-navigation timeouts without increasing timeouts.
+- The axe test still fails on any WCAG-tagged violation. It now adds a bounded route/rule/impact diagnostic to failure output. The reporter permits only normalized route, axe rule identifier and impact, with student-detail UUID routes collapsed. The exact axe violation from run #10 remains unknown because that run did not upload its browser attachment or test artifacts.
+- The isolated runner now emits bounded database-lint and npm-audit diagnostics on failure. The database diagnostic allows a migration filename, routine name, line and SQLSTATE. The audit diagnostic allows package, severity, affected range and advisory identifier, or a tool/network error code. It does not print raw tool output. Focused browser coverage now includes the failed axe test and guards an exact nine-test inventory.
+
+The local `npm audit` attempt in the Phase 9D worktree could not reach `registry.npmjs.org` (`ENOTFOUND`). This is a registry/DNS failure and does not establish whether the hosted audit failure was network-related or whether a vulnerability exists. No dependency or lockfile was changed. The exact hosted database-lint and audit causes remain unresolved until the updated safe diagnostics run. No local database, Docker service, workflow dispatch or Phase 9D.3 work was performed.
+
+Stateless validation after these corrections passed: QA diagnostics 28/28, isolation guards 11/11, review communication 14/14, and auth-header checks 5/5. ESLint completed with zero errors and one existing unused-variable warning at `scripts/test-supabase-rest.mjs:585`. Strict typecheck and webpack production build passed. `git diff --check` passed. Playwright discovery listed exactly nine selected tests across five files. This `--list` result validates selection only; no browser scenario was run locally. No database lint, pgTAP, API/Storage, database-backed browser tests or workflow dispatch was performed in this continuation.
+
+The next owner-dispatched hosted run should use the manual **Zevunio isolated QA** workflow on `feature/phase-9d-campus-ambassador` with the **focused** scope. It should report nine focused browser tests, run the retained database, REST/Storage and notification checks under the existing marker and loopback guards, and stop the disposable project as before. Focused success is not full Phase 9D.1/9D.2 acceptance. A full hosted workflow is still required after focused defects are resolved.
+
 ## Phase 9D.1 — foundation and pending acceptance
 
 | Work item | Status | Files and evidence | Next action / blocker |

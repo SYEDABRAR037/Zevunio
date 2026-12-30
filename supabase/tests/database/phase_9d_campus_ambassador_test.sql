@@ -191,8 +191,12 @@ select ok(public.admin_review_campus_ambassador_application((select id from phas
 select throws_ok($$select public.admin_review_campus_ambassador_application(
   (select id from phase_9d_test_application_two),'selected',null,null)$$,
   '23514',null,'programme capacity blocks a second selection');
+reset role;
 select is((select status from private.campus_ambassador_applications where id=(select id from phase_9d_test_application_two)),
   'submitted','capacity rejection leaves the second application unchanged');
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
 select ok(public.admin_review_campus_ambassador_application((select id from phase_9d_test_application_two),
   'changes_requested','Please clarify the proposed campus activities.','Internal rubric note stays private.'),
   'administrator can request changes with separate applicant feedback and private notes');
@@ -239,8 +243,9 @@ set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
 select is(jsonb_array_length(public.my_campus_ambassador_available_cohorts()),0,
   'an unverified student cannot see open campus applications even while intake is enabled');
 reset role;
-select is((select count(*)::integer from public.notifications where dedupe_key like 'campus-ambassador:%'),4,
-  'rollback-only synthetic submission and decision events create exactly four notifications');
+select is((select count(*)::integer from public.notifications
+  where dedupe_key like 'campus-ambassador:%' or dedupe_key like 'ambassador-training-assigned:%'),5,
+  'rollback-only submission, decision, and training-assignment events create five notifications');
 
 set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';

@@ -14,7 +14,7 @@ import {
   assertPublicDataOnlyQaRunner,
   shouldExcludePermissionReviewDataset,
 } from "./qa-isolated-env.mjs";
-import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
+import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, safeDatabaseLintDiagnostic, safeNpmAuditDiagnostic, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const qaRoot = join(repositoryRoot, ".qa", QA_PROFILE.rootName);
@@ -95,6 +95,21 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
   }
   const durationMs = Date.now() - startedAt;
   const failureDetails = passed ? {} : parseSafeFailure(captured, { exitCode, signal });
+  if (!passed && label.includes("db-lint")) {
+    const diagnostic = safeDatabaseLintDiagnostic(captured);
+    const fields = [diagnostic.migration, diagnostic.routine, diagnostic.line ? `line ${diagnostic.line}` : undefined,
+      diagnostic.sqlstate ? `SQLSTATE ${diagnostic.sqlstate}` : undefined, diagnostic.category].filter(Boolean);
+    say("[DIAGNOSTIC] database_lint " + fields.join("; "));
+  }
+  if (!passed && label === "npm audit") {
+    const diagnostic = safeNpmAuditDiagnostic(captured);
+    if (diagnostic.kind === "vulnerability_report") {
+      say(`[DIAGNOSTIC] npm_audit total=${diagnostic.total}`);
+      for (const item of diagnostic.items) say(`[DIAGNOSTIC] npm_advisory package=${item.name} severity=${item.severity} range=${item.range} id=${item.advisories.join(",") || "not-included"}`);
+    } else {
+      say(`[DIAGNOSTIC] npm_audit kind=${diagnostic.kind}${diagnostic.code ? ` code=${diagnostic.code}` : ""}${diagnostic.category ? ` category=${diagnostic.category}` : ""}`);
+    }
+  }
   let records = [];
   if (diagnosticGroup === "rest_storage" || diagnosticGroup === "notifications" || diagnosticGroup === "institution_importer") {
     const parsed = parseCheckpointResults(diagnosticGroup, captured, passed ? 0 : exitCode, signal);
@@ -131,10 +146,10 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
       records = reconciled ? [{ ...reconciled, duration_ms: durationMs }] : [];
     }
     else records = [{ ...failureDetails, group: "playwright", status: passed ? "passed" : "failed", duration_ms: durationMs }];
-    if (process.env.ZEVUNIO_QA_SCOPE === "focused" && report?.discovered_tests !== 8) {
+    if (process.env.ZEVUNIO_QA_SCOPE === "focused" && report?.discovered_tests !== 9) {
       records = [{ group: "playwright", status: "failed", discovered_tests: report?.discovered_tests ?? 0,
         executed_tests: report?.executed_tests ?? 0, passed_tests: report?.passed_tests ?? 0,
-        failed_tests: 1, not_started_tests: Math.max(0, 8 - (report?.discovered_tests ?? 0)),
+        failed_tests: 1, not_started_tests: Math.max(0, 9 - (report?.discovered_tests ?? 0)),
         failed_test_ids: ["PLAYWRIGHT-FOCUSED-INVENTORY"], failure_category: "setup_error",
         failures: [{ id: "PLAYWRIGHT-FOCUSED-INVENTORY", category: "setup_error" }], duration_ms: durationMs }];
     }
@@ -580,7 +595,7 @@ async function prepare() {
 async function runFullQa() {
   const qaScope = process.env.ZEVUNIO_QA_SCOPE ?? "full";
   if (!["focused", "full"].includes(qaScope)) throw new Error("QA scope must be focused or full.");
-  const focusedPlaywrightGrep = "student confirms email, logs in, gets protected access, and recovers a password|live web and authenticated mobile API student journey qualifies and reverses one referral reward|web and mobile bookmark and notification preference changes share persisted state|student upload distinguishes cookie, empty/malformed Authorization, invalid bearer, and valid bearer modes|authorised organiser cookie uploads require the trusted origin and do not mutate evidence on rejection|ambassador intake remains disabled and the public page clearly shows its unavailable state|ambassador dashboard is student-gated and administrator settings keep campaign publishing disabled|administrator ambassador work queues render while ordinary students cannot open them";
+  const focusedPlaywrightGrep = "student confirms email, logs in, gets protected access, and recovers a password|live web and authenticated mobile API student journey qualifies and reverses one referral reward|web and mobile bookmark and notification preference changes share persisted state|student upload distinguishes cookie, empty/malformed Authorization, invalid bearer, and valid bearer modes|authorised organiser cookie uploads require the trusted origin and do not mutate evidence on rejection|ambassador intake remains disabled and the public page clearly shows its unavailable state|ambassador dashboard is student-gated and administrator settings keep campaign publishing disabled|administrator ambassador work queues render while ordinary students cannot open them|axe scans representative public, student and administrator screens for WCAG 2.2 A/AA issues";
   // Every run starts from a known marker-verified disposable database. Browser and
   // retention scenarios intentionally create persistent history, so merely
   // reusing the marked project's current database makes later runs depend on
@@ -642,14 +657,16 @@ async function runFullQa() {
   }
   await recordCheck(results, "npm run build", () => runPackage("build", env));
   await recordCheck(results, "npm audit", () => {
-    say("$ npm audit");
-    run("npm", ["audit"], { cwd: projectRoot, env });
+    say("$ npm audit --json");
+    run("npm", ["audit", "--json"], { cwd: projectRoot, env });
   });
   const playwrightArgs = ["playwright", "test"];
   if (qaScope === "focused") playwrightArgs.push(
     "tests/e2e/auth.spec.ts",
     "tests/e2e/phase81d-live-student-journey.spec.ts",
     "tests/e2e/phase81e-security.spec.ts",
+    "tests/e2e/phase42-closure.spec.ts",
+    "tests/e2e/phase9d-ambassadors.spec.ts",
     "--grep", focusedPlaywrightGrep,
   );
   await recordCheck(results, qaScope === "focused" ? "Focused Playwright failures" : "Playwright browser suite", () => runNpx(playwrightArgs, env), "playwright");

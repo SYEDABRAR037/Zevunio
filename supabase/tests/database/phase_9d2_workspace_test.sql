@@ -1,8 +1,42 @@
 begin;
 select plan(38);
 
-select ok(not has_schema_privilege('authenticated','private','USAGE'),
-  'authenticated API role has no direct private schema usage');
+select ok(has_schema_privilege('authenticated','private','USAGE')
+  and not exists (
+    select 1
+    from unnest(array['anon','authenticated','service_role']::name[]) as api_role(role_name)
+    cross join unnest(array[
+      'private.campus_ambassador_training_modules',
+      'private.campus_ambassador_training_progress',
+      'private.campus_ambassador_training_review_history',
+      'private.campus_ambassador_campaigns',
+      'private.campus_ambassador_campaign_campuses',
+      'private.campus_ambassador_campaign_resources',
+      'private.campus_ambassador_tasks',
+      'private.campus_ambassador_task_assignments',
+      'private.campus_ambassador_task_submissions',
+      'private.campus_ambassador_task_review_history'
+    ]::text[]) as ambassador_table(table_name)
+    where has_table_privilege(api_role.role_name,ambassador_table.table_name,'select')
+      or has_table_privilege(api_role.role_name,ambassador_table.table_name,'insert')
+      or has_table_privilege(api_role.role_name,ambassador_table.table_name,'update')
+      or has_table_privilege(api_role.role_name,ambassador_table.table_name,'delete')
+  )
+  and not exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+    cross join unnest(array['anon','authenticated','service_role']::name[]) as api_role(role_name)
+    where n.nspname='private'
+      and p.proname=any(array[
+        'campus_ambassador_campaigns_enabled',
+        'campus_ambassador_notifications_enabled',
+        'notify_campus_ambassador_training_assignment',
+        'guard_campus_ambassador_training_activation'
+      ]::name[])
+      and has_function_privilege(api_role.role_name,p.oid,'execute')
+  ),
+  'shared private-schema usage grants no direct ambassador table or internal helper access');
 select ok((select relrowsecurity from pg_class where oid='private.campus_ambassador_training_modules'::regclass),
   'training catalogue has row level security enabled');
 select ok((select relrowsecurity from pg_class where oid='private.campus_ambassador_training_progress'::regclass),

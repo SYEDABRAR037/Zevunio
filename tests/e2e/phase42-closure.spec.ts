@@ -281,5 +281,9 @@ test("axe scans representative public, student and administrator screens for WCA
   }
   await testInfo.attach("phase42-axe-scan.json", { body: Buffer.from(JSON.stringify(results, null, 2)), contentType: "application/json" });
   const failures = results.filter(({ violations }) => violations.length > 0);
-  expect(failures).toEqual([]);
+  const safeViolations = failures.flatMap(({ route, violations }) => violations.map(({ id, impact }) => {
+    const safeRoute = route.replace(/^\/admin\/students\/[^/]+$/, "/admin/students/[id]");
+    return `${safeRoute}|${id}|${impact ?? "unknown"}`;
+  })).slice(0, 12).join(",");
+  expect(failures, `ZEVUNIO_A11Y_DIAGNOSTIC ${safeViolations || "none"}`).toEqual([]);
 });

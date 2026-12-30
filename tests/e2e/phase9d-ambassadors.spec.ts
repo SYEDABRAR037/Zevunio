@@ -3,10 +3,13 @@ import { getLocalTestCredential } from "./helpers";
 
 async function signIn(page: import("@playwright/test").Page, role: "student_verified" | "administrator") {
   const credentials = getLocalTestCredential(role);
-  await page.goto("/login?next=%2Fambassadors%2Fdashboard");
+  const next = role === "administrator" ? "/admin/ambassadors" : "/ambassadors/dashboard";
+  await page.goto(`/login?next=${encodeURIComponent(next)}`);
   await page.getByLabel("Email address").fill(credentials.email);
   await page.getByLabel("Password", { exact: true }).fill(credentials.password);
   await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).not.toHaveURL(/\/login(?:[?#]|$)/);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 }
 
 test("ambassador intake remains disabled and the public page clearly shows its unavailable state", async ({ page }) => {
