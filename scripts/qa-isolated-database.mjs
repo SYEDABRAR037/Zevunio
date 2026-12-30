@@ -27,7 +27,7 @@ assertIsolatedQaEnvironment({ projectRoot: QA_PROJECT_ROOT, requireServices: tru
 const action = process.argv[2];
 
 if (action === "lint") {
-  const result = commandResult("npx", ["supabase", "db", "lint", "--schema", "public,private", "--fail-on", "error", "--workdir", QA_PROJECT_ROOT], env);
+  const result = commandResult("npx", ["supabase", "db", "lint", "--schema", "public,private", "--fail-on", "error", "--workdir", QA_PROJECT_ROOT, "--output-format", "json"], env);
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);
   process.exit(result.status ?? 1);
@@ -78,9 +78,9 @@ if (importerStatus !== 0 || importer.error) {
       const source = readFileSync(resolve(testDirectory, file), "utf8");
       return sum + Number(source.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0);
     }, 0);
-    if (files.length !== 12 || plannedAssertions !== 602) {
+    if (files.length !== 12 || plannedAssertions !== 604) {
       emitQaDiagnostic({ group: "database_pgtap", substage: "inventory", status: "failed", name: "pgTAP inventory",
-        discoveredTests: 602, executedTests: 0, passedTests: 0, failedTests: 1, notStartedTests: 602,
+        discoveredTests: 604, executedTests: 0, passedTests: 0, failedTests: 1, notStartedTests: 604,
         failedTestIds: ["PGTAP-INVENTORY"], failureCategory: "setup_error" });
       process.exitCode = 1;
     } else {
@@ -108,7 +108,7 @@ if (importerStatus !== 0 || importer.error) {
       }
       // A clean process exit is insufficient. The complete expected TAP inventory
       // must have emitted and passed every assertion exactly once.
-      const aggregate = aggregatePgTapDiagnostics(diagnosticRecords, 12, 602);
+      const aggregate = aggregatePgTapDiagnostics(diagnosticRecords, 12, 604);
       if (aggregate.status !== "passed") failed = true;
       if (failed) process.exitCode = 1;
     }

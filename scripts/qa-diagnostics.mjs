@@ -282,6 +282,56 @@ export function parseSafeFailure(output, { exitCode, signal } = {}) {
 }
 export function safeDatabaseLintDiagnostic(output) {
   const text = String(output ?? "");
+  let lintResult;
+  try {
+    lintResult = JSON.parse(text.trim());
+  } catch {
+    lintResult = firstJsonObject(text);
+  }
+  const lintResults = [];
+  const pending = [lintResult];
+  const visited = new Set();
+  while (pending.length && visited.size < 500) {
+    const item = pending.pop();
+    if (!item || typeof item !== "object" || visited.has(item)) continue;
+    visited.add(item);
+    if (!Array.isArray(item) && Array.isArray(item.issues) && typeof item.function === "string") lintResults.push(item);
+    if (Array.isArray(item)) pending.push(...item.slice(0, 100));
+    else {
+      for (const nested of Object.values(item)) {
+        if (nested && typeof nested === "object") pending.push(nested);
+        else if (typeof nested === "string" && /^[\s]*[\[{]/.test(nested)) {
+          try { pending.push(JSON.parse(nested)); } catch {}
+        }
+      }
+    }
+  }
+  const lintFindings = lintResults.flatMap((result) => result.issues.map((issue) => ({ result, issue })))
+    .filter(({ issue }) => issue && typeof issue === "object");
+  const lintFinding = lintFindings.find(({ issue }) => issue.level === "error") ?? lintFindings[0];
+  if (lintFinding) {
+    const { result, issue } = lintFinding;
+    const functionName = result.function.match(/\b((?:public|private)\.[A-Za-z_][A-Za-z0-9_$]*)\s*\(/i)?.[1]
+      ?? result.function.match(/\b((?:public|private)\.[A-Za-z_][A-Za-z0-9_$]*)\b/i)?.[1];
+    const routine = functionName;
+    const lineValue = issue.statement?.lineNumber;
+    const line = typeof lineValue === "string" && /^\d{1,7}$/.test(lineValue) ? Number(lineValue) : lineValue;
+    const rawState = issue.sqlState ?? issue.sqlstate;
+    const sqlstate = typeof rawState === "string" && /^[0-9A-Z]{5}$/.test(rawState) ? rawState : undefined;
+    const category = sqlstate === "42702" ? "ambiguous_identifier"
+      : sqlstate === "42601" ? "syntax_error"
+        : sqlstate === "42703" ? "undefined_column"
+          : sqlstate === "42883" ? "undefined_function"
+            : sqlstate === "42P01" ? "undefined_table"
+              : sqlstate === "42501" ? "permission_denied"
+                : sqlstate ? "database_error" : "sql_lint_error";
+    return {
+      ...(routine ? { routine } : {}),
+      ...(Number.isInteger(line) && line > 0 && line <= 1_000_000 ? { line } : {}),
+      ...(sqlstate ? { sqlstate } : {}),
+      category,
+    };
+  }
   const sqlstate = text.match(/\b(?:SQLSTATE(?:\s+code)?\s*[:=]?|ERROR\s*:?\s*)([0-9A-Z]{5})\b/i)?.[1]?.toUpperCase();
   const migration = text.match(/\b(202\d{10,}_[A-Za-z0-9_-]+\.sql)\b/i)?.[1];
   const routine = text.match(/\b(?:function|procedure|routine)\s+["']?((?:public|private)\.[A-Za-z_][A-Za-z0-9_$]*)["']?\s*\(/i)?.[1]

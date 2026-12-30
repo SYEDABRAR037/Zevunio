@@ -189,8 +189,8 @@ test("pgTAP requires a valid plan and one observed result per planned assertion"
   assert.equal(assertionFailure.failed_tests, 1);
 });
 
-test("twelve successful SQL diagnostics aggregate exactly 602 passing assertions", () => {
-  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 54, 38];
+test("twelve successful SQL diagnostics aggregate exactly 604 passing assertions", () => {
+  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 56, 38];
   const records = plannedPerFile.map((count) => ({
     diagnostic: {
       status: "passed",
@@ -204,35 +204,52 @@ test("twelve successful SQL diagnostics aggregate exactly 602 passing assertions
     processError: false,
   }));
 
-  assert.deepEqual(aggregatePgTapDiagnostics(records, 12, 602), {
+  assert.deepEqual(aggregatePgTapDiagnostics(records, 12, 604), {
     status: "passed",
     fileCount: 12,
-    executedAssertions: 602,
-    passedAssertions: 602,
+    executedAssertions: 604,
+    passedAssertions: 604,
     failedAssertions: 0,
   });
   assert.equal(aggregatePgTapDiagnostics(records.map((record, index) => index === 0
     ? { ...record, processStatus: 1 }
-    : record), 12, 602).status, "failed");
-  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 12, 602).status, "failed");
+    : record), 12, 604).status, "failed");
+  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 12, 604).status, "failed");
 });
 
-test("the isolated database runner uses guarded rollback-only psql and enforces the 602 assertion inventory", () => {
+test("the isolated database runner uses guarded rollback-only psql and enforces the 604 assertion inventory", () => {
   const runner = readFileSync(new URL("./qa-isolated-database.mjs", import.meta.url), "utf8");
   const diagnostics = readFileSync(new URL("./qa-diagnostics.mjs", import.meta.url), "utf8");
   const files = readdirSync(new URL("../supabase/tests/database/", import.meta.url)).filter((file) => file.endsWith(".sql"));
   const planned = files.reduce((sum, file) => sum + Number(readFileSync(new URL("../supabase/tests/database/" + file, import.meta.url), "utf8").match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0), 0);
   assert.equal(files.length, 12);
-  assert.equal(planned, 602);
+  assert.equal(planned, 604);
   assert.match(runner, /assertIsolatedQaEnvironment\(\{ projectRoot: QA_PROJECT_ROOT, requireServices: true, env \}\)/);
   assert.match(runner, /"docker", \["exec", "-i", QA_CONTAINER, "psql"/);
   assert.match(runner, /"--set=ON_ERROR_STOP=1"/);
   assert.match(runner, /diagnostic\.status !== "passed"/);
-  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 12, 602\)/);
+  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 12, 604\)/);
+  assert.match(runner, /"--output-format", "json"/);
   assert.match(diagnostics, /diagnostic\.executed_tests/);
   assert.match(diagnostics, /diagnostic\.passed_tests/);
   assert.match(diagnostics, /diagnostic\.failed_tests/);
   assert.doesNotMatch(runner, /supabase", "test", "db"/);
+});
+
+test("an open ambassador cohort must close before activation and rejected transitions remain covered", () => {
+  const source = readFileSync(new URL("../supabase/tests/database/phase_9d_campus_ambassador_test.sql", import.meta.url), "utf8");
+  const rejectedDirectActivation = source.indexOf("'active')$$,\n  '55000',null,'an open cohort cannot transition directly to active'");
+  const closeApplications = source.indexOf("'closed')$$,\n  'authorized administrator closes applications before cohort activation'");
+  const activateProgramme = source.indexOf("'active')$$,\n  'administrator activates the programme after its in-date cohort is closed'");
+  const activateCohort = source.indexOf("'active')$$,\n  'administrator activates the in-date cohort after the programme is active and applications are closed'");
+  assert.ok(rejectedDirectActivation >= 0 && rejectedDirectActivation < closeApplications);
+  assert.ok(closeApplications < activateProgramme && activateProgramme < activateCohort);
+  assert.match(source, /select plan\(56\)/);
+});
+
+test("Explore loading status uses a status role for its accessible busy label", () => {
+  const source = readFileSync(new URL("../src/app/(protected)/explore/loading.tsx", import.meta.url), "utf8");
+  assert.match(source, /role="status"\s+aria-label="Loading opportunities"\s+aria-busy="true"/);
 });
 
 test("Phase 9D SQL tests respect shared private-schema grants and restore trusted role context", () => {
@@ -273,6 +290,17 @@ test("database lint and npm audit failures expose only privacy-safe root-cause f
     category: "ambiguous_identifier",
   });
   assert.deepEqual(safeDatabaseLintDiagnostic("lint child exited without structured output"), { category: "diagnostic_unavailable" });
+  assert.deepEqual(safeDatabaseLintDiagnostic(JSON.stringify([{
+    function: "public.synthetic_rpc()",
+    issues: [
+      { level: "warning", message: "warning detail omitted", sqlState: "01000", statement: { lineNumber: "6" } },
+      { level: "error", message: "sensitive SQL text must not be emitted", sqlState: "42702", statement: { lineNumber: "17", text: "sensitive statement" } },
+    ],
+  }])), { routine: "public.synthetic_rpc", line: 17, sqlstate: "42702", category: "ambiguous_identifier" });
+  assert.deepEqual(safeDatabaseLintDiagnostic(JSON.stringify({
+    warning: "untrusted output omitted",
+    result: JSON.stringify([{ function: "private.synthetic_rpc()", issues: [{ level: "error", sqlState: "42883", statement: { lineNumber: "23" } }] }]),
+  })), { routine: "private.synthetic_rpc", line: 23, sqlstate: "42883", category: "undefined_function" });
   assert.deepEqual(safeNpmAuditDiagnostic("npm error audit endpoint returned an error (ENOTFOUND)"), { kind: "registry_unavailable", code: "ENOTFOUND", category: "network_error" });
   assert.deepEqual(safeNpmAuditDiagnostic(JSON.stringify({ error: { code: "EAI_AGAIN", summary: "registry unavailable" } })), { kind: "audit_service_error", code: "EAI_AGAIN", category: "tool_error" });
   const audit = safeNpmAuditDiagnostic(JSON.stringify({ metadata: { vulnerabilities: { total: 1 } }, vulnerabilities: { sample: { severity: "high", range: "<2.3.4", via: [{ title: "Sample advisory", url: "https://github.com/advisories/GHSA-abcd-efgh-ijkl" }] } } }));

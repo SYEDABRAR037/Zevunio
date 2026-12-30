@@ -38,7 +38,10 @@ test("ambassador dashboard is student-gated and administrator settings keep camp
   try {
     await signIn(adminPage, "administrator");
     await adminPage.goto("/admin/ambassadors");
-    await expect(adminPage.getByText("Campaign and task publishing is disabled", { exact: true })).toBeVisible();
+    await expect(adminPage.getByRole("heading", {
+      name: "Application intake is disabled · Campaigns and tasks are disabled",
+      exact: true,
+    })).toBeVisible();
   } finally {
     await adminContext.close();
   }

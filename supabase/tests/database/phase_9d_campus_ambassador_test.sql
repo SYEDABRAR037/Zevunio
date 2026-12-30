@@ -1,5 +1,5 @@
 begin;
-select plan(54);
+select plan(56);
 
 select ok((select applications_enabled=false from private.campus_ambassador_feature_flags where singleton),
   'Campus Ambassador applications default to disabled');
@@ -211,10 +211,14 @@ select is((select count(*)::integer from public.user_roles where user_id='100000
   and role::text not in ('student')) ,0,'selection does not add a global platform role');
 set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select throws_ok($$select public.admin_set_campus_ambassador_cohort_status((select id from phase_9d_test_cohort),'active')$$,
+  '55000',null,'an open cohort cannot transition directly to active');
+select lives_ok($$select public.admin_set_campus_ambassador_cohort_status((select id from phase_9d_test_cohort),'closed')$$,
+  'authorized administrator closes applications before cohort activation');
 select lives_ok($$select public.admin_set_campus_ambassador_programme_status((select id from phase_9d_test_programme),'active')$$,
-  'administrator can activate a programme with an in-date open cohort');
+  'administrator activates the programme after its in-date cohort is closed');
 select lives_ok($$select public.admin_set_campus_ambassador_cohort_status((select id from phase_9d_test_cohort),'active')$$,
-  'administrator can activate an in-date cohort after programme activation');
+  'administrator activates the in-date cohort after the programme is active and applications are closed');
 select throws_ok($$select public.admin_update_campus_ambassador_membership((select id from phase_9d_test_membership),
   'active',null,array['campus_outreach','campaign_reporting'],true)$$,
   '55000',null,'administrator cannot bypass required module completion and training review');
