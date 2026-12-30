@@ -4,11 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: Run one authenticated native smoke scenario or the focused Android journey set
+        description: Isolate Android emulator infrastructure or run native smoke/focused scenarios
         type: choice
         required: true
         default: smoke
         options:
+          - emulator-only
           - smoke
           - focused
 
@@ -20,7 +21,237 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  emulator-only:
+    name: Android emulator infrastructure only
+    if: inputs.scope == 'emulator-only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    env:
+      GITHUB_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
+    steps:
+      - name: Check out the selected feature branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check standard runner capacity and KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" ]]; then
+            echo "Select feature/phase-8-flutter-mobile-app before dispatch." >&2
+            exit 1
+          fi
+          if [[ "$GITHUB_REPOSITORY_VISIBILITY" != "public" ]]; then
+            echo "This workflow is limited to the standard free public-repository runner." >&2
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import sys
+          gib = 1024 ** 3
+          stat = os.statvfs("/")
+          free_bytes = stat.f_bavail * stat.f_frsize
+          memory_bytes = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+          processors = os.cpu_count() or 0
+          kvm = pathlib.Path("/dev/kvm")
+          print(f"Runner preflight: {free_bytes / gib:.1f} GiB free disk, {memory_bytes / gib:.1f} GiB RAM, {processors} CPUs.")
+          if free_bytes < 10 * gib:
+              sys.exit("Need at least 10 GiB free to install the Android API 36 image and boot one emulator.")
+          if memory_bytes < 12 * gib or processors < 4:
+              sys.exit("Need at least 12 GiB RAM and four virtual CPUs for the emulator-only check.")
+          if not kvm.exists() or not kvm.is_char_device():
+              sys.exit("The standard runner did not expose the Android KVM device.")
+          cpuinfo = pathlib.Path("/proc/cpuinfo").read_text(errors="ignore").lower()
+          if "vmx" not in cpuinfo and "svm" not in cpuinfo:
+              sys.exit("The runner does not expose an x86 virtualization flag.")
+          print("Standard hosted runner capacity and KVM preflight passed.")
+          PY
+          uname -a
+          java -version
+
+      - name: Enable KVM access on the ephemeral runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+
+      - name: Install only Android SDK emulator components
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${ANDROID_HOME:=${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager" ]]; then
+            echo "Android SDK tooling failure: sdkmanager is unavailable at the runner SDK path." >&2
+            exit 1
+          fi
+          printf 'Inherited Android/XDG variables before SDK setup:\n'
+          for name in ANDROID_HOME ANDROID_SDK_ROOT ANDROID_AVD_HOME ANDROID_USER_HOME ANDROID_EMULATOR_HOME ANDROID_SDK_HOME XDG_CONFIG_HOME; do
+            printf '  %s=%s\n' "$name" "${!name:-<unset>}"
+          done
+          printf 'Command-line tools version: '
+          "$sdkmanager" --version
+          java -XshowSettings:properties -version 2>&1 | awk '/java.version =|user.home =/ {print}'
+          set +o pipefail
+          yes | "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" \
+            "emulator" \
+            "system-images;android-36;google_apis;x86_64"
+          emulator="$ANDROID_HOME/emulator/emulator"
+          if [[ ! -x "$emulator" ]]; then
+            echo "Emulator tooling failure: emulator executable is unavailable after SDK setup." >&2
+            exit 1
+          fi
+          printf 'Emulator version:\n'
+          "$emulator" -version
+          printf 'Installed API 36 system-image revision:\n'
+          image_properties="$ANDROID_HOME/system-images/android-36/google_apis/x86_64/source.properties"
+          if [[ ! -r "$image_properties" ]]; then
+            echo "SDK image installation failure: API 36 Google APIs x86_64 image metadata is missing." >&2
+            exit 1
+          fi
+          grep -E '^(Pkg.Path|Pkg.Revision)=' "$image_properties"
+          "$emulator" -accel-check
+          test -r /dev/kvm && test -w /dev/kvm
+
+      - name: Create and verify Pixel 7 AVD with verbose diagnostics
+        shell: bash
+        run: bash scripts/ci/prepare-android-avd.sh
+
+      - name: Boot and verify Android API 36 x86_64
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset XDG_CONFIG_HOME ANDROID_SDK_HOME ANDROID_USER_HOME ANDROID_EMULATOR_HOME ANDROID_SDK_ROOT
+          avd_name='zevunio-phase81-android'
+          emulator="$ANDROID_HOME/emulator/emulator"
+          if ! "$emulator" -list-avds | grep -Fxq "$avd_name"; then
+            echo 'Missing AVD registration: emulator -list-avds does not list the verified AVD.' >&2
+            exit 1
+          fi
+          emulator_log="$RUNNER_TEMP/zevunio-emulator-only.log"
+          emulator_pid_file="$RUNNER_TEMP/zevunio-emulator-only.pid"
+          nohup "$emulator" -avd "$avd_name" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+            > "$emulator_log" 2>&1 </dev/null &
+          echo "$!" > "$emulator_pid_file"
+          emulator_pid="$(cat "$emulator_pid_file")"
+          echo 'Emulator process started; waiting for ADB and completed boot.'
+          if ! timeout 30 adb start-server >/dev/null 2>&1; then
+            echo 'ADB connection failure: adb server did not start.' >&2
+            exit 1
+          fi
+          serial=''
+          for attempt in $(seq 1 180); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              echo 'Emulator boot failure: process exited before connecting to ADB.' >&2
+              tail -n 60 "$emulator_log" >&2 || true
+              exit 1
+            fi
+            state="$(adb devices 2>/dev/null | awk '$1 ~ /^emulator-[0-9]+$/ {print $2; exit}')"
+            if [[ "$state" == 'device' ]]; then
+              serial="$(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1; exit}')"
+              break
+            fi
+            sleep 1
+          done
+          if [[ -z "$serial" ]]; then
+            echo 'ADB connection failure: emulator did not register as a ready device within three minutes.' >&2
+            adb devices -l >&2 || true
+            tail -n 60 "$emulator_log" >&2 || true
+            exit 1
+          fi
+          booted=0
+          for attempt in $(seq 1 600); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              echo 'Emulator boot failure: process exited during Android boot.' >&2
+              tail -n 60 "$emulator_log" >&2 || true
+              exit 1
+            fi
+            if [[ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == '1' ]]; then
+              booted=1
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$booted" != '1' ]]; then
+            echo 'Emulator boot failure: Android did not finish boot within ten minutes.' >&2
+            tail -n 60 "$emulator_log" >&2 || true
+            exit 1
+          fi
+          api="$(adb -s "$serial" shell getprop ro.build.version.sdk | tr -d '\r')"
+          abi="$(adb -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')"
+          adb devices -l
+          printf 'Booted Android API=%s ABI=%s serial=%s\n' "$api" "$abi" "$serial"
+          if [[ "$api" != '36' || "$abi" != 'x86_64' ]]; then
+            echo 'Emulator API/ABI verification failure: expected Android API 36 x86_64.' >&2
+            exit 1
+          fi
+          echo 'Native app build/install/scenarios are intentionally excluded from emulator-only scope.'
+
+      - name: Shut down and verify the emulator cleanly
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          emulator_pid_file="$RUNNER_TEMP/zevunio-emulator-only.pid"
+          if [[ ! -s "$emulator_pid_file" ]]; then
+            echo 'No emulator process was started; nothing to shut down.'
+            exit 0
+          fi
+          emulator_pid="$(cat "$emulator_pid_file")"
+          if ! [[ "$emulator_pid" =~ ^[0-9]+$ ]]; then
+            echo 'Shutdown diagnostic: emulator PID file was malformed.' >&2
+            exit 1
+          fi
+          adb devices 2>/dev/null | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1}' | while IFS= read -r serial; do
+            adb -s "$serial" emu kill >/dev/null 2>&1 || true
+          done
+          for attempt in $(seq 1 20); do
+            kill -0 "$emulator_pid" 2>/dev/null || { echo 'Emulator shut down cleanly.'; exit 0; }
+            sleep 1
+          done
+          kill -TERM "$emulator_pid" 2>/dev/null || true
+          for attempt in $(seq 1 10); do
+            kill -0 "$emulator_pid" 2>/dev/null || { echo 'Emulator process stopped after bounded TERM cleanup.'; exit 0; }
+            sleep 1
+          done
+          echo 'Emulator shutdown failure: process remained after bounded cleanup.' >&2
+          exit 1
+
+      - name: Write emulator-only summary
+        if: always()
+        shell: bash
+        env:
+          SELECTED_SCOPE: ${{ inputs.scope }}
+        run: |
+          {
+            echo "## Zevunio Phase 8.1 emulator-only probe"
+            echo
+            echo "- Scope: $SELECTED_SCOPE"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Target: Pixel 7 profile, Android API 36, x86_64"
+            echo "- Included: standard runner/KVM, SDK image, AVD creation/registration, boot, ADB/API/ABI, shutdown"
+            echo "- Excluded: Flutter, npm dependencies, Chromium, Supabase, application build/install and native scenarios"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   android:
+    if: inputs.scope != 'emulator-only'
     name: Isolated synthetic Android runtime acceptance
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -240,6 +471,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          unset XDG_CONFIG_HOME ANDROID_SDK_HOME ANDROID_USER_HOME ANDROID_EMULATOR_HOME ANDROID_SDK_ROOT
           avd_name='zevunio-phase81-android'
           avd_config="$ANDROID_AVD_HOME/$avd_name.avd/config.ini"
           avdmanager="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
