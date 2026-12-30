@@ -123,6 +123,56 @@ let exitCode = 1;
 if (targets.length === 0 || targets.some((target) => !availableTargets.includes(target))) {
   fail(`Choose one or more known native scenarios with --only=${availableTargets.join(',')}.`);
 }
+const redact = (value) => {
+  let output = String(value ?? '');
+  for (const secret of [student.email, student.password, secondStudent.email, secondStudent.password, onboardingStudent.email, onboardingStudent.password, rejectedStudent.email, rejectedStudent.password, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY]) {
+    if (secret) output = output.split(secret).join('[REDACTED]');
+  }
+  return output.replace(/\beyJ[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b/g, '[REDACTED_JWT]');
+};
+if (process.argv.includes('--install-only')) {
+  if (process.argv.some((argument) => argument.startsWith('--only='))) fail('Use --install-only without a native scenario selector.');
+  const dartDefines = [
+    '--dart-define=ZEVUNIO_ENV=qa',
+    `--dart-define=ZEVUNIO_QA_API_PORT=${QA_PORTS.api}`,
+    `--dart-define=ZEVUNIO_QA_APP_PORT=${QA_PORTS.app}`,
+    `--dart-define=ZEVUNIO_QA_MAILPIT_PORT=${QA_PORTS.mailpit}`,
+    `--dart-define=SUPABASE_URL=http://10.0.2.2:${QA_PORTS.api}`,
+    `--dart-define=SUPABASE_PUBLISHABLE_KEY=${env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}`,
+    `--dart-define=ZEVUNIO_SITE_ORIGIN=http://10.0.2.2:${QA_PORTS.app}`,
+  ];
+  const flutterCwd = resolve(root, 'apps/mobile');
+  console.log(`Building the QA Android application for installation on ${deviceId}.`);
+  try {
+    const buildOutput = execFileSync('flutter', ['build', 'apk', '--debug', '--no-pub', ...dartDefines], {
+      cwd: flutterCwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    if (buildOutput.trim()) process.stdout.write(redact(buildOutput));
+  } catch (error) {
+    const output = [error?.stdout, error?.stderr].filter(Boolean).map(redact).join('\n');
+    if (output.trim()) process.stderr.write(output);
+    fail('Android application build failure: Flutter could not produce the QA debug APK.');
+  }
+  const apkPath = resolve(flutterCwd, 'build/app/outputs/flutter-apk/app-debug.apk');
+  if (!existsSync(apkPath)) fail('Android application build failure: Flutter exited without the expected debug APK.');
+  try {
+    const installOutput = execFileSync(adbPath, ['-s', deviceId, 'install', '-r', apkPath], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 4 * 1024 * 1024,
+    });
+    if (installOutput.trim()) process.stdout.write(redact(installOutput));
+  } catch (error) {
+    const output = [error?.stdout, error?.stderr].filter(Boolean).map(redact).join('\n');
+    if (output.trim()) process.stderr.write(output);
+    fail('Android application installation failure: adb could not install the QA debug APK.');
+  }
+  console.log('QA Android application build and installation passed.');
+  process.exit(0);
+}
 if (targets.includes(journeyTarget)) {
   if (targets.length !== 1) fail(`${journeyTarget} must run alone through its host-side web/native coordinator.`);
   try {
@@ -149,13 +199,6 @@ const mobileDefines = JSON.stringify({
 try {
   writeFileSync(mobileDefinesPath, mobileDefines, { mode: 0o600 });
   chmodSync(mobileDefinesPath, 0o600);
-  const redact = (value) => {
-    let output = String(value ?? '');
-    for (const secret of [student.email, student.password, secondStudent.email, secondStudent.password, onboardingStudent.email, onboardingStudent.password, rejectedStudent.email, rejectedStudent.password, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY]) {
-      if (secret) output = output.split(secret).join('[REDACTED]');
-    }
-    return output.replace(/\beyJ[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b/g, '[REDACTED_JWT]');
-  };
   console.log(`Running ${targets.length} independent native integration scenarios on ${deviceId} against ${QA_PROJECT_ID}.`);
   exitCode = 0;
   for (const target of targets) {
