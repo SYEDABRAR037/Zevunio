@@ -10,7 +10,7 @@ This checklist is the resume point for the Phase 9D worktree. It is based on the
 - Migration: `20261230000000_campus_ambassador_programme_foundation.sql`
 - pgTAP file: `supabase/tests/database/phase_9d_campus_ambassador_test.sql` (54 planned assertions, not executed)
 - Real application intake: disabled by the private feature flag. No public API grants direct access to that flag.
-- Git commit: a local Phase 9D.1 checkpoint commit is planned after source review.
+- Phase 9D.1 source checkpoint commit: `909422a4e16376b8f382145656890c6d66b29947`.
 - Remote branch: not published. Do not push this unvalidated migration until its SQL and authorization tests pass in the authorized marker-verified disposable environment.
 
 ## Phase 9D.1 — Programme foundations
