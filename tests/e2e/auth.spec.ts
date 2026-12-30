@@ -1,7 +1,7 @@
 import { expect, test } from "./qa-test";
 import { randomBytes } from "node:crypto";
 import sharp from "sharp";
-import { deleteSyntheticAccount, getLocalTestCredential, getSyntheticAccountRoles, getSyntheticProfileName, getSyntheticProfilePhotoPath, getSyntheticStudentDocumentPath, syntheticStorageObjectExists, waitForAuthLink } from "./helpers";
+import { deleteSyntheticAccount, getLocalTestCredential, getQaAppOrigin, getSyntheticAccountRoles, getSyntheticProfileName, getSyntheticProfilePhotoPath, getSyntheticStudentDocumentPath, syntheticStorageObjectExists, waitForAuthLink } from "./helpers";
 
 const syntheticPassword = () => `Z${randomBytes(30).toString("base64url")}9a!`;
 const syntheticEmail = () => `zevunio-${Date.now()}-${Math.floor(Math.random() * 10000)}@example.invalid`;
@@ -126,6 +126,7 @@ test("student confirms email, logs in, gets protected access, and recovers a pas
     await expect(page.getByRole("heading", { name: "Verify your student affiliation." })).toBeVisible();
     await expect(page.getByText("Not submitted", { exact: true }).first()).toBeVisible();
     const oversizedUpload = await page.request.post("/api/verification/student", {
+      headers: { origin: getQaAppOrigin() },
       multipart: { document: { name: "oversized.png", mimeType: "image/png", buffer: Buffer.alloc(5 * 1024 * 1024 + 1) } },
     });
     expect(oversizedUpload.status()).toBe(413);

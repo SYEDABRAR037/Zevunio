@@ -26,7 +26,8 @@ async function signInStudent(page: import("@playwright/test").Page) {
 
 async function signInRole(page: import("@playwright/test").Page, role: "student_verified" | "organiser_verified") {
   const credentials = getLocalTestCredential(role);
-  await page.goto("/login");
+  const loginPath = role === "organiser_verified" ? "/login?next=%2Forganiser%2Fdashboard" : "/login";
+  await page.goto(loginPath);
   await page.getByLabel("Email address").fill(credentials.email);
   await page.getByLabel("Password", { exact: true }).fill(credentials.password);
   await page.getByRole("button", { name: "Log in" }).click();
@@ -88,7 +89,7 @@ test("cookie-authenticated student and organisation uploads reject cross-origin 
 
 test("student upload distinguishes cookie, empty/malformed Authorization, invalid bearer, and valid bearer modes", async ({ page }) => {
   const credentials = await signInRole(page, "student_verified");
-  const originalDocumentPath = getSyntheticStudentDocumentPath(credentials.email);
+  const originalDocumentPath = await getSyntheticStudentDocumentPath(credentials.email);
   const endpoint = "/api/verification/student";
   const postInvalidImage = (headers: Record<string, string> = {}) => page.request.post(endpoint, {
     headers,
@@ -113,7 +114,7 @@ test("student upload distinguishes cookie, empty/malformed Authorization, invali
     await mobile.supabase.auth.signOut();
   }
 
-  expect(getSyntheticStudentDocumentPath(credentials.email)).toBe(originalDocumentPath);
+  expect(await getSyntheticStudentDocumentPath(credentials.email)).toBe(originalDocumentPath);
 });
 
 test("authorised organiser cookie uploads require the trusted origin and do not mutate evidence on rejection", async ({ page }) => {

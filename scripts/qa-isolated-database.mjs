@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { QA_CONTAINER, QA_PROJECT_ROOT, assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
-import { emitQaDiagnostic, parseCheckpointResults, parsePgTapResult } from "./qa-diagnostics.mjs";
+import { aggregatePgTapDiagnostics, emitQaDiagnostic, parseCheckpointResults, parsePgTapResult } from "./qa-diagnostics.mjs";
 
 function readEnvFile(path) {
   const values = {};
@@ -85,9 +85,7 @@ if (importerStatus !== 0 || importer.error) {
       process.exitCode = 1;
     } else {
       let failed = false;
-      let executedAssertions = 0;
-      let passedAssertions = 0;
-      let failedAssertions = 0;
+      const diagnosticRecords = [];
       for (const file of files) {
         const relativeFile = "supabase/tests/database/" + file;
         const sqlSource = readFileSync(resolve(testDirectory, file), "utf8");
@@ -105,14 +103,13 @@ if (importerStatus !== 0 || importer.error) {
           signal: result.signal ?? undefined,
         });
         emitQaDiagnostic({ ...diagnostic, duration_ms: pgtapDurationMs });
-        executedAssertions += diagnostic.executedTests ?? 0;
-        passedAssertions += diagnostic.passedTests ?? 0;
-        failedAssertions += diagnostic.failedTests ?? 0;
+        diagnosticRecords.push({ diagnostic, processStatus: status, processError: Boolean(result.error) });
         if (status !== 0 || result.error || diagnostic.status !== "passed") failed = true;
       }
       // A clean process exit is insufficient. The complete expected TAP inventory
       // must have emitted and passed every assertion exactly once.
-      if (executedAssertions !== 510 || passedAssertions !== 510 || failedAssertions !== 0) failed = true;
+      const aggregate = aggregatePgTapDiagnostics(diagnosticRecords, 10, 510);
+      if (aggregate.status !== "passed") failed = true;
       if (failed) process.exitCode = 1;
     }
   }

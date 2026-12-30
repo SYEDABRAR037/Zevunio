@@ -143,7 +143,8 @@ test("live web and authenticated mobile API student journey qualifies and revers
   const administrator = getLocalTestCredential("administrator");
   const verificationReviewer = getLocalTestCredential("moderator");
   const baseURL = process.env.NEXT_PUBLIC_APP_URL;
-  if (baseURL !== getQaAppOrigin()) throw new Error("The live student journey may run only against the marker-verified QA application.");
+  const appOrigin = getQaAppOrigin();
+  if (baseURL !== appOrigin) throw new Error("The live student journey may run only against the marker-verified QA application.");
   const referrerContext = await browser.newContext({ baseURL });
   const adminContext = await browser.newContext({ baseURL });
   const referrerPage = await referrerContext.newPage();
@@ -208,15 +209,22 @@ test("live web and authenticated mobile API student journey qualifies and revers
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/verification\/status$/);
 
+    const missingOriginUpload = await request.post("/api/verification/student", {
+      multipart: { document: { name: "synthetic-anonymous.png", mimeType: "image/png", buffer: await syntheticImage("NO AUTH") } },
+    });
+    expect(missingOriginUpload.status()).toBe(403);
     const anonymousUpload = await request.post("/api/verification/student", {
+      headers: { origin: appOrigin },
       multipart: { document: { name: "synthetic-anonymous.png", mimeType: "image/png", buffer: await syntheticImage("NO AUTH") } },
     });
     expect(anonymousUpload.status()).toBe(401);
     const malformedUpload = await page.request.post("/api/verification/student", {
+      headers: { origin: appOrigin },
       multipart: { document: { name: "malformed.png", mimeType: "image/png", buffer: Buffer.from("not an image") } },
     });
     expect(malformedUpload.status()).toBe(400);
     const oversizedUpload = await page.request.post("/api/verification/student", {
+      headers: { origin: appOrigin },
       multipart: { document: { name: "oversized.png", mimeType: "image/png", buffer: Buffer.alloc(5 * 1024 * 1024 + 1) } },
     });
     expect(oversizedUpload.status()).toBe(413);

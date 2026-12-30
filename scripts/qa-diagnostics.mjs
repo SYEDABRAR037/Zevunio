@@ -240,6 +240,42 @@ export function parsePgTapResult({ sourceFile, sqlSource, output, exitCode, sign
     sourceFiles: source ? [source] : [], failures,
   });
 }
+export function aggregatePgTapDiagnostics(records, expectedFiles, expectedAssertions) {
+  const items = Array.isArray(records) ? records : [];
+  let executedAssertions = 0;
+  let passedAssertions = 0;
+  let failedAssertions = 0;
+  let validRecords = items.length > 0;
+
+  for (const item of items) {
+    const diagnostic = item?.diagnostic;
+    const counts = [diagnostic?.discovered_tests, diagnostic?.executed_tests, diagnostic?.passed_tests,
+      diagnostic?.failed_tests, diagnostic?.skipped_tests];
+    if (!counts.every((count) => Number.isSafeInteger(count) && count >= 0)) {
+      validRecords = false;
+      continue;
+    }
+    executedAssertions += diagnostic.executed_tests;
+    passedAssertions += diagnostic.passed_tests;
+    failedAssertions += diagnostic.failed_tests;
+    if (item.processStatus !== 0 || item.processError === true || diagnostic.status !== "passed"
+      || diagnostic.executed_tests !== diagnostic.discovered_tests
+      || diagnostic.passed_tests !== diagnostic.executed_tests || diagnostic.failed_tests !== 0
+      || diagnostic.skipped_tests !== 0) validRecords = false;
+  }
+
+  const validInventory = Number.isSafeInteger(expectedFiles) && expectedFiles > 0
+    && items.length === expectedFiles && Number.isSafeInteger(expectedAssertions) && expectedAssertions > 0;
+  const validTotals = executedAssertions === expectedAssertions
+    && passedAssertions === expectedAssertions && failedAssertions === 0;
+  return {
+    status: validInventory && validRecords && validTotals ? "passed" : "failed",
+    fileCount: items.length,
+    executedAssertions,
+    passedAssertions,
+    failedAssertions,
+  };
+}
 export function parseSafeFailure(output, { exitCode, signal } = {}) {
   const info = failureInfo(output, exitCode ?? 1, signal);
   return validate({ group: "other_check", status: "failed", exitCode, signal, failureCategory: info.failureCategory, sqlstate: info.sqlstate, expectedHttpStatus: info.expectedHttpStatus, actualHttpStatus: info.actualHttpStatus });

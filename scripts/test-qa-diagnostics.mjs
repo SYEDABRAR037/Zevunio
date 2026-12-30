@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import {
+  aggregatePgTapDiagnostics,
   mapPgTapAssertionLines,
   parseCheckpointResults,
   parseNodeTestSummary,
@@ -186,8 +187,37 @@ test("pgTAP requires a valid plan and one observed result per planned assertion"
   assert.equal(assertionFailure.failed_tests, 1);
 });
 
+test("ten successful SQL diagnostics aggregate exactly 510 passing assertions", () => {
+  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230];
+  const records = plannedPerFile.map((count) => ({
+    diagnostic: {
+      status: "passed",
+      discovered_tests: count,
+      executed_tests: count,
+      passed_tests: count,
+      failed_tests: 0,
+      skipped_tests: 0,
+    },
+    processStatus: 0,
+    processError: false,
+  }));
+
+  assert.deepEqual(aggregatePgTapDiagnostics(records, 10, 510), {
+    status: "passed",
+    fileCount: 10,
+    executedAssertions: 510,
+    passedAssertions: 510,
+    failedAssertions: 0,
+  });
+  assert.equal(aggregatePgTapDiagnostics(records.map((record, index) => index === 0
+    ? { ...record, processStatus: 1 }
+    : record), 10, 510).status, "failed");
+  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 10, 510).status, "failed");
+});
+
 test("the isolated database runner uses guarded rollback-only psql and enforces the 510 assertion inventory", () => {
   const runner = readFileSync(new URL("./qa-isolated-database.mjs", import.meta.url), "utf8");
+  const diagnostics = readFileSync(new URL("./qa-diagnostics.mjs", import.meta.url), "utf8");
   const files = readdirSync(new URL("../supabase/tests/database/", import.meta.url)).filter((file) => file.endsWith(".sql"));
   const planned = files.reduce((sum, file) => sum + Number(readFileSync(new URL("../supabase/tests/database/" + file, import.meta.url), "utf8").match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0), 0);
   assert.equal(files.length, 10);
@@ -196,7 +226,10 @@ test("the isolated database runner uses guarded rollback-only psql and enforces 
   assert.match(runner, /"docker", \["exec", "-i", QA_CONTAINER, "psql"/);
   assert.match(runner, /"--set=ON_ERROR_STOP=1"/);
   assert.match(runner, /diagnostic\.status !== "passed"/);
-  assert.match(runner, /executedAssertions !== 510 \|\| passedAssertions !== 510/);
+  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 10, 510\)/);
+  assert.match(diagnostics, /diagnostic\.executed_tests/);
+  assert.match(diagnostics, /diagnostic\.passed_tests/);
+  assert.match(diagnostics, /diagnostic\.failed_tests/);
   assert.doesNotMatch(runner, /supabase", "test", "db"/);
 });
 
