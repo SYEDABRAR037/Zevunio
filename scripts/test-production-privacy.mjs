@@ -33,9 +33,9 @@ test('privacy SQL regression suite is rollback-only and included in exact invent
   assert.match(privacy, /another student cannot cancel the request/);
   assert.match(privacy, /administrator cannot mark a request complete/);
   assert.equal(sqlFiles.length, 14);
-  assert.equal(total, 767);
-  assert.match(read('scripts/qa-isolated-database.mjs'), /files\.length !== 14 \|\| plannedAssertions !== 767/);
-  assert.match(read('scripts/qa-isolated-database.mjs'), /aggregatePgTapDiagnostics\(diagnosticRecords, 14, 767\)/);
+  assert.equal(total, 771);
+  assert.match(read('scripts/qa-isolated-database.mjs'), /files\.length !== 14 \|\| plannedAssertions !== 771/);
+  assert.match(read('scripts/qa-isolated-database.mjs'), /aggregatePgTapDiagnostics\(diagnosticRecords, 14, 771\)/);
 });
 
 test('web and native privacy requests use authenticated server/database boundaries', () => {

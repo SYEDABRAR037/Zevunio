@@ -8,6 +8,7 @@ const ts = require("typescript");
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const migration = read("supabase/migrations/20261230050000_campus_ambassador_recognition.sql");
+const leaderboardFix = read("supabase/migrations/20261231020000_campus_ambassador_leaderboard_runtime_fix.sql");
 const testSql = read("supabase/tests/database/phase_9d4_recognition_test.sql");
 const publicVerify = read("src/app/credentials/verify/[token]/page.tsx");
 const pdfRoute = read("src/app/api/ambassadors/certificates/[id]/route.ts");
@@ -82,6 +83,11 @@ test("leaderboard requires alias consent, suppresses small groups, and excludes 
   assert.match(migration, /reversed\.reverses_entry_id=l\.id/);
   assert.match(migration, /'badges',coalesce/);
   assert.match(migration, /public\.my_campus_ambassador_leaderboard\(p_scope text/);
+  assert.match(leaderboardFix, /ranked as \([\s\S]*?from scores as s/i);
+  assert.match(leaderboardFix, /private\.is_active_campus_ambassador\(m\.applicant_user_id, m\.cohort_id\)/i);
+  assert.match(leaderboardFix, /'minimum', 5[\s\S]*?ranked\.row_no between o \+ 1 and o \+ n/i);
+  assert.match(leaderboardFix, /'enabled', false, 'suppressed', true, 'minimum', 5/i);
+  assert.match(leaderboardFix, /from public, anon[\s\S]*?to authenticated/);
 });
 
 test("resource approvals are provenance-bound and stay inside campaign campus scope", () => {

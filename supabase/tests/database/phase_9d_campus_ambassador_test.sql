@@ -1,5 +1,5 @@
 begin;
-select plan(125);
+select plan(129);
 
 select ok((select applications_enabled=false from private.campus_ambassador_feature_flags where singleton),
   'Campus Ambassador applications default to disabled');
@@ -96,6 +96,7 @@ create temporary table phase_9d_test_membership(id uuid primary key);
 create temporary table phase_9d_test_campaign(id uuid primary key);
 create temporary table phase_9d_test_task(id uuid primary key);
 create temporary table phase_9d_test_impact_award(id uuid primary key);
+create temporary table phase_9d_test_referral(id uuid primary key);
 create temporary table phase_9d_test_completion_review(id uuid primary key);
 create temporary table phase_9d_test_certificate(id uuid primary key);
 create temporary table phase_9d_test_appeal(id uuid primary key);
@@ -105,6 +106,7 @@ create temporary table phase_9d_test_growth_links(
 grant select,insert,update on phase_9d_test_cohort,phase_9d_test_terms,phase_9d_test_conduct,
   phase_9d_test_application_one,phase_9d_test_application_two,phase_9d_test_membership,
   phase_9d_test_campaign,phase_9d_test_task,phase_9d_test_impact_award to authenticated;
+grant select on phase_9d_test_referral to authenticated;
 grant select,insert,update on phase_9d_test_growth_links to authenticated,anon;
 grant select,insert on phase_9d_test_completion_review,phase_9d_test_certificate,phase_9d_test_appeal to authenticated;
 set local role authenticated;
@@ -303,6 +305,13 @@ select public.admin_review_campus_ambassador_training((select id from phase_9d_t
 select public.admin_update_campus_ambassador_membership((select id from phase_9d_test_membership),'active',null,
   array['campus_outreach'],false);
 reset role;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select is(public.my_campus_ambassador_leaderboard('programme',(select id from phase_9d_test_programme),25,0),
+  jsonb_build_object('enabled',false,'suppressed',true,'minimum',5,'rows','[]'::jsonb,'total',0),
+  'disabled leaderboard returns its complete privacy-safe response contract');
+reset role;
 update private.campus_ambassador_feature_flags set campaigns_enabled=true where singleton;
 set local role authenticated;
 set local request.jwt.claim.role='authenticated';
@@ -418,7 +427,18 @@ select throws_ok($$select * from public.create_campus_ambassador_tracking_link(
   (select id from phase_9d_test_membership),'personal_referral',null,'campus','/signup/student',statement_timestamp()+interval '30 days')$$,
   '55000',null,'tracking-link creation is denied while the growth feature flag is disabled');
 reset role;
-update private.campus_ambassador_feature_flags set growth_enabled=true,impact_awards_enabled=true where singleton;
+update private.campus_ambassador_feature_flags
+set growth_enabled=true,impact_awards_enabled=true,leaderboard_enabled=true where singleton;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select ok(public.set_my_campus_ambassador_leaderboard_consent(
+  (select id from phase_9d_test_membership),true,'Synthetic Ambassador',false),
+  'an active eligible ambassador can explicitly opt in to a private-alias leaderboard');
+select is(public.my_campus_ambassador_leaderboard('programme',(select id from phase_9d_test_programme),25,0),
+  jsonb_build_object('enabled',true,'suppressed',true,'minimum',5,'rows','[]'::jsonb,'total',0),
+  'enabled leaderboard executes the score query but suppresses fewer than five opted-in members');
+reset role;
 set local role authenticated;
 set local request.jwt.claim.role='authenticated';
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
@@ -531,7 +551,35 @@ select throws_ok($$select public.my_campus_ambassador_growth((select id from pha
   '42501',null,'another verified student cannot read a different ambassador’s growth metrics');
 reset role;
 insert into auth.users(id,created_at,updated_at) values ('10000000-0000-4000-8000-000000000010',statement_timestamp(),statement_timestamp())
-on conflict(id) do update set created_at=statement_timestamp(),updated_at=statement_timestamp();
+on conflict(id) do update set created_at=statement_timestamp(),updated_at=statement_timestamp(),
+  email_confirmed_at=coalesce(auth.users.email_confirmed_at,statement_timestamp());
+update public.student_profiles
+set course_id=(select id from public.academic_courses where code='btech' limit 1),
+  verified_course_id=(select id from public.academic_courses where code='btech' limit 1),
+  verified_education_level=education_level,verified_custom_course_name=null
+where user_id='10000000-0000-4000-8000-000000000010';
+update public.profiles set display_name='Synthetic Referred Student',
+  bio='This fictional profile exists only inside a rollback-only referral qualification test.',
+  avatar_path='10000000-0000-4000-8000-000000000010/00000000-0000-4000-8000-000000000011.jpg'
+where user_id='10000000-0000-4000-8000-000000000010';
+insert into storage.objects(bucket_id,name,owner,owner_id,metadata)
+values('student-profile-photos','10000000-0000-4000-8000-000000000010/00000000-0000-4000-8000-000000000011.jpg',
+  '10000000-0000-4000-8000-000000000010','10000000-0000-4000-8000-000000000010',
+  '{"mimetype":"image/jpeg","size":42}'::jsonb)
+on conflict do nothing;
+insert into public.student_profile_skills(user_id,skill_id)
+select '10000000-0000-4000-8000-000000000010',id from public.skills where name='Python' limit 1
+on conflict do nothing;
+insert into public.student_interests(user_id,interest_id)
+values('10000000-0000-4000-8000-000000000010','41000000-0000-4000-8000-000000000001')
+on conflict do nothing;
+insert into public.student_social_profiles(user_id,linkedin_url,instagram_url,github_url)
+values('10000000-0000-4000-8000-000000000010','https://linkedin.com/in/synthetic-referred-student',
+  'https://instagram.com/synthetic_referred_student/','https://github.com/synthetic-referred-student')
+on conflict(user_id) do update set linkedin_url=excluded.linkedin_url,
+  instagram_url=excluded.instagram_url,github_url=excluded.github_url;
+select ok(private.referral_account_is_eligible('10000000-0000-4000-8000-000000000010'),
+  'the referred synthetic student satisfies the complete current referral eligibility predicate');
 select ok(private.attribute_new_referral('10000000-0000-4000-8000-000000000010',
   (select referral_code from phase_9d_test_growth_links where link_kind='personal')),
   'signup referral metadata resolves to the existing authoritative Phase 7.1 referral workflow');
@@ -551,13 +599,16 @@ select is((select count(*)::integer from private.campus_ambassador_referral_attr
   join public.student_referrals r on r.id=a.referral_id
   where r.referred_user_id='10000000-0000-4000-8000-000000000010'),1,
   'one referral row has at most one campaign attribution');
+insert into phase_9d_test_referral(id)
+select r.id from public.student_referrals as r
+where r.referred_user_id='10000000-0000-4000-8000-000000000010';
 set local role authenticated;
 set local request.jwt.claim.role='authenticated';
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
-select ok(public.admin_review_referral((select r.id from public.student_referrals r
-  where r.referred_user_id='10000000-0000-4000-8000-000000000010'),'clear',
+select ok(public.admin_review_referral((select id from phase_9d_test_referral),'clear',
   'Synthetic referral reviewed through the authorized administrator workflow.'),
   'administrator referral review remains the qualification authority');
+reset role;
 select is((select status from public.student_referrals
   where referred_user_id='10000000-0000-4000-8000-000000000010'),'qualified',
   'cleared eligible synthetic referral reaches its trusted qualified state');
@@ -634,8 +685,12 @@ select is((select count(*)::integer from private.campus_ambassador_impact_ledger
     and not exists(select 1 from private.campus_ambassador_impact_ledger reversal where reversal.reverses_entry_id=award.id)),0,
   'a reversed award is not counted as a currently approved contribution');
 select is((select count(*)::integer from public.audit_logs
-  where action='campus_ambassador.impact_reversed' and entity_id=(select id from phase_9d_test_impact_award)),1,
-  'the administrator impact reversal is recorded once in the audit history');
+  where action='campus_ambassador.impact_reversed'
+    and entity_type='campus_ambassador_impact_ledger'
+    and entity_id=(select reversal.id from private.campus_ambassador_impact_ledger as reversal
+      where reversal.reverses_entry_id=(select id from phase_9d_test_impact_award))
+    and metadata->>'award_id'=(select id::text from phase_9d_test_impact_award)),1,
+  'one reversal audit event identifies the compensating ledger entry and its original award');
 reset role;
 set local role authenticated;
 set local request.jwt.claim.role='authenticated';
