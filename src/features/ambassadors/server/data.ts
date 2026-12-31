@@ -78,8 +78,8 @@ export async function getAdminAmbassadorApplications(client: SupabaseClient<Data
   return call(client, "admin_campus_ambassador_applications", { p_search: search, p_status: status, p_limit: 25, p_offset: offset },
     z.object({ total: z.number().int().nonnegative(), rows: z.array(AdminApplication) }));
 }
-export async function getAdminAmbassadorMemberships(client: SupabaseClient<Database>, offset: number) {
-  return call(client, "admin_campus_ambassador_memberships", { p_limit: 25, p_offset: offset },
+export async function getAdminAmbassadorMemberships(client: SupabaseClient<Database>, offset: number, status: string | null = null) {
+  return call(client, "admin_campus_ambassador_memberships_by_status", { p_status: status, p_limit: 25, p_offset: offset },
     z.object({ total: z.number().int().nonnegative(), rows: z.array(Membership) }));
 }
 export async function getMyAmbassadorMemberships(client: SupabaseClient<Database>) {

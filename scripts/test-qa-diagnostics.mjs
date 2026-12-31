@@ -189,8 +189,8 @@ test("pgTAP requires a valid plan and one observed result per planned assertion"
   assert.equal(assertionFailure.failed_tests, 1);
 });
 
-test("twelve successful SQL diagnostics aggregate exactly 608 passing assertions", () => {
-  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 59, 39];
+test("twelve successful SQL diagnostics aggregate exactly 658 passing assertions", () => {
+  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 109, 39];
   const records = plannedPerFile.map((count) => ({
     diagnostic: {
       status: "passed",
@@ -204,36 +204,63 @@ test("twelve successful SQL diagnostics aggregate exactly 608 passing assertions
     processError: false,
   }));
 
-  assert.deepEqual(aggregatePgTapDiagnostics(records, 12, 608), {
+  assert.deepEqual(aggregatePgTapDiagnostics(records, 12, 658), {
     status: "passed",
     fileCount: 12,
-    executedAssertions: 608,
-    passedAssertions: 608,
+    executedAssertions: 658,
+    passedAssertions: 658,
     failedAssertions: 0,
   });
   assert.equal(aggregatePgTapDiagnostics(records.map((record, index) => index === 0
     ? { ...record, processStatus: 1 }
-    : record), 12, 608).status, "failed");
-  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 12, 608).status, "failed");
+    : record), 12, 658).status, "failed");
+  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 12, 658).status, "failed");
 });
 
-test("the isolated database runner uses guarded rollback-only psql and enforces the 608 assertion inventory", () => {
+test("the isolated database runner uses guarded rollback-only psql and enforces the 658 assertion inventory", () => {
   const runner = readFileSync(new URL("./qa-isolated-database.mjs", import.meta.url), "utf8");
   const diagnostics = readFileSync(new URL("./qa-diagnostics.mjs", import.meta.url), "utf8");
   const files = readdirSync(new URL("../supabase/tests/database/", import.meta.url)).filter((file) => file.endsWith(".sql"));
   const planned = files.reduce((sum, file) => sum + Number(readFileSync(new URL("../supabase/tests/database/" + file, import.meta.url), "utf8").match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0), 0);
   assert.equal(files.length, 12);
-  assert.equal(planned, 608);
+  assert.equal(planned, 658);
   assert.match(runner, /assertIsolatedQaEnvironment\(\{ projectRoot: QA_PROJECT_ROOT, requireServices: true, env \}\)/);
   assert.match(runner, /"docker", \["exec", "-i", QA_CONTAINER, "psql"/);
   assert.match(runner, /"--set=ON_ERROR_STOP=1"/);
   assert.match(runner, /diagnostic\.status !== "passed"/);
-  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 12, 608\)/);
+  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 12, 658\)/);
   assert.match(runner, /"--output-format", "json"/);
   assert.match(diagnostics, /diagnostic\.executed_tests/);
   assert.match(diagnostics, /diagnostic\.passed_tests/);
   assert.match(diagnostics, /diagnostic\.failed_tests/);
   assert.doesNotMatch(runner, /supabase", "test", "db"/);
+});
+
+test("Phase 9D.3 growth source keeps tracking private and Campus Impact separate from Z Points", () => {
+  const migration = readFileSync(new URL("../supabase/migrations/20261230040000_campus_ambassador_growth.sql", import.meta.url), "utf8");
+  const signup = readFileSync(new URL("../src/features/auth/actions.ts", import.meta.url), "utf8");
+  const redirect = readFileSync(new URL("../src/app/g/[code]/route.ts", import.meta.url), "utf8");
+  const qr = readFileSync(new URL("../src/features/ambassadors/components/qr-code.tsx", import.meta.url), "utf8");
+  const dbTest = readFileSync(new URL("../supabase/tests/database/phase_9d_campus_ambassador_test.sql", import.meta.url), "utf8");
+  assert.match(migration, /growth_enabled boolean not null default false/);
+  assert.match(migration, /impact_awards_enabled boolean not null default false/);
+  assert.match(migration, /campus_ambassador_tracking_daily/);
+  assert.match(migration, /campus_ambassador_impact_award_once_idx/);
+  assert.match(migration, /admin_reverse_campus_ambassador_impact_award/);
+  assert.match(migration, /unique references public\.student_referrals\(id\)/);
+  assert.match(signup, /accountType === "student" && \/\^\[a-f0-9\]\{36\}\$\//);
+  assert.match(redirect, /status: 503/);
+  assert.match(redirect, /Cache-Control.*private, no-store/);
+  assert.match(redirect, /destination_path.*\/signup\/student/);
+  assert.match(qr, /from "qrcode"/);
+  assert.match(qr, /toDataURL/);
+  assert.doesNotMatch(qr, /api\.qrserver|chart\.googleapis/i);
+  assert.match(dbTest, /select plan\(109\)/);
+  assert.match(migration, /p_referral_status text default null/);
+  assert.match(migration, /admin_campus_ambassador_memberships_by_status/);
+  assert.match(dbTest, /admin_campus_ambassador_memberships_by_status/);
+  assert.match(dbTest, /expired tracking links resolve to no destination/);
+  assert.match(dbTest, /links stop resolving immediately after their owner membership is revoked/);
 });
 
 test("an open ambassador cohort must close before activation and rejected transitions remain covered", () => {
@@ -244,7 +271,7 @@ test("an open ambassador cohort must close before activation and rejected transi
   const activateCohort = source.indexOf("'active')$$,\n  'administrator activates the in-date cohort after the programme is active and applications are closed'");
   assert.ok(rejectedDirectActivation >= 0 && rejectedDirectActivation < closeApplications);
   assert.ok(closeApplications < activateProgramme && activateProgramme < activateCohort);
-  assert.match(source, /select plan\(59\)/);
+  assert.match(source, /select plan\(109\)/);
 });
 
 test("Explore loading status uses a status role for its accessible busy label", () => {
@@ -278,7 +305,7 @@ test("Phase 9D covers volatile row-locking RPCs and student training, campaign, 
   assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_training\(uuid\) volatile/i);
   assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_campaigns\(uuid\) volatile/i);
   assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_tasks\(uuid, integer, integer, uuid\) volatile/i);
-  assert.match(foundation, /select plan\(59\)/);
+  assert.match(foundation, /select plan\(109\)/);
   for (const rpc of ["training", "campaigns", "tasks"]) {
     assert.match(foundation, new RegExp("public\\.my_campus_ambassador_" + rpc + "\\("));
   }
@@ -436,11 +463,13 @@ test("focused Playwright mode selects exact known failures and rejects an incomp
     "ambassador dashboard is student-gated and administrator settings keep campaign publishing disabled",
     "administrator ambassador work queues render while ordinary students cannot open them",
     "axe scans representative public, student and administrator screens for WCAG 2.2 A/AA issues",
+    "malformed ambassador tracking links fail closed without caching",
   ];
   for (const title of expectedTitles) assert.ok(runner.includes(title), "focused suite includes " + title);
-  assert.match(runner, /report\?\.discovered_tests !== 9/);
+  assert.match(runner, /report\?\.discovered_tests !== 10/);
   assert.match(runner, /tests\/e2e\/phase42-closure\.spec\.ts/);
   assert.match(runner, /tests\/e2e\/phase9d-ambassadors\.spec\.ts/);
+  assert.match(runner, /tests\/e2e\/phase9d3-growth\.spec\.ts/);
   assert.match(runner, /PLAYWRIGHT-FOCUSED-INVENTORY/);
 });
 

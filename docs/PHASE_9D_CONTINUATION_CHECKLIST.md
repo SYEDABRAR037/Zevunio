@@ -1,5 +1,38 @@
 # Phase 9D Campus Ambassador continuation checklist
 
+## Latest continuation checkpoint — Phase 9D.3 source implementation
+
+This checkpoint supersedes older “Phase 9D.3 pending” notes below. It records authored source and stateless checks only. No local database, Docker service, shared environment, workflow, real student account, or live recruitment was used.
+
+- Branch `feature/phase-9d-campus-ambassador`, baseline `ab9f8874552af9c033aa8f7c8e038a9797595473`.
+- Source inventory is **67 migrations**, **12 SQL files**, and **658 planned pgTAP assertions**. `phase_9d_campus_ambassador_test.sql` plans 109 assertions. The existing 510 assertions and 39 workspace assertions remain in the inventory. These are planned source counts, not executed assertions.
+- Phase 9D.3 source now includes the task-history SQL correction, private tracking/attribution and Impact Score tables, default-off tracking/scoring gates, referral trigger integration, opaque share routes, local QR rendering, student and administrator growth pages, aggregate CSV export, owner link revocation, filtered reporting, and rollback-only security/regression tests.
+- Tracking and Impact Score flags remain false by default. No UI or routine API enables them. Ambassador intake, campaign activation, recruitment, referral rewards, and production tracking were not enabled.
+- New files include migrations `20261230030000_campus_ambassador_task_history_fix.sql` and `20261230040000_campus_ambassador_growth.sql`, `/g/[code]`, `/ambassadors/growth`, `/ambassadors/impact`, `/admin/ambassadors/growth`, its aggregate export route, server actions/data access, QR/share/chart components, and `tests/e2e/phase9d3-growth.spec.ts`.
+- Authored runtime coverage includes 109 foundation/growth pgTAP assertions and one focused malformed-link browser test. No migration, SQL assertion, API/Storage check, authenticated browser flow, or hosted workflow for this new source has run.
+- Source-only checks completed in this continuation: QA diagnostics 32/32, QA isolation 11/11, growth/QR unit 10/10, ESLint 0 errors (one pre-existing unused-variable warning at `scripts/test-supabase-rest.mjs:585`), strict TypeScript passed, webpack production build passed, and `git diff --check` passed. The source inventory was independently recounted as 67 migrations, 12 SQL files, 658 planned assertions. The unchanged lockfile had a prior package-lock audit result of zero vulnerabilities. QR packages and their type definitions were linked temporarily from `/private/tmp` for typecheck/build and removed afterward; the shared `node_modules` tree was not modified. Gitleaks was not available, so a high-confidence credential-pattern scan covered 33 changed/untracked files and found no matches.
+- Next required acceptance checkpoint is one owner-dispatched **full** isolated hosted workflow on this branch after commit/push. It must apply the full chain, lint, execute all 658 assertions, and run existing API, notification, browser, lint, typecheck, build, and audit checks. Do not dispatch it automatically.
+
+### Phase 9D.3 checklist
+
+| Work item | Current source status | Evidence | Runtime status / next action |
+| --- | --- | --- | --- |
+| Existing referral-system reuse and single-level attribution | Implemented in source | Existing `student_referrals` and referral Auth trigger are reused. Tracking links reference the existing referral code and referral row. | Hosted SQL/Auth runtime pending. |
+| Tracking-link schema, ownership, expiry, revocation and campaign checks | Implemented in source | Private RLS tables, scoped RPCs, opaque 18-byte random codes, one-minute per-link limit, status/date/membership checks. | Hosted SQL/API authorization pending. |
+| Secure `/g/[code]` and signup attachment | Implemented in source | Allowlisted internal paths, no-store redirects, bounded cookie scope, server-validated code, trigger-time attribution. | Browser/Auth callback tests pending. |
+| QR download, copy and share | Implemented in source | Locally rendered PNG through locked `qrcode`, accessible description and fallback link text. | QR package runtime unit passed in temporary isolated install. Browser rendering pending. |
+| Campus Impact Score policies and ledger | Implemented in source | Versioned policy, unique source key, transaction-trigger awards, idempotent reconciliation, compensating reversal and audit. Reversed awards no longer count as currently approved contributions. | pgTAP and trigger runtime pending. |
+| Student growth dashboard | Implemented in source | Persisted visits, attribution stages, referral status filtering, campaign/date filters, conversion rates, contribution history and empty/error states. | Authenticated browser/API runtime pending. |
+| Administrator analytics and membership status filter | Implemented in source | Bounded aggregate RPCs, small-cell suppression, administrator-only filtered membership selector, reconciliation, reversal and CSV route. | Admin authorization and privacy suppression runtime pending. |
+| Privacy and anti-abuse | Implemented in source | Daily aggregate visit counts only; no IP, device, account or user-agent history. Self-referral/duplicate protection delegated to existing referral authority. CSV formula-leading cells are escaped. | Hosted security review and export runtime pending. |
+| SQL and browser tests | Authored | Phase 9D SQL plan 109; malformed-code focused browser regression. | Not executed. Browser case checks an invalid route without backend calls. |
+| Stateless source validation | Passed | QA diagnostics 32/32, isolation 11/11, growth/QR checks 10/10, ESLint (0 errors and one pre-existing warning), strict TypeScript, webpack build, source inventory, diff check, and high-confidence credential-pattern scan. The lockfile audit result is the prior successful zero-vulnerability check against the unchanged lockfile. | Re-run through the clean hosted chain for integrated acceptance. |
+| Hosted database/browser acceptance | Pending | No workflow was triggered. | One owner-triggered full run required. |
+
+### Phase 9D.4 dependency-ready scope
+
+The next module is certificates, achievements, opt-in leaderboards, approved marketing resources, campus partnership proposals, and programme recognition. A dependency and implementation design is recorded in [CAMPUS_AMBASSADOR_RECOGNITION.md](CAMPUS_AMBASSADOR_RECOGNITION.md). No Phase 9D.4 schema or application implementation is claimed at this checkpoint. Detailed owner-approved award, public validation, leaderboard audience, proposal data/retention, and partnership/logo authorization policy is still needed before implementing or activating those paths. Do not issue certificates, display rankings, collect real partnership contact data, or publish partnership claims from Phase 9D.3 data.
+
 This is the current resume point for the dedicated `feature/phase-9d-campus-ambassador` worktree. It is based on Phase 8 commit `f6b2fb1c5ee97fbee68a568cdf784215f7cbc96b`. The Phase 8 worktree and original Desktop checkout are separate and must remain untouched. No local database, Docker service, recovery archive, owner account, or production provider was used for this continuation.
 
 ## Current checkpoint
@@ -131,4 +164,4 @@ The next owner-dispatched hosted run should use the manual **Zevunio isolated QA
 
 ## Next task
 
-The dependency advisory is resolved in `package-lock.json`. The next action is one manual **full hosted acceptance** dispatch against the pushed correction commit. It must apply the 65-migration chain, pass database lint, execute all 608 pgTAP assertions, then run the existing REST/Storage, notification, focused browser, lint, typecheck, build and dependency-audit checks. Do not run a separate focused workflow. Do not start Phase 9D.3 or call Phase 9D.1/9D.2 fully accepted before this hosted evidence exists.
+First finish the final stateless validation, inspect the complete diff and sensitive-data surface, then commit and push only `feature/phase-9d-campus-ambassador`. After verifying the remote SHA, ask the owner to dispatch one manual **full hosted acceptance** workflow. It must apply the 67-migration chain, pass database lint, execute all 658 pgTAP assertions, and run REST/Storage, notification, browser, lint, typecheck, build and dependency-audit checks. Do not trigger the workflow automatically. Keep Phase 9D.3 acceptance pending until those results exist. Phase 9D.4 implementation is not claimed; continue only after its certificate issuance, leaderboard opt-in, partnership review, marketing approval and privacy rules are explicitly specified.

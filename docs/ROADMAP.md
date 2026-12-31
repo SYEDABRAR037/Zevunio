@@ -227,11 +227,31 @@ The Campus Ambassador programme is an optional growth module. It must not delay 
 - Intake defaults to disabled in a private feature flag. No public or administrator-facing RPC enables it. Decision operations are row-locked, capacity-aware, audited and notification-deduplicated. Selection creates only programme-scoped training-pending membership.
 - Migration `20261230000000_campus_ambassador_programme_foundation.sql` and 54 rollback-only pgTAP assertions are authored but have not been applied or executed. Source lint/typecheck/build must not be confused with database/browser acceptance.
 
-See [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md) for precise statuses, source paths, validation and the next task. The earlier comprehensive Phase 9D prompt was not available in the checkpoint materials, so later module acceptance criteria remain pending recovery.
+See [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md) for precise current statuses, source paths, validation and the next task. Source implementation and hosted acceptance remain separate.
 
 ### 9D.2 — ambassador workspace source implementation
 
 Source now includes student training and knowledge checks, administrator training review, a membership-gated ambassador dashboard, campaign discovery, admin campaign/task/resource controls, task drafts/submission/review history, in-app event notifications and a notification preference. It has not passed hosted database/API/browser acceptance. Applications, campaigns and tasks remain disabled by default. Administrator controls currently require the platform administrator role; delegated programme-staff permissions remain a pre-pilot blocker. Deadline reminder scheduling and programme announcements are also pending.
 
-Phase 9D.3 referral attribution, campaign links/QR codes, aggregate analytics and Campus Impact Score remain pending. Reuse existing referral and Z Points systems. Phase 9D.4 recognition and partnerships, 9D.5 Flutter integration, 9D.6 full security/privacy/mobile acceptance and 9D.7 controlled pilot preparation remain pending. Do not collect private classmate information, create incentivized ratings, or enable live recruitment before documented gates pass.
+### 9D.3 — Growth, attribution and Campus Impact Score (source implemented, hosted acceptance pending)
+
+Source now adds private opaque ambassador/campaign tracking links, aggregate daily landing-request counts, single-level association to the existing Phase 7.1 referral row, local QR images, student and administrator growth pages, referral-status and campaign/date filters, suppression-aware aggregate export, and a separate versioned Campus Impact Score ledger with idempotent awards and compensating reversals. New tracking and score flags remain false by default. This is not a second referral system and does not award duplicate Z Points. The source inventory is 67 migrations, 12 SQL files and 658 planned pgTAP assertions. No runtime result for this new migration has been claimed. See [CAMPUS_AMBASSADOR_ARCHITECTURE.md](CAMPUS_AMBASSADOR_ARCHITECTURE.md) and [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md).
+
+### 9D.4 — Recognition and partnerships (dependency design prepared)
+
+A dependency and implementation design is documented in [CAMPUS_AMBASSADOR_RECOGNITION.md](CAMPUS_AMBASSADOR_RECOGNITION.md). Planned areas are certificates, achievement badges, opt-in leaderboards, approved marketing resources, campus partnership proposals and programme recognition. Owner policy decisions remain open for certificate issuer/public validation, achievement criteria, leaderboard audience and privacy, proposal fields/retention, partnership/logo rights, appeals, and notification behavior. No 9D.4 schema or application feature is claimed yet. Keep awards non-monetary and distinct from Z Points. Do not issue credentials, publish rankings, or imply partnerships based on referral analytics.
+
+### 9D.5 — Flutter ambassador integration (planned)
+
+Integrate approved ambassador training/workspace, growth and Impact Score views in Flutter only after the web/backend acceptance and API contract are stable. Maintain the same server/database authority and account isolation. Native validation remains a separate requirement.
+
+### 9D.6 — Security, privacy and mobile acceptance (planned)
+
+Complete consolidated database, API, browser, Android and iOS security/accessibility testing, account erasure, retention, incident response and production operations review.
+
+### 9D.7 — Controlled pilot preparation (planned)
+
+Prepare a limited, explicitly approved pilot only after programme-scoped staff permissions, terms, support, appeals, privacy and operational requirements pass. All feature flags stay disabled before specific owner approval.
+
+Do not collect private classmate information, create incentivized ratings, or enable live recruitment before documented gates pass. Phase 10 and Phase 11 remain deferred.
 

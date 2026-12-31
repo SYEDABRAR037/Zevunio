@@ -1,5 +1,5 @@
 begin;
-select plan(59);
+select plan(109);
 
 select ok((select applications_enabled=false from private.campus_ambassador_feature_flags where singleton),
   'Campus Ambassador applications default to disabled');
@@ -71,6 +71,14 @@ select is((select count(*)::integer from unnest(enum_range(null::public.app_role
   4,'Campus Ambassador membership does not add a platform role');
 select is(public.campus_ambassador_public_programmes(),'[]'::jsonb,
   'public programme RPC discloses no programme while the global feature flag is disabled');
+select ok(not (select growth_enabled from private.campus_ambassador_feature_flags where singleton),
+  'ambassador growth tracking remains disabled by default');
+select ok(not (select impact_awards_enabled from private.campus_ambassador_feature_flags where singleton),
+  'Campus Impact Score awards remain disabled by default');
+select ok((select relrowsecurity from pg_class where oid='private.campus_ambassador_tracking_links'::regclass)
+  and not has_table_privilege('anon','private.campus_ambassador_tracking_links','select')
+  and not has_table_privilege('authenticated','private.campus_ambassador_tracking_links','select'),
+  'tracking links remain RLS protected with no direct API table reads');
 
 create temporary table phase_9d_test_programme(id uuid primary key);
 grant select,insert,update on phase_9d_test_programme to authenticated;
@@ -82,9 +90,14 @@ create temporary table phase_9d_test_application_two(id uuid primary key);
 create temporary table phase_9d_test_membership(id uuid primary key);
 create temporary table phase_9d_test_campaign(id uuid primary key);
 create temporary table phase_9d_test_task(id uuid primary key);
+create temporary table phase_9d_test_impact_award(id uuid primary key);
+create temporary table phase_9d_test_growth_links(
+  link_kind text primary key, public_code text unique not null, referral_code text, expires_at timestamptz not null
+);
 grant select,insert,update on phase_9d_test_cohort,phase_9d_test_terms,phase_9d_test_conduct,
   phase_9d_test_application_one,phase_9d_test_application_two,phase_9d_test_membership,
-  phase_9d_test_campaign,phase_9d_test_task to authenticated;
+  phase_9d_test_campaign,phase_9d_test_task,phase_9d_test_impact_award to authenticated;
+grant select,insert,update on phase_9d_test_growth_links to authenticated,anon;
 set local role authenticated;
 set local request.jwt.claim.role='authenticated';
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
@@ -312,9 +325,206 @@ select is(jsonb_array_length(public.my_campus_ambassador_campaigns((select id fr
   'active eligible member can retrieve the in-scope campaign through the row-locking RPC');
 select is((public.my_campus_ambassador_tasks((select id from phase_9d_test_membership),25,0,null)->>'total')::integer,1,
   'active eligible member can retrieve the assigned task through the row-locking RPC');
+select throws_ok($$select * from public.create_campus_ambassador_tracking_link(
+  (select id from phase_9d_test_membership),'personal_referral',null,'campus','/signup/student',statement_timestamp()+interval '30 days')$$,
+  '55000',null,'tracking-link creation is denied while the growth feature flag is disabled');
 reset role;
-
-select ok(not exists(select 1 from public.user_roles where user_id='10000000-0000-4000-8000-000000000007'
+update private.campus_ambassador_feature_flags set growth_enabled=true,impact_awards_enabled=true where singleton;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+insert into phase_9d_test_growth_links(link_kind,public_code,referral_code,expires_at)
+select 'personal',x.public_code,x.referral_code,x.expires_at
+from public.create_campus_ambassador_tracking_link((select id from phase_9d_test_membership),
+  'personal_referral',null,'campus','/signup/student',statement_timestamp()+interval '30 days') x;
+select is((select count(*)::integer from phase_9d_test_growth_links where link_kind='personal'),1,
+  'active eligible member can create a personal referral link using their canonical referral code');
+insert into phase_9d_test_growth_links(link_kind,public_code,referral_code,expires_at)
+select 'campaign',x.public_code,x.referral_code,x.expires_at
+from public.create_campus_ambassador_tracking_link((select id from phase_9d_test_membership),
+  'campaign',(select id from phase_9d_test_campaign),'campus','/signup/student',statement_timestamp()+interval '30 days') x;
+select is((select count(*)::integer from phase_9d_test_growth_links where link_kind='campaign'),1,
+  'campaign link creation is scoped to its active campaign, cohort, campus and approved channel');
+select is((select count(*)::integer from public.resolve_campus_ambassador_tracking_link('invalid-code')),0,
+  'malformed tracking codes resolve to no destination');
+reset role;
+set local role anon;
+select is((select count(*)::integer from public.resolve_campus_ambassador_tracking_link(
+  (select public_code from phase_9d_test_growth_links where link_kind='personal'))),1,
+  'anonymous visitors can resolve a valid link without reading its private database row');
+select is((select count(*)::integer from public.resolve_campus_ambassador_tracking_link(
+  (select public_code from phase_9d_test_growth_links where link_kind='personal'))),1,
+  'repeated public visits remain counted while attribution data stays aggregate');
+reset role;
+select is((select total_visits::integer from private.campus_ambassador_tracking_links
+  where public_code=(select public_code from phase_9d_test_growth_links where link_kind='personal')),2,
+  'each valid link visit increments the persisted link total');
+select is((select visits::integer from private.campus_ambassador_tracking_daily
+  where link_id=(select id from private.campus_ambassador_tracking_links
+    where public_code=(select public_code from phase_9d_test_growth_links where link_kind='personal'))
+    and event_day=(statement_timestamp() at time zone 'UTC')::date),2,
+  'visits are stored only as one per-link daily aggregate');
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select is(jsonb_array_length(public.my_campus_ambassador_tracking_links((select id from phase_9d_test_membership))),2,
+  'an ambassador sees only their own personal and campaign tracking links');
+reset role;
+with source as (
+  select * from private.campus_ambassador_tracking_links
+  where public_code=(select public_code from phase_9d_test_growth_links where link_kind='personal')
+), inserted as (
+  insert into private.campus_ambassador_tracking_links(
+    public_code,membership_id,programme_id,cohort_id,college_id,campaign_id,referral_code_id,
+    link_kind,approved_channel,destination_path,created_by,created_at,expires_at
+  )
+  select encode(extensions.gen_random_bytes(18),'hex'),membership_id,programme_id,cohort_id,college_id,
+    campaign_id,referral_code_id,link_kind,approved_channel,destination_path,created_by,
+    statement_timestamp()-interval '2 days',statement_timestamp()-interval '1 day'
+  from source returning public_code,expires_at
+)
+insert into phase_9d_test_growth_links(link_kind,public_code,referral_code,expires_at)
+select 'expired',public_code,null,expires_at from inserted;
+set local role anon;
+select is((select count(*)::integer from public.resolve_campus_ambassador_tracking_link(
+  (select public_code from phase_9d_test_growth_links where link_kind='expired'))),0,
+  'expired tracking links resolve to no destination');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000010';
+select throws_ok($$select public.my_campus_ambassador_tracking_links((select id from phase_9d_test_membership))$$,
+  '42501',null,'another verified student cannot list the ambassador’s links');
+select is(public.revoke_campus_ambassador_tracking_link(
+  (select public_code from phase_9d_test_growth_links where link_kind='personal')),false,
+  'another verified student cannot revoke the ambassador’s link');
+select throws_ok($$select public.my_campus_ambassador_growth((select id from phase_9d_test_membership),null,null,null)$$,
+  '42501',null,'another verified student cannot read a different ambassador’s growth metrics');
+reset role;
+insert into auth.users(id,created_at,updated_at) values ('10000000-0000-4000-8000-000000000010',statement_timestamp(),statement_timestamp())
+on conflict(id) do update set created_at=statement_timestamp(),updated_at=statement_timestamp();
+select ok(private.attribute_new_referral('10000000-0000-4000-8000-000000000010',
+  (select referral_code from phase_9d_test_growth_links where link_kind='personal')),
+  'signup referral metadata resolves to the existing authoritative Phase 7.1 referral workflow');
+select ok(not private.attribute_new_referral('10000000-0000-4000-8000-000000000010',
+  (select referral_code from phase_9d_test_growth_links where link_kind='personal')),
+  'repeated attribution cannot create a second referral for the same account');
+select ok(not private.attribute_new_referral('10000000-0000-4000-8000-000000000001',
+  (select referral_code from phase_9d_test_growth_links where link_kind='personal')),
+  'self-referral attribution is rejected by the existing referral authority');
+select ok(private.attach_campus_ambassador_attribution('10000000-0000-4000-8000-000000000010',
+  (select public_code from phase_9d_test_growth_links where link_kind='personal')),
+  'campaign attribution attaches only to the matching existing referral record');
+select ok(not private.attach_campus_ambassador_attribution('10000000-0000-4000-8000-000000000010',
+  (select public_code from phase_9d_test_growth_links where link_kind='personal')),
+  'duplicate campaign attribution is rejected without duplicating the referral');
+select is((select count(*)::integer from private.campus_ambassador_referral_attributions a
+  join public.student_referrals r on r.id=a.referral_id
+  where r.referred_user_id='10000000-0000-4000-8000-000000000010'),1,
+  'one referral row has at most one campaign attribution');
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select ok(public.admin_review_referral((select r.id from public.student_referrals r
+  where r.referred_user_id='10000000-0000-4000-8000-000000000010'),'clear',
+  'Synthetic referral reviewed through the authorized administrator workflow.'),
+  'administrator referral review remains the qualification authority');
+select is((select status from public.student_referrals
+  where referred_user_id='10000000-0000-4000-8000-000000000010'),'qualified',
+  'cleared eligible synthetic referral reaches its trusted qualified state');
+select is((select count(*)::integer from public.z_points_ledger l join public.student_referrals r on r.id=l.referral_id
+  where r.referred_user_id='10000000-0000-4000-8000-000000000010' and l.transaction_type='referral_reward'),1,
+  'the existing Phase 7.1 ledger issues at most one referral award');
+select is((select points_delta from public.z_points_ledger l join public.student_referrals r on r.id=l.referral_id
+  where r.referred_user_id='10000000-0000-4000-8000-000000000010' and l.transaction_type='referral_reward'),100,
+  'the synthetic referral uses the existing provisional 100 Z Points policy');
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select ok(public.my_campus_ambassador_growth((select id from phase_9d_test_membership),null,null,null)->>'enabled'='true',
+  'authorized ambassador receives persisted growth data after explicit test-only flag enablement');
+select is((public.my_campus_ambassador_growth((select id from phase_9d_test_membership),null,null,null)->>'attributed_signups')::integer,1,
+  'the owner-scoped dashboard returns the persisted referral count');
+select is((public.my_campus_ambassador_growth((select id from phase_9d_test_membership),null,null,null,'qualified')->>'attributed_signups')::integer,1,
+  'the referral status filter returns matching qualified attribution rows');
+select is((public.my_campus_ambassador_growth((select id from phase_9d_test_membership),null,null,null,'pending')->>'attributed_signups')::integer,0,
+  'the referral status filter excludes rows in another status');
+select throws_ok($$select public.my_campus_ambassador_growth((select id from phase_9d_test_membership),null,null,null,'invalid')$$,
+  '22023',null,'unsupported referral statuses are rejected');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000010';
+select throws_ok($$select public.admin_campus_ambassador_growth(null,null,25,0,null,null,null,null)$$,
+  '42501',null,'ordinary students cannot access administrator acquisition analytics');
+select throws_ok($$select public.admin_reconcile_campus_ambassador_impact((select id from phase_9d_test_membership))$$,
+  '42501',null,'ordinary students cannot reconcile administrator Campus Impact awards');
+select throws_ok($$select public.admin_campus_ambassador_memberships_by_status('active',25,0)$$,
+  '42501',null,'ordinary students cannot access the administrator membership-status filter');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select ok((select (public.admin_campus_ambassador_growth(null,null,25,0,null,null,null,null)->'summary'->>'suppressed')::boolean),
+  'administrator acquisition metrics suppress cells with fewer than five attributed signups');
+select ok(not (public.admin_campus_ambassador_growth(null,null,25,0,null,null,null,null)::text ilike '%referred_user_id%'),
+  'administrator growth reports contain aggregate measures without referred student identities');
+select is((public.admin_campus_ambassador_memberships_by_status('active',25,0)->>'total')::integer,1,
+  'administrator can filter the bounded membership selector by active status');
+select is((public.admin_campus_ambassador_memberships_by_status('training_pending',25,0)->>'total')::integer,0,
+  'administrator membership-status filters return no unrelated lifecycle rows');
+select ok(public.admin_reconcile_campus_ambassador_impact((select id from phase_9d_test_membership))>=1,
+  'administrator reconciliation awards only trusted completed contribution records');
+select is(public.admin_reconcile_campus_ambassador_impact((select id from phase_9d_test_membership)),0,
+  'repeated Campus Impact reconciliation is idempotent');
+select is((select count(*)::integer from private.campus_ambassador_impact_ledger
+  where membership_id=(select id from phase_9d_test_membership) and contribution_type='training' and entry_type='award'),1,
+  'approved training receives at most one Campus Impact award');
+select is((select count(*)::integer from private.campus_ambassador_impact_ledger
+  where membership_id=(select id from phase_9d_test_membership) and contribution_type='referral' and entry_type='award'),1,
+  'each qualified attributed referral receives at most one Campus Impact award');
+insert into phase_9d_test_impact_award select id from private.campus_ambassador_impact_ledger
+  where membership_id=(select id from phase_9d_test_membership) and contribution_type='training' and entry_type='award';
+select ok(public.admin_reverse_campus_ambassador_impact_award((select id from phase_9d_test_impact_award),
+  'Synthetic administrator regression reversal.','phase9d-training-reversal-v1'),
+  'administrator reversal writes a compensating Campus Impact ledger entry');
+select ok(public.admin_reverse_campus_ambassador_impact_award((select id from phase_9d_test_impact_award),
+  'Synthetic administrator regression reversal.','phase9d-training-reversal-v1'),
+  'retrying the same impact reversal does not create a duplicate entry');
+select is((select sum(points_delta)::integer from private.campus_ambassador_impact_ledger
+  where membership_id=(select id from phase_9d_test_membership) and contribution_type='training'),0,
+  'reversed training award is balanced by its compensating entry');
+select is((select count(*)::integer from private.campus_ambassador_impact_ledger award
+  where award.membership_id=(select id from phase_9d_test_membership) and award.entry_type='award'
+    and award.contribution_type<>'referral'
+    and not exists(select 1 from private.campus_ambassador_impact_ledger reversal where reversal.reverses_entry_id=award.id)),0,
+  'a reversed award is not counted as a currently approved contribution');
+select is((select count(*)::integer from public.audit_logs
+  where action='campus_ambassador.impact_reversed' and entity_id=(select id from phase_9d_test_impact_award)),1,
+  'the administrator impact reversal is recorded once in the audit history');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select ok(public.revoke_campus_ambassador_tracking_link(
+  (select public_code from phase_9d_test_growth_links where link_kind='personal')),
+  'the link owner can revoke a personal tracking link');
+select is((select count(*)::integer from public.resolve_campus_ambassador_tracking_link(
+  (select public_code from phase_9d_test_growth_links where link_kind='personal'))),0,
+  'a revoked tracking link no longer resolves or accrues visits');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select ok(public.admin_update_campus_ambassador_membership((select id from phase_9d_test_membership),
+  'revoked','Synthetic membership revocation regression.',array[]::text[],false),
+  'administrator can revoke an active synthetic ambassador membership');
+reset role;
+set local role anon;
+select is((select count(*)::integer from public.resolve_campus_ambassador_tracking_link(
+  (select public_code from phase_9d_test_growth_links where link_kind='campaign'))),0,
+  'links stop resolving immediately after their owner membership is revoked');
+reset role;
     and role::text not in ('student','organiser','moderator','administrator')),
   'programme administration does not create an extra global privilege');
 select is((select count(*)::integer from private.campus_ambassador_applications),2,

@@ -49,6 +49,8 @@ export async function signUpAction(_previousState: AuthActionState, formData: Fo
   const email = readString(formData, "email").toLowerCase();
   const password = formData.get("password");
   const confirmPassword = formData.get("confirmPassword");
+  const cookieStore = await cookies();
+  const trackingCode = cookieStore.get("zevunio_ambassador_tracking")?.value ?? "";
   const submittedReferralCode = readString(formData, "referralCode").toUpperCase();
   const referralCode = accountType === "student" && /^ZEV-[A-F0-9]{16}$/.test(submittedReferralCode)
     ? submittedReferralCode
@@ -80,7 +82,13 @@ export async function signUpAction(_previousState: AuthActionState, formData: Fo
         // This is an untrusted referral hint only. The Auth INSERT trigger
         // resolves it against a current code and stores immutable attribution;
         // it never grants a role or changes account permissions.
-        data: { display_name: fullName, ...(referralCode ? { zevunio_referral_code: referralCode } : {}) },
+        data: {
+          display_name: fullName,
+          ...(referralCode ? { zevunio_referral_code: referralCode } : {}),
+          ...(accountType === "student" && /^[a-f0-9]{36}$/.test(trackingCode)
+            ? { zevunio_ambassador_tracking_code: trackingCode }
+            : {}),
+        },
         // Account type is used only as a post-confirmation route preference. The
         // database always provisions the baseline student role and never trusts it.
         emailRedirectTo: createAuthCallbackUrl(firstStep),
@@ -101,7 +109,6 @@ export async function signUpAction(_previousState: AuthActionState, formData: Fo
     return { error: "We couldn’t start your sign-up request right now. Please try again shortly." };
   }
 
-  const cookieStore = await cookies();
   const cookieOptions = {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -109,6 +116,8 @@ export async function signUpAction(_previousState: AuthActionState, formData: Fo
     maxAge: 15 * 60,
     path: "/signup",
   };
+  cookieStore.delete("zevunio_ambassador_tracking");
+  cookieStore.delete("zevunio_ambassador_referral");
   cookieStore.set("zevunio_signup_email", email, cookieOptions);
   cookieStore.set("zevunio_signup_account_type", accountType, cookieOptions);
   redirect("/signup/check-email");

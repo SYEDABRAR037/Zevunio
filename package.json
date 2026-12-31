@@ -67,13 +67,15 @@
     "qa:phase81:notifications": "node scripts/qa-isolated-profile.mjs phase81 notifications",
     "qa:phase81:stop": "node scripts/qa-isolated-profile.mjs phase81 stop",
     "qa:performance": "node scripts/test-opportunity-performance.mjs",
-    "qa:phase81:android-avd-path-test": "node scripts/test-android-avd-paths.mjs"
+    "qa:phase81:android-avd-path-test": "node scripts/test-android-avd-paths.mjs",
+    "test:campus-ambassador-growth": "node --test scripts/test-campus-ambassador-growth.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.92.0",
     "next": "16.5.1",
+    "qrcode": "1.5.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "server-only": "^0.0.1",
@@ -82,6 +84,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@types/node": "^22.0.0",
+    "@types/qrcode": "1.5.6",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "autoprefixer": "^10.7.1",
