@@ -95,4 +95,5 @@ select ok(position('insert into private.review_communication_preferences(user_id
   and position('telegram_chat_id' in pg_get_functiondef('public.save_telegram_notification_preferences(boolean,boolean)'::regprocedure))>0,
   'Telegram preference upsert avoids an invalid unlinked candidate row and keeps the connection guard');
 
+select * from finish();
 rollback;

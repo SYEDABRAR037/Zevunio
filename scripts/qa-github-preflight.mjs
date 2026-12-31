@@ -72,5 +72,5 @@ const migrationCount = readdirSync(resolve("supabase/migrations")).filter((name)
 const sqlTestCount = readdirSync(resolve("supabase/tests/database")).filter((name) => name.endsWith(".sql")).length;
 assert.equal(migrationCount, 70, "The reviewed Phase 9D branch should contain exactly 70 migrations.");
 assert.equal(sqlTestCount, 14, "The reviewed Phase 9D branch should contain fourteen pgTAP SQL files.");
-console.log("Migration inventory: " + migrationCount + " SQL migrations. pgTAP inventory: " + sqlTestCount + " SQL files and 764 planned assertions.");
+console.log("Migration inventory: " + migrationCount + " SQL migrations. pgTAP inventory: " + sqlTestCount + " SQL files and 767 planned assertions.");
 console.log("Preflight passed. No local services or database endpoints were contacted.");

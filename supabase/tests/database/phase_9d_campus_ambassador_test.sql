@@ -1,5 +1,5 @@
 begin;
-select plan(122);
+select plan(125);
 
 select ok((select applications_enabled=false from private.campus_ambassador_feature_flags where singleton),
   'Campus Ambassador applications default to disabled');
@@ -444,10 +444,43 @@ select is((select count(*)::integer from public.resolve_campus_ambassador_tracki
 select is((select count(*)::integer from public.resolve_campus_ambassador_tracking_link(
   (select public_code from phase_9d_test_growth_links where link_kind='campaign'))),1,
   'anonymous visitors resolve a campaign link only while its campaign and member remain eligible');
-select is((select count(*)::integer from generate_series(1,120) as visit_number
-  cross join lateral public.resolve_campus_ambassador_tracking_link(
-    (select public_code from phase_9d_test_growth_links where link_kind='campaign')) as resolved),119,
-  'campaign link resolver enforces the rolling per-minute visit limit');
+reset role;
+create temporary table phase_9d_test_rate_attempts(visit_number integer primary key,accepted boolean not null);
+grant select,insert on phase_9d_test_rate_attempts to anon;
+update private.campus_ambassador_tracking_links
+set total_visits=0,window_minute=null,window_visits=0
+where public_code=(select public_code from phase_9d_test_growth_links where link_kind='campaign');
+delete from private.campus_ambassador_tracking_daily
+where link_id=(select id from private.campus_ambassador_tracking_links
+  where public_code=(select public_code from phase_9d_test_growth_links where link_kind='campaign'));
+set local role anon;
+-- One DO statement keeps statement_timestamp() constant across the sequential attempts,
+-- so crossing a wall-clock minute boundary cannot reset the production window mid-test.
+do $rate_limit$
+declare
+  v_visit integer;
+  v_code text;
+  v_accepted boolean;
+begin
+  select public_code into strict v_code from pg_temp.phase_9d_test_growth_links where link_kind='campaign';
+  for v_visit in 1..125 loop
+    select exists(select 1 from public.resolve_campus_ambassador_tracking_link(v_code)) into v_accepted;
+    insert into pg_temp.phase_9d_test_rate_attempts(visit_number,accepted) values(v_visit,v_accepted);
+  end loop;
+end;
+$rate_limit$;
+select is((select count(*)::integer from phase_9d_test_rate_attempts where accepted),120,
+  'the anonymous resolver accepts exactly the first 120 sequential campaign visits');
+select is((select count(*)::integer from phase_9d_test_rate_attempts where not accepted),5,
+  'the anonymous resolver rejects subsequent visits after the unchanged 120-visit limit');
+reset role;
+select is((select jsonb_build_object('total',link.total_visits,'window',link.window_visits,
+    'daily',coalesce((select sum(daily.visits)::integer from private.campus_ambassador_tracking_daily daily where daily.link_id=link.id),0))
+  from private.campus_ambassador_tracking_links link
+  where link.public_code=(select public_code from phase_9d_test_growth_links where link_kind='campaign')),
+  jsonb_build_object('total',120,'window',120,'daily',120),
+  'accepted anonymous visits persist matching aggregate link and daily counters');
+set local role anon;
 select is((select count(*)::integer from public.resolve_campus_ambassador_tracking_link(
   (select public_code from phase_9d_test_growth_links where link_kind='personal'))),1,
   'repeated public visits remain counted while attribution data stays aggregate');
@@ -573,6 +606,7 @@ select ok(public.admin_reconcile_campus_ambassador_impact((select id from phase_
   'administrator reconciliation awards only trusted completed contribution records');
 select is(public.admin_reconcile_campus_ambassador_impact((select id from phase_9d_test_membership)),0,
   'repeated Campus Impact reconciliation is idempotent');
+reset role;
 select is((select count(*)::integer from private.campus_ambassador_impact_ledger
   where membership_id=(select id from phase_9d_test_membership) and contribution_type='training' and entry_type='award'),1,
   'approved training receives at most one Campus Impact award');
@@ -581,12 +615,16 @@ select is((select count(*)::integer from private.campus_ambassador_impact_ledger
   'each qualified attributed referral receives at most one Campus Impact award');
 insert into phase_9d_test_impact_award select id from private.campus_ambassador_impact_ledger
   where membership_id=(select id from phase_9d_test_membership) and contribution_type='training' and entry_type='award';
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
 select ok(public.admin_reverse_campus_ambassador_impact_award((select id from phase_9d_test_impact_award),
   'Synthetic administrator regression reversal.','phase9d-training-reversal-v1'),
   'administrator reversal writes a compensating Campus Impact ledger entry');
 select ok(public.admin_reverse_campus_ambassador_impact_award((select id from phase_9d_test_impact_award),
   'Synthetic administrator regression reversal.','phase9d-training-reversal-v1'),
   'retrying the same impact reversal does not create a duplicate entry');
+reset role;
 select is((select sum(points_delta)::integer from private.campus_ambassador_impact_ledger
   where membership_id=(select id from phase_9d_test_membership) and contribution_type='training'),0,
   'reversed training award is balanced by its compensating entry');
@@ -621,6 +659,7 @@ select is((select count(*)::integer from public.resolve_campus_ambassador_tracki
   (select public_code from phase_9d_test_growth_links where link_kind='campaign'))),0,
   'links stop resolving immediately after their owner membership is revoked');
 reset role;
+select ok(not exists(select 1 from public.user_roles where user_id='10000000-0000-4000-8000-000000000007'
     and role::text not in ('student','organiser','moderator','administrator')),
   'programme administration does not create an extra global privilege');
 select is((select count(*)::integer from private.campus_ambassador_applications),2,

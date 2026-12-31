@@ -67,8 +67,13 @@ select is(public.create_account_privacy_request('account_deletion','DELETE MY AC
 create temporary table privacy_test_request(id uuid primary key);
 grant select,insert on privacy_test_request to authenticated;
 insert into privacy_test_request select (public.my_account_privacy_requests()->0->>'id')::uuid;
+reset role;
 select is((select count(*)::integer from private.account_privacy_requests where subject_user_id='10000000-0000-4000-8000-000000000001' and state='requested'),
   1,'account deletion request is recorded once as requested');
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub','10000000-0000-4000-8000-000000000001','amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',floor(extract(epoch from statement_timestamp()))::bigint)))::text, true);
 select throws_ok($$select public.admin_list_account_privacy_requests()$$,
   '42501',null,'ordinary student cannot read administrator review queue');
 select ok(not public.cancel_account_privacy_request('ffffffff-ffff-4fff-8fff-ffffffffffff'),
@@ -124,4 +129,5 @@ select is((select count(*)::integer from pg_proc p join pg_namespace n on n.oid=
   where n.nspname='public' and p.proname like '%privacy_request%' and pg_get_functiondef(p.oid) ~* '\mdelete\s+from\s+auth\.users'),
   0,'privacy request RPCs do not delete Auth users');
 
+select * from finish();
 rollback;

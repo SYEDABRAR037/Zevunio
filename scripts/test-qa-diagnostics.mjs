@@ -212,8 +212,8 @@ test("interrupted pgTAP diagnostics identify the SQL file line and subprocess ca
   assert.equal(spawnFailure.failures[0].process_error_category, "timeout");
 });
 
-test("fourteen successful SQL diagnostics aggregate exactly 764 passing assertions", () => {
-  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 122, 39, 56, 37];
+test("fourteen successful SQL diagnostics aggregate exactly 767 passing assertions", () => {
+  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 125, 39, 56, 37];
   const records = plannedPerFile.map((count) => ({
     diagnostic: {
       status: "passed",
@@ -227,32 +227,32 @@ test("fourteen successful SQL diagnostics aggregate exactly 764 passing assertio
     processError: false,
   }));
 
-  assert.deepEqual(aggregatePgTapDiagnostics(records, 14, 764), {
+  assert.deepEqual(aggregatePgTapDiagnostics(records, 14, 767), {
     status: "passed",
     fileCount: 14,
-    executedAssertions: 764,
-    passedAssertions: 764,
+    executedAssertions: 767,
+    passedAssertions: 767,
     failedAssertions: 0,
   });
   assert.equal(aggregatePgTapDiagnostics(records.map((record, index) => index === 0
     ? { ...record, processStatus: 1 }
-    : record), 14, 764).status, "failed");
-  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 14, 764).status, "failed");
+    : record), 14, 767).status, "failed");
+  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 14, 767).status, "failed");
 });
 
-test("the isolated database runner uses guarded rollback-only psql and enforces the 764 assertion inventory", () => {
+test("the isolated database runner uses guarded rollback-only psql and enforces the 767 assertion inventory", () => {
   const runner = readFileSync(new URL("./qa-isolated-database.mjs", import.meta.url), "utf8");
   const diagnostics = readFileSync(new URL("./qa-diagnostics.mjs", import.meta.url), "utf8");
   const files = readdirSync(new URL("../supabase/tests/database/", import.meta.url)).filter((file) => file.endsWith(".sql"));
   const planned = files.reduce((sum, file) => sum + Number(readFileSync(new URL("../supabase/tests/database/" + file, import.meta.url), "utf8").match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0), 0);
   assert.equal(files.length, 14);
-  assert.equal(planned, 764);
+  assert.equal(planned, 767);
   assert.match(runner, /assertIsolatedQaEnvironment\(\{ projectRoot: QA_PROJECT_ROOT, requireServices: true, env \}\)/);
   assert.match(runner, /"docker", \["exec", "-i", QA_CONTAINER, "psql"/);
   assert.match(runner, /"--set=ON_ERROR_STOP=1"/);
   assert.match(runner, /"--set=VERBOSITY=verbose"/);
   assert.match(runner, /diagnostic\.status !== "passed"/);
-  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 14, 764\)/);
+  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 14, 767\)/);
   assert.match(runner, /"--output-format", "json"/);
   assert.match(diagnostics, /diagnostic\.executed_tests/);
   assert.match(diagnostics, /diagnostic\.passed_tests/);
@@ -281,7 +281,7 @@ test("Phase 9D.3 growth source keeps tracking private and Campus Impact separate
   assert.match(qr, /from "qrcode"/);
   assert.match(qr, /toDataURL/);
   assert.doesNotMatch(qr, /api\.qrserver|chart\.googleapis/i);
-  assert.match(dbTest, /select plan\(122\)/);
+  assert.match(dbTest, /select plan\(125\)/);
   assert.match(migration, /p_referral_status text default null/);
   assert.match(migration, /admin_campus_ambassador_memberships_by_status/);
   assert.match(dbTest, /admin_campus_ambassador_memberships_by_status/);
@@ -297,7 +297,7 @@ test("an open ambassador cohort must close before activation and rejected transi
   const activateCohort = source.indexOf("'active')$$,\n  'administrator activates the in-date cohort after the programme is active and applications are closed'");
   assert.ok(rejectedDirectActivation >= 0 && rejectedDirectActivation < closeApplications);
   assert.ok(closeApplications < activateProgramme && activateProgramme < activateCohort);
-  assert.match(source, /select plan\(122\)/);
+  assert.match(source, /select plan\(125\)/);
 });
 
 test("Explore loading status uses a status role for its accessible busy label", () => {
@@ -331,7 +331,7 @@ test("Phase 9D covers volatile row-locking RPCs and student training, campaign, 
   assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_training\(uuid\) volatile/i);
   assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_campaigns\(uuid\) volatile/i);
   assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_tasks\(uuid, integer, integer, uuid\) volatile/i);
-  assert.match(foundation, /select plan\(122\)/);
+  assert.match(foundation, /select plan\(125\)/);
   assert.match(foundation, /public\.resolve_campus_ambassador_tracking_link\(text\)/);
   for (const rpc of ["training", "campaigns", "tasks"]) {
     assert.match(foundation, new RegExp("public\\.my_campus_ambassador_" + rpc + "\\("));
@@ -367,6 +367,12 @@ test("privacy request SQL keeps private inspection owner-only and restores calle
   const source = readFileSync(new URL("../supabase/tests/database/account_privacy_requests_test.sql", import.meta.url), "utf8");
   assert.match(source, /select plan\(37\)/);
   assert.match(source, /not has_table_privilege\('authenticated','private\.account_privacy_requests','select'\)/);
+  const created = source.indexOf("select is(public.create_account_privacy_request('account_deletion'");
+  const firstPrivateInspection = source.indexOf("select is((select count(*)::integer from private.account_privacy_requests");
+  const adminQueueDenied = source.indexOf("select throws_ok($$select public.admin_list_account_privacy_requests()");
+  assert.ok(created > 0 && firstPrivateInspection > created && adminQueueDenied > firstPrivateInspection);
+  assert.match(source.slice(created, firstPrivateInspection), /reset role\s*;/i);
+  assert.match(source.slice(firstPrivateInspection, adminQueueDenied), /set local role authenticated[\s\S]*?request\.jwt\.claim\.sub='10000000-0000-4000-8000-000000000001'/);
   const cancellation = source.indexOf("select ok(public.cancel_account_privacy_request((select id from privacy_test_request))");
   const stateInspection = source.indexOf("select is((select state from private.account_privacy_requests", cancellation);
   const nextCallerRpc = source.indexOf("select is(public.create_account_privacy_request('data_access'", stateInspection);
@@ -377,6 +383,83 @@ test("privacy request SQL keeps private inspection owner-only and restores calle
   const reviewerInspection = source.indexOf("select is((select state from private.account_privacy_requests", review);
   assert.ok(review > 0 && reviewerInspection > review);
   assert.match(source.slice(review, reviewerInspection), /reset role\s*;/i);
+});
+
+test("SQL fixtures reset role before every direct private-table inspection", () => {
+  const directory = new URL("../supabase/tests/database/", import.meta.url);
+  const files = readdirSync(directory).filter((file) => file.endsWith(".sql"));
+  const violations = [];
+  for (const file of files) {
+    const source = readFileSync(new URL(file, directory), "utf8");
+    const masked = source.split("");
+    const maskRange = (start, end) => {
+      for (let offset = start; offset < end; offset += 1) if (masked[offset] !== "\n" && masked[offset] !== "\r") masked[offset] = " ";
+    };
+    for (let offset = 0; offset < source.length;) {
+      if (source.startsWith("--", offset)) {
+        const end = source.indexOf("\n", offset);
+        const stop = end === -1 ? source.length : end;
+        maskRange(offset, stop);
+        offset = stop;
+        continue;
+      }
+      if (source[offset] === "'") {
+        const start = offset++;
+        while (offset < source.length) {
+          if (source[offset] === "'") {
+            if (source[offset + 1] === "'") { offset += 2; continue; }
+            offset += 1;
+            break;
+          }
+          offset += 1;
+        }
+        maskRange(start, offset);
+        continue;
+      }
+      if (source[offset] === "$") {
+        const tag = source.slice(offset).match(/^\$[A-Za-z_0-9]*\$/)?.[0];
+        if (tag) {
+          const close = source.indexOf(tag, offset + tag.length);
+          if (close !== -1) {
+            const end = close + tag.length;
+            maskRange(offset, end);
+            offset = end;
+            continue;
+          }
+        }
+      }
+      offset += 1;
+    }
+    const code = masked.join("");
+    const events = [
+      ...[...code.matchAll(/\breset\s+role\s*;|\bset(?:\s+local)?\s+role\s+(authenticated|anon|service_role|postgres)\s*;/gi)]
+        .map((match) => ({ offset: match.index, role: match[1]?.toLowerCase() === "postgres" ? "owner" : match[1]?.toLowerCase() ?? "owner" })),
+      ...[...code.matchAll(/\b(?:from|join|into|update|delete\s+from)\s+private\s*\.\s*[A-Za-z_][A-Za-z0-9_]*/gi)]
+        .map((match) => ({ offset: match.index, privateAccess: true })),
+    ].sort((left, right) => left.offset - right.offset);
+    let role = "owner";
+    for (const event of events) {
+      if (event.privateAccess && role !== "owner") {
+        violations.push(`${file}:${code.slice(0, event.offset).split(/\r?\n/).length}:${role}`);
+      } else if (event.role) {
+        role = event.role;
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+
+test("Campus Ambassador rate-limit fixture performs sequential anonymous calls and reconciles the exact inventory", () => {
+  const source = readFileSync(new URL("../supabase/tests/database/phase_9d_campus_ambassador_test.sql", import.meta.url), "utf8");
+  assert.match(source, /select\s+plan\(125\)/i);
+  assert.match(source, /select ok\(not exists\(select 1 from public\.user_roles[\s\S]*?and role::text not in \('student','organiser','moderator','administrator'\)\)\s*,\s*'programme administration does not create an extra global privilege'\)/i);
+  const rateStart = source.indexOf("create temporary table phase_9d_test_rate_attempts");
+  assert.ok(rateStart >= 0);
+  const rateBlock = source.slice(rateStart, rateStart + 5000);
+  assert.match(rateBlock, /set local role anon\s*;[\s\S]*?do \$rate_limit\$[\s\S]*?for v_visit in 1\.\.125 loop[\s\S]*?resolve_campus_ambassador_tracking_link\(v_code\)[\s\S]*?end loop;[\s\S]*?\$rate_limit\$;/i);
+  assert.match(rateBlock, /count\(\*\)::integer from phase_9d_test_rate_attempts where accepted\),120/i);
+  assert.match(rateBlock, /count\(\*\)::integer from phase_9d_test_rate_attempts where not accepted\),5/i);
+  assert.match(rateBlock, /'total',120,'window',120,'daily',120/i);
 });
 
 test("focused Playwright summaries keep only safe HTTP expectation details and redact private content", () => {
@@ -531,6 +614,8 @@ test("tracked pgTAP SQL files map every planned assertion to a source line", () 
     const source = readFileSync(new URL(file, directory), "utf8");
     const plan = Number(source.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0);
     assert.ok(plan > 0, file + " has a pgTAP plan");
+    assert.equal((source.match(/\bselect\s+plan\s*\(/gi) ?? []).length, 1, file + " has exactly one plan");
+    assert.equal((source.match(/\bselect\s+\*\s+from\s+finish\s*\(\s*\)\s*;/gi) ?? []).length, 1, file + " finishes its TAP stream exactly once");
     assert.match(source, /^\s*begin\s*;/i, file + " starts a rollback-only transaction");
     assert.match(source, /\brollback\s*;\s*$/i, file + " rolls back its synthetic fixtures");
     assert.equal(mapPgTapAssertionLines(source).length, plan, file + " maps to every planned assertion");
