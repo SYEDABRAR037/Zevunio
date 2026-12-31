@@ -281,9 +281,9 @@ The next owner-dispatched hosted run should use the manual **Zevunio isolated QA
 - Phase 9D.4 recognition/partnerships, 9D.5 Flutter, 9D.6 complete privacy/security/mobile acceptance and 9D.7 controlled pilot remain pending. Preserve future Open Source Collaboration and networking requirements.
 - No public deployment, provider activation, paid resources, Android workflow, local Docker/Supabase action or shared-database migration is authorized by this continuation.
 
-## Next task
+## Current next task
 
-First finish the final stateless validation, inspect the complete diff and sensitive-data surface, then commit and push only `feature/phase-9d-campus-ambassador`. After verifying the remote SHA, ask the owner to dispatch one manual **full hosted acceptance** workflow. It must apply the 67-migration chain, pass database lint, execute all 658 pgTAP assertions, and run REST/Storage, notification, browser, lint, typecheck, build and dependency-audit checks. Do not trigger the workflow automatically. Keep Phase 9D.3 acceptance pending until those results exist. Phase 9D.4 implementation is not claimed; continue only after its certificate issuance, leaderboard opt-in, partnership review, marketing approval and privacy rules are explicitly specified.
+Source correction commit `a68947ce5983cd98d40f65c6f1fa161342963576` is pushed to `feature/phase-9d-campus-ambassador`. Dispatch one manual full hosted acceptance against that branch only after owner review. It must validate the 70-migration chain, database lint, all 764 pgTAP assertions, REST/Storage, notifications, browser tests, lint, typecheck, build and dependency audit. Do not dispatch automatically from this work session. Do not start additional Phase 9D feature implementation or treat source checks as acceptance. Keep existing feature flags disabled until all runtime checks and separate product/privacy approvals are complete.
 
 
 ## Phase 9A–9C production readiness continuation — 2026-12-31
