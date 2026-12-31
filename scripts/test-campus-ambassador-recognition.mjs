@@ -11,6 +11,7 @@ const migration = read("supabase/migrations/20261230050000_campus_ambassador_rec
 const testSql = read("supabase/tests/database/phase_9d4_recognition_test.sql");
 const publicVerify = read("src/app/credentials/verify/[token]/page.tsx");
 const pdfRoute = read("src/app/api/ambassadors/certificates/[id]/route.ts");
+const mobilePdfRoute = read("src/app/api/mobile/ambassadors/certificates/[id]/route.ts");
 const pdfSource = read("src/features/ambassadors/server/certificate-pdf.ts");
 const adminPage = read("src/app/(protected)/admin/ambassadors/recognition/page.tsx");
 const resourcesPage = read("src/app/(protected)/ambassadors/resources/page.tsx");
@@ -46,6 +47,18 @@ test("certificate issuance is owner-scoped and private PDF output has non-cachea
   assert.match(pdfRoute, /X-Content-Type-Options/);
   assert.match(pdfRoute, /Referrer-Policy/);
   assert.doesNotMatch(pdfRoute, /NEXT_PUBLIC_SUPABASE_SECRET|SUPABASE_SECRET_KEY/);
+});
+
+test("mobile certificate retrieval requires a bearer identity and preserves request cancellation", () => {
+  assert.match(mobilePdfRoute, /Authorization.*Bearer/);
+  assert.match(mobilePdfRoute, /supabase\.auth\.getUser\(token\)/);
+  assert.match(mobilePdfRoute, /my_campus_ambassador_certificate_pdf_data/);
+  assert.match(mobilePdfRoute, /status: 401/);
+  assert.match(mobilePdfRoute, /status: 404/);
+  assert.match(mobilePdfRoute, /status: 503/);
+  assert.match(mobilePdfRoute, /AbortSignal\.any\(\[inherited, timeout\]\)/);
+  assert.match(mobilePdfRoute, /Cache-Control.*private, no-store/);
+  assert.doesNotMatch(mobilePdfRoute, /SUPABASE_SECRET_KEY|service_role/i);
 });
 
 test("public certificate verification uses a server-only rate-limited boundary and minimal output", () => {

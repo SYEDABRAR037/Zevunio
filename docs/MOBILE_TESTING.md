@@ -1,5 +1,11 @@
 # Mobile testing
 
+## Phase 9D.5 source-only integration status
+
+The Campus Ambassador workspace, public `/g/{code}` invite resolution, local QR and bearer-authenticated owner-scoped certificate PDF route have source-level coverage. Flutter analysis passed and Flutter tests passed **49/49**. The growth source suite passed **10/10**, recognition passed **12/12**, QA diagnostics passed **32/32**, and QA isolation passed **11/11**. ESLint passed with zero errors and one existing warning. A focused web TypeScript check passed for changed route and signup modules.
+
+The full root TypeScript check was attempted twice, with 4 GiB and 6 GiB Node heap limits. Both attempts ended in heap exhaustion without TypeScript diagnostics. The production build and current npm audit were not run. No database, REST/Storage, notification, authenticated browser, hosted workflow, Android or iOS runtime, native share sheet, or persisted cross-platform sync test ran. The 714 pgTAP assertions remain planned. These source checks do not close Phase 9D.5 acceptance or Phase 8.1 native acceptance.
+
 ## Hosted Android workflow preparation
 
 The separate manual-only workflow described in PHASE_8_1_ANDROID_HOSTED_QA.md is intended for a fresh GitHub-hosted Ubuntu runner. It selects the existing marker-guarded Phase81 profile and checks runner RAM, disk and KVM before expensive setup. The workflow source has been added but no Android run has occurred yet. Dispatch smoke before focused. The local Mac Phase81 project, ports, Docker state and databases remain outside this workflow.
@@ -134,3 +140,15 @@ The source tree's existing `phase81` profile defines project `ZevunioPhase81QA`,
 Before use, a supported mechanism must bind every published host port to `127.0.0.1` before service startup. Runtime inspection must confirm no `0.0.0.0`, empty/wildcard host binding, or IPv6 `::` exposure, and a non-loopback probe must fail. The project ID, marker, network, database and Storage volume identities must be independently checked. Use synthetic adult accounts, fictional images, local Mailpit and public mobile keys only. Never use the regular project or preserved Phase41 project. The current fail-closed profile previously observed ineffective wildcard bindings, so it is not accepted for authenticated mobile traffic yet.
 
 The current Docker daemon reports eight CPUs and a 7.748 GiB memory ceiling. Host memory pressure reported 43% free, with 40 GiB disk available after the APK build. Existing container resource usage is active, and the peak memory/disk requirement of a fresh isolated mobile stack was not measured. Owner approval is required before starting a profile, creating/replacing marker state, or running the disposable database preparation step. The approval should identify this project and port set, authorize only synthetic data, accept the resource cost, and confirm which generated project-specific state may be reset. No such action occurred in this validation.
+
+## Phase 9D.5 Campus Ambassador mobile source checkpoint
+
+The Flutter app now has a membership-scoped Campus Ambassador workspace for applications and status, training, campaigns, task submission/review status, growth links with locally generated QR, aggregate growth and Impact Score, achievements, certificates and appeals, leaderboard consent, approved resources, and private partnership proposals. The mobile workspace uses user-scoped RPCs, checks for account changes during requests, and does not expose administrator review controls.
+
+The public `/g/:code` native entry can resolve while signed out through the existing anonymous RPC grant. It validates the tracking code, accepts only same-app destinations, and detects account/session changes during resolution. Signup carries referral and tracking hints to the existing Auth trigger, which remains the attribution authority. The web redirect uses internal-path validation, short-lived HTTP-only signup cookies, and no-store 404/503 responses.
+
+Issued certificate PDFs use a new bearer-only `/api/mobile/ambassadors/certificates/[id]` endpoint. It validates the Auth token and invokes the owner-scoped PDF RPC with the public key. Responses are no-store. Missing or non-owned certificates return 404, authentication failures return 401, and service failures return 503. No service-role key is present in the mobile route.
+
+Source-only validation for this checkpoint now passes Flutter analysis and **49/49** Flutter unit/widget tests. The additional test checks certificate content type, status and declared-size bounds. The existing growth suite passed **10/10**, recognition suite **12/12**, QA diagnostics **32/32**, and QA isolation **11/11**. The browser tracking-route regression was corrected after source checks exposed that the handler collapsed service outage and invalid-link responses. The QR test used lockfile-pinned `qrcode@1.5.4` in a temporary dependency directory because the worktree's linked `node_modules` was incomplete; no project lockfile or shared dependency tree changed.
+
+No migration, database, Docker service, local server, hosted workflow, Android emulator, iOS Simulator or APK was used. No authenticated native flow, image picker, certificate share sheet, persisted referral, web/mobile synchronization or assistive-technology session ran. Those acceptance checks remain open. Source implementation is not evidence of device runtime acceptance.

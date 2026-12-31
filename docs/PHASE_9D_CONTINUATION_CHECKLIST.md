@@ -1,6 +1,82 @@
 # Phase 9D Campus Ambassador continuation checklist
 
-## Latest continuation checkpoint — Phase 9D.4 source implementation
+## Latest continuation checkpoint — Phase 9D.5 mobile source integration
+
+The product owner authorized the Flutter integration source changes before one consolidated hosted acceptance run. This update does not apply migrations, use databases or start services. All programme, growth, recognition and public-credential gates remain in their existing fail-closed state.
+
+- Branch: `feature/phase-9d-campus-ambassador`, starting at `13bcd428112ba3ac747d4fa66a88490b01ac81cf`.
+- Mobile source adds a membership-scoped Campus Ambassador workspace for applications, training, campaigns, tasks and review state, growth links and locally generated QR, suppressed aggregate metrics, recognition and certificates, appeals, leaderboard consent, approved resources and private partnership proposals. Authenticated RPCs use the signed-in user client and verify that the account did not change while a request was in flight.
+- Mobile tracking links open through `/g/:code`. Public resolution supports an unchanged anonymous session, validates same-app destinations, and fails closed if auth state changes during resolution. Student signup receives validated referral and ambassador hints. The server trigger remains authoritative for attribution.
+- A bearer-only mobile certificate endpoint validates the token with Supabase Auth and retrieves the owner-scoped certificate RPC using the public client. Responses are private/no-store. RPC and transport failures return service-unavailable responses, while absent or non-owned certificates return not-found. No service-role key is used.
+- The browser tracking endpoint distinguishes malformed, expired, and unavailable cases with no-store 404/503 responses, honors validated internal destinations, and scopes short-lived HTTP-only attribution cookies to signup.
+- No database migration was added. The source inventory remains **68 migrations, 13 SQL files and 714 planned pgTAP assertions**. These are not execution results.
+- Validation actually completed: Flutter analyzer clean; Flutter unit/widget suite **49/49**; growth source suite **10/10**; recognition source suite **12/12**; QA diagnostics **32/32**; QA isolation **11/11**; ESLint passed with zero errors and one existing warning at `scripts/test-supabase-rest.mjs:585`; focused TypeScript checking of changed web routes and signup modules passed; final `git diff --check` passed. Full root typecheck was attempted twice and stopped from Node heap exhaustion at 4 GiB and 6 GiB without TypeScript diagnostics. The production build was not run because full typecheck did not complete. `npm audit` was not rerun because `package-lock.json` did not change. The new Dart dependency has not received a CVE database scan.
+- Not run: DB lint, pgTAP, REST/Storage, notification worker, authenticated Playwright, hosted QA, Android emulator/device, iOS Simulator, or cross-platform persisted-state synchronization. No local service or QA environment was started. Native and hosted acceptance remain open.
+- `qr_flutter` 4.1.0 is the only new mobile dependency, with transitive `qr` 3.0.3. Both package source licenses in the resolved local cache contain BSD 3-Clause terms; the pub lockfile includes the registry SHA-256 values. The existing web QR package remains unchanged. No APK or simulator artifact was built. A Dart/native CVE scanner was unavailable, so the license check is not a vulnerability scan.
+- Focused source checks found and corrected two route issues: the public mobile invitation had used an authenticated-only repository helper, and the web tracking endpoint did not distinguish unavailable service responses from invalid links. Regression tests preserve the status distinction and anonymous account-switch guard.
+
+| Phase 9D.5 item | Source status | Runtime status / next action |
+| --- | --- | --- |
+| Student application, programme and membership states | Mobile workspace uses existing scoped RPCs and presents programme/application states | Live role, verification, account-isolation and membership transitions need hosted and device validation. |
+| Training and progress | Current training state and completion actions are represented | Completion persistence and eligibility effects need hosted SQL/API validation. |
+| Campaigns, tasks and reviewer outcomes | Campaign/task lists, assignment state and review results are represented | Revision conflicts, reviewer transitions and assignment authorization need hosted/browser validation. |
+| Tracking links, referral hints and local QR | Public invite resolver, signup handoff, local QR preview and share entry points are implemented | Persisted attribution, deep-link cold/warm behavior and native sharing need browser/Android testing. Auth-side attribution remains authoritative. |
+| Impact Score and Z Points | UI reads server aggregates and suppresses unavailable values | Reconciliation, consent, revocation and ledger agreement need hosted stateful validation. |
+| Achievements, certificates and appeals | Recognition views and bearer-only certificate PDF route are implemented | Ownership, revocation, appeal lifecycle, PDF bytes and native share sheet need hosted/device tests. |
+| Leaderboard consent | Consent state is presented through existing database-backed operations | Opt-in/withdrawal persistence, privacy suppression and account isolation need hosted validation. |
+| Campaign resources and partnership proposals | Approved-resource list and private proposal workflow are represented | Resource scope, proposal transitions and notifications need hosted/browser validation. |
+| Notifications and profile entry points | Ambassador destination is allowed by notification routing and linked from profile | Safe destination navigation and cross-platform persisted state need authenticated browser/device checks. |
+| Database and browser acceptance | No schema changes or new migrations | Run one consolidated marker-verified hosted workflow after source review and branch push. |
+| Android and iOS acceptance | Flutter widgets and source integration exist; no native runtime was used | Android invite, sharing, account-switch and persisted-state journey remains open. iOS remains blocked by full Xcode/Simulator availability. |
+| Accessibility and layout | Controls have labels and responsive Flutter layouts are authored | Rendered accessibility, text scaling, TalkBack, VoiceOver and device screenshots remain untested. |
+| Full root static validation | Lint passed; focused web TypeScript check passed | Full TypeScript checking OOMed twice. Root production build and current dependency audit were not run. Resolve tool memory constraints before claiming full static validation. |
+
+### Requested Phase 9D.5 item checklist
+
+`Source` means implemented or represented in the current source tree. It does not mean the workflow passed against a device or persisted backend state.
+
+| Item | Status |
+| --- | --- |
+| Existing Flutter architecture reviewed | Source |
+| Ambassador navigation from student profile without adding a bottom-navigation item | Source |
+| Programme discovery, cohort/eligibility/benefit/responsibility dates, application drafts, submit/status/feedback/revision/withdrawal controls | Source; intake remains server-gated and no application was submitted in this continuation |
+| Membership programme, cohort, institution, status, dates, training state, restrictions and reviewer-controlled activation | Source |
+| Training modules, knowledge checks, progress, review result and requested changes | Source; persistence not runtime-tested |
+| Dashboard membership, institution, training, campaign, task, referral, score and recognition summaries | Source; live values not verified here |
+| Campaign scope, dates, instructions, resources and associated tasks | Source |
+| Task detail, revision-bound draft and submission, public URL/text/aggregate attendance/collaboration fields and review history | Source; no evidence upload is present |
+| Personal/campaign tracking links, copy/share, expiry display and owner-authorized revocation | Source |
+| Local QR preview and PNG share with accessible link text | Source and widget-tested; native share sheet not run |
+| Development invite scheme and public invite resolver; production App/Universal Link verification | Development source only; device test and domain association pending |
+| Growth analytics, filters, referrals and conversion metrics | Source; persisted aggregate semantics not runtime-tested |
+| Impact Score, award history and separate Z Points balance | Source; no client score/reward writes |
+| Achievements and recognition history | Source; no client awards |
+| Certificate list, request/appeal status and owner-scoped authenticated PDF retrieval | Source; no certificate request, fetch or share run against a backend |
+| Leaderboard scopes, alias consent and withdrawal | Source; privacy threshold and persisted consent require hosted validation |
+| Approved marketing resources and rights/expiry display | Source; no resource distribution performed |
+| Private partnership proposal drafts, submit/revise/status/feedback/withdraw | Source; no public partnership claim or external outreach |
+| Ambassador notification destinations | Source route allowlist; notification persistence and sync untested |
+| Bearer API ownership, no-store response, bounded PDF stream and current-token validation | Source and regression covered; API authorization not run against a database |
+| Web/mobile authoritative state and account-switch protection | Account-scoped request guards exist; cross-platform persisted synchronization not tested |
+| Accessibility labels, text fallback and responsive source layout | Source checks; rendered device, TalkBack and VoiceOver checks pending |
+| Flutter formatting and analysis | Passed; analyzer reports no issues |
+| Flutter unit/widget/contract tests | Passed 49/49 |
+| Growth, recognition, QA diagnostics and isolation source suites | Passed 10/10, 12/12, 32/32 and 11/11 |
+| Root ESLint | Passed with zero errors and one existing warning |
+| Focused TypeScript for changed web modules | Passed |
+| Full root TypeScript, webpack build and current npm audit | Blocked/not run as described above |
+| Android APK build, emulator and device acceptance | Not run. A temporary-output build request was rejected by automatic review for this source-only checkpoint. |
+| iOS build, Simulator, device and VoiceOver acceptance | Not run; full Xcode/Simulator unavailable |
+| Docs, migration inventory and source diff review | Updated; no migration added; final `git diff --check` passed |
+| Commit and remote branch verification | Pending |
+
+### Source acceptance disposition
+
+The mobile source integration is ready for source review, not Phase 9D.5 acceptance. Source suites validate selected parsing, route, isolation, widget and contract behaviors. They do not prove training/task writes, campaign access, referral attribution, certificate download, account switching, native share behavior or persisted web/mobile synchronization. The full root typecheck did not complete due to repeatable Node heap exhaustion at both configured heap sizes. No consolidated hosted workflow was dispatched.
+
+## Previous continuation checkpoint — Phase 9D.4 source implementation
+
+The product owner has authorized dependency-ready Phase 9D.5 source implementation before the consolidated hosted acceptance run. Preserve all Phase 9D.4 behavior, keep stateful/native acceptance pending, and do not dispatch intermediate hosted workflows.
 
 This checkpoint supersedes the older Phase 9D.3 resume notes below. It records source and stateless validation only. No database, Docker, hosted workflow, real account, live recruitment, or production provider was used.
 
@@ -14,7 +90,7 @@ This checkpoint supersedes the older Phase 9D.3 resume notes below. It records s
 - Lint passed with zero errors and one pre-existing warning at `scripts/test-supabase-rest.mjs:585`. Strict TypeScript and the webpack production build passed. Build output included an existing Tailwind content-pattern performance warning for `./src/**/*.ts`; compilation, type checks, and route generation succeeded. Offline lockfile audit reported zero vulnerabilities, and `git diff --check` passed.
 - Not run: database lint, pgTAP, REST/Storage, notification integration, authenticated Playwright, full QA runner, or hosted workflow. The 56 new assertions and three browser scenarios remain authored only.
 - All new gates default false. Ordinary API roles have no feature-gate setter execute privilege. No real certificate, public ranking, resource, recruitment, partnership, external message, or launch activity occurred.
-- Exact next acceptance checkpoint: after source validation and commit/push, owner-dispatch one full marker-verified hosted QA run for all 68 migrations and 714 assertions. Do not start Phase 9D.5 until that acceptance is reviewed.
+- Exact next acceptance checkpoint: after source validation and commit/push, owner-dispatch one full marker-verified hosted QA run for all 68 migrations and 714 assertions. The product owner authorized Phase 9D.5 source implementation before consolidated hosted acceptance. Keep 9D.5 source-only, preserve all gates, and record database/browser/native acceptance as pending.
 
 | Phase 9D.4 work item | Source status | Runtime status / next action |
 | --- | --- | --- |

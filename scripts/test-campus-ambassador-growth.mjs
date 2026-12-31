@@ -46,14 +46,16 @@ test("link resolution checks expiry, revocation, active membership, campaign dat
 
 test("signup carries the short opaque code only for student accounts", () => {
   assert.match(signup, /accountType === "student" && \/\^\[a-f0-9\]\{36\}\$\//);
+  assert.match(signup, /formData\.has\("ambassadorTrackingCode"\)/);
   assert.match(signup, /zevunio_ambassador_tracking_code/);
   assert.match(signup, /cookieStore\.delete\("zevunio_ambassador_tracking"\)/);
 });
 
 test("public link routing uses internal destinations, no-store responses and distinct service failures", () => {
   assert.match(redirect, /!\/\^\[a-f0-9\]\{36\}\$\/\.test\(code\)/);
-  assert.match(redirect, /status: 503/);
-  assert.match(redirect, /status: 404/);
+  assert.match(redirect, /unavailable\(503\)/);
+  assert.match(redirect, /unavailable\(404\)/);
+  assert.match(redirect, /status, headers: noStoreHeaders/);
   assert.match(redirect, /Cache-Control.*private, no-store/);
   assert.match(redirect, /\/signup\/student/);
   assert.match(redirect, /opportunities/);

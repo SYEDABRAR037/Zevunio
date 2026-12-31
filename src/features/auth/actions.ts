@@ -50,11 +50,22 @@ export async function signUpAction(_previousState: AuthActionState, formData: Fo
   const password = formData.get("password");
   const confirmPassword = formData.get("confirmPassword");
   const cookieStore = await cookies();
-  const trackingCode = cookieStore.get("zevunio_ambassador_tracking")?.value ?? "";
+  const cookieTrackingCode = cookieStore.get("zevunio_ambassador_tracking")?.value ?? "";
+  const submittedTrackingCode = readString(formData, "ambassadorTrackingCode").toLowerCase();
+  let trackingCode = "";
+  if (submittedTrackingCode) {
+    if (/^[a-f0-9]{36}$/.test(submittedTrackingCode)) trackingCode = submittedTrackingCode;
+  } else if (!formData.has("ambassadorTrackingCode")) {
+    trackingCode = cookieTrackingCode;
+  }
   const submittedReferralCode = readString(formData, "referralCode").toUpperCase();
   const referralCode = accountType === "student" && /^ZEV-[A-F0-9]{16}$/.test(submittedReferralCode)
     ? submittedReferralCode
     : "";
+
+  if (accountType === "student" && submittedTrackingCode && !/^[a-f0-9]{36}$/.test(submittedTrackingCode)) {
+    return { error: "Enter a valid Campus Ambassador invitation code or clear that field." };
+  }
 
   if (fullName.length < 2 || fullName.length > 100) {
     return { error: "Enter your name using 2 to 100 characters." };

@@ -301,6 +301,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             label: const Text('Refer & Earn and Z Points'),
           ),
           OutlinedButton.icon(
+            onPressed: () => context.push('/ambassadors'),
+            icon: const Icon(Icons.campaign_outlined),
+            label: const Text('Campus Ambassador'),
+          ),
+          OutlinedButton.icon(
             onPressed: () => context.push('/settings'),
             icon: const Icon(Icons.settings_outlined),
             label: const Text('Settings'),

@@ -249,7 +249,9 @@ test("Phase 9D.3 growth source keeps tracking private and Campus Impact separate
   assert.match(migration, /admin_reverse_campus_ambassador_impact_award/);
   assert.match(migration, /unique references public\.student_referrals\(id\)/);
   assert.match(signup, /accountType === "student" && \/\^\[a-f0-9\]\{36\}\$\//);
-  assert.match(redirect, /status: 503/);
+  assert.match(redirect, /unavailable\(503\)/);
+  assert.match(redirect, /unavailable\(404\)/);
+  assert.match(redirect, /status, headers: noStoreHeaders/);
   assert.match(redirect, /Cache-Control.*private, no-store/);
   assert.match(redirect, /destination_path.*\/signup\/student/);
   assert.match(qr, /from "qrcode"/);
