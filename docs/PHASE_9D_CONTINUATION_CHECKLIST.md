@@ -1,5 +1,34 @@
 # Phase 9D Campus Ambassador continuation checklist
 
+## Latest continuation checkpoint — Phase 9D.4 source implementation
+
+This checkpoint supersedes the older Phase 9D.3 resume notes below. It records source and stateless validation only. No database, Docker, hosted workflow, real account, live recruitment, or production provider was used.
+
+- Branch: `feature/phase-9d-campus-ambassador`, based on `392e0ae45f320648087139015d018565e2f7175d`.
+- Source inventory: **68 migrations, 13 SQL files, 714 planned pgTAP assertions**. The Phase 9D.4 SQL file contains 56 rollback-only assertions. Counts are authored, not executed.
+- New migration: `20261230050000_campus_ambassador_recognition.sql`.
+- New student routes: `/ambassadors/achievements`, `/ambassadors/certificates`, `/ambassadors/leaderboard`, `/ambassadors/resources`, and `/ambassadors/partnerships`.
+- New administrator route: `/admin/ambassadors/recognition`. It includes policy definitions/version creation, certificate/completion/appeal/proposal queues, resource approval, manual reviewed awards, revocation/correction, leaderboard consent moderation, and written-authorization records. Gate status is read-only to application roles.
+- New public route: `/credentials/verify/[token]`; it is default-off, server-mediated, no-index, uses hashed random tokens, and returns minimal status. Trusted ingress must overwrite `x-real-ip`; otherwise the route fails closed. PDF verification QR is deferred because reusable plaintext tokens are not retained.
+- Source checks actually run: recognition tests **11/11**, QA diagnostics **32/32**, QA isolation **11/11**, and the existing growth suite **10/10**. The growth, strict typecheck and webpack build used the exact lockfile-pinned `qrcode@1.5.4` and `@types/qrcode@1.5.6` packages from isolated temporary storage through a scoped worktree-local overlay. The overlay was removed after validation; shared `node_modules` and the lockfile were unchanged.
+- Lint passed with zero errors and one pre-existing warning at `scripts/test-supabase-rest.mjs:585`. Strict TypeScript and the webpack production build passed. Build output included an existing Tailwind content-pattern performance warning for `./src/**/*.ts`; compilation, type checks, and route generation succeeded. Offline lockfile audit reported zero vulnerabilities, and `git diff --check` passed.
+- Not run: database lint, pgTAP, REST/Storage, notification integration, authenticated Playwright, full QA runner, or hosted workflow. The 56 new assertions and three browser scenarios remain authored only.
+- All new gates default false. Ordinary API roles have no feature-gate setter execute privilege. No real certificate, public ranking, resource, recruitment, partnership, external message, or launch activity occurred.
+- Exact next acceptance checkpoint: after source validation and commit/push, owner-dispatch one full marker-verified hosted QA run for all 68 migrations and 714 assertions. Do not start Phase 9D.5 until that acceptance is reviewed.
+
+| Phase 9D.4 work item | Source status | Runtime status / next action |
+| --- | --- | --- |
+| Achievement definitions, evidence rules, idempotent awards and revocation history | Implemented; 8 initial synthetic definitions; no Z Points writes | 56 new pgTAP assertions are authored, not executed. Validate evidence and concurrency in hosted QA. |
+| Completion request, review, policy version and completion notification | Implemented using current approved membership/training/task evidence | Hosted lifecycle and retry tests pending. |
+| Certificate request, issuance/revocation/superseding, appeals and private PDF | Implemented with default-off issuance, owner-scoped RPC/PDF response and honorary disclaimer | Hosted ownership/cross-account/revocation tests pending. PDF QR is deferred. |
+| Public credential validation | Implemented behind a default-off gate with random 256-bit token, digest storage, no-index response and private 20-per-5-minute rate table | Hosted disabled/invalid/revoked tests pending. Trusted proxy normalization and public activation remain blockers. |
+| Leaderboard consent, alias, score/rank, badges, five-member suppression and withdrawal | Implemented with reversed awards excluded and immediate read suppression | Hosted thresholds, consent withdrawal, restricted-member and alias-privacy tests pending. |
+| Marketing resources and partnership proposals | Implemented with provenance/rights, effective/expiry dates, campaign campus scope, private history, review and separate written authorization | No asset or permission was reviewed. Hosted authorization/lifecycle tests pending. |
+| Student/admin recognition workspaces and deduplicated in-app notices | Implemented; administrator review is bounded and current-role checked | Three Playwright scenarios are authored only. No browser execution occurred. |
+| Default-off safeguards and privilege boundaries | Implemented; feature state is read-only to app roles and setter RPC is not executable by API roles | Confirm grants and anonymous/student/admin behavior in hosted SQL/API tests. |
+| Stateless validation | Recognition 11/11, QA diagnostics 32/32, QA isolation 11/11, growth 10/10, strict typecheck, production build, lint, offline lockfile audit and diff check passed | Exact locked QR packages were supplied through an isolated temporary overlay because the linked dependency tree was incomplete. Shared dependencies and lockfile were unchanged. The build emitted one existing Tailwind content-pattern warning. |
+| Stateful acceptance and remote verification | Pending | Run one full owner-dispatched hosted workflow after commit/push. |
+
 ## Latest continuation checkpoint — Phase 9D.3 source implementation
 
 This checkpoint supersedes older “Phase 9D.3 pending” notes below. It records authored source and stateless checks only. No local database, Docker service, shared environment, workflow, real student account, or live recruitment was used.
@@ -29,9 +58,9 @@ This checkpoint supersedes older “Phase 9D.3 pending” notes below. It record
 | Stateless source validation | Passed | QA diagnostics 32/32, isolation 11/11, growth/QR checks 10/10, ESLint (0 errors and one pre-existing warning), strict TypeScript, webpack build, source inventory, diff check, and high-confidence credential-pattern scan. The lockfile audit result is the prior successful zero-vulnerability check against the unchanged lockfile. | Re-run through the clean hosted chain for integrated acceptance. |
 | Hosted database/browser acceptance | Pending | No workflow was triggered. | One owner-triggered full run required. |
 
-### Phase 9D.4 dependency-ready scope
+### Historical Phase 9D.4 planning note — superseded by the source checkpoint above
 
-The next module is certificates, achievements, opt-in leaderboards, approved marketing resources, campus partnership proposals, and programme recognition. A dependency and implementation design is recorded in [CAMPUS_AMBASSADOR_RECOGNITION.md](CAMPUS_AMBASSADOR_RECOGNITION.md). No Phase 9D.4 schema or application implementation is claimed at this checkpoint. Detailed owner-approved award, public validation, leaderboard audience, proposal data/retention, and partnership/logo authorization policy is still needed before implementing or activating those paths. Do not issue certificates, display rankings, collect real partnership contact data, or publish partnership claims from Phase 9D.3 data.
+This earlier note described Phase 9D.4 before its source implementation. It is retained only as historical context. Current source status, open policy decisions and acceptance evidence are recorded in the latest checkpoint above and in [CAMPUS_AMBASSADOR_RECOGNITION.md](CAMPUS_AMBASSADOR_RECOGNITION.md). Do not treat the older 67-migration/658-assertion figures or “no implementation” statement below as current.
 
 This is the current resume point for the dedicated `feature/phase-9d-campus-ambassador` worktree. It is based on Phase 8 commit `f6b2fb1c5ee97fbee68a568cdf784215f7cbc96b`. The Phase 8 worktree and original Desktop checkout are separate and must remain untouched. No local database, Docker service, recovery archive, owner account, or production provider was used for this continuation.
 

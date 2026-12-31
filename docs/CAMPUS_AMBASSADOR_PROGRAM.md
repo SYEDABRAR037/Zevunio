@@ -6,7 +6,7 @@ The Campus Ambassador programme is a later-stage, optional campus outreach progr
 
 ## Current status
 
-The programme application, membership, workspace, campaign, training, task, growth and impact features are source implementations on the dedicated feature branch. Database-backed acceptance is pending. Application intake, campaign/task publication, growth tracking and Impact Score awards remain disabled by default. No participant recruitment or real promotional activity is authorized by the source implementation.
+The programme application, membership, workspace, campaign, training, task, growth, impact and Phase 9D.4 recognition features are source implementations on the dedicated feature branch. Database-backed acceptance is pending. Application intake, campaign/task publication, growth tracking, Impact Score awards, recognition, certificates, public verification, leaderboards, resource access and partnership claims remain disabled by default. No participant recruitment or real promotional activity is authorized by the source implementation.
 
 ## Eligibility and authority
 
@@ -29,7 +29,7 @@ Current administration is platform-administrator-only. Delegated programme-staff
 
 A campaign visit is an aggregate landing request, not a unique person. An attributed signup is not an email-confirmed account, a verified student, or a qualified referral. A qualified referral remains governed by the existing Phase 7.1 rules. Existing provisional 100 Z Points are unchanged and non-monetary. Campus Impact Score is a separate configurable contribution ledger and is not cash, redeemable, transferable, or a promise of future recognition.
 
-Only approved task/training records and qualified referrals can feed the current Impact Score source. Future certificates, achievements, leaderboards, marketing resources, and partnership recognition require separately reviewed eligibility, privacy, moderation, appeal, accessibility, and issuance policies before implementation or activation.
+Only approved task/training records and qualified referrals can feed the current Impact Score source. Phase 9D.4 adds configurable source-level achievement and certificate policies, alias-only leaderboard consent, approved-resource metadata and private proposal review. These additions do not constitute runtime acceptance or approval for live use. Certificate wording/issuer, public verification, leaderboard audience, resource licensing, retention, consent, appeals, partnership evidence, accessibility and operational policies remain activation prerequisites.
 
 ## Pilot prerequisites
 

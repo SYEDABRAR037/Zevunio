@@ -2,9 +2,11 @@
 
 ## Phase 9D.4 implementation checkpoint
 
-This document prepares Phase 9D.4 work after the Phase 9D.3 source checkpoint. It is a requirements and dependency design, not evidence of a deployed or database-validated feature. No certificate, badge, ranking, partnership proposal, or public recognition has been issued by this checkpoint.
+Source implementation is present in forward-only migration `20261230050000_campus_ambassador_recognition.sql`. The source inventory is 68 migrations, 13 SQL files, and 714 planned pgTAP assertions. The new 56-assertion rollback-only test and three focused Playwright scenarios are authored. Stateless validation passed recognition 11/11, QA diagnostics 32/32, QA isolation 11/11, growth 10/10, strict typecheck, webpack build, lint, offline lockfile audit, and diff check. The existing lint warning and Tailwind content-pattern build warning are documented in the continuation checklist. Database, REST/Storage, notification, browser, and hosted migration acceptance remain unexecuted.
 
-The Phase 9D.3 migrations, SQL tests, administrator workflows, and browser route still require the owner-dispatched isolated full QA workflow. The Phase 9D.3 default-off growth and impact gates remain authoritative. Phase 9D.4 must not enable them.
+The source includes versioned achievement definitions and award history, reviewed programme completion, honorary certificate requests with a private snapshot of qualifying source references and authenticated PDFs, opt-in aliases with minimum-five suppression, private resource provenance/rights review, proposal lifecycle and separate written-authorization records, administrator queues, and deduplicated in-app notices. Every new feature gate defaults to false. No real recruitment, issuance, public validation, ranking, resource use, partnership claim, external communication, or deployment was activated.
+
+The feature-gate mutation RPC is not executable by application roles in this delivery. Public certificate verification also requires production ingress to overwrite `x-real-ip` with a trusted client address; absent a trusted address the route fails closed. QR embedding in downloadable certificates is not implemented because the one-time plaintext verification token is not retained. These are explicit acceptance/production limitations.
 
 ## Existing foundations to reuse
 
@@ -58,15 +60,13 @@ Do not derive an achievement from browser claims, referral clicks, raw visit tot
 - Recognition is honorary and non-monetary. No cash value, redemption, payout, employment, admission, academic credit, or guaranteed opportunity may be claimed.
 - An administrator may revoke a recognition record only with a reason and audit event. Preserve the historical award and reversal.
 
-## Proposed implementation order
+## Remaining acceptance and operations
 
-1. Finish hosted Phase 9D.3 migration, lint, SQL, API, browser, and authorization acceptance. Do not use the regular development database.
-2. Obtain owner approval for certificate wording and issuer identity, achievement criteria, public-validation fields, leaderboard audience and suppression policy, proposal data fields and retention, partnership/logo authorization evidence, appeals, and notification behavior.
-3. Add forward-only private schema and narrow RPCs. Keep default-off feature gates, direct table grants revoked, and server-side current-role/membership checks.
-4. Add focused SQL tests for policy versioning, source qualification, idempotency, reversals, opt-in/out, suppression, proposal transitions, reviewer isolation, and audit records.
-5. Add owner-scoped member views and reviewer/administrator views with meaningful empty, disabled, and error states.
-6. Add browser accessibility and privacy tests, including alias withdrawal, public-token revocation, small-cohort suppression, and absence of identity fields from public responses.
-7. Complete a manual isolated full regression before any non-synthetic pilot. Do not activate live intake or publication as part of implementation.
+1. Run one owner-dispatched, marker-verified full hosted workflow after the source commit is pushed. Include migration application/lint, all 714 pgTAP assertions, API/Storage authorization, notification integration, browser tests, and source checks. Do not use the regular development database.
+2. Review the hosted report and correct confirmed migration, authorization, lifecycle, notification, accessibility, or rendering defects before any later phase.
+3. Before public credential verification, configure and verify a trusted ingress that overwrites `x-real-ip`, prevents direct-origin bypass, and records no token or recipient data in logs.
+4. Before QR-bearing PDFs, design a safe short-lived token/download flow that does not retain reusable plaintext tokens.
+5. Separately review certificate wording/issuer, each achievement criterion, leaderboard audience and retention, each resource license, proposal retention, partnership permission evidence, account erasure, and notification operations. Keep all feature gates off until these production approvals and explicit activation authorization exist.
 
 ## Decisions needed before public or live use
 

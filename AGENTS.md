@@ -141,7 +141,16 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Campus Ambassador application intake defaults to false in a non-exposed private flag. Do not add a client/API flag writer or use a service-role secret from route code. Current reviewer-approved student affiliation is authoritative; never accept an institution ID from the student as eligibility evidence.
 - Membership grants only its allowlisted programme-scoped permissions. It must never create or modify global `user_roles`, organisation membership, moderator/administrator privileges or verification capability.
 - Hosted Android emulator troubleshooting remains deferred by owner instruction. Do not dispatch another emulator workflow. Physical-device testing later requires a synthetic backend and owner-authorized setup. Do not claim Android or iOS native acceptance from Flutter tests or a debug APK build.
-- At the start of each continuation, read the checklist and take the earliest dependency-ready item. The detailed original Phase 9D prompt was not in the checkpoint materials, so later module acceptance criteria are pending recovery; do not invent them. Keep Campus Ambassador work separate from initial release blockers.
+- At the start of each continuation, read the latest checkpoint in `docs/PHASE_9D_CONTINUATION_CHECKLIST.md`. The Phase 9D.4 request and source requirements are now recorded in `docs/CAMPUS_AMBASSADOR_RECOGNITION.md`. Requirements for later phases must come from their owner-approved scope rather than assumptions. Keep Campus Ambassador work separate from initial release blockers.
+
+## Phase 9D.4 recognition source checkpoint
+
+- The current Phase 9D.4 source checkpoint is recorded at the top of `docs/PHASE_9D_CONTINUATION_CHECKLIST.md`. It adds forward-only migration `20261230050000_campus_ambassador_recognition.sql`, bringing the source inventory to 68 migrations, 13 SQL test files and 714 planned pgTAP assertions. The new 56 assertions and focused browser scenarios are authored, not executed.
+- Recognition, certificate, public credential, leaderboard, resource, partnership and programme-completion feature gates default to false. Application roles cannot enable them. Do not activate them or issue public claims before hosted acceptance and separate policy/operational approval.
+- Certificate verification is server-mediated and minimal. Production ingress must overwrite `x-real-ip`, block direct-origin bypass and avoid logging verification tokens. If the trusted address is unavailable, fail closed. Certificate PDFs do not embed QR codes while reusable plaintext tokens are not retained.
+- Keep achievement evidence tied to reviewed programme records. Leaderboard aliases are opt-in, small cohorts are suppressed, withdrawn consent takes effect on reads, and reversed award entries do not count. Keep Z Points separate from recognition and impact scoring.
+- Marketing resources require provenance/rights review and approved campus/campaign scope. A partnership proposal approval is not a public partnership claim. Keep third-party contacts, logos and real outreach out of synthetic QA.
+- After source changes are committed and pushed, the next acceptance step is one owner-dispatched, marker-verified full hosted QA workflow. Do not run migrations, database tests, authenticated browser tests, Docker, or the hosted workflow from this source-only continuation. Do not start Phase 9D.5 until the full workflow is reviewed.
 
 ## Phase 4 opportunity discovery implementation
 

@@ -2,7 +2,7 @@
 
 ## Scope and current status
 
-The programme is an optional, private growth module. Phase 9D.1–9D.3 source is present on `feature/phase-9d-campus-ambassador`; the Phase 9D.3 migration chain and browser workflows still require an owner-dispatched isolated hosted acceptance run. No feature is approved for live recruitment or production tracking.
+The programme is an optional, private growth module. Phase 9D.1–9D.4 source is present on `feature/phase-9d-campus-ambassador`; the complete migration chain and database/browser workflows still require an owner-dispatched isolated hosted acceptance run. Recognition and all growth/recognition gates remain off. No feature is approved for live recruitment or production tracking.
 
 ## Trust boundaries
 
@@ -15,7 +15,7 @@ The programme is an optional, private growth module. Phase 9D.1–9D.3 source is
 
 ## Feature gates
 
-`applications_enabled`, `campaigns_enabled`, `growth_enabled`, and `impact_awards_enabled` are separate private flags. They default to false. This branch contains no public or admin UI that turns them on. Enabling a flag, opening applications, activating campaigns, or starting real tracking requires a separate owner authorization and production privacy/security review.
+`applications_enabled`, `campaigns_enabled`, `growth_enabled`, `impact_awards_enabled`, `achievements_enabled`, `certificate_issuance_enabled`, `certificate_public_verification_enabled`, `leaderboard_enabled`, `partnership_proposals_enabled`, `resource_centre_enabled`, and `programme_completion_enabled` are separate private flags. They default to false. The recognition workspace displays gate state but the feature-gate setter has no application-role execute grant. Enabling a gate, opening applications, activating campaigns, issuing credentials, publishing rankings, or using resources requires separately approved operational configuration and privacy/security review.
 
 ## Phase 9D.3 data flow
 
@@ -30,4 +30,8 @@ The programme is an optional, private growth module. Phase 9D.1–9D.3 source is
 
 Phase 9D.3 introduces no scheduled jobs and no external tracking provider. App-store installation, impression, reach and unique-visitor statistics are not measured. No Meta Pixel, advertising SDK, device fingerprinting or clipboard surveillance is present. Visit retention, account erasure, referral deletion semantics and independent privacy review remain production gates.
 
-Phase 9D.3 currently contains 67 migrations, 12 SQL test files, and 658 planned pgTAP assertions. The counts describe source, not runtime acceptance. See [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md).
+Phase 9D.4 adds private recognition state and scoped RPCs in `20261230050000_campus_ambassador_recognition.sql`. Server actions recheck current administrator or eligible-student identity. Achievement awards reference reviewed training, qualified referrals, approved task sources or reviewed completion and do not modify Z Points. Certificate PDF responses are owner-scoped and `no-store`. Public verification is server-mediated using a random token digest and a bounded private request table, but requires trusted ingress IP normalization and currently returns only minimal status fields. The PDF does not embed a verification QR because plaintext tokens are intentionally not retained.
+
+Leaderboard output uses consented aliases, current eligible memberships, approved non-reversed Impact Score awards, deterministic ordering and a five-member suppression threshold. Admin moderation removes consent through a history-preserving RPC. Resource reads require approved provenance/rights, an active membership, canonical campus scope, campaign scope and effective dates. Partnership proposals contain no third-party contact fields; internal approval and recorded written authorization do not publish partnership claims. Administrator workspaces are bounded, but queue search and interactive pagination remain limited.
+
+The Phase 9D.4 source inventory is 68 migrations, 13 SQL files, and 714 planned pgTAP assertions. Those counts describe authored source, not runtime acceptance. Issued certificates store a private qualifying-evidence reference snapshot. See [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md).
