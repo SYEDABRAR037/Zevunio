@@ -285,7 +285,7 @@ The next owner-dispatched hosted run should use the manual **Zevunio isolated QA
 
 ## Current next task
 
-Source correction commit `a68947ce5983cd98d40f65c6f1fa161342963576` is pushed to `feature/phase-9d-campus-ambassador`. Dispatch one manual full hosted acceptance against that branch only after owner review. It must validate the 70-migration chain, database lint, all 767 pgTAP assertions, REST/Storage, notifications, browser tests, lint, typecheck, build and dependency audit. Do not dispatch automatically from this work session. Do not start additional Phase 9D feature implementation or treat source checks as acceptance. Keep existing feature flags disabled until all runtime checks and separate product/privacy approvals are complete.
+The latest source corrections are pushed to `feature/phase-9d-campus-ambassador`. After owner review, dispatch one manual full hosted acceptance against that branch. It must validate the 70-migration chain, database lint, all 767 pgTAP assertions, REST/Storage, notifications, browser tests, lint, typecheck, build and dependency audit. Do not dispatch automatically from this work session. Do not start additional Phase 9D feature implementation or treat source checks as acceptance. Keep existing feature flags disabled until all runtime checks and separate product/privacy approvals are complete.
 
 
 ## Phase 9A–9C production readiness continuation — 2026-12-31
