@@ -68,12 +68,13 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         Card(
-          child: const ListTile(
+          child: ListTile(
             leading: Icon(Icons.privacy_tip_outlined),
-            title: Text('Privacy'),
-            subtitle: Text(
+            title: const Text('Privacy and account'),
+            subtitle: const Text(
               'Student profiles and media remain private in this pilot.',
             ),
+            onTap: () => context.push('/settings/privacy'),
           ),
         ),
         Card(
@@ -103,7 +104,7 @@ class SettingsScreen extends StatelessWidget {
         const Padding(
           padding: EdgeInsets.only(top: 18),
           child: Text(
-            'Account erasure is not available as a client-only operation. Privacy, retention, legal and store-specific deletion requirements remain launch blockers.',
+            'Account deletion requests currently enter a review queue. Erasure processing, data-access exports, retention policy and store-specific requirements remain launch blockers.',
             style: TextStyle(fontSize: 12),
           ),
         ),

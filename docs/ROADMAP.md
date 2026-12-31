@@ -215,6 +215,13 @@ The preceding pending-run note is superseded by workflow [#9](https://github.com
 
 Phase 8.1 mobile acceptance remains open. Local Flutter analysis and 36 unit/widget/contract tests passed, and the Android debug APK built. No Android device was attached or launched, no authenticated native workflow or web/mobile synchronization ran, and the picker ANR was not investigated. Full Xcode/iOS Simulator and native accessibility tests remain unavailable. Do not start Phase 9 production implementation until the owner directs the remaining acceptance and launch gates. Phase 10 collaboration and Phase 11 communities remain deferred.
 
+
+## Phase 9A–9C — Production readiness and launch preparation (source preparation in progress)
+
+The 2026-12-31 source checkpoint adds a web and Flutter privacy center, authenticated data-access/deletion request intake, administrator review status, public account-deletion instructions, legal-information drafts, a fail-closed production configuration validator and operational/release checklists. A request does not erase an account. There is no data export, complete deletion executor, backup tombstone replay, completion notice, legal contact or store-compliant deletion acceptance. Adult-only policy and all production media/provider/ambassador gates remain unchanged.
+
+The source inventory is 69 migrations, 14 SQL test files and 751 planned assertions. The new privacy migration and its 37 rollback-only assertions are authored, not applied or run. Phase 8.1 Android/iOS runtime and Phase 9D browser/database acceptance are still separate open gates. See [PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md](PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md) and [RELEASE_BLOCKERS.md](RELEASE_BLOCKERS.md).
+
 ## Phase 9D — Campus Ambassador and campus growth foundation (in progress)
 
 The Campus Ambassador programme is an optional growth module. It must not delay the initial website or Android release while Phase 8 native acceptance and production readiness remain separate gates. Hosted Android emulator troubleshooting is deferred by owner direction. Future device acceptance should use an authorized physical Android device and synthetic backend. iOS acceptance remains incomplete.

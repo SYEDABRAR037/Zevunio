@@ -330,4 +330,16 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Training answer keys stay private. Membership activation requires reviewed required modules, current verified-student eligibility and programme dates. Task evidence accepts privacy-safe text, aggregate counts and credential-free HTTPS strings only. Do not create evidence buckets or fetch submitted URLs.
 - Campaign/task RPCs must retain current authorization checks, row locks, stale revision prevention, bounded lists and source-event notification deduplication. Existing in-app preferences are user-owned. Real email, Telegram, WhatsApp, paid services and production recruitment remain disabled.
 - Current campaign administration requires global platform-administrator authority. Do not treat organisation or ambassador membership as admin. Do not grant programme staff global roles. Delegated programme-scoped staff permissions, task deadline scheduling and programme announcements remain explicit blockers before pilot enablement.
-- Do not start Phase 9D.3 referral analytics, Phase 9D.4 recognition, 9D.5 Flutter integration, or 9D.7 pilot operations until their dependencies and the prior validation gates are satisfied.
+- Phase 9D.3 growth, Phase 9D.4 recognition and Phase 9D.5 Flutter source are present in this worktree. Their source existence does not satisfy database, browser, native or cross-platform acceptance. Keep every default-off gate disabled until those acceptance requirements and programme authorization are complete. Phase 9D.7 pilot operations remain blocked by delegated-staff, reminder, announcement, policy and safety requirements.
+
+
+## Phase 9A–9C production readiness
+
+- Treat `docs/PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md` as the active evidence ledger. Authored source, compile success and previous hosted tests do not establish runtime, legal, store or public-launch acceptance.
+- `20261231000000_account_privacy_requests.sql` is forward-only, authored for the marker-protected disposable QA database, and not applied. Never run it against shared local databases without separate explicit authorization. The privacy RPCs only create, list, cancel or review requests. They do not erase accounts, export full data, lock users, delete Storage, alter referrals/ledger history, or send completion notices.
+- The adult-only pilot acknowledgement remains provisional and is not age verification. Do not enable real minors or collect DOB/identity evidence without qualified privacy/legal and safety approval.
+- Keep production media intake, erasure execution, Brevo, Telegram, WhatsApp, and Campus Ambassador gates disabled. Never embed server secrets in browser/mobile code.
+- `npm run production:config:check` is a stateless fail-closed configuration preflight only. It never reads local private env files automatically and does not verify remote systems. Do not call a pass production readiness without separate deployment, storage, Auth, proxy, monitoring and restore evidence.
+- `/api/health` is process liveness. `/api/ready` reports only required public application configuration presence. Neither confirms database, Storage, worker or provider health.
+- Public `/legal/*` pages are drafts and `/support` has no configured contact. Do not present these as legally approved policies or staffed support.
+- Keep SQL inventory counts synchronized in `scripts/qa-isolated-database.mjs`, `scripts/qa-github-preflight.mjs` and `scripts/test-qa-diagnostics.mjs`. Current source inventory is 69 migrations, 14 SQL files, 751 planned assertions.

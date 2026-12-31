@@ -2,6 +2,17 @@
 
 This document is a planning checklist. It does not authorize deployment, paid subscriptions, provider activation, production document intake, or app-store submission.
 
+
+## Phase 9A–9C source checkpoint — 2026-12-31
+
+The current source checkpoint adds a privacy center for website and Flutter, private data-access/deletion request intake, administrator request review, a public account-deletion information page, draft public policy pages, a fail-closed production-config preflight, minimal liveness/configuration readiness routes, and production/age/data/backup/Android/iOS runbooks. The deletion request path is non-destructive and does not satisfy account deletion policy. No production deployment, live service, migration application, hosted workflow, database, Docker, or native runtime was used.
+
+Current source inventory is **69 migrations, 14 SQL files, and 751 planned pgTAP assertions**. The newly authored 37-assertion SQL file is rollback-only and unexecuted. Previous hosted 20/20 groups and 60/60 browser results remain historical.
+
+The prior TypeScript OOM was not reproduced. `tsc --extendedDiagnostics` previously finished using about 0.9 GiB. The current worktree's shared `node_modules` symlink lacks the exact locked `qrcode` package despite package declarations. `npm run typecheck` and the existing webpack production build passed with a temporary resolution overlay for locked `qrcode@1.5.4` and `@types/qrcode@1.5.6`; the overlay was removed and manifests were unchanged. No source or strictness exclusions were changed. ESLint passed with one existing warning, Flutter analyze passed, Flutter tests passed 53/53, nine stateless Node groups passed 96/96, and npm audit found zero vulnerabilities. Tailwind warned while the temporary QR overlay was nested under `src`; verify the result with a clean dependency installation. These are source checks only and do not establish database, browser, store, or native runtime acceptance.
+
+See [PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md](PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md), [PRODUCTION_DATA_INVENTORY_AND_ERASURE.md](PRODUCTION_DATA_INVENTORY_AND_ERASURE.md), [PRODUCTION_OPERATIONS.md](PRODUCTION_OPERATIONS.md), [ANDROID_RELEASE_CHECKLIST.md](ANDROID_RELEASE_CHECKLIST.md), and [IOS_RELEASE_CHECKLIST.md](IOS_RELEASE_CHECKLIST.md).
+
 ## Offline release preparation while native acceptance is pending
 
 The following work can be specified and reviewed offline. It does not authorize Phase 9 feature activation, production data access, migration against owner data, external service setup, paid resources or deployment.
@@ -16,11 +27,11 @@ The following work can be specified and reviewed offline. It does not authorize 
 
 The Phase81 hosted Android workflow is only a synthetic acceptance tool. It does not satisfy any of these launch requirements or complete Phase 8.1 by itself.
 
-## Campus Ambassador Phase 9D.5 source checkpoint
+## Historical Campus Ambassador Phase 9D.5 source checkpoint
 
 Phase 9D.5 adds the Flutter ambassador workspace, public invitation deep-link resolution, local QR, signup attribution hints, and a bearer-only owner-scoped mobile certificate download. Authenticated workspace calls use the signed-in user client and reject responses if the account changes in flight. No administrator review surface was added to mobile. No real certificate, ranking, resource distribution, recruitment, public partnership claim, or external notification was created. Feature gates remain false.
 
-Source inventory remains 68 migrations, 13 SQL files and 714 planned pgTAP assertions. Phase 9D.5 source validation passed Flutter analysis and 49/49 Flutter unit/widget tests, growth 10/10, recognition 12/12, QA diagnostics 32/32, and QA isolation 11/11. ESLint passed with zero errors and one existing warning, and a focused web TypeScript check passed. `npm audit --audit-level=low` reported zero vulnerabilities for the JavaScript lockfile. Full root typecheck exhausted Node heap twice at 4 GiB and 6 GiB without diagnostics. The root production build was not run. No Dart/native advisory scanner was available. No migration was added. Database, REST/Storage, notification, authenticated browser, hosted, Android device/emulator, iOS Simulator and persisted cross-platform acceptance were not run. The 714 assertions remain planned, not executed. Public credential verification still requires trusted ingress that overwrites `x-real-ip`; certificate PDF QR embedding remains deferred because plaintext verification tokens are not retained. Resolve the full typecheck constraint, then run one consolidated hosted backend/browser acceptance and separate native acceptance.
+At that historical source checkpoint the inventory was 68 migrations, 13 SQL files and 714 planned pgTAP assertions. The historical 49/49 Flutter result and earlier typecheck OOM notes below are superseded by the Phase 9A–9C source checkpoint above. Database, REST/Storage, notification, authenticated browser, hosted, Android device/emulator, iOS Simulator and persisted cross-platform acceptance remain unrun here. Public credential verification still requires trusted ingress that overwrites `x-real-ip`; certificate PDF QR embedding remains deferred because plaintext verification tokens are not retained.
 
 ## Release gate status
 

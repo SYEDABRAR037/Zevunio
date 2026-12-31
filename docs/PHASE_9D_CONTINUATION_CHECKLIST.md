@@ -270,3 +270,12 @@ The next owner-dispatched hosted run should use the manual **Zevunio isolated QA
 ## Next task
 
 First finish the final stateless validation, inspect the complete diff and sensitive-data surface, then commit and push only `feature/phase-9d-campus-ambassador`. After verifying the remote SHA, ask the owner to dispatch one manual **full hosted acceptance** workflow. It must apply the 67-migration chain, pass database lint, execute all 658 pgTAP assertions, and run REST/Storage, notification, browser, lint, typecheck, build and dependency-audit checks. Do not trigger the workflow automatically. Keep Phase 9D.3 acceptance pending until those results exist. Phase 9D.4 implementation is not claimed; continue only after its certificate issuance, leaderboard opt-in, partnership review, marketing approval and privacy rules are explicitly specified.
+
+
+## Phase 9A–9C production readiness continuation — 2026-12-31
+
+Phase 9A–9C source preparation adds the web/mobile privacy request center, the private `20261231000000_account_privacy_requests.sql` intake schema, public draft policy routes, configuration preflight, health/configuration endpoints, and operations/release documentation. No deletion executor, data export, access restriction or completion notification was added. No database was reset or contacted.
+
+The source inventory is now **69 migrations, 14 SQL files, and 751 planned assertions**. The new 37-assertion pgTAP file has not been run. Existing historical validation results do not cover it. The current TypeScript OOM report did not reproduce with extended diagnostics. Strict `tsconfig` settings and Next route validator includes remain unchanged. This worktree's shared linked dependency directory currently lacks the exact package-locked `qrcode`; validation uses a temporary local overlay and must be repeated before release.
+
+`docs/PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md` is the active checklist. Phase 9D feature acceptance, Phase 8.1 native acceptance, production privacy/legal approval, account erasure, media scanning/retention, hosting and launch remain outstanding.

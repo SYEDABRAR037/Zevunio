@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { validateProductionConfig } from './validate-production-config.mjs';
+
+const ready = {
+  NODE_ENV: 'production',
+  NEXT_PUBLIC_APP_URL: 'https://app.example.test/',
+  NEXT_PUBLIC_SUPABASE_URL: 'https://project.example.test',
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic-public-key',
+  SUPABASE_SECRET_KEY: 'synthetic-server-secret',
+  ZEVUNIO_AUTH_REDIRECT_ORIGINS: 'https://app.example.test',
+  ZEVUNIO_PRIVATE_STORAGE_POLICY_ATTESTED: 'true',
+  ZEVUNIO_TRUSTED_PROXY_CONFIGURED: 'true',
+  ZEVUNIO_TRUSTED_PROXY_SECRET_REF: 'secret-manager/proxy/ip-key',
+  ZEVUNIO_MONITORING_CONFIGURED: 'true',
+  ZEVUNIO_BACKUP_POLICY_APPROVED: 'true',
+  ZEVUNIO_BACKUP_ENCRYPTION_KEY_REF: 'secret-manager/backup/key',
+  ZEVUNIO_BREVO_ENABLED: 'false',
+  ZEVUNIO_EXTERNAL_DELIVERY_APPROVED: 'false',
+  ZEVUNIO_BREVO_WEBHOOK_ENABLED: 'false',
+  ZEVUNIO_TELEGRAM_LINKING_ENABLED: 'false',
+  ZEVUNIO_TELEGRAM_SEND_ENABLED: 'false',
+  ZEVUNIO_TELEGRAM_WEBHOOK_ENABLED: 'false',
+  ZEVUNIO_WHATSAPP_WEBHOOK_ENABLED: 'false',
+  ZEVUNIO_PRODUCTION_MEDIA_INTAKE_ENABLED: 'false',
+  ZEVUNIO_ACCOUNT_ERASURE_EXECUTION_ENABLED: 'false',
+  ZEVUNIO_AMBASSADOR_APPLICATIONS_ENABLED: 'false',
+  ZEVUNIO_AMBASSADOR_GROWTH_ENABLED: 'false',
+  ZEVUNIO_AMBASSADOR_RECOGNITION_ENABLED: 'false',
+};
+
+test('accepts HTTPS endpoints, reviewed operational references, and fail-closed features', () => {
+  assert.deepEqual(validateProductionConfig(ready), []);
+});
+
+test('fails closed for missing configuration without echoing secret values', () => {
+  const errors = validateProductionConfig({ ...ready, SUPABASE_SECRET_KEY: '', ZEVUNIO_AUTH_REDIRECT_ORIGINS: '' });
+  assert.ok(errors.some((error) => error.includes('SUPABASE_SECRET_KEY')));
+  assert.ok(errors.some((error) => error.includes('ZEVUNIO_AUTH_REDIRECT_ORIGINS')));
+  assert.ok(errors.every((error) => !error.includes('synthetic-server-secret')));
+});
+
+test('rejects public and server key template placeholders without echoing them', () => {
+  const publicErrors = validateProductionConfig({
+    ...ready,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_replace_with_local_key',
+  });
+  const secretErrors = validateProductionConfig({
+    ...ready,
+    SUPABASE_SECRET_KEY: 'sb_secret_replace_with_local_key',
+  });
+  assert.ok(publicErrors.some((error) => error.includes('template placeholder')));
+  assert.ok(secretErrors.some((error) => error.includes('template placeholder')));
+  assert.ok(secretErrors.every((error) => !error.includes('replace_with_local_key')));
+});
+
+test('rejects localhost, credentialed or non-HTTPS origins', () => {
+  assert.ok(validateProductionConfig({ ...ready, NEXT_PUBLIC_APP_URL: 'http://127.0.0.1:3000' }).some((error) => error.includes('NEXT_PUBLIC_APP_URL')));
+  assert.ok(validateProductionConfig({ ...ready, NEXT_PUBLIC_APP_URL: 'https://user:pass@app.example.test' }).some((error) => error.includes('NEXT_PUBLIC_APP_URL')));
+  assert.ok(validateProductionConfig({ ...ready, NEXT_PUBLIC_SUPABASE_URL: 'http://supabase.example.test' }).some((error) => error.includes('NEXT_PUBLIC_SUPABASE_URL')));
+});
+
+test('rejects enabled external providers, media intake, erasure, and ambassador gates', () => {
+  for (const flag of ['ZEVUNIO_BREVO_ENABLED','ZEVUNIO_EXTERNAL_DELIVERY_APPROVED','ZEVUNIO_PRODUCTION_MEDIA_INTAKE_ENABLED','ZEVUNIO_ACCOUNT_ERASURE_EXECUTION_ENABLED','ZEVUNIO_AMBASSADOR_APPLICATIONS_ENABLED']) {
+    assert.ok(validateProductionConfig({ ...ready, [flag]: 'true' }).some((error) => error.includes(flag)));
+  }
+});

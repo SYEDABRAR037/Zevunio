@@ -1,0 +1,59 @@
+# Production infrastructure and operations proposal
+
+Status: architecture preparation only. No provider, domain, production database, paid plan, worker or monitoring service was provisioned. Recheck all provider terms and prices at procurement time.
+
+## Candidate architecture
+
+- Next.js App Router website with server routes/actions in a managed Node-compatible environment, HTTPS custom domain, separated preview/staging/production environments, and server-only secret injection.
+- Managed Supabase Postgres/Auth/Storage in an explicitly chosen region, private buckets, backups, point-in-time recovery decision, RLS and connection/compute monitoring.
+- Separate supervised worker process for notification outbox and maintenance/retention jobs. Each worker uses narrow credentials, lease/idempotency support and a production scheduler. Do not run jobs as a web-request side effect.
+- Schema deployment as reviewed forward migrations with checksums and an expand/contract plan. Backup before migrations, synthetic staging rehearsal, post-deployment health checks and a forward repair plan. Destructive down-migrations are not a rollback strategy.
+- Health endpoint `/api/health` returns only process liveness. `/api/ready` checks only that three public app configuration values exist. Neither checks Postgres, Auth, Storage, queues or providers. Until dependency-safe readiness is implemented, external monitoring must separately check synthetic availability without probing private data.
+- HTTPS-only site and Supabase origins, explicit Auth redirect allowlist, trusted proxy which overwrites IP headers, private/no-store user data, error redaction and a restricted operator access path.
+- Android App Links and iOS Universal Links require owned-domain association files, exact bundle/package identifiers, production signing, redirect validation and cold/warm device tests. None are production-verified here.
+
+## Provider comparison and cost boundary
+
+| Option | Current official evidence checked 2026-12-31 | Fit and unresolved work |
+| --- | --- | --- |
+| Vercel | Hobby is expressly for personal/non-commercial use in the current terms. Vercel's pricing page currently describes Pro as the professional/business offering. | Lowest-change Next.js candidate is a paid commercial plan, not Hobby. Verify server runtime, function duration, request limits, log retention, region and data-processing terms before choice. |
+| Supabase | Current public pricing shows Free at $0, 500 MB database, 1 GB file storage, shared 500 MB RAM, two active projects and pause after a week of inactivity. Pro currently starts at $25/month and lists daily backups retained seven days. | Free is suitable for synthetic development, not a reliable production student-data baseline. Pro figures are current advertised amounts and may change. Backup retention does not satisfy a complete restore/erasure policy by itself. |
+| Cloudflare Workers | Current Workers Free page lists 100,000 requests/day and 10 ms CPU per invocation. Paid plan has a $5/month minimum and metered usage. | Potential low-cost path needs a full compatibility spike. Cloudflare's current Next guidance says App Router, Route Handlers, SSR and Server Actions are supported by OpenNext, but recommends vinext for new projects and reports Node.js in Middleware as unsupported. Zevunio's `proxy.ts`, image processing, Supabase integrations, server-only modules and build behavior are not validated on Workers. |
+| Self-managed VPS | Provider-specific prices, regions, backups and commercial terms vary. | May reduce direct platform line items but transfers patching, uptime, hardening, database operations, backup, restore and incident work to Zevunio. No evidence supports calling it cheaper overall. |
+
+**Recommendation for a first commercial website candidate:** evaluate a paid Node-compatible Next host plus a production Supabase plan in a region selected after data-residency and cost review. Vercel Pro is the least-change host candidate, not a final selection. A Workers migration could reduce compute cost but is a separate compatibility project. No plan here is an authorization to spend. Obtain a monthly cost ceiling, data-processing terms, ownership/security review and rollback approval first.
+
+Sources: [Supabase pricing](https://supabase.com/pricing), [Vercel plans](https://vercel.com/pricing), [Vercel terms](https://vercel.com/legal/terms), [Cloudflare Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Cloudflare OpenNext support](https://developers.cloudflare.com/workers/framework-guides/web-apps/opennext/).
+
+## Backup and disaster recovery proposal
+
+1. Select a production backup capability that covers database and private Storage independently. A database backup alone does not restore object bytes.
+2. Use encrypted backups, key separation, least-privilege service accounts, MFA for operators, access logs and a documented off-site/second-region decision.
+3. Proposed initial objectives for owner review: database RPO at most 24 hours and RTO at most 8 hours. These are proposals, not measured guarantees. Profile/evidence media and deletion propagation may have different targets.
+4. Verify backup integrity via checksums/manifests and periodic restore into an isolated environment. Do not restore private production records to development. Confirm RLS, Storage bucket privacy and migration ledger after restore.
+5. Maintain a separate erasure tombstone/ledger with access protection. Before restoring service, replay approved erasure operations that occurred after the restored snapshot. Never claim online deletion removed copies from immutable backup until expiry/cryptographic erasure is demonstrated.
+6. Keep recovery archives encrypted and owner-only. No archive, database dump, private media or credential may enter GitHub.
+7. Migration recovery is forward repair: stop traffic if unsafe, restore to isolated recovery, inspect migration state, prepare reviewed corrective migration and validate before serving. Do not assume a down migration can safely reverse data transformations.
+8. Assign an accountable backup owner and a second-person restore approver. Record restore date, snapshot age, integrity evidence and recovery duration without exposing user data.
+
+No restore was rehearsed during this checkpoint. RPO/RTO, backup provider, encryption custody and retention remain owner decisions.
+
+## Notification operations
+
+Use the existing private outbox, idempotency, consent/preference and provider budget structures. Keep Brevo, Telegram, WhatsApp webhooks and external delivery disabled. Any future scheduler must use lease claims, bounded retries, provider accepted/delivered distinctions, suppression/bounce handling, quota safety headroom, token redaction and replay tests. Admin dashboards should show queue age/count and failure categories, never message bodies or provider tokens. A delivery provider is not a substitute for in-app notification records. No deadline reminder or programme-announcement job is newly enabled here because eligibility, consent, quiet-hour, duplication and scheduling ownership require review.
+
+## Monitoring and incidents
+
+Recommended alert signals: user-facing 5xx rate, auth callback failure rate, RLS/permission denials above baseline, database availability/connection saturation, storage deletion backlog and oldest lease, notification queue age/dead letters, scheduled worker heartbeat, backup freshness, restore test age, secret/config validation failure and certificate expiry. Keep logs structured and redacted. Do not log identity numbers, evidence bytes, signed URLs, email bodies, session tokens, Telegram IDs or full profile records.
+
+Severity proposal: SEV-1 suspected credential/evidence exposure, unauthorized privileged access, broad outage or confirmed deletion corruption. SEV-2 material partial outage, stuck retention/deletion queue or notification failure affecting a critical workflow. SEV-3 isolated degraded functionality. SEV-4 routine defect. Owner must approve definitions and on-call contacts.
+
+Response sequence: declare incident and assign incident lead; preserve narrowly scoped evidence; stop affected intake/provider/feature gates; revoke exposed credentials and sessions where necessary; preserve audit/backup evidence; assess affected data and legal notification requirements with counsel; restore only from a verified plan; communicate through an approved contact; record timeline/root cause/corrective actions; review after resolution. No public contact address or on-call schedule has been supplied.
+
+## CSP and security headers
+
+Existing production headers include content-type sniffing denial, frame denial, strict-origin referrer policy and a permissions policy. No enforced Content-Security-Policy is configured. `tests/e2e/phase81e-csp-report-only.spec.ts` injects a candidate report-only policy in tests. That does not prove an actual production policy or all flows are compatible. Add report collection to an isolated environment, exercise Auth PKCE/email links, Supabase REST/Storage, images, forms, deep links, dashboard, uploads (still off in production), notification/webhooks and public credential verification, then review violation reports with sensitive values redacted. Roll out report-only, then enforce after a release-specific review. Do not use `unsafe-eval` or broad wildcards to hide violations.
+
+## Environment and trust boundaries
+
+Review every environment separately. Public `NEXT_PUBLIC_*` values are client-visible. Server secrets are injected from a secret manager and never included in mobile app build defines. Ingress must overwrite `x-real-ip`, prevent direct-origin bypass, validate host/forwarding headers and preserve same-origin action protections. Required environment readiness and feature flag checks are in [PRODUCTION_CONFIGURATION.md](PRODUCTION_CONFIGURATION.md). No readiness endpoint should reveal database host, errors, version, key presence or provider state.

@@ -13,6 +13,10 @@ export function SiteFooter() {
           <Link className="hover:text-brand-ink" href="/login">Log in</Link>
           <Link className="hover:text-brand-ink" href="/signup/student">Join as a student</Link>
           <Link className="hover:text-brand-ink" href="/signup/organiser">For organisers</Link>
+          <Link className="hover:text-brand-ink" href="/legal/privacy">Privacy draft</Link>
+          <Link className="hover:text-brand-ink" href="/legal/terms">Terms draft</Link>
+          <Link className="hover:text-brand-ink" href="/support">Support setup</Link>
+          <Link className="hover:text-brand-ink" href="/account-deletion">Account deletion</Link>
           <span>© {new Date().getFullYear()} Zevunio</span>
         </div>
       </div>

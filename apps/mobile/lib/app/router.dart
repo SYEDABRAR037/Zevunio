@@ -18,6 +18,7 @@ import '../features/onboarding/onboarding_screen.dart';
 import '../features/profile/profile_screens.dart';
 import '../features/referrals/referral_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/privacy/privacy_screen.dart';
 import '../features/verification/verification_screen.dart';
 import 'shell.dart';
 
@@ -234,6 +235,13 @@ GoRouter createRouter(ZevunioRepository repository) {
         builder: (_, _) => MySubmissionsScreen(repository: repository),
       ),
       GoRoute(path: '/settings', builder: (_, _) => SettingsScreen()),
+      GoRoute(
+        path: '/settings/privacy',
+        builder: (_, _) => PrivacyScreen(
+          repository: SupabasePrivacyRequestRepository(repository.client),
+          accountEmail: repository.client.auth.currentUser?.email,
+        ),
+      ),
     ],
   );
 }

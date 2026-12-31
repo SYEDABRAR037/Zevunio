@@ -1,6 +1,10 @@
 # Mobile testing
 
-## Phase 9D.5 source-only integration status
+## Phase 9A–9C source checkpoint — 2026-12-31
+
+The Flutter Settings privacy entry now opens `/settings/privacy`. The privacy screen shows the signed-in email and private-profile status, links to existing notification and Campus Ambassador consent controls, and uses the shared account privacy RPCs. Privacy/settings widget tests passed **4/4**. The complete `flutter test --no-pub` run passed **53/53**, and `flutter analyze` reported no issues. These are unit/widget results only. No native runtime, accessibility technology, backend RPC, store acceptance or persisted web/mobile synchronization was tested. See [PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md](PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md) for the current source-validation evidence.
+
+## Historical Phase 9D.5 source-only integration status
 
 The Campus Ambassador workspace, public `/g/{code}` invite resolution, local QR and bearer-authenticated owner-scoped certificate PDF route have source-level coverage. Flutter analysis passed and Flutter tests passed **49/49**. The growth source suite passed **10/10**, recognition passed **12/12**, QA diagnostics passed **32/32**, and QA isolation passed **11/11**. ESLint passed with zero errors and one existing warning. A focused web TypeScript check passed for changed route and signup modules.
 
@@ -152,3 +156,8 @@ Issued certificate PDFs use a new bearer-only `/api/mobile/ambassadors/certifica
 Source-only validation for this checkpoint now passes Flutter analysis and **49/49** Flutter unit/widget tests. The additional test checks certificate content type, status and declared-size bounds. The existing growth suite passed **10/10**, recognition suite **12/12**, QA diagnostics **32/32**, and QA isolation **11/11**. The browser tracking-route regression was corrected after source checks exposed that the handler collapsed service outage and invalid-link responses. The QR test used lockfile-pinned `qrcode@1.5.4` in a temporary dependency directory because the worktree's linked `node_modules` was incomplete; no project lockfile or shared dependency tree changed.
 
 No migration, database, Docker service, local server, hosted workflow, Android emulator, iOS Simulator or APK was used. No authenticated native flow, image picker, certificate share sheet, persisted referral, web/mobile synchronization or assistive-technology session ran. Those acceptance checks remain open. Source implementation is not evidence of device runtime acceptance.
+
+
+## Privacy center source checkpoint — 2026-12-31
+
+Flutter Settings now links to `/settings/privacy`, which calls the same authenticated privacy-request RPCs as the website. A recent signed-auth factor is enforced in PostgreSQL. The UI includes explicit acknowledgement, typed confirmation, request state/history and cancellation. The current flow is request intake only. It does not export data or erase an account. Three widget tests use an injected fake repository; they do not establish API persistence, account deletion, native runtime or cross-platform persisted-state acceptance.

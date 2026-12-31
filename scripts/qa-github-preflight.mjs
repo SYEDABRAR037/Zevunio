@@ -70,7 +70,7 @@ console.log("Node.js " + process.version + ", npm " + npmVersion + ", locked Sup
 
 const migrationCount = readdirSync(resolve("supabase/migrations")).filter((name) => name.endsWith(".sql")).length;
 const sqlTestCount = readdirSync(resolve("supabase/tests/database")).filter((name) => name.endsWith(".sql")).length;
-assert.equal(migrationCount, 68, "The reviewed Phase 9D branch should contain exactly 68 migrations.");
-assert.equal(sqlTestCount, 13, "The reviewed Phase 9D branch should contain thirteen pgTAP SQL files.");
-console.log("Migration inventory: " + migrationCount + " SQL migrations. pgTAP inventory: " + sqlTestCount + " SQL files and 714 planned assertions.");
+assert.equal(migrationCount, 69, "The reviewed Phase 9D branch should contain exactly 69 migrations.");
+assert.equal(sqlTestCount, 14, "The reviewed Phase 9D branch should contain fourteen pgTAP SQL files.");
+console.log("Migration inventory: " + migrationCount + " SQL migrations. pgTAP inventory: " + sqlTestCount + " SQL files and 751 planned assertions.");
 console.log("Preflight passed. No local services or database endpoints were contacted.");
