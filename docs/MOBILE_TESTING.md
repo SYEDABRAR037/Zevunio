@@ -4,7 +4,7 @@
 
 The Campus Ambassador workspace, public `/g/{code}` invite resolution, local QR and bearer-authenticated owner-scoped certificate PDF route have source-level coverage. Flutter analysis passed and Flutter tests passed **49/49**. The growth source suite passed **10/10**, recognition passed **12/12**, QA diagnostics passed **32/32**, and QA isolation passed **11/11**. ESLint passed with zero errors and one existing warning. A focused web TypeScript check passed for changed route and signup modules.
 
-The full root TypeScript check was attempted twice, with 4 GiB and 6 GiB Node heap limits. Both attempts ended in heap exhaustion without TypeScript diagnostics. The production build and current npm audit were not run. No database, REST/Storage, notification, authenticated browser, hosted workflow, Android or iOS runtime, native share sheet, or persisted cross-platform sync test ran. The 714 pgTAP assertions remain planned. These source checks do not close Phase 9D.5 acceptance or Phase 8.1 native acceptance.
+The full root TypeScript check was attempted twice, with 4 GiB and 6 GiB Node heap limits. Both attempts ended in heap exhaustion without TypeScript diagnostics. The production build was not run. `npm audit --audit-level=low` reported zero vulnerabilities for the JavaScript lockfile. No Dart/native advisory scanner was available. No database, REST/Storage, notification, authenticated browser, hosted workflow, Android or iOS runtime, native share sheet, or persisted cross-platform sync test ran. The 714 pgTAP assertions remain planned. These source checks do not close Phase 9D.5 acceptance or Phase 8.1 native acceptance.
 
 ## Hosted Android workflow preparation
 
