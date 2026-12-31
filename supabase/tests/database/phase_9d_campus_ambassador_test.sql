@@ -1,5 +1,5 @@
 begin;
-select plan(109);
+select plan(122);
 
 select ok((select applications_enabled=false from private.campus_ambassador_feature_flags where singleton),
   'Campus Ambassador applications default to disabled');
@@ -20,10 +20,11 @@ select ok(not has_table_privilege('authenticated','private.campus_ambassador_pro
   and not has_table_privilege('authenticated','private.campus_ambassador_cohort_campuses','delete'),
   'ordinary clients cannot read internal review history or mutate programme records directly');
 select ok(has_function_privilege('anon','public.campus_ambassador_public_programmes()','execute')
+  and has_function_privilege('anon','public.resolve_campus_ambassador_tracking_link(text)','execute')
   and has_function_privilege('authenticated','public.campus_ambassador_public_programmes()','execute')
   and not has_function_privilege('anon','public.my_campus_ambassador_applications()','execute')
   and has_function_privilege('authenticated','public.my_campus_ambassador_applications()','execute'),
-  'only the allowlisted public programme catalogue is anonymous');
+  'only the exact programme catalogue and tracking resolver are anonymous');
 select ok(has_function_privilege('authenticated','public.save_campus_ambassador_application_draft(uuid,text,text,text,uuid)','execute')
   and has_function_privilege('authenticated','public.submit_campus_ambassador_application(uuid,uuid,uuid,boolean,boolean)','execute')
   and has_function_privilege('authenticated','public.withdraw_campus_ambassador_application(uuid)','execute')
@@ -36,7 +37,11 @@ select ok(has_function_privilege('authenticated','public.admin_create_campus_amb
   'administrator RPCs are unavailable to anonymous users and recheck database roles');
 select is((select count(*)::integer from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.proname like '%campus_ambassador%'
-    and has_function_privilege('anon',p.oid,'execute') and p.proname <> 'campus_ambassador_public_programmes'),
+    and has_function_privilege('anon',p.oid,'execute')
+    and p.oid not in (
+      'public.campus_ambassador_public_programmes()'::regprocedure,
+      'public.resolve_campus_ambassador_tracking_link(text)'::regprocedure
+    )),
   0,'no student or administrator Campus Ambassador RPC is executable by anonymous users');
 select ok(not has_function_privilege('authenticated','private.campus_ambassador_applications_enabled()','execute')
   and not has_function_privilege('authenticated','private.campus_ambassador_student_eligible(uuid)','execute')
@@ -91,6 +96,9 @@ create temporary table phase_9d_test_membership(id uuid primary key);
 create temporary table phase_9d_test_campaign(id uuid primary key);
 create temporary table phase_9d_test_task(id uuid primary key);
 create temporary table phase_9d_test_impact_award(id uuid primary key);
+create temporary table phase_9d_test_completion_review(id uuid primary key);
+create temporary table phase_9d_test_certificate(id uuid primary key);
+create temporary table phase_9d_test_appeal(id uuid primary key);
 create temporary table phase_9d_test_growth_links(
   link_kind text primary key, public_code text unique not null, referral_code text, expires_at timestamptz not null
 );
@@ -98,6 +106,7 @@ grant select,insert,update on phase_9d_test_cohort,phase_9d_test_terms,phase_9d_
   phase_9d_test_application_one,phase_9d_test_application_two,phase_9d_test_membership,
   phase_9d_test_campaign,phase_9d_test_task,phase_9d_test_impact_award to authenticated;
 grant select,insert,update on phase_9d_test_growth_links to authenticated,anon;
+grant select,insert on phase_9d_test_completion_review,phase_9d_test_certificate,phase_9d_test_appeal to authenticated;
 set local role authenticated;
 set local request.jwt.claim.role='authenticated';
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
@@ -325,6 +334,86 @@ select is(jsonb_array_length(public.my_campus_ambassador_campaigns((select id fr
   'active eligible member can retrieve the in-scope campaign through the row-locking RPC');
 select is((public.my_campus_ambassador_tasks((select id from phase_9d_test_membership),25,0,null)->>'total')::integer,1,
   'active eligible member can retrieve the assigned task through the row-locking RPC');
+
+-- Exercise the effective completion RPC with reviewed membership, owner-created
+-- rollback-only policy state, and a real student/admin resubmission cycle.
+reset role;
+insert into private.campus_ambassador_completion_policies(version,minimum_approved_tasks,effective_at,created_by)
+select coalesce(max(p.version),0)+1,0,statement_timestamp(),'10000000-0000-4000-8000-000000000007'
+from private.campus_ambassador_completion_policies p;
+update private.campus_ambassador_feature_flags set programme_completion_enabled=true where singleton;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+insert into phase_9d_test_completion_review(id)
+  select public.request_campus_ambassador_completion_review((select id from phase_9d_test_membership));
+select ok((select id is not null from phase_9d_test_completion_review),
+  'eligible active synthetic member can create a completion review request');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select ok(public.admin_decide_campus_ambassador_completion((select id from phase_9d_test_completion_review),
+  'changes_requested','Please clarify the reviewed activity summary.','Synthetic internal review note.'),
+  'administrator can request completion changes with separate private notes');
+select throws_ok($$select public.admin_decide_campus_ambassador_completion(
+  (select id from phase_9d_test_completion_review),null,'A valid synthetic decision note.',null)$$,
+  '22023',null,'null completion decisions are rejected before state mutation');
+reset role;
+select is((select status from private.campus_ambassador_completion_reviews
+  where id=(select id from phase_9d_test_completion_review)),
+  'changes_requested','completion review stores the requested-changes decision');
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select is(public.request_campus_ambassador_completion_review((select id from phase_9d_test_membership)),
+  (select id from phase_9d_test_completion_review),'member resubmission reuses its changes-requested review');
+reset role;
+select ok((select status='pending' and reviewer_user_id is null and member_feedback is null and internal_note is null
+    from private.campus_ambassador_completion_reviews where id=(select id from phase_9d_test_completion_review))
+  and (select count(*)=3 from private.campus_ambassador_completion_history
+    where completion_id=(select id from phase_9d_test_completion_review)),
+  'completion resubmission clears prior review fields and appends a new history event');
+
+-- Certificate appeal changes-requested retries reuse the existing locked row.
+with inserted as (
+  insert into private.campus_ambassador_certificates(membership_id,certificate_type,policy_version,recipient_display_name,requested_by)
+  values((select id from phase_9d_test_membership),'participation',1,'Synthetic Ambassador','10000000-0000-4000-8000-000000000001')
+  returning id
+)
+insert into phase_9d_test_certificate select id from inserted;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+insert into phase_9d_test_appeal(id)
+  select public.submit_campus_ambassador_certificate_appeal((select id from phase_9d_test_certificate),
+    'incorrect_name','Please correct the synthetic certificate display name.');
+select ok((select id is not null from phase_9d_test_appeal),
+  'eligible certificate owner can submit a private correction appeal');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select ok(public.admin_review_campus_ambassador_appeal((select id from phase_9d_test_appeal),
+  'changes_requested','Please provide the correct display name.','Synthetic reviewer context.'),
+  'administrator can request a correction before resolving an appeal');
+select throws_ok($$select public.admin_review_campus_ambassador_appeal(
+  (select id from phase_9d_test_appeal),null,'A valid synthetic review note.',null)$$,
+  '22023',null,'null appeal decisions are rejected before state mutation');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select is(public.submit_campus_ambassador_certificate_appeal((select id from phase_9d_test_certificate),
+  'incorrect_name','The corrected synthetic certificate display name is provided.'),
+  (select id from phase_9d_test_appeal),'appeal resubmission reuses its changes-requested row');
+reset role;
+select ok((select status='submitted' and reviewer_user_id is null and member_feedback is null and internal_note is null
+    from private.campus_ambassador_certificate_appeals where id=(select id from phase_9d_test_appeal))
+  and (select count(*)=1 from private.campus_ambassador_certificate_appeals
+    where certificate_id=(select id from phase_9d_test_certificate) and status in('submitted','under_review','changes_requested')),
+  'appeal resubmission clears reviewer fields without creating a second open appeal');
+
 select throws_ok($$select * from public.create_campus_ambassador_tracking_link(
   (select id from phase_9d_test_membership),'personal_referral',null,'campus','/signup/student',statement_timestamp()+interval '30 days')$$,
   '55000',null,'tracking-link creation is denied while the growth feature flag is disabled');
@@ -352,6 +441,13 @@ set local role anon;
 select is((select count(*)::integer from public.resolve_campus_ambassador_tracking_link(
   (select public_code from phase_9d_test_growth_links where link_kind='personal'))),1,
   'anonymous visitors can resolve a valid link without reading its private database row');
+select is((select count(*)::integer from public.resolve_campus_ambassador_tracking_link(
+  (select public_code from phase_9d_test_growth_links where link_kind='campaign'))),1,
+  'anonymous visitors resolve a campaign link only while its campaign and member remain eligible');
+select is((select count(*)::integer from generate_series(1,120) as visit_number
+  cross join lateral public.resolve_campus_ambassador_tracking_link(
+    (select public_code from phase_9d_test_growth_links where link_kind='campaign')) as resolved),119,
+  'campaign link resolver enforces the rolling per-minute visit limit');
 select is((select count(*)::integer from public.resolve_campus_ambassador_tracking_link(
   (select public_code from phase_9d_test_growth_links where link_kind='personal'))),1,
   'repeated public visits remain counted while attribution data stays aggregate');

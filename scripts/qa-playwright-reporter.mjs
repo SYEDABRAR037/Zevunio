@@ -48,6 +48,11 @@ export default class ZevunioSafeQaReporter {
     const state = result.status === "passed" ? "passed" : result.status === "skipped" ? "skipped" : "failed";
     const error = result.error ?? result.errors?.[0];
     const row = { status: state, title: test.title, ...safeLocation(test, error) };
+    for (const annotation of test.annotations ?? []) {
+      if (annotation.type === "zevunio-route" && typeof annotation.description === "string") row.route = annotation.description;
+      if (annotation.type === "zevunio-expected-page-state" && typeof annotation.description === "string") row.expectedState = annotation.description;
+      if (annotation.type === "zevunio-actual-page-state" && typeof annotation.description === "string") row.actualState = annotation.description;
+    }
     if (state === "failed") {
       row.category = categoryFor(error);
       const detail = safeFailureDetail(error);

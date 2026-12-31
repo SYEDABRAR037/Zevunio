@@ -78,9 +78,9 @@ if (importerStatus !== 0 || importer.error) {
       const source = readFileSync(resolve(testDirectory, file), "utf8");
       return sum + Number(source.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0);
     }, 0);
-    if (files.length !== 14 || plannedAssertions !== 751) {
+    if (files.length !== 14 || plannedAssertions !== 764) {
       emitQaDiagnostic({ group: "database_pgtap", substage: "inventory", status: "failed", name: "pgTAP inventory",
-        discoveredTests: 751, executedTests: 0, passedTests: 0, failedTests: 1, notStartedTests: 751,
+        discoveredTests: 764, executedTests: 0, passedTests: 0, failedTests: 1, notStartedTests: 764,
         failedTestIds: ["PGTAP-INVENTORY"], failureCategory: "setup_error" });
       process.exitCode = 1;
     } else {
@@ -92,7 +92,7 @@ if (importerStatus !== 0 || importer.error) {
         const pgtapStarted = Date.now();
         // The isolated-project guard above verifies the marker, service ports, project identity,
         // and exact database container before this rollback-only SQL is streamed to psql.
-        const result = commandResult("docker", ["exec", "-i", QA_CONTAINER, "psql", "--no-psqlrc", "--set=ON_ERROR_STOP=1", "--no-password", "--username=postgres", "--dbname=postgres"], env, 600_000, sqlSource);
+        const result = commandResult("docker", ["exec", "-i", QA_CONTAINER, "psql", "--no-psqlrc", "--set=ON_ERROR_STOP=1", "--set=VERBOSITY=verbose", "--no-password", "--username=postgres", "--dbname=postgres"], env, 600_000, sqlSource);
         const pgtapDurationMs = Date.now() - pgtapStarted;
         const status = result.status ?? 1;
         const diagnostic = parsePgTapResult({
@@ -101,6 +101,7 @@ if (importerStatus !== 0 || importer.error) {
           output: outputOf(result) + (result.error?.code ? "\n" + String(result.error.code) : ""),
           exitCode: status,
           signal: result.signal ?? undefined,
+          processErrorCode: result.error?.code,
         });
         emitQaDiagnostic({ ...diagnostic, duration_ms: pgtapDurationMs });
         diagnosticRecords.push({ diagnostic, processStatus: status, processError: Boolean(result.error) });
@@ -108,7 +109,7 @@ if (importerStatus !== 0 || importer.error) {
       }
       // A clean process exit is insufficient. The complete expected TAP inventory
       // must have emitted and passed every assertion exactly once.
-      const aggregate = aggregatePgTapDiagnostics(diagnosticRecords, 14, 751);
+      const aggregate = aggregatePgTapDiagnostics(diagnosticRecords, 14, 764);
       if (aggregate.status !== "passed") failed = true;
       if (failed) process.exitCode = 1;
     }

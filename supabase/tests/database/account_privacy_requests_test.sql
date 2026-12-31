@@ -83,10 +83,15 @@ set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub','10000000-0000-4000-8000-000000000001','amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',floor(extract(epoch from statement_timestamp()))::bigint)))::text, true);
 select ok(public.cancel_account_privacy_request((select id from privacy_test_request)),
   'requester can cancel a request before irreversible processing');
+reset role;
 select is((select state from private.account_privacy_requests where id=(select id from privacy_test_request)),
   'cancelled','cancellation changes status without deleting account data');
 select is((select count(*)::integer from private.account_privacy_request_events where request_id=(select id from privacy_test_request)),
   2,'request and cancellation create append-only history events');
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub','10000000-0000-4000-8000-000000000001','amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',floor(extract(epoch from statement_timestamp()))::bigint)))::text, true);
 select is(public.create_account_privacy_request('data_access','REQUEST MY DATA') is not null,true,
   'personal-data access request is accepted into the same review workflow');
 reset role;
@@ -101,10 +106,15 @@ grant select,insert on privacy_test_active_request to authenticated;
 insert into privacy_test_active_request select (public.admin_list_account_privacy_requests()->0->>'id')::uuid;
 select ok(public.admin_review_account_privacy_request((select id from privacy_test_active_request),'declined','policy_review_required'),
   'administrator can record a bounded review outcome');
+reset role;
 select is((select state from private.account_privacy_requests where id=(select id from privacy_test_active_request)),
   'declined','review decision updates only the request state');
 select is((select reviewer_user_id from private.account_privacy_requests where id=(select id from privacy_test_active_request)),
   '10000000-0000-4000-8000-000000000007'::uuid,'reviewer identity is recorded in private history');
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub','10000000-0000-4000-8000-000000000007','amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',floor(extract(epoch from statement_timestamp()))::bigint)))::text, true);
 select throws_ok($$select public.admin_review_account_privacy_request((select id from privacy_test_active_request),'completed',null)$$,
   '22023',null,'administrator cannot mark a request complete without a separate erasure executor');
 reset role;

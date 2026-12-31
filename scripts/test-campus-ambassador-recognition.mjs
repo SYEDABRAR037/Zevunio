@@ -15,6 +15,8 @@ const mobilePdfRoute = read("src/app/api/mobile/ambassadors/certificates/[id]/ro
 const pdfSource = read("src/features/ambassadors/server/certificate-pdf.ts");
 const adminPage = read("src/app/(protected)/admin/ambassadors/recognition/page.tsx");
 const resourcesPage = read("src/app/(protected)/ambassadors/resources/page.tsx");
+const authRedirects = read("src/lib/auth/redirects.ts");
+const recognitionData = read("src/features/ambassadors/server/recognition-data.ts");
 
 test("the recognition migration adds fail-closed gates and versioned reviewed definitions", () => {
   assert.equal((migration.match(/_enabled boolean not null default false/g) ?? []).length, 7);
@@ -120,6 +122,18 @@ test("administrator review workspace is protected and records separate decisions
   assert.match(adminPage, /Written permission reference/);
   assert.doesNotMatch(read("src/features/ambassadors/recognition-actions.ts"), /adminSetRecognitionFeatureAction/);
   assert.match(migration, /revoke all on function public\.admin_set_campus_ambassador_recognition_feature\(text,boolean,text\) from authenticated,service_role/);
+});
+
+test("recognition login return paths are explicitly allowlisted while live administrator and RPC checks remain", () => {
+  assert.match(authRedirects, /"\/admin\/ambassadors\/recognition"/);
+  assert.match(authRedirects, /"\/ambassadors\/achievements"/);
+  assert.match(authRedirects, /safePaths\.has\(pathname\) \? pathname : fallback/);
+  assert.match(adminPage, /requireAdministrator\("\/admin\/ambassadors\/recognition"\)/);
+  assert.match(recognitionData, /admin_campus_ambassador_recognition_configuration/);
+  assert.match(recognitionData, /admin_campus_ambassador_recognition_queue/);
+  assert.match(recognitionData, /admin_campus_ambassador_completion_queue/);
+  assert.match(recognitionData, /safeParse\(result\.data\)/);
+  assert.match(migration, /if u is null or not private\.has_role\('administrator'\) then raise exception 'administrator access required'/);
 });
 
 test("PDF source builds an in-process document with verified programme details and no fake signature", async () => {

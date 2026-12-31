@@ -1,5 +1,19 @@
 # Phase 9D Campus Ambassador continuation checklist
 
+## Consolidated QA root-cause correction checkpoint
+
+The owner-provided full hosted run [#52979485122](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52979485122) completed 18/21 check groups. It reported 690 SQL assertions passed, one failed and 60 not executed; REST/Storage 46/46; notifications 5/5; and Playwright 65/67. Those results belong to the prior hosted commit. This correction cycle did not reset or contact a database, start Docker, run browser integration, or dispatch a workflow.
+
+Source corrections now include 70 ordered migrations and 14 SQL test files with 764 planned assertions. The effective completion request uses a qualified `RETURNING` target and explicit UUID variable. Completion and certificate-appeal resubmission preserve reviewer history and clear prior feedback. Null completion/appeal decisions are rejected explicitly. The public tracking resolver uses distinct aliases while retaining active member/campaign checks, expiry, aggregate counters and its rolling per-minute limit. The anonymous RPC assertion uses exact function signatures. Privacy SQL tests reset role only for private fixture inspection and restore authenticated identities/claims before subsequent user-facing RPC calls. Authenticated private-table SELECT remains denied.
+
+The administrator recognition timeout root cause was the exact safe-return-path allowlist omitting the recognition route. The route still calls `requireAdministrator`, and all three administrator RPC loaders retain Zod response validation. The heading assertion now matches the rendered “Collaboration proposals” title. A stateless regression verifies the allowlist while retaining those authorization boundaries. Static inspection found the current configuration, recognition-queue and completion-queue response shapes align with their Zod schemas; live server-side execution remains unverified.
+
+Actual source checks: QA diagnostics **37/37**, QA isolation **11/11**, growth **10/10**, recognition **13/13**, production privacy **3/3**. Total targeted stateless Node tests: **74/74**. Growth and TypeScript/build validation used temporary copies or symlinks to exact lockfile-pinned `qrcode@1.5.4`, `pngjs@5.0.0`, `dijkstrajs@1.0.3`, and `@types/qrcode@1.5.6`, verified against lockfile integrity. No package manifest or lockfile changed. ESLint passed with zero errors and two warnings. Strict TypeScript, webpack production build, and `npm audit --audit-level=low` passed with zero vulnerabilities. The build emitted a Tailwind content-glob warning while the temporary resolver link was under `src`; temporary links were removed.
+
+**Remaining acceptance gap:** the 764 SQL assertions, database lint, REST/Storage, notification, and 9D browser checks require one owner-dispatched, marker-verified full hosted run. The current local isolated QA marker and service ports are unavailable. Do not use the owner database or infer hosted success from source tests.
+
+The owner should dispatch one manual full hosted acceptance after reviewing the pushed commit. No workflow was dispatched during this source-correction cycle. The earlier task instructions explicitly prohibit automatic workflow dispatch here.
+
 ## Latest continuation checkpoint — Phase 9D.5 mobile source integration
 
 The product owner authorized the Flutter integration source changes before one consolidated hosted acceptance run. This update does not apply migrations, use databases or start services. All programme, growth, recognition and public-credential gates remain in their existing fail-closed state.

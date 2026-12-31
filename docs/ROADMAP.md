@@ -220,7 +220,7 @@ Phase 8.1 mobile acceptance remains open. Local Flutter analysis and 36 unit/wid
 
 The 2026-12-31 source checkpoint adds a web and Flutter privacy center, authenticated data-access/deletion request intake, administrator review status, public account-deletion instructions, legal-information drafts, a fail-closed production configuration validator and operational/release checklists. A request does not erase an account. There is no data export, complete deletion executor, backup tombstone replay, completion notice, legal contact or store-compliant deletion acceptance. Adult-only policy and all production media/provider/ambassador gates remain unchanged.
 
-The source inventory is 69 migrations, 14 SQL test files and 751 planned assertions. The new privacy migration and its 37 rollback-only assertions are authored, not applied or run. Phase 8.1 Android/iOS runtime and Phase 9D browser/database acceptance are still separate open gates. See [PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md](PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md) and [RELEASE_BLOCKERS.md](RELEASE_BLOCKERS.md).
+The current source inventory is 70 migrations, 14 SQL test files and 764 planned assertions after the consolidated QA root-cause correction. The SQL inventory is source-only until executed in marker-verified hosted QA. Phase 8.1 Android/iOS runtime and Phase 9D browser/database acceptance remain separate open gates. See [PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md](PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md) and [RELEASE_BLOCKERS.md](RELEASE_BLOCKERS.md).
 
 ## Phase 9D — Campus Ambassador and campus growth foundation (in progress)
 

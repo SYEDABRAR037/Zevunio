@@ -14,7 +14,7 @@ import {
   assertPublicDataOnlyQaRunner,
   shouldExcludePermissionReviewDataset,
 } from "./qa-isolated-env.mjs";
-import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, safeDatabaseLintDiagnostic, safeNpmAuditDiagnostic, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
+import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, safeDatabaseLintDiagnostics, safeNpmAuditDiagnostic, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const qaRoot = join(repositoryRoot, ".qa", QA_PROFILE.rootName);
@@ -96,10 +96,19 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
   const durationMs = Date.now() - startedAt;
   const failureDetails = passed ? {} : parseSafeFailure(captured, { exitCode, signal });
   if (!passed && label.includes("db-lint")) {
-    const diagnostic = safeDatabaseLintDiagnostic(captured);
-    const fields = [diagnostic.migration, diagnostic.routine, diagnostic.line ? `line ${diagnostic.line}` : undefined,
-      diagnostic.sqlstate ? `SQLSTATE ${diagnostic.sqlstate}` : undefined, diagnostic.category].filter(Boolean);
-    say("[DIAGNOSTIC] database_lint " + fields.join("; "));
+    const migrationDirectory = join(projectRoot, "supabase", "migrations");
+    const migrationSources = existsSync(migrationDirectory)
+      ? readdirSync(migrationDirectory).filter((name) => /^\d{14}_[A-Za-z0-9_-]+\.sql$/.test(name)).sort().map((name) => ({
+        path: "supabase/migrations/" + name,
+        content: readFileSync(join(migrationDirectory, name), "utf8"),
+      })) : [];
+    for (const diagnostic of safeDatabaseLintDiagnostics(captured, migrationSources)) {
+      const fields = [diagnostic.migration, diagnostic.routine,
+        diagnostic.functionLine ? "function line " + diagnostic.functionLine : undefined,
+        diagnostic.line ? "statement line " + diagnostic.line : undefined,
+        diagnostic.sqlstate ? "SQLSTATE " + diagnostic.sqlstate : undefined, diagnostic.category].filter(Boolean);
+      say("[DIAGNOSTIC] database_lint " + fields.join("; "));
+    }
   }
   if (!passed && label === "npm audit") {
     const diagnostic = safeNpmAuditDiagnostic(captured);
@@ -115,20 +124,25 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
     const parsed = parseCheckpointResults(diagnosticGroup, captured, passed ? 0 : exitCode, signal);
     records = [{ ...parsed, duration_ms: durationMs }];
   } else if (diagnosticGroup === "database") {
-    records = parseStructuredDiagnostics(captured);
+    const allRecords = parseStructuredDiagnostics(captured);
+    const importerRecords = allRecords.filter((item) => item.group === "institution_importer")
+      .map(({ substage: _substage, ...item }) => item);
+    const pgtapRecords = allRecords.filter((item) => item.group === "database_pgtap");
+    records = [...importerRecords, ...pgtapRecords,
+      ...allRecords.filter((item) => item.group !== "institution_importer" && item.group !== "database_pgtap")];
     if (records.length === 0 && !passed) {
       const runnerFailure = parseSafeFailure(captured, { exitCode, signal });
       records = [{ ...runnerFailure, group: "database_pgtap", substage: "not_run", name: "database test runner", status: "failed", failedTests: 1 }];
     }
-    const failures = records.filter((item) => item.status !== "passed");
-    const groupStatus = passed && records.length > 0 && failures.length === 0 ? "passed" : "failed";
-    const executedTests = records.reduce((sum, item) => sum + (item.executed_tests ?? 0), 0);
-    const passedTests = records.reduce((sum, item) => sum + (item.passed_tests ?? 0), 0);
-    const failedTests = records.reduce((sum, item) => sum + (item.failed_tests ?? 0), 0);
-    const discoveredTests = records.reduce((sum, item) => sum + (item.discovered_tests ?? 0), 0);
-    const skippedTests = records.reduce((sum, item) => sum + (item.skipped_tests ?? 0), 0);
-    const notStartedTests = records.reduce((sum, item) => sum + (item.not_started_tests ?? 0), 0);
-    const failedTestIds = records.flatMap((item) => item.failed_test_ids ?? []);
+    const failures = pgtapRecords.filter((item) => item.status !== "passed");
+    const groupStatus = passed && pgtapRecords.length > 0 && failures.length === 0 ? "passed" : "failed";
+    const executedTests = pgtapRecords.reduce((sum, item) => sum + (item.executed_tests ?? 0), 0);
+    const passedTests = pgtapRecords.reduce((sum, item) => sum + (item.passed_tests ?? 0), 0);
+    const failedTests = pgtapRecords.reduce((sum, item) => sum + (item.failed_tests ?? 0), 0);
+    const discoveredTests = pgtapRecords.reduce((sum, item) => sum + (item.discovered_tests ?? 0), 0);
+    const skippedTests = pgtapRecords.reduce((sum, item) => sum + (item.skipped_tests ?? 0), 0);
+    const notStartedTests = pgtapRecords.reduce((sum, item) => sum + (item.not_started_tests ?? 0), 0);
+    const failedTestIds = failures.flatMap((item) => item.failed_test_ids ?? []);
     const failureCategory = failures.find((item) => item.failure_category)?.failure_category ?? (groupStatus === "failed" ? failureDetails.failure_category : undefined);
     records.unshift({ group: "database", status: groupStatus, exit_code: passed ? 0 : exitCode, duration_ms: durationMs,
       discovered_tests: discoveredTests, executed_tests: executedTests, passed_tests: passedTests,
@@ -136,7 +150,7 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
       ...(failedTestIds.length ? { failed_test_ids: failedTestIds } : {}),
       ...(failureCategory ? { failure_category: failureCategory } : {}),
       failures: failures.flatMap((item) => item.failures ?? []),
-      source_files: [...new Set(records.flatMap((item) => item.source_files ?? []))] });
+      source_files: [...new Set(pgtapRecords.flatMap((item) => item.source_files ?? []))] });
   } else if (diagnosticGroup === "playwright") {
     const reportPath = join(projectRoot, ".qa", "playwright-diagnostics.json");
     let report;
@@ -162,7 +176,19 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
             : label.includes("build") ? "build" : label.includes("review-communications") ? "review_communications"
               : label.includes("request-auth-header") ? "request_auth_header" : label.includes("qa-isolation") ? "qa_isolation"
                 : label.includes("performance") ? "performance" : label.endsWith(" lint") ? "lint" : "other_check";
-    records = [{ ...failureDetails, group: safeGroup, status: passed ? "passed" : "failed", duration_ms: durationMs, ...(nodeSummary ?? {}) }];
+    if (safeGroup === "database_lint" && !passed) {
+      const migrationDirectory = join(projectRoot, "supabase", "migrations");
+      const migrationSources = existsSync(migrationDirectory)
+        ? readdirSync(migrationDirectory).filter((name) => /^\d{14}_[A-Za-z0-9_-]+\.sql$/.test(name)).sort().map((name) => ({
+          path: "supabase/migrations/" + name,
+          content: readFileSync(join(migrationDirectory, name), "utf8"),
+        })) : [];
+      const findings = safeDatabaseLintDiagnostics(captured, migrationSources);
+      records = [{ group: safeGroup, status: "failed", exit_code: exitCode, duration_ms: durationMs,
+        discovered_tests: findings.length, executed_tests: findings.length, passed_tests: 0, failed_tests: findings.length,
+        not_started_tests: 0, failure_category: findings[0]?.category ?? failureDetails.failure_category ?? "unknown_failure",
+        failures: findings }];
+    } else records = [{ ...failureDetails, group: safeGroup, status: passed ? "passed" : "failed", duration_ms: durationMs, ...(nodeSummary ?? {}) }];
   }
   const primary = records[0];
   results.push(...records);

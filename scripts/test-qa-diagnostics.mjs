@@ -12,6 +12,7 @@ import {
   reconcilePlaywrightProcessResult,
   renderQaSummary,
   safeDatabaseLintDiagnostic,
+  safeDatabaseLintDiagnostics,
   safeNpmAuditDiagnostic,
   sanitizePlaywrightReport,
   summarizeQaChecks,
@@ -189,8 +190,30 @@ test("pgTAP requires a valid plan and one observed result per planned assertion"
   assert.equal(assertionFailure.failed_tests, 1);
 });
 
-test("fourteen successful SQL diagnostics aggregate exactly 751 passing assertions", () => {
-  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 109, 39, 56, 37];
+test("interrupted pgTAP diagnostics identify the SQL file line and subprocess category without raw SQL", () => {
+  const sql = "begin;\nselect plan(3);\nselect ok(true, 'first');\nselect ok(true, 'second');\nselect is(1, 1, 'third');\nrollback;";
+  const output = "psql:<stdin>:4: ERROR:  42702: column reference is ambiguous\nCONTEXT: PL/pgSQL function public.synthetic_rpc() line 7 at SQL statement\nLINE 1: select private.student_email from private.synthetic_table";
+  const result = parsePgTapResult({
+    sourceFile: "supabase/tests/database/sample_test.sql",
+    sqlSource: sql,
+    output,
+    exitCode: 3,
+  });
+  assert.equal(result.status, "failed");
+  assert.equal(result.executed_tests, 0);
+  assert.equal(result.not_started_tests, 3);
+  assert.equal(result.sqlstate, "42702");
+  assert.equal(result.failures[0].source, "supabase/tests/database/sample_test.sql");
+  assert.equal(result.failures[0].line, 4);
+  assert.doesNotMatch(JSON.stringify(result), /private\.student_email|synthetic_table|SQL statement/);
+
+  const spawnFailure = parsePgTapResult({ sourceFile: "supabase/tests/database/sample_test.sql", sqlSource: sql, output: "", exitCode: 1, processErrorCode: "ETIMEDOUT" });
+  assert.equal(spawnFailure.failure_category, "subprocess_error");
+  assert.equal(spawnFailure.failures[0].process_error_category, "timeout");
+});
+
+test("fourteen successful SQL diagnostics aggregate exactly 764 passing assertions", () => {
+  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 122, 39, 56, 37];
   const records = plannedPerFile.map((count) => ({
     diagnostic: {
       status: "passed",
@@ -204,31 +227,32 @@ test("fourteen successful SQL diagnostics aggregate exactly 751 passing assertio
     processError: false,
   }));
 
-  assert.deepEqual(aggregatePgTapDiagnostics(records, 14, 751), {
+  assert.deepEqual(aggregatePgTapDiagnostics(records, 14, 764), {
     status: "passed",
     fileCount: 14,
-    executedAssertions: 751,
-    passedAssertions: 751,
+    executedAssertions: 764,
+    passedAssertions: 764,
     failedAssertions: 0,
   });
   assert.equal(aggregatePgTapDiagnostics(records.map((record, index) => index === 0
     ? { ...record, processStatus: 1 }
-    : record), 14, 751).status, "failed");
-  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 14, 751).status, "failed");
+    : record), 14, 764).status, "failed");
+  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 14, 764).status, "failed");
 });
 
-test("the isolated database runner uses guarded rollback-only psql and enforces the 751 assertion inventory", () => {
+test("the isolated database runner uses guarded rollback-only psql and enforces the 764 assertion inventory", () => {
   const runner = readFileSync(new URL("./qa-isolated-database.mjs", import.meta.url), "utf8");
   const diagnostics = readFileSync(new URL("./qa-diagnostics.mjs", import.meta.url), "utf8");
   const files = readdirSync(new URL("../supabase/tests/database/", import.meta.url)).filter((file) => file.endsWith(".sql"));
   const planned = files.reduce((sum, file) => sum + Number(readFileSync(new URL("../supabase/tests/database/" + file, import.meta.url), "utf8").match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0), 0);
   assert.equal(files.length, 14);
-  assert.equal(planned, 751);
+  assert.equal(planned, 764);
   assert.match(runner, /assertIsolatedQaEnvironment\(\{ projectRoot: QA_PROJECT_ROOT, requireServices: true, env \}\)/);
   assert.match(runner, /"docker", \["exec", "-i", QA_CONTAINER, "psql"/);
   assert.match(runner, /"--set=ON_ERROR_STOP=1"/);
+  assert.match(runner, /"--set=VERBOSITY=verbose"/);
   assert.match(runner, /diagnostic\.status !== "passed"/);
-  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 14, 751\)/);
+  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 14, 764\)/);
   assert.match(runner, /"--output-format", "json"/);
   assert.match(diagnostics, /diagnostic\.executed_tests/);
   assert.match(diagnostics, /diagnostic\.passed_tests/);
@@ -257,7 +281,7 @@ test("Phase 9D.3 growth source keeps tracking private and Campus Impact separate
   assert.match(qr, /from "qrcode"/);
   assert.match(qr, /toDataURL/);
   assert.doesNotMatch(qr, /api\.qrserver|chart\.googleapis/i);
-  assert.match(dbTest, /select plan\(109\)/);
+  assert.match(dbTest, /select plan\(122\)/);
   assert.match(migration, /p_referral_status text default null/);
   assert.match(migration, /admin_campus_ambassador_memberships_by_status/);
   assert.match(dbTest, /admin_campus_ambassador_memberships_by_status/);
@@ -273,7 +297,7 @@ test("an open ambassador cohort must close before activation and rejected transi
   const activateCohort = source.indexOf("'active')$$,\n  'administrator activates the in-date cohort after the programme is active and applications are closed'");
   assert.ok(rejectedDirectActivation >= 0 && rejectedDirectActivation < closeApplications);
   assert.ok(closeApplications < activateProgramme && activateProgramme < activateCohort);
-  assert.match(source, /select plan\(109\)/);
+  assert.match(source, /select plan\(122\)/);
 });
 
 test("Explore loading status uses a status role for its accessible busy label", () => {
@@ -307,13 +331,52 @@ test("Phase 9D covers volatile row-locking RPCs and student training, campaign, 
   assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_training\(uuid\) volatile/i);
   assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_campaigns\(uuid\) volatile/i);
   assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_tasks\(uuid, integer, integer, uuid\) volatile/i);
-  assert.match(foundation, /select plan\(109\)/);
+  assert.match(foundation, /select plan\(122\)/);
+  assert.match(foundation, /public\.resolve_campus_ambassador_tracking_link\(text\)/);
   for (const rpc of ["training", "campaigns", "tasks"]) {
     assert.match(foundation, new RegExp("public\\.my_campus_ambassador_" + rpc + "\\("));
   }
   assert.match(foundation, /select is\(jsonb_array_length\(public\.my_campus_ambassador_training/);
   assert.match(foundation, /select is\(jsonb_array_length\(public\.my_campus_ambassador_campaigns/);
   assert.match(foundation, /select is\(\(public\.my_campus_ambassador_tasks/);
+});
+
+test("forward recognition correction restores guarded retries and disambiguates effective RPCs", () => {
+  const correction = readFileSync(new URL("../supabase/migrations/20261231010000_campus_ambassador_qa_root_corrections.sql", import.meta.url), "utf8");
+  const recognition = readFileSync(new URL("../supabase/migrations/20261230050000_campus_ambassador_recognition.sql", import.meta.url), "utf8");
+  const phaseTest = readFileSync(new URL("../supabase/tests/database/phase_9d_campus_ambassador_test.sql", import.meta.url), "utf8");
+  assert.match(correction, /returning completion_review\.id into v_review_id/i);
+  assert.match(correction, /where r\.membership_id=v_member\.id and r\.status='changes_requested'[\s\S]*?for update/i);
+  assert.match(correction, /v_review\.status not in\('pending','changes_requested'\)/);
+  assert.match(correction, /p_decision is null or p_decision not in/);
+  assert.match(correction, /p_status is null or p_status not in/);
+  assert.match(correction, /where certificate\.id=p_certificate[\s\S]*?for update of certificate/i);
+  assert.match(correction, /where referral_code_row\.id=v_link\.referral_code_id/);
+  assert.match(correction, /where x\.id=v_link\.membership_id[\s\S]*?for share/i);
+  assert.match(correction, /grant execute on function public\.resolve_campus_ambassador_tracking_link\(text\) to anon,authenticated/);
+  const reconcileDefinitions = [...recognition.matchAll(/create or replace function public\.admin_reconcile_campus_ambassador_achievements/gi)];
+  assert.equal(reconcileDefinitions.length, 2);
+  assert.match(recognition.slice(reconcileDefinitions.at(-1).index), /return private\.reconcile_campus_ambassador_achievements\(p_membership,u\)/);
+  assert.match(recognition.slice(reconcileDefinitions.at(-1).index), /has_role\('administrator'\)/);
+  assert.match(recognition.slice(reconcileDefinitions.at(-1).index), /achievements_enabled/);
+  assert.match(phaseTest, /'null completion decisions are rejected before state mutation'/);
+  assert.match(phaseTest, /'null appeal decisions are rejected before state mutation'/);
+});
+
+test("privacy request SQL keeps private inspection owner-only and restores caller identity before RPCs", () => {
+  const source = readFileSync(new URL("../supabase/tests/database/account_privacy_requests_test.sql", import.meta.url), "utf8");
+  assert.match(source, /select plan\(37\)/);
+  assert.match(source, /not has_table_privilege\('authenticated','private\.account_privacy_requests','select'\)/);
+  const cancellation = source.indexOf("select ok(public.cancel_account_privacy_request((select id from privacy_test_request))");
+  const stateInspection = source.indexOf("select is((select state from private.account_privacy_requests", cancellation);
+  const nextCallerRpc = source.indexOf("select is(public.create_account_privacy_request('data_access'", stateInspection);
+  assert.ok(cancellation > 0 && stateInspection > cancellation && nextCallerRpc > stateInspection);
+  assert.match(source.slice(cancellation, stateInspection), /reset role\s*;/i);
+  assert.match(source.slice(stateInspection, nextCallerRpc), /set local role authenticated[\s\S]*?request\.jwt\.claim\.sub='10000000-0000-4000-8000-000000000001'/);
+  const review = source.indexOf("select ok(public.admin_review_account_privacy_request");
+  const reviewerInspection = source.indexOf("select is((select state from private.account_privacy_requests", review);
+  assert.ok(review > 0 && reviewerInspection > review);
+  assert.match(source.slice(review, reviewerInspection), /reset role\s*;/i);
 });
 
 test("focused Playwright summaries keep only safe HTTP expectation details and redact private content", () => {
@@ -330,28 +393,62 @@ test("focused Playwright summaries keep only safe HTTP expectation details and r
 
 test("database lint and npm audit failures expose only privacy-safe root-cause fields", () => {
   assert.deepEqual(safeDatabaseLintDiagnostic("ERROR: 42702: ambiguous identifier in function public.synthetic_rpc() at line 17\nsupabase/migrations/20261230010000_campus_ambassador_workspace.sql"), {
-    migration: "20261230010000_campus_ambassador_workspace.sql",
+    id: "DBLINT-001",
+    migration: "supabase/migrations/20261230010000_campus_ambassador_workspace.sql",
     routine: "public.synthetic_rpc",
     line: 17,
     sqlstate: "42702",
     category: "ambiguous_identifier",
   });
-  assert.deepEqual(safeDatabaseLintDiagnostic("lint child exited without structured output"), { category: "diagnostic_unavailable" });
+  assert.deepEqual(safeDatabaseLintDiagnostic("lint child exited without structured output"), { id: "DBLINT-001", category: "diagnostic_unavailable" });
   assert.deepEqual(safeDatabaseLintDiagnostic(JSON.stringify([{
     function: "public.synthetic_rpc()",
     issues: [
       { level: "warning", message: "warning detail omitted", sqlState: "01000", statement: { lineNumber: "6" } },
       { level: "error", message: "sensitive SQL text must not be emitted", sqlState: "42702", statement: { lineNumber: "17", text: "sensitive statement" } },
     ],
-  }])), { routine: "public.synthetic_rpc", line: 17, sqlstate: "42702", category: "ambiguous_identifier" });
+  }])), { id: "DBLINT-001", routine: "public.synthetic_rpc", line: 17, sqlstate: "42702", category: "ambiguous_identifier" });
   assert.deepEqual(safeDatabaseLintDiagnostic(JSON.stringify({
     warning: "untrusted output omitted",
     result: JSON.stringify([{ function: "private.synthetic_rpc()", issues: [{ level: "error", sqlState: "42883", statement: { lineNumber: "23" } }] }]),
-  })), { routine: "private.synthetic_rpc", line: 23, sqlstate: "42883", category: "undefined_function" });
+  })), { id: "DBLINT-001", routine: "private.synthetic_rpc", line: 23, sqlstate: "42883", category: "undefined_function" });
   assert.deepEqual(safeNpmAuditDiagnostic("npm error audit endpoint returned an error (ENOTFOUND)"), { kind: "registry_unavailable", code: "ENOTFOUND", category: "network_error" });
   assert.deepEqual(safeNpmAuditDiagnostic(JSON.stringify({ error: { code: "EAI_AGAIN", summary: "registry unavailable" } })), { kind: "audit_service_error", code: "EAI_AGAIN", category: "tool_error" });
   const audit = safeNpmAuditDiagnostic(JSON.stringify({ metadata: { vulnerabilities: { total: 1 } }, vulnerabilities: { sample: { severity: "high", range: "<2.3.4", via: [{ title: "Sample advisory", url: "https://github.com/advisories/GHSA-abcd-efgh-ijkl" }] } } }));
   assert.deepEqual(audit, { kind: "vulnerability_report", total: 1, items: [{ name: "sample", severity: "high", range: "<2.3.4", advisories: ["GHSA-abcd-efgh-ijkl"] }] });
+});
+
+test("database lint reports every error with the latest migration and function declaration line", () => {
+  const output = JSON.stringify([
+    { function: "public.synthetic_one()", issues: [
+      { level: "error", message: "private content omitted", sqlState: "42702", statement: { lineNumber: "8", text: "sensitive statement" } },
+      { level: "warning", message: "warning omitted", sqlState: "01000", statement: { lineNumber: "9" } },
+    ] },
+    { function: "private.synthetic_two(uuid)", issues: [
+      { level: "error", message: "private content omitted", sqlState: "42703", statement: { lineNumber: "12", text: "sensitive statement" } },
+    ] },
+  ]);
+  const migrations = [
+    { path: "supabase/migrations/20261201000000_old.sql", content: "create or replace function public.synthetic_one() returns void language sql as $$ select 1 $$;" },
+    { path: "supabase/migrations/20261202000000_new.sql", content: "-- heading\n\ncreate or replace function public.synthetic_one() returns void language sql as $$ select 1 $$;\ncreate or replace function private.synthetic_two(p_id uuid) returns void language sql as $$ select 1 $$;" },
+  ];
+  const findings = safeDatabaseLintDiagnostics(output, migrations);
+  assert.deepEqual(findings, [
+    { id: "DBLINT-001", routine: "public.synthetic_one", migration: "supabase/migrations/20261202000000_new.sql", line: 8, functionLine: 3, sqlstate: "42702", category: "ambiguous_identifier" },
+    { id: "DBLINT-002", routine: "private.synthetic_two", migration: "supabase/migrations/20261202000000_new.sql", line: 12, functionLine: 4, sqlstate: "42703", category: "undefined_column" },
+  ]);
+  assert.doesNotMatch(JSON.stringify(findings), /private content|sensitive statement|email|JWT/);
+});
+
+test("Playwright diagnostics retain a sanitized exact route and safe page-state categories", () => {
+  const report = sanitizePlaywrightReport({ discoveredTests: 1, passedTests: 0, failedTests: 1, skippedTests: 0,
+    tests: [{ status: "failed", title: "safe test", source: "tests/e2e/phase9d4-recognition.spec.ts", line: 75,
+      category: "assertion_mismatch", route: "/admin/ambassadors/recognition?token=secret", expectedState: "recognition_review",
+      actualState: "recognition_unavailable", detail: "owner@example.invalid https://example.invalid/private?token=secret" }] });
+  assert.equal(report.failures[0].route, "/admin/ambassadors/recognition");
+  assert.equal(report.failures[0].expected_state, "recognition_review");
+  assert.equal(report.failures[0].actual_state, "recognition_unavailable");
+  assert.doesNotMatch(JSON.stringify(report), /owner@example\.invalid|example\.invalid|secret/);
 });
 
 test("REST authorization test requests explicit Supabase status JSON and fixed workdir", () => {

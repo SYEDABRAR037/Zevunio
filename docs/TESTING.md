@@ -435,4 +435,4 @@ On the preferred development checkout, Flutter 3.44.2/Dart 3.12.2 analysis passe
 
 ## Phase 9A–9C production-readiness source tests
 
-Run `npm run test:production-config` and `npm run test:production-privacy` for stateless validator and source-boundary tests. Flutter privacy UI tests are in `apps/mobile/test/privacy_screen_test.dart`. These do not apply or execute `20261231000000_account_privacy_requests.sql`. The source inventory is 69 migrations, 14 SQL files and 751 planned assertions. Database validation remains restricted to the marker-verified disposable project after explicit authorization.
+Run `npm run test:production-config` and `npm run test:production-privacy` for stateless validator and source-boundary tests. Flutter privacy UI tests are in `apps/mobile/test/privacy_screen_test.dart`. These do not apply or execute the account-privacy migration. After the consolidated QA correction migration, current source inventory is 70 migrations, 14 SQL files and 764 planned assertions. Database validation remains restricted to the marker-verified disposable project after explicit authorization.

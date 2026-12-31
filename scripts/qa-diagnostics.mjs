@@ -7,7 +7,8 @@ const CHECKPOINTS = Object.freeze({
   notifications: { prefix: "NOTIFY", total: 5, source: "scripts/test-notification-worker.mjs" },
   institution_importer: { prefix: "IMPORT", total: 3, source: "scripts/test-institution-directory-import.mjs" },
 });
-const CATEGORIES = new Set(["assertion_mismatch","timeout","navigation_error","network_error","database_error","permission_denied","unique_violation","setup_error","subprocess_error","test_failure","unknown_failure","not_run"]);
+const CATEGORIES = new Set(["assertion_mismatch","timeout","navigation_error","network_error","database_error","ambiguous_identifier","syntax_error","undefined_column","undefined_function","undefined_table","sql_lint_error","diagnostic_unavailable","permission_denied","unique_violation","setup_error","subprocess_error","test_failure","unknown_failure","not_run"]);
+const PAGE_STATES = new Set(["login","student_recognition","recognition_review","recognition_unavailable","access_denied","not_found","error_state","empty_state","other"]);
 const GROUPS = new Set(["database","database_importer","database_pgtap","rest_storage","notifications","playwright","institution_search","retention","lint","typecheck","build","review_communications","request_auth_header","qa_isolation","academic_catalog","search_matrix","database_lint","database_types","migration_list","dependency_audit","performance","other_check"]);
 const SQL_ASSERTIONS = new Set(["ok","is","isnt","like","unlike","throws_ok","throws_like","throws_matching","lives_ok","results_eq","results_ne","set_eq","bag_eq","cmp_ok","has_table","has_function","has_column","has_role","has_schema","has_index","has_trigger","has_type","has_extension","can","can_ok","is_empty","isnt_empty"]);
 
@@ -33,10 +34,21 @@ function sourcePath(value, kind = "script") {
   if (typeof value !== "string" || value.includes("..") || value.startsWith("/") || value.includes("\\")) return undefined;
   const pattern = kind === "sql"
     ? /^supabase\/tests\/database\/[A-Za-z0-9_-]+\.sql$/
+    : kind === "migration"
+      ? /^supabase\/migrations\/\d{14}_[A-Za-z0-9_-]+\.sql$/
     : kind === "playwright"
       ? /^tests\/e2e\/[A-Za-z0-9_./-]+\.(?:spec|test)\.[cm]?[jt]sx?$/
       : /^scripts\/[A-Za-z0-9_.-]+\.mjs$/;
   return pattern.test(value) ? value : undefined;
+}
+function routePath(value) {
+  if (typeof value !== "string" || value.length > 2048) return undefined;
+  let path;
+  try { path = new URL(value, "http://127.0.0.1").pathname; } catch { return undefined; }
+  path = path.replace(/\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?=\/|$)/gi, "/[id]")
+    .replace(/\/[a-f0-9]{40,}(?=\/|$)/gi, "/[token]")
+    .replace(/\/\d{2,}(?=\/|$)/g, "/[id]");
+  return /^\/(?:[A-Za-z0-9_-]+|\[[A-Za-z0-9_]+\])(?:\/(?:[A-Za-z0-9_-]+|\[[A-Za-z0-9_]+\]))*\/?$/.test(path) ? path : undefined;
 }
 function category(value) { return typeof value === "string" && CATEGORIES.has(value) ? value : undefined; }
 function status(value) { return ["passed","failed","skipped","not_run","blocked"].includes(value) ? value : "not_run"; }
@@ -74,7 +86,7 @@ function validate(input) {
   }
   const rawFiles = value(input, "sourceFiles", "source_files");
   if (Array.isArray(rawFiles)) {
-    const files = [...new Set(rawFiles.map((item) => sourcePath(item, String(item).startsWith("supabase/") ? "sql" : "script")).filter(Boolean))].slice(0, 100);
+    const files = [...new Set(rawFiles.map((item) => sourcePath(item, String(item).startsWith("supabase/migrations/") ? "migration" : String(item).startsWith("supabase/") ? "sql" : "script")).filter(Boolean))].slice(0, 100);
     if (files.length) out.source_files = files;
   }
   if (Array.isArray(input.failures)) {
@@ -83,11 +95,18 @@ function validate(input) {
       const item = {};
       if (typeof entry.id === "string" && /^[A-Z][A-Z0-9_-]{1,63}$/.test(entry.id)) item.id = entry.id;
       const entryTitle = title(entry.title); if (entryTitle) item.title = entryTitle;
-      const source = sourcePath(entry.source, String(entry.source ?? "").startsWith("supabase/") ? "sql" : String(entry.source ?? "").startsWith("scripts/") ? "script" : "playwright");
+      const source = sourcePath(entry.source, String(entry.source ?? "").startsWith("supabase/migrations/") ? "migration" : String(entry.source ?? "").startsWith("supabase/") ? "sql" : String(entry.source ?? "").startsWith("scripts/") ? "script" : "playwright");
       if (source) item.source = source;
+      const migration = sourcePath(entry.migration, "migration"); if (migration) item.migration = migration;
       const line = integer(entry.line, 1, 1_000_000); if (line !== undefined) item.line = line;
+      const functionLine = integer(value(entry, "functionLine", "function_line"), 1, 1_000_000); if (functionLine !== undefined) item.function_line = functionLine;
       const itemCategory = category(value(entry, "category", "category")); if (itemCategory) item.category = itemCategory;
       if (typeof entry.sqlstate === "string" && /^[0-9A-Z]{5}$/.test(entry.sqlstate)) item.sqlstate = entry.sqlstate;
+      const route = routePath(entry.route); if (route) item.route = route;
+      if (PAGE_STATES.has(value(entry, "expectedState", "expected_state"))) item.expected_state = value(entry, "expectedState", "expected_state");
+      if (PAGE_STATES.has(value(entry, "actualState", "actual_state"))) item.actual_state = value(entry, "actualState", "actual_state");
+      const processErrorCategory = value(entry, "processErrorCategory", "process_error_category");
+      if (["spawn_error", "permission_error", "timeout", "buffer_limit", "subprocess_error"].includes(processErrorCategory)) item.process_error_category = processErrorCategory;
       const nestedExpected = value(entry, "expectedHttpStatus", "expected_http_status");
       if (typeof nestedExpected === "number" && nestedExpected >= 100 && nestedExpected <= 599) item.expected_http_status = nestedExpected;
       else if (nestedExpected === "2xx" || nestedExpected === "non-2xx") item.expected_http_status = nestedExpected;
@@ -133,7 +152,8 @@ function checkpointIds(group) {
 }
 function failureInfo(output, exitCode, signal) {
   const value = String(output ?? "");
-  const sqlstate = value.match(/\bSQLSTATE(?:\s*[:=]\s*|\s+)([0-9A-Z]{5})\b/i)?.[1]?.toUpperCase();
+  const sqlstate = value.match(/\bSQLSTATE(?:\s*[:=]\s*|\s+)([0-9A-Z]{5})\b/i)?.[1]?.toUpperCase()
+    ?? value.match(/\b(?:ERROR|FATAL|PANIC):\s*([0-9A-Z]{5}):/i)?.[1]?.toUpperCase();
   if (sqlstate === "57014") return { failureCategory: "timeout", sqlstate };
   if (sqlstate === "42501") return { failureCategory: "permission_denied", sqlstate };
   if (sqlstate === "23505") return { failureCategory: "unique_violation", sqlstate };
@@ -204,7 +224,14 @@ export function mapPgTapAssertionLines(sqlSource) {
   }
   return lines;
 }
-export function parsePgTapResult({ sourceFile, sqlSource, output, exitCode, signal }) {
+function subprocessErrorCategory(code) {
+  if (code === "ENOENT") return "spawn_error";
+  if (code === "EACCES" || code === "EPERM") return "permission_error";
+  if (code === "ETIMEDOUT") return "timeout";
+  if (code === "ENOBUFS") return "buffer_limit";
+  return typeof code === "string" && /^[A-Z][A-Z0-9_]{1,31}$/.test(code) ? "subprocess_error" : undefined;
+}
+export function parsePgTapResult({ sourceFile, sqlSource, output, exitCode, signal, processErrorCode }) {
   const source = sourcePath(sourceFile, "sql");
   const text = String(output ?? "");
   const lines = mapPgTapAssertionLines(sqlSource);
@@ -228,6 +255,15 @@ export function parsePgTapResult({ sourceFile, sqlSource, output, exitCode, sign
   const expectedValue = expectedValueMatch ? Number(expectedValueMatch[1]) : undefined;
   const ids = notOkIds.map((id) => "PGTAP-" + basename(source ?? "unknown.sql", ".sql").toUpperCase().replace(/[^A-Z0-9]+/g, "_") + "-" + String(id).padStart(3, "0"));
   const failures = notOkIds.map((id, index) => ({ id: ids[index], source, line: lines[id - 1], category: info.failureCategory ?? "assertion_mismatch", sqlstate: info.sqlstate, expectedValue, actualValue }));
+  const interruptedLine = Number(text.match(/\bpsql:<stdin>:(\d+):\s*(?:ERROR|FATAL|PANIC):/i)?.[1]
+    ?? text.match(/\bstdin:(\d+):\s*(?:ERROR|FATAL|PANIC):/i)?.[1]);
+  const errorCategory = subprocessErrorCategory(processErrorCode);
+  if (failedRun && !assertionFailure && (exitCode !== 0 || signal || processErrorCode || !hasCompleteTapOutput)) {
+    const id = "PGTAP-" + basename(source ?? "unknown.sql", ".sql").toUpperCase().replace(/[^A-Z0-9]+/g, "_") + "-INTERRUPTED";
+    failures.push({ id, source, line: Number.isInteger(interruptedLine) && interruptedLine > 0 ? interruptedLine : lines[executedTests],
+      category: info.failureCategory ?? (errorCategory ? "subprocess_error" : "setup_error"), sqlstate: info.sqlstate,
+      processErrorCategory: errorCategory });
+  }
   return validate({
     group: "database_pgtap", substage: "pgtap", name: source ? basename(source) : "pgTAP SQL file",
     status: failedRun ? "failed" : "passed", exitCode, signal,
@@ -236,7 +272,7 @@ export function parsePgTapResult({ sourceFile, sqlSource, output, exitCode, sign
     failedTests: notOkIds.length,
     skippedTests: 0,
     notStartedTests: Math.max(0, planned - executedTests),
-    failedTestIds: ids, failureCategory, sqlstate: info.sqlstate,
+    failedTestIds: ids, failureCategory: errorCategory ? "subprocess_error" : failureCategory, sqlstate: info.sqlstate,
     sourceFiles: source ? [source] : [], failures,
   });
 }
@@ -280,7 +316,7 @@ export function parseSafeFailure(output, { exitCode, signal } = {}) {
   const info = failureInfo(output, exitCode ?? 1, signal);
   return validate({ group: "other_check", status: "failed", exitCode, signal, failureCategory: info.failureCategory, sqlstate: info.sqlstate, expectedHttpStatus: info.expectedHttpStatus, actualHttpStatus: info.actualHttpStatus });
 }
-export function safeDatabaseLintDiagnostic(output) {
+function parseLintResults(output) {
   const text = String(output ?? "");
   let lintResult;
   try {
@@ -292,7 +328,7 @@ export function safeDatabaseLintDiagnostic(output) {
   const pending = [lintResult];
   const visited = new Set();
   while (pending.length && visited.size < 500) {
-    const item = pending.pop();
+    const item = pending.shift();
     if (!item || typeof item !== "object" || visited.has(item)) continue;
     visited.add(item);
     if (!Array.isArray(item) && Array.isArray(item.issues) && typeof item.function === "string") lintResults.push(item);
@@ -306,51 +342,63 @@ export function safeDatabaseLintDiagnostic(output) {
       }
     }
   }
-  const lintFindings = lintResults.flatMap((result) => result.issues.map((issue) => ({ result, issue })))
-    .filter(({ issue }) => issue && typeof issue === "object");
-  const lintFinding = lintFindings.find(({ issue }) => issue.level === "error") ?? lintFindings[0];
-  if (lintFinding) {
-    const { result, issue } = lintFinding;
-    const functionName = result.function.match(/\b((?:public|private)\.[A-Za-z_][A-Za-z0-9_$]*)\s*\(/i)?.[1]
-      ?? result.function.match(/\b((?:public|private)\.[A-Za-z_][A-Za-z0-9_$]*)\b/i)?.[1];
-    const routine = functionName;
-    const lineValue = issue.statement?.lineNumber;
-    const line = typeof lineValue === "string" && /^\d{1,7}$/.test(lineValue) ? Number(lineValue) : lineValue;
-    const rawState = issue.sqlState ?? issue.sqlstate;
-    const sqlstate = typeof rawState === "string" && /^[0-9A-Z]{5}$/.test(rawState) ? rawState : undefined;
-    const category = sqlstate === "42702" ? "ambiguous_identifier"
-      : sqlstate === "42601" ? "syntax_error"
-        : sqlstate === "42703" ? "undefined_column"
-          : sqlstate === "42883" ? "undefined_function"
-            : sqlstate === "42P01" ? "undefined_table"
-              : sqlstate === "42501" ? "permission_denied"
-                : sqlstate ? "database_error" : "sql_lint_error";
-    return {
-      ...(routine ? { routine } : {}),
-      ...(Number.isInteger(line) && line > 0 && line <= 1_000_000 ? { line } : {}),
-      ...(sqlstate ? { sqlstate } : {}),
-      category,
-    };
-  }
-  const sqlstate = text.match(/\b(?:SQLSTATE(?:\s+code)?\s*[:=]?|ERROR\s*:?\s*)([0-9A-Z]{5})\b/i)?.[1]?.toUpperCase();
-  const migration = text.match(/\b(202\d{10,}_[A-Za-z0-9_-]+\.sql)\b/i)?.[1];
-  const routine = text.match(/\b(?:function|procedure|routine)\s+["']?((?:public|private)\.[A-Za-z_][A-Za-z0-9_$]*)["']?\s*\(/i)?.[1]
-    ?? text.match(/\b((?:public|private)\.[A-Za-z_][A-Za-z0-9_$]*)\s*\(/i)?.[1];
-  const line = Number(text.match(/\b(?:at\s+)?line\s*[:=]?\s*(\d+)\b/i)?.[1]);
-  const category = sqlstate === "42702" ? "ambiguous_identifier"
+  return lintResults;
+}
+function parseLintCategory(sqlstate) {
+  return sqlstate === "42702" ? "ambiguous_identifier"
     : sqlstate === "42601" ? "syntax_error"
       : sqlstate === "42703" ? "undefined_column"
         : sqlstate === "42883" ? "undefined_function"
           : sqlstate === "42P01" ? "undefined_table"
             : sqlstate === "42501" ? "permission_denied"
-              : sqlstate ? "database_error" : /\b(?:ERROR|FATAL):/i.test(text) ? "sql_lint_error" : "diagnostic_unavailable";
-  return {
-    ...(migration ? { migration } : {}),
-    ...(routine ? { routine } : {}),
-    ...(Number.isInteger(line) && line > 0 && line <= 1_000_000 ? { line } : {}),
-    ...(sqlstate ? { sqlstate } : {}),
-    category,
-  };
+              : sqlstate ? "database_error" : "sql_lint_error";
+}
+function latestRoutineDefinition(routine, migrationSources) {
+  if (typeof routine !== "string" || !Array.isArray(migrationSources)) return undefined;
+  const escaped = routine.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp("^[\\t ]*create\\s+or\\s+replace\\s+function\\s+" + escaped + "\\s*\\(", "gim");
+  let latest;
+  for (const candidate of migrationSources) {
+    const migration = sourcePath(candidate?.path, "migration");
+    if (!migration || typeof candidate?.content !== "string") continue;
+    const definitions = [...candidate.content.matchAll(pattern)];
+    if (definitions.length) latest = { migration, functionLine: candidate.content.slice(0, definitions.at(-1).index).split(/\r?\n/).length };
+  }
+  return latest;
+}
+export function safeDatabaseLintDiagnostics(output, migrationSources = []) {
+  const text = String(output ?? "");
+  const errors = parseLintResults(text).flatMap((result) => result.issues
+    .filter((issue) => issue && typeof issue === "object" && issue.level === "error")
+    .map((issue) => ({ result, issue })));
+  const findings = errors.slice(0, 100).map(({ result, issue }, index) => {
+    const routine = result.function.match(/\b((?:public|private)\.[A-Za-z_][A-Za-z0-9_$]*)\s*\(/i)?.[1]
+      ?? result.function.match(/\b((?:public|private)\.[A-Za-z_][A-Za-z0-9_$]*)\b/i)?.[1];
+    const rawLine = issue.statement?.lineNumber;
+    const line = typeof rawLine === "string" && /^\d{1,7}$/.test(rawLine) ? Number(rawLine) : rawLine;
+    const rawState = issue.sqlState ?? issue.sqlstate;
+    const sqlstate = typeof rawState === "string" && /^[0-9A-Z]{5}$/.test(rawState) ? rawState : undefined;
+    const definition = latestRoutineDefinition(routine, migrationSources);
+    return { id: "DBLINT-" + String(index + 1).padStart(3, "0"), ...(routine ? { routine } : {}),
+      ...(definition?.migration ? { migration: definition.migration } : {}),
+      ...(Number.isInteger(line) && line > 0 && line <= 1_000_000 ? { line } : {}),
+      ...(definition?.functionLine ? { functionLine: definition.functionLine } : {}),
+      ...(sqlstate ? { sqlstate } : {}), category: parseLintCategory(sqlstate) };
+  });
+  if (findings.length) return findings;
+  const sqlstate = text.match(/\b(?:SQLSTATE(?:\s+code)?\s*[:=]?|ERROR\s*:?\s*)([0-9A-Z]{5})\b/i)?.[1]?.toUpperCase();
+  const migration = text.match(/\b(202\d{10,}_[A-Za-z0-9_-]+\.sql)\b/i)?.[1];
+  const routine = text.match(/\b(?:function|procedure|routine)\s+["']?((?:public|private)\.[A-Za-z_][A-Za-z0-9_$]*)["']?\s*\(/i)?.[1]
+    ?? text.match(/\b((?:public|private)\.[A-Za-z_][A-Za-z0-9_$]*)\s*\(/i)?.[1];
+  const line = Number(text.match(/\b(?:at\s+)?line\s*[:=]?\s*(\d+)\b/i)?.[1]);
+  const definition = latestRoutineDefinition(routine, migrationSources);
+  return [{ id: "DBLINT-001", ...(migration ? { migration: "supabase/migrations/" + migration } : definition?.migration ? { migration: definition.migration } : {}),
+    ...(routine ? { routine } : {}), ...(Number.isInteger(line) && line > 0 && line <= 1_000_000 ? { line } : {}),
+    ...(definition?.functionLine ? { functionLine: definition.functionLine } : {}), ...(sqlstate ? { sqlstate } : {}),
+    category: sqlstate ? parseLintCategory(sqlstate) : /\b(?:ERROR|FATAL):/i.test(text) ? "sql_lint_error" : "diagnostic_unavailable" }];
+}
+export function safeDatabaseLintDiagnostic(output, migrationSources = []) {
+  return safeDatabaseLintDiagnostics(output, migrationSources)[0] ?? { category: "diagnostic_unavailable" };
 }
 function firstJsonObject(text) {
   const start = text.indexOf("{");
@@ -443,6 +491,9 @@ export function sanitizePlaywrightReport(input) {
     const safeTitle = title(row.title); if (safeTitle) item.title = safeTitle;
     const source = sourcePath(row.source, "playwright"); if (source) item.source = source;
     const line = integer(row.line, 1, 1_000_000); if (line !== undefined) item.line = line;
+    const route = routePath(row.route); if (route) item.route = route;
+    if (PAGE_STATES.has(value(row, "expectedState", "expected_state"))) item.expected_state = value(row, "expectedState", "expected_state");
+    if (PAGE_STATES.has(value(row, "actualState", "actual_state"))) item.actual_state = value(row, "actualState", "actual_state");
     const detail = title(row.detail); if (detail) item.detail = detail;
     failures.push(item);
   }
@@ -489,6 +540,10 @@ export function renderQaSummary(input) {
     lines.push("| " + (item.name ?? item.group) + " | " + item.status + " | " + count("discovered_tests") + " | " + count("executed_tests") + " | " + count("passed_tests") + " | " + count("failed_tests") + " | " + count("skipped_tests") + " | " + count("not_started_tests") + " | " + (title(ids) ?? "—") + " | " + (item.failure_category ?? "—") + " | " + (item.duration_ms ?? "—") + " ms |");
     for (const failure of item.failures ?? []) {
       const fields = [failure.id, failure.source, failure.line ? "line " + failure.line : undefined, failure.category, failure.sqlstate ? "SQLSTATE " + failure.sqlstate : undefined,
+        failure.migration, failure.function_line ? "function line " + failure.function_line : undefined,
+        failure.route, failure.expected_state ? "expected state " + failure.expected_state : undefined,
+        failure.actual_state ? "actual state " + failure.actual_state : undefined,
+        failure.process_error_category ? "process error " + failure.process_error_category : undefined,
         failure.expected_http_status !== undefined ? "expected HTTP " + failure.expected_http_status : undefined,
         failure.actual_http_status !== undefined ? "actual HTTP " + failure.actual_http_status : undefined,
         failure.expected_value !== undefined ? "expected value " + failure.expected_value : undefined,
