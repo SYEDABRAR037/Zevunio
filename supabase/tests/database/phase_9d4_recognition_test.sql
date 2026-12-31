@@ -111,9 +111,11 @@ select ok(not has_table_privilege('authenticated','private.campus_ambassador_lea
 select ok(has_function_privilege('authenticated','public.set_my_campus_ambassador_leaderboard_consent(uuid,boolean,text,boolean)','execute')
   and not has_function_privilege('anon','public.set_my_campus_ambassador_leaderboard_consent(uuid,boolean,text,boolean)','execute'),
   'leaderboard consent changes require an authenticated eligible member');
-select ok(position('counts.total<5' in pg_get_functiondef('public.my_campus_ambassador_leaderboard(text,uuid,integer,integer)'::regprocedure))>0,
+select ok(pg_get_functiondef('public.my_campus_ambassador_leaderboard(text,uuid,integer,integer)'::regprocedure)
+    ~* 'counts\.total[[:space:]]*<[[:space:]]*5',
   'leaderboards suppress scopes below five opted-in eligible members');
-select ok(position('not exists(select 1 from private.campus_ambassador_impact_ledger reversed where reversed.reverses_entry_id=l.id)' in pg_get_functiondef('public.my_campus_ambassador_leaderboard(text,uuid,integer,integer)'::regprocedure))>0,
+select ok(pg_get_functiondef('public.my_campus_ambassador_leaderboard(text,uuid,integer,integer)'::regprocedure)
+    ~* 'not[[:space:]]+exists[[:space:]]*\([[:space:]]*select[[:space:]]+1[[:space:]]+from[[:space:]]+private\.campus_ambassador_impact_ledger[[:space:]]+as[[:space:]]+reversed[[:space:]]+where[[:space:]]+reversed\.reverses_entry_id[[:space:]]*=[[:space:]]*ledger\.id[[:space:]]*\)',
   'reversed Impact Score awards are excluded from rankings');
 select ok(position('private.campus_ambassador_achievement_awards' in pg_get_functiondef('public.my_campus_ambassador_leaderboard(text,uuid,integer,integer)'::regprocedure))>0,
   'leaderboard rows expose only active recognition badge labels alongside consented aliases');

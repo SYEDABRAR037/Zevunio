@@ -79,10 +79,13 @@ test("public certificate verification uses a server-only rate-limited boundary a
 test("leaderboard requires alias consent, suppresses small groups, and excludes reversed score awards", () => {
   assert.match(migration, /public_alias text check/);
   assert.match(migration, /withdrawn_at/);
-  assert.match(migration, /counts\.total<5/);
-  assert.match(migration, /reversed\.reverses_entry_id=l\.id/);
-  assert.match(migration, /'badges',coalesce/);
-  assert.match(migration, /public\.my_campus_ambassador_leaderboard\(p_scope text/);
+  assert.match(leaderboardFix, /counts\.total\s*<\s*5/i);
+  assert.match(leaderboardFix, /not\s+exists\s*\(\s*select\s+1\s+from\s+private\.campus_ambassador_impact_ledger\s+as\s+reversed\s+where\s+reversed\.reverses_entry_id\s*=\s*ledger\.id\s*\)/i);
+  assert.match(testSql, /counts\\\.total\[\[:space:\]\]\*<\[\[:space:\]\]\*5/);
+  assert.match(testSql, /reverses_entry_id\[\[:space:\]\]\*=\[\[:space:\]\]\*ledger\\\.id/);
+  assert.doesNotMatch(testSql, /reverses_entry_id=l\.id/);
+  assert.match(leaderboardFix, /'badges',\s*coalesce/i);
+  assert.match(leaderboardFix, /public\.my_campus_ambassador_leaderboard\(\s*p_scope text/i);
   assert.match(leaderboardFix, /ranked as \([\s\S]*?from scores as s/i);
   assert.match(leaderboardFix, /private\.is_active_campus_ambassador\(m\.applicant_user_id, m\.cohort_id\)/i);
   assert.match(leaderboardFix, /'minimum', 5[\s\S]*?ranked\.row_no between o \+ 1 and o \+ n/i);
