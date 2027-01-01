@@ -51,6 +51,16 @@ function runHelper({ home, temp, envFile, wrongPath = false }) {
 try {
   const workflowText = readFileSync(workflowPath, 'utf8');
   assert.match(workflowText, /options:\n\s+- emulator-only\n/);
+  assert.equal(
+    [...workflowText.matchAll(/refs\/heads\/feature\/phase-9d-campus-ambassador/g)].length,
+    2,
+    'both Android workflow scopes must accept the current Phase 9D branch',
+  );
+  assert.equal(
+    [...workflowText.matchAll(/refs\/heads\/feature\/phase-8-flutter-mobile-app/g)].length,
+    2,
+    'both Android workflow scopes must preserve the original Phase 8 branch',
+  );
   assert.match(workflowText, /  emulator-only:\n[\s\S]*?if: inputs\.scope == 'emulator-only'/);
   assert.match(workflowText, /  android:\n\s+if: inputs\.scope != 'emulator-only'/);
   const emulatorJobStart = workflowText.indexOf('  emulator-only:\n');

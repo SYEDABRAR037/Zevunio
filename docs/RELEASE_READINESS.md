@@ -2,6 +2,8 @@
 
 This document is a planning checklist. It does not authorize deployment, paid subscriptions, provider activation, production document intake, or app-store submission.
 
+The consolidated [initial launch owner-approval packet](INITIAL_LAUNCH_OWNER_APPROVALS.md) now gathers proposed privacy, account deletion, scanner, retention, backup, administrator, monitoring, support, provider, and Android decisions with alternatives and required evidence. It records no legal approval or production authorization. The adult-only initial-registration approach remains provisional, and all relevant feature gates remain disabled.
+
 ## Latest privacy/security source checkpoint
 
 Additional source primitives now cover signed timestamped trusted-proxy context, a distinct database rate-limit HMAC key, a privacy/export/erasure policy gate, an export field allowlist and authenticated short-lived envelope, a planning-only erasure order, a fail-closed ClamAV `INSTREAM` adapter with synthetic mock coverage, CSP candidate centralization, and read-only backup/tombstone planning tools. The production configuration preflight now requires explicit abuse-control, administrator-MFA, direct-origin and log-redaction attestations while keeping export, erasure, scanning and real media intake disabled.
@@ -9,6 +11,16 @@ Additional source primitives now cover signed timestamped trusted-proxy context,
 These changes are not production activation. No route serves an export, no erasure worker executes, no quarantine bucket or scanner is connected to upload handling, no production proxy/monitoring/backup exists, no restore or live foreign-key catalog review was performed, and no CSP is enforced. The complete remaining owner/legal and operational choices are in [PRIVACY_SECURITY_APPROVAL_REGISTER.md](PRIVACY_SECURITY_APPROVAL_REGISTER.md). Workflow #17 remains the accepted hosted web/backend baseline. Android/iOS native acceptance, deployment and public-launch readiness remain outstanding.
 
 Focused source validation passed 37/37 Node tests, ESLint (two existing warnings), strict TypeScript, webpack production build (21 static pages) and `git diff --check`. TypeScript/build temporarily resolved exact SHA-512-verified lockfile packages from the local npm cache because the shared linked `node_modules` tree is incomplete; the overlay was removed. The build emitted a Tailwind content-glob warning under that overlay. No DB/browser/API/native suite or `npm audit` was rerun; package manifests and lockfile were unchanged. The dated results are recorded in the continuation checklist.
+
+## Master continuation source checkpoint
+
+The initial-launch owner packet is documented in [INITIAL_LAUNCH_OWNER_APPROVALS.md](INITIAL_LAUNCH_OWNER_APPROVALS.md). Its choices remain proposals. No legal identity or contact details have been invented, the adult-only approach remains provisional, and production/export/erasure/media/provider/ambassador gates remain disabled.
+
+The current Jade/mobile source has Flutter analyze clean and 55/55 unit/widget tests. Focused stateless checks passed 7 production-config, 10 production-security, 3 privacy-boundary, 3 backup-manifest, 2 erasure-replay, and 7 Jade-design tests. The production-config test now verifies every provider, media, export, erasure and ambassador kill switch. These tests do not establish a live export, erasure executor, scanner/quarantine path, backup restore, production MFA, or monitoring.
+
+The Android workflow guards now accept both the Phase 8 mobile branch and this Phase 9D branch. `npm run qa:phase81:android-avd-path-test` passed. No Android workflow was dispatched and no KVM, emulator, database, or preserved service was started. The last hosted KVM failure did not execute native application tests. A physical owner-authorized Android device is likely more efficient if available, using the approved isolated synthetic backend and a loopback-only USB reverse port-forward. Device availability and runtime validation remain open.
+
+Because source and workflow files changed after workflow #17, one full hosted regression should be run against the pushed tip after the owner chooses to dispatch it. Workflow #17 remains historical accepted evidence for its exact SHA and does not cover these later changes.
 
 
 ## Historical Phase 9A–9C source checkpoint — 2026-12-31

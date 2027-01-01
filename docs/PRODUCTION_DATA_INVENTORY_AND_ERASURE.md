@@ -1,6 +1,6 @@
 # Production data inventory and erasure design
 
-Status: source review and proposal only. No production inventory was queried and no account was deleted. This map covers known Zevunio feature areas from the repository schema and documentation. A final catalog export, field-by-field retention owner, vendor/subprocessor register and legal review remain required before launch.
+Status: source review and proposal only. No production inventory was queried and no account was deleted. This map covers known Zevunio feature areas from the repository schema and documentation. A final catalog export, field-by-field retention owner, vendor/subprocessor register and legal review remain required before launch. Candidate owner decisions and explicit alternatives are in [INITIAL_LAUNCH_OWNER_APPROVALS.md](INITIAL_LAUNCH_OWNER_APPROVALS.md). Its retention and erasure recommendations remain proposals.
 
 ## Known data classes and proposed treatment
 

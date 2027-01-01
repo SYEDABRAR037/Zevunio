@@ -70,8 +70,26 @@ test('rejects localhost, credentialed or non-HTTPS origins', () => {
   assert.ok(validateProductionConfig({ ...ready, NEXT_PUBLIC_SUPABASE_URL: 'http://supabase.example.test' }).some((error) => error.includes('NEXT_PUBLIC_SUPABASE_URL')));
 });
 
-test('rejects enabled external providers, media intake, erasure, and ambassador gates', () => {
-  for (const flag of ['ZEVUNIO_BREVO_ENABLED','ZEVUNIO_EXTERNAL_DELIVERY_APPROVED','ZEVUNIO_PRODUCTION_MEDIA_INTAKE_ENABLED','ZEVUNIO_ACCOUNT_ERASURE_EXECUTION_ENABLED','ZEVUNIO_AMBASSADOR_APPLICATIONS_ENABLED']) {
+test('rejects every provider, media, privacy-execution, and ambassador gate when enabled', () => {
+  for (const flag of [
+    'ZEVUNIO_BREVO_ENABLED',
+    'ZEVUNIO_EXTERNAL_DELIVERY_APPROVED',
+    'ZEVUNIO_BREVO_WEBHOOK_ENABLED',
+    'ZEVUNIO_TELEGRAM_LINKING_ENABLED',
+    'ZEVUNIO_TELEGRAM_SEND_ENABLED',
+    'ZEVUNIO_TELEGRAM_WEBHOOK_ENABLED',
+    'ZEVUNIO_WHATSAPP_WEBHOOK_ENABLED',
+    'ZEVUNIO_PRODUCTION_MEDIA_INTAKE_ENABLED',
+    'ZEVUNIO_MALWARE_SCAN_ENABLED',
+    'ZEVUNIO_MEDIA_SECURITY_POLICY_APPROVED',
+    'ZEVUNIO_ACCOUNT_ERASURE_EXECUTION_ENABLED',
+    'ZEVUNIO_ACCOUNT_ERASURE_POLICY_APPROVED',
+    'ZEVUNIO_PERSONAL_DATA_EXPORT_ENABLED',
+    'ZEVUNIO_PERSONAL_DATA_EXPORT_SCOPE_APPROVED',
+    'ZEVUNIO_AMBASSADOR_APPLICATIONS_ENABLED',
+    'ZEVUNIO_AMBASSADOR_GROWTH_ENABLED',
+    'ZEVUNIO_AMBASSADOR_RECOGNITION_ENABLED',
+  ]) {
     assert.ok(validateProductionConfig({ ...ready, [flag]: 'true' }).some((error) => error.includes(flag)));
   }
 });

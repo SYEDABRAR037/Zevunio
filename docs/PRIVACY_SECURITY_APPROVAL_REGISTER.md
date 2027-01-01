@@ -1,6 +1,6 @@
 # Privacy and security approval register
 
-This register contains decisions that remain open after the source-only privacy/security preparation. It is not legal advice, an approval record, or permission to enable a feature. Do not fill any entry with assumed values. Record the named decision-maker, date, approved wording/policy version, and review evidence before changing a corresponding runtime gate.
+This register contains decisions that remain open after the source-only privacy/security preparation. It is not legal advice, an approval record, or permission to enable a feature. Do not fill any entry with assumed values. Record the named decision-maker, date, approved wording/policy version, and review evidence before changing a corresponding runtime gate. The consolidated proposals, alternatives, consequences, and evidence needed for owner review are collected in [INITIAL_LAUNCH_OWNER_APPROVALS.md](INITIAL_LAUNCH_OWNER_APPROVALS.md). No proposal in that packet is approved by its inclusion.
 
 | Decision | Current state | Owner/legal input needed | Code gate or evidence |
 | --- | --- | --- | --- |

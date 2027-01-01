@@ -42,8 +42,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" ]]; then
-            echo "Select feature/phase-8-flutter-mobile-app before dispatch." >&2
+          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" \
+             && "$GITHUB_REF" != "refs/heads/feature/phase-9d-campus-ambassador" ]]; then
+            echo "Select the Phase 8 mobile or Phase 9D feature branch before dispatch." >&2
             exit 1
           fi
           if [[ "$GITHUB_REPOSITORY_VISIBILITY" != "public" ]]; then
@@ -281,8 +282,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" ]]; then
-            echo "Select feature/phase-8-flutter-mobile-app before dispatch." >&2
+          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" \
+             && "$GITHUB_REF" != "refs/heads/feature/phase-9d-campus-ambassador" ]]; then
+            echo "Select the Phase 8 mobile or Phase 9D feature branch before dispatch." >&2
             exit 1
           fi
           if [[ "$GITHUB_REPOSITORY_VISIBILITY" != "public" ]]; then

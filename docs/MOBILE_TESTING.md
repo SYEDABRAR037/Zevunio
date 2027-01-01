@@ -129,6 +129,14 @@ The student verification screen now distinguishes a successfully loaded `not_sub
 
 The focused `verification_screen_test.dart` suite passed 3/3 widget tests for initial failure, successful retry, and preservation of an already-loaded status after a later refresh failure. `flutter analyze` passed, and the full Flutter unit/widget/contract suite passed 16/16. These checks ran in the local source checkout. No database, API, Android runtime, iOS, or cross-platform synchronization test ran during this source-only correction.
 
+## Master launch continuation — Android branch and device assessment
+
+The Android hosted workflow's emulator-only and application scopes now accept both `feature/phase-8-flutter-mobile-app` and `feature/phase-9d-campus-ambassador`. `npm run qa:phase81:android-avd-path-test` passed its deterministic AVD and branch-guard regression. No workflow was dispatched. The previous hosted KVM access failure occurred before emulator boot or app execution, so it provides no native app result.
+
+The latest documented native evidence is mixed and not a full acceptance. A focused synthetic Android authentication/deep-link scenario passed 1/1 in the isolated QA environment in the December 2026 continuation. An earlier image-picker attempt encountered Android System UI unresponsiveness/ANR before selection completed. The complete six-target run later passed its runtime scenario, then stalled during mutations and was stopped without a result. Verification image upload followed by web reviewer approval, full native profile completion, complete referral qualification/reversal, and persisted web/mobile synchronization are not accepted as passed. Source/widget tests do not replace these journeys.
+
+If the owner has an Android test device, a physical-device journey is likely more efficient than repeating the hosted setup that stopped at KVM. Use a synthetic adult account and fictional image, do not wipe the device, and connect to a marker-verified isolated backend. Prefer USB reverse port-forwarding to loopback-bound QA services. If there is no authorized device, first run the lightweight `emulator-only` workflow on the Phase 9D branch and require it to pass before one native smoke run. No device is currently connected in this validation.
+
 ## Phase 8.1 final acceptance update — 2026-12-30
 
 Hosted workflow [#9](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52667396623), commit `770b6d44889b10867b2e11d563073bf17256458c`, passed 20/20 check groups and 60/60 browser tests. Database/API, synthetic review, communication, retention, and browser results are recorded in [PHASE_8_QA_REPORT.md](PHASE_8_QA_REPORT.md). The full browser suite included the scoped two-bookmark regression, report-only CSP compatibility scenario, and representative axe scan. This does not provide Android or iOS device coverage.
