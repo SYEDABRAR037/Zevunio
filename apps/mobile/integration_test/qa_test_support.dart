@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -28,6 +29,35 @@ Future<void> settleQaUi(WidgetTester tester, [int seconds = 60]) async {
     EnginePhase.sendSemanticsUpdate,
     Duration(seconds: seconds),
   );
+}
+
+// Real Android IME animations can outlive a frame-settled Flutter tree.
+Future<void> dismissQaKeyboard(WidgetTester tester) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+  for (var attempt = 0; attempt < 60; attempt++) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (tester.view.viewInsets.bottom == 0) {
+      await tester.pumpAndSettle();
+      return;
+    }
+  }
+  throw TestFailure('The Android keyboard did not close before interaction.');
+}
+
+/// Scroll to the actual widget and reject missed taps instead of ignoring
+/// Flutter's nonfatal hit-test warning.
+Future<void> tapVisibleQa(WidgetTester tester, Finder target) async {
+  await dismissQaKeyboard(tester);
+  expect(target, findsOneWidget);
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  expect(
+    target.hitTestable(),
+    findsOneWidget,
+    reason: 'The QA interaction target must be reachable before tapping.',
+  );
+  await tester.tap(target);
 }
 
 Future<ZevunioRepository> launchAsQaStudent(
