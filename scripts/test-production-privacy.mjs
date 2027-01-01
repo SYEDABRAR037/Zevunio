@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 const root = resolve(new URL('..', import.meta.url).pathname);
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
 
-test('privacy request migration retains no deletion executor and pins privileged RPCs', () => {
+test('privacy request migration keeps destructive work out of SQL and pins privileged RPCs', () => {
   const migration = read('supabase/migrations/20261231000000_account_privacy_requests.sql');
   assert.match(migration, /alter table private\.account_privacy_requests enable row level security/);
   assert.match(migration, /private\.require_recent_privacy_authentication\(\)/);

@@ -62,3 +62,9 @@ Google Play currently requires an in-app path and a web resource for account and
 
 - [Google Play account deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en)
 - [Apple account deletion guidance, App Review 5.1.1(v)](https://developer.apple.com/go/?id=ar-ad-support)
+
+## Synthetic lifecycle-engine checkpoint
+
+A source-only synthetic checkpoint adds server-only adapter contracts and tests for export preparation/one-use consumption/expiry cleanup, resumable erasure checkpoints, fail-closed private quarantine flow, and marker-verified synthetic restore orchestration. The export field allowlist is versioned and excludes notification text/body, object keys, credentials, private reviewer notes and cross-account values. Test fixtures use synthetic subjects and bytes only.
+
+This is not a functioning database/Storage lifecycle. No persistent adapter, route, worker schedule, quarantine bucket, provider key custody, live foreign-key catalog export, actual backup restore, or real erasure executor is connected. The erasure adapter requires idempotent locked persistence and step checkpoints, but those properties are only contracts until a disposable database implementation is added and exercised. No preserved owner database or account was queried or changed. The proposed 24-hour export artifact, seven-day cancellation period, seven/30-day synthetic evidence retention and 30-day backup/log periods remain engineering proposals, not approved policy. The account erasure and export production gates remain disabled.

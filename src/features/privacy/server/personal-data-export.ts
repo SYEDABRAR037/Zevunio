@@ -1,7 +1,7 @@
 import "server-only";
 
 /**
- * Field allowlist for a future user-scoped export assembler. Inputs must come
+ * Versioned field allowlist for the user-scoped export assembler. Inputs must come
  * from server-side RLS queries or a restricted user-owned RPC. This module
  * never accepts browser-provided database rows and never reads Storage bytes.
  */
@@ -10,16 +10,21 @@ export const PERSONAL_DATA_EXPORT_SCHEMA_VERSION = "1.0" as const;
 const SECTION_FIELDS = {
   account: ["id", "email", "created_at", "email_confirmed_at"],
   profile: ["full_name", "biography", "created_at", "updated_at"],
-  academic: ["institution_name", "institution_type", "state", "district", "city", "course_name", "specialisation_name", "academic_level", "current_class_or_year", "higher_secondary_stream", "expected_completion_year", "review_status"],
+  socialProfiles: ["linkedin_url", "instagram_url", "github_url", "portfolio_url", "updated_at"],
+  academic: ["institution_name", "institution_type", "state", "district", "city", "course_name", "specialisation_name", "academic_level", "current_class_or_year", "higher_secondary_stream", "expected_completion_year", "review_status", "verified_institution_name", "verified_institution_type", "verified_state", "verified_district", "verified_city", "verified_course_name", "verified_specialisation_name", "verified_academic_level", "verified_current_class_or_year", "verified_higher_secondary_stream"],
   verification: ["status", "submitted_at", "decided_at", "expires_at", "student_visible_reason_code", "student_visible_reason_text"],
   skills: ["id", "name", "created_at"],
   interests: ["id", "name", "category", "created_at"],
+  customInterests: ["label", "created_at"],
   opportunityPreferences: ["id", "name", "created_at"],
-  submissions: ["id", "title", "description", "status", "submitted_at", "updated_at", "student_visible_feedback"],
+  bookmarks: ["opportunity_id", "saved_at"],
+  notificationPreferences: ["category", "in_app_enabled", "email_enabled", "telegram_enabled", "updated_at"],
   referrals: ["code", "status", "created_at", "qualified_at", "points_awarded", "reversed_at"],
-  pointsLedger: ["entry_type", "amount", "created_at", "description", "reversal_status"],
+  pointsLedger: ["entry_type", "amount", "created_at", "reversal_status"],
   ambassador: ["application_status", "membership_status", "cohort_name", "training_status", "created_at", "updated_at"],
-  notifications: ["category", "title", "created_at", "read_at", "archived_at"],
+  ambassadorRecognition: ["award_type", "status", "issued_at", "created_at"],
+  // Notification titles and bodies can contain other people's or reviewer data.
+  notifications: ["category", "created_at", "read_at", "archived_at"],
   privacyRequests: ["request_type", "status", "created_at", "updated_at", "student_visible_note"],
 } as const;
 

@@ -80,10 +80,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          test -r /dev/kvm && test -w /dev/kvm
+          device=/dev/kvm
+          runner_user="$(id -un)"
+          if [[ ! -c "$device" ]]; then
+            echo 'KVM access setup failed: /dev/kvm is not a character device.' >&2
+            exit 1
+          fi
+          echo "Before scoped permission update: $(stat -c 'owner=%U group=%G mode=%a' "$device")"
+          echo "Runner identity: $(id)"
+          sudo chown "$runner_user" "$device"
+          sudo chmod 0600 "$device"
+          actual_owner="$(stat -c '%U' "$device")"
+          actual_mode="$(stat -c '%a' "$device")"
+          echo "After scoped permission update: $(stat -c 'owner=%U group=%G mode=%a' "$device")"
+          if [[ "$actual_owner" != "$runner_user" || "$actual_mode" != '600' ]] || ! test -r "$device" || ! test -w "$device"; then
+            echo 'KVM access setup failed: owner-only device permissions did not become readable and writable by the workflow user.' >&2
+            exit 1
+          fi
 
       - name: Install only Android SDK emulator components
         shell: bash
@@ -329,10 +342,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          test -r /dev/kvm && test -w /dev/kvm
+          device=/dev/kvm
+          runner_user="$(id -un)"
+          if [[ ! -c "$device" ]]; then
+            echo 'KVM access setup failed: /dev/kvm is not a character device.' >&2
+            exit 1
+          fi
+          echo "Before scoped permission update: $(stat -c 'owner=%U group=%G mode=%a' "$device")"
+          echo "Runner identity: $(id)"
+          sudo chown "$runner_user" "$device"
+          sudo chmod 0600 "$device"
+          actual_owner="$(stat -c '%U' "$device")"
+          actual_mode="$(stat -c '%a' "$device")"
+          echo "After scoped permission update: $(stat -c 'owner=%U group=%G mode=%a' "$device")"
+          if [[ "$actual_owner" != "$runner_user" || "$actual_mode" != '600' ]] || ! test -r "$device" || ! test -w "$device"; then
+            echo 'KVM access setup failed: owner-only device permissions did not become readable and writable by the workflow user.' >&2
+            exit 1
+          fi
 
       - name: Set up Node.js 22
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0

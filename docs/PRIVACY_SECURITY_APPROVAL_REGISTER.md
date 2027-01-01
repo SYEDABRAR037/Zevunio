@@ -2,6 +2,13 @@
 
 This register contains decisions that remain open after the source-only privacy/security preparation. It is not legal advice, an approval record, or permission to enable a feature. Do not fill any entry with assumed values. Record the named decision-maker, date, approved wording/policy version, and review evidence before changing a corresponding runtime gate. The consolidated proposals, alternatives, consequences, and evidence needed for owner review are collected in [INITIAL_LAUNCH_OWNER_APPROVALS.md](INITIAL_LAUNCH_OWNER_APPROVALS.md). No proposal in that packet is approved by its inclusion.
 
+
+## Owner engineering direction recorded
+
+The product owner selected an individual-founder development structure, standard GitHub-hosted Android emulator testing, a free-first budget, synthetic-only engineering defaults, website and Android as the first release targets, and preservation of the Jade design system. The official support email is undecided. These are product/engineering choices only. They do not establish legal entity details, counsel approval, public-launch authorization, real identity-document intake, paid resource approval, or provider activation. Full record and consequences are in [INITIAL_LAUNCH_OWNER_APPROVALS.md](INITIAL_LAUNCH_OWNER_APPROVALS.md).
+
+Hosted workflow [#19](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53099311706) passed against `eaf1578e5d2bd6d69c5fde054e39fde66c0c676a`: 21/21 groups, 771/771 SQL diagnostics, 67/67 Playwright tests, 46/46 REST/Storage checks, 5/5 notification checks, lint, migration validation, strict TypeScript, production build, and dependency audit. This is evidence only for that tested commit.
+
 | Decision | Current state | Owner/legal input needed | Code gate or evidence |
 | --- | --- | --- | --- |
 | Legal controller and operating entity | Not supplied | Legal entity name, jurisdiction, controller/processor roles, address and official privacy contact | Approved notices, vendor contracts, support page and production configuration |

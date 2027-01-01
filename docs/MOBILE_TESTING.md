@@ -169,3 +169,9 @@ No migration, database, Docker service, local server, hosted workflow, Android e
 ## Privacy center source checkpoint — 2026-12-31
 
 Flutter Settings now links to `/settings/privacy`, which calls the same authenticated privacy-request RPCs as the website. A recent signed-auth factor is enforced in PostgreSQL. The UI includes explicit acknowledgement, typed confirmation, request state/history and cancellation. The current flow is request intake only. It does not export data or erase an account. Three widget tests use an injected fake repository; they do not establish API persistence, account deletion, native runtime or cross-platform persisted-state acceptance.
+
+## Hosted Android KVM permission correction and current boundary
+
+Workflow #19 is the latest accepted hosted web/backend result, not a native Android result. The prior hosted Android run passed runner capacity and the `/dev/kvm` device preflight but failed the subsequent read/write permission check before SDK/AVD boot or app installation. The Android workflow now records device ownership/mode and applies mode `0600` only to the ephemeral workflow user, with post-change owner/read/write checks in both job scopes. A source regression test guards against world-writable mode. This has not yet been executed on a hosted runner. Dispatch the smallest `emulator-only` scope first on `feature/phase-9d-campus-ambassador`, and do not treat it as Zevunio app acceptance.
+
+The latest local stateless source batch ran the Android AVD path test successfully. Native installation, authentication, picker/upload, profile completion, deep links, referrals, bookmarks, notifications, persisted web/mobile synchronization, account switching and TalkBack remain unverified in this checkpoint. No emulator, Docker, Supabase or preserved database was started.

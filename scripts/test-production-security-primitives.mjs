@@ -82,7 +82,7 @@ test("personal export builder keeps only allowlisted self data and excludes inte
   assert.deepEqual(result.data.profile, { full_name: "Synthetic Student", biography: "Test profile" });
   assert.deepEqual(result.data.verification, { status: "approved", student_visible_reason_text: null });
   assert.deepEqual(result.data.referrals, [{ code: "SYNTHETIC", status: "pending" }]);
-  assert.deepEqual(result.data.notifications, [{ category: "review", title: "A review update" }]);
+  assert.deepEqual(result.data.notifications, [{ category: "review" }]);
   assert.throws(() => personalExport.buildPersonalDataExport(subject, "e2a1af2d-77a1-44f2-9c15-e5150b2aef8c", { account: { id: subject } }), /ownership/);
   assert.throws(() => personalExport.buildPersonalDataExport(subject, subject, { account: { id: "e2a1af2d-77a1-44f2-9c15-e5150b2aef8c" } }), /did not match/);
 });
@@ -100,7 +100,7 @@ test("personal export envelope authenticates ciphertext and enforces short expir
   assert.throws(() => exportEnvelope.decryptPersonalExport({ ...envelope, ciphertext: Buffer.from("tampered").toString("base64") }, key, now), /Unsupported state|authenticate|unable|bad decrypt/i);
 });
 
-test("erasure remains planning-only and preserves the storage-before-auth ordering", () => {
+test("erasure plan keeps storage deletion before Auth removal and requires a tombstone", () => {
   const blocked = erasurePlan.planAccountErasure({ allowed: false, code: "operation_disabled" });
   assert.equal(blocked.executionAvailable, false);
   assert.equal(blocked.policyGateOpen, false);

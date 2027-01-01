@@ -16,3 +16,7 @@ Status: preparation only. No production identifier, signing material, Play Conso
 - [ ] No purchase, signing, publishing or rollout is authorized by this checklist.
 
 Official references: [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en), [Google Play User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311), [Android App Links](https://developer.android.com/training/app-links/verify-android-applinks).
+
+## Current hosted-emulator status
+
+The owner selected GitHub-hosted emulators. The previous attempt stopped before emulator boot because `/dev/kvm` was not readable/writable by the workflow user. A targeted workflow correction now requests owner-only device permissions for that ephemeral user and verifies the result. Source-level AVD-path regression passed, but no new hosted emulator run has executed. The next action is a manual `emulator-only` workflow dispatch against `feature/phase-9d-campus-ambassador`; native smoke and authenticated workflows remain blocked until that infrastructure scope boots successfully. Do not claim Android acceptance from Flutter tests, workflow YAML checks or APK compilation.

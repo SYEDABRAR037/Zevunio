@@ -352,3 +352,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `/api/health` is process liveness. `/api/ready` reports only required public application configuration presence. Neither confirms database, Storage, worker or provider health.
 - Public `/legal/*` pages are drafts and `/support` has no configured contact. Do not present these as legally approved policies or staffed support.
 - Keep SQL inventory counts synchronized in `scripts/qa-isolated-database.mjs`, `scripts/qa-github-preflight.mjs` and `scripts/test-qa-diagnostics.mjs`. Current source inventory is 70 migrations, 14 SQL files, 767 planned assertions. This is source inventory only until marker-verified QA executes every assertion.
+
+
+## Master launch privacy and Android continuation
+
+- Workflow #19 is the accepted hosted web/backend baseline only for commit `eaf1578e5d2bd6d69c5fde054e39fde66c0c676a`. It passed 21/21 groups, 771/771 SQL diagnostics, 67/67 browser tests, 46/46 REST/Storage, 5/5 notifications, lint, migration validation, strict TypeScript, webpack build and dependency audit. Do not attribute later source changes to that run.
+- The product owner selected individual-founder planning, hosted Android emulator testing, free-first resources, synthetic-only engineering defaults, website and Android before a separate iOS milestone, and preservation of Jade. Support email remains undecided. These decisions are not legal approval or public-launch authorization.
+- `export-lifecycle.ts`, `erasure-executor.ts`, `document-quarantine.ts`, and `synthetic-recovery.ts` are server-only synthetic orchestration contracts. Do not wire production routes, workers, real identity intake, Storage buckets, or deletion operations without durable isolated adapters, independent marker verification, explicit policy/operations acceptance, and tests. Their production gates remain closed.
+- The Android workflow's `/dev/kvm` correction is limited to owner-only mode on an ephemeral GitHub runner. Test `emulator-only` first. The prior KVM failure happened before emulator boot and is not application acceptance.

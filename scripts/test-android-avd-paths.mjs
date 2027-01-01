@@ -61,6 +61,13 @@ try {
     2,
     'both Android workflow scopes must preserve the original Phase 8 branch',
   );
+  assert.equal([...workflowText.matchAll(/sudo chown "\$runner_user" "\$device"/g)].length, 2,
+    'both Android scopes must grant KVM access to only the ephemeral runner user');
+  assert.equal([...workflowText.matchAll(/sudo chmod 0600 "\$device"/g)].length, 2,
+    'both Android scopes must retain owner-only KVM permissions');
+  assert.doesNotMatch(workflowText, /MODE="0666"|chmod\s+0666|setfacl\s+-m\s+o::rw/,
+    'hosted KVM access must not be opened to all runner users');
+  assert.match(workflowText, /KVM access setup failed: owner-only device permissions did not become readable and writable/);
   assert.match(workflowText, /  emulator-only:\n[\s\S]*?if: inputs\.scope == 'emulator-only'/);
   assert.match(workflowText, /  android:\n\s+if: inputs\.scope != 'emulator-only'/);
   const emulatorJobStart = workflowText.indexOf('  emulator-only:\n');

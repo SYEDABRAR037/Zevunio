@@ -4,6 +4,22 @@ Status: **proposals for owner and qualified privacy/legal review**. This documen
 
 This packet consolidates the open items from [PRIVACY_SECURITY_APPROVAL_REGISTER.md](PRIVACY_SECURITY_APPROVAL_REGISTER.md), [RELEASE_READINESS.md](RELEASE_READINESS.md), and [PRODUCTION_DATA_INVENTORY_AND_ERASURE.md](PRODUCTION_DATA_INVENTORY_AND_ERASURE.md). It is an engineering proposal and is not legal advice.
 
+## Product-owner engineering decisions received
+
+The product owner supplied the following engineering direction in the active launch instruction. Recording it here does not establish legal approval, an operating entity, a public contact, permission to collect real identity documents, permission to purchase services, or public-launch authorization. No signature or legal review evidence was supplied.
+
+| Topic | Decision recorded | Boundary that remains |
+| --- | --- | --- |
+| Operating structure | Individual founder selected for development planning. | Legal name, jurisdiction, registration status, controller identity, address, and provider contracting identity are unknown and must not be inferred. |
+| Official support email | Not decided. | No email address may be published or used as an official support/privacy contact until supplied and verified. |
+| Android testing | Standard GitHub-hosted emulator selected. | Previous KVM permission setup failed before native execution. No native acceptance has passed on that basis. Use a bounded emulator-only run after the targeted KVM correction. |
+| Budget | Free resources wherever possible. | Free-tier quotas, commercial terms, regional limits, and sufficiency require current review. No paid resource is authorized. |
+| Engineering policy | Proceed with recommended privacy/security defaults for synthetic implementation and testing only. | Production gates remain disabled. This is not authorization for real-user processing, live provider activation, or destructive production operations. |
+| Release sequence | Website and Android first. iOS is a separate later milestone. | Neither public deployment nor store submission is authorized. iOS acceptance remains outstanding. |
+| Product visuals | Preserve the Jade design system. | No major redesign is authorized by this decision. Fix only confirmed visual/accessibility defects. |
+
+The latest verified full hosted acceptance is workflow [#19](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53099311706), completed successfully against `feature/phase-9d-campus-ambassador` at `eaf1578e5d2bd6d69c5fde054e39fde66c0c676a`. Its recorded results are 21/21 QA groups, 67/67 Playwright tests, 771/771 database assertions, 46/46 REST and Storage checks, 5/5 notification checks, database lint, migration validation, strict TypeScript, production build, and dependency audit passed. This evidence applies to that commit and workflow only, not subsequent changes or Android native acceptance.
+
 ## Recommended decisions for owner review
 
 | Decision | Recommended initial-release position | Alternatives | Consequences of the recommendation | Required approval and implementation evidence |
