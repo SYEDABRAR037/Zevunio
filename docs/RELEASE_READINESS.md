@@ -3,7 +3,7 @@
 This document is a planning checklist. It does not authorize deployment, paid subscriptions, provider activation, production document intake, or app-store submission.
 
 
-## Phase 9A–9C source checkpoint — 2026-12-31
+## Historical Phase 9A–9C source checkpoint — 2026-12-31
 
 The current source checkpoint adds a privacy center for website and Flutter, private data-access/deletion request intake, administrator request review, a public account-deletion information page, draft public policy pages, a fail-closed production-config preflight, minimal liveness/configuration readiness routes, and production/age/data/backup/Android/iOS runbooks. The deletion request path is non-destructive and does not satisfy account deletion policy. No production deployment, live service, migration application, hosted workflow, database, Docker, or native runtime was used.
 
@@ -35,15 +35,16 @@ At that historical source checkpoint the inventory was 68 migrations, 13 SQL fil
 
 ## Release gate status
 
-The latest hosted web/backend acceptance is workflow [#9](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52667396623), run against `feature/phase-8-flutter-mobile-app` at commit `770b6d44889b10867b2e11d563073bf17256458c`. It passed 20/20 groups and 60/60 Playwright tests. The ten SQL test files executed all 510/510 pgTAP assertions. The hosted diagnostic table separately shows 513/513 aggregate database records, while the TAP inventory remains 510 assertions. Institution import passed 3/3, REST/Storage 46/46, notification integration 5/5, review-communication unit tests 14/14, auth-header 5/5, and QA-isolation 11/11. Database lint, migration inventory, type generation, retention, lint, strict typecheck, webpack build, and npm audit also passed. Previous failed runs are historical and superseded by workflow #9.
+The latest full hosted acceptance for the current Phase 9D branch is workflow [#17](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53072730755), run against `feature/phase-9d-campus-ambassador` at commit `a4b81ed89dd675bfba33d53030953d17fc6fa7be`. GitHub reports completed/success. It passed 21/21 QA groups, 771/771 pgTAP assertions, 67/67 browser tests, 129/129 Phase 9D foundation assertions, 56/56 recognition assertions, 37/37 privacy assertions, REST/Storage 46/46, notifications 5/5, database lint, strict TypeScript, production build, and dependency audit. No SQL assertion failed or remained unexecuted. This closes the previously recorded Phase 9D hosted QA defects.
 
-Hosted web and backend regression is accepted. Phase 8.1 is still incomplete because native Android runtime workflows and iOS validation remain separate acceptance gates. This workflow did not use the owner's local database or activate production providers.
+Workflow #9 on the Phase 8 branch remains historical Phase 8.1 web/backend evidence; workflow #17 is the current Phase 9D hosted acceptance. Neither workflow establishes Android/iOS native acceptance, full assistive-technology sign-off, or public-launch readiness. No local owner database was used, and no production provider or feature flag was activated.
 
 ## Phase 9 launch blockers
 
 | Area | Required before production | Current disposition |
 | --- | --- | --- |
 | Phase 8.1 hosted regression | Pass the marker-isolated database, REST/Storage, worker, Playwright, and security checks. | Passed in workflow #9 at `770b6d4`, 20/20 groups and 60/60 browser tests. |
+| Phase 9D hosted acceptance | Validate the current Campus Ambassador migrations, SQL, API, notifications, browser journeys, build and audit in isolated hosted QA. | Passed in workflow #17 at `a4b81ed`, 21/21 groups, 771/771 SQL, 67/67 browser, REST/Storage 46/46 and notifications 5/5. Gates remain disabled pending separate approval. |
 | Web acceptance | Run synthetic student, organiser, reviewer, and administrator journeys. Verify role gates, current verification, profile completion, moderation, referrals, notifications, and external links. | Hosted browser and backend suites passed. Production deployment and real-user beta acceptance have not occurred. |
 | CSP and browser security | Verify candidate CSP compatibility and determine enforcement readiness against production flows. | Candidate report-only browser test passed. No production CSP is enforced, and production-origin verification remains required. |
 | Accessibility and responsive UI | Complete automated scans plus keyboard and assistive-technology review at supported viewports. Record limitations. | Hosted axe scan and browser viewport checks passed. No full WCAG conformance claim. Android TalkBack and iOS VoiceOver were not tested. |
@@ -77,7 +78,7 @@ The earlier Android picker ANR remains a test item. Do not repeatedly restart th
 
 ## Proposed initial release sequence
 
-1. Keep the hosted web/backend acceptance recorded at workflow #9. The synthetic role, security, and browser regression gate is complete for commit `770b6d4`.
+1. Keep workflow #17 as the current hosted web/backend acceptance for commit `a4b81ed89dd675bfba33d53030953d17fc6fa7be`. Do not rerun the unchanged accepted suite. The earlier workflow #9 remains Phase 8 branch history.
 2. Run a private, invite-controlled web beta after privacy, security, support, rollback, and provider decisions are approved.
 3. Complete Android native acceptance and a staged Android distribution only after signing and store requirements are approved.
 4. Complete iOS Simulator and native acceptance, then consider distribution after required signing and membership approvals.
@@ -101,16 +102,16 @@ This roadmap is documentation only. It does not add marketing instrumentation or
 
 ## Shortest safe website and Android release path
 
-1. Resolve the local mobile QA boundary. The preserved local Docker QA services have previously failed effective loopback-binding checks. Do not restart them. Before creating or starting another backend, approve a specific isolated project, exact ports, loopback enforcement, marker identity, storage/database isolation, resource budget, and teardown procedure.
-2. Use that authorized synthetic environment to finish Android installation and runtime acceptance. Cover callbacks, onboarding, image picker/upload, reviewer decisions, profile completion, referral qualification/reversal, notification and bookmark mutations, account switching, and persisted web/Android synchronization. Capture only synthetic evidence. Reproduce the picker ANR once with logs and avoid emulator wipes or repeated restarts.
-3. Complete manual keyboard and native assistive-technology review, production CSP validation, dependency advisory review for Dart/native packages, and production privacy/security decisions.
-4. Complete mandatory production work before any real users: legal/privacy and under-18 policy, account deletion, secure document intake and scanning decisions, retention/backups, production secrets and hosting, forward-migration/restore rehearsal, support/incident operations, provider configuration, monitoring, and rollback.
-5. After owner approval, prepare Android signing custody, privacy/data-safety disclosures, and a staged distribution plan. Keep iOS separately gated until Xcode/Simulator and native acceptance are complete.
+1. Treat workflow #17 as closed acceptance evidence and do not rerun the unchanged hosted suite. Keep the current fail-closed feature flags unchanged.
+2. Complete the authenticated Android student journey on an authorized synthetic device/environment, including email/deep-link callbacks, onboarding, image picker and upload, reviewer approval/rejection, mandatory profile completion, discovery/bookmarks, referrals, notification mutations, account switching, and persisted web/Android synchronization. Capture synthetic evidence and run TalkBack/reflow checks. Do not use the owner's account or reset shared data.
+3. In parallel, obtain privacy/legal decisions and implement/test the approved full data-access and erasure lifecycle, under-18 policy, terms/notices/consent, identity/media scanning and retention, backup deletion, and incident/appeal requirements. Keep real identity intake disabled until these controls are operational.
+4. Prepare a production-like security and operations review: trusted ingress/proxy, CSP compatibility then enforcement, rate limits/abuse controls, secret management, least-privilege production Supabase, monitoring, support/on-call ownership, database plus Storage restore rehearsal, forward-migration and rollback plan, and production notification configuration. No production resource or provider is authorized by this checklist.
+5. Only after gates 2–4 pass and the owner explicitly approves, prepare Android signing-key custody, accurate data-safety/privacy disclosures, and staged release acceptance. Keep iOS separate until compatible Xcode/Simulator, native workflows, VoiceOver, signing, and store requirements are satisfied.
 
 Phase 10 collaboration, Phase 11 communities, optional marketing integrations, and advanced growth features are not initial launch blockers unless product scope changes. This checklist does not authorize production activation or deployment.
 
 ## Campus Ambassador scope separation
 
-Campus Ambassador programme development is an optional growth module. It is not required for the initial website/Android release and must not delay release work that can proceed independently. The Phase 9D.1 implementation is source-only until migration, RLS, lifecycle, capacity and browser tests pass in the marker-verified disposable QA environment. Intake remains disabled by a private flag. Phase 8.1 Android runtime acceptance and iOS native acceptance remain open; hosted emulator troubleshooting is deferred. Do not claim mobile acceptance from a web/backend suite or a debug APK build.
+Campus Ambassador programme development is an optional growth module. It is not required for the initial website/Android release and must not delay release work that can proceed independently. Workflow #17 passed the hosted Phase 9D migration, SQL, API and browser scope in the marker-verified disposable QA environment. Intake remains disabled by a private flag. Phase 8.1 Android runtime acceptance and iOS native acceptance remain open; hosted emulator troubleshooting is deferred. Do not claim mobile acceptance from a web/backend suite or a debug APK build.
 
-Phase 9D.3 and 9D.4 source are implemented, and 9D.5 has mobile source integration. The full migration/API/browser chain has not passed the consolidated hosted QA workflow. Application intake, campaign activation, tracking, Impact Score, recognition and public certificate flags remain disabled. No public recruitment, leaderboard, partnership or resource distribution has been authorized. Android and iOS native acceptance remains open. The release blocker register is [RELEASE_BLOCKERS.md](RELEASE_BLOCKERS.md).
+Phase 9D.3 and 9D.4 source are implemented, and 9D.5 has mobile source integration. The full migration/API/browser chain passed workflow #17. Application intake, campaign activation, tracking, Impact Score, recognition and public certificate flags remain disabled. No public recruitment, leaderboard, partnership or resource distribution has been authorized. Android and iOS native acceptance remains open. The release blocker register is [RELEASE_BLOCKERS.md](RELEASE_BLOCKERS.md).

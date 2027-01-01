@@ -1,22 +1,32 @@
 # Phase 9D Campus Ambassador continuation checklist
 
-## Consolidated QA root-cause correction checkpoint
+## Latest hosted acceptance — workflow #17
+
+The manual full hosted run [#17](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53072730755) completed successfully against commit `a4b81ed89dd675bfba33d53030953d17fc6fa7be` on `feature/phase-9d-campus-ambassador`. GitHub reports `status=completed` and `conclusion=success` for that exact commit.
+
+Verified results were **21/21 QA groups**, **771/771 pgTAP assertions**, **67/67 browser tests**, **129/129 Campus Ambassador foundation assertions**, **56/56 recognition assertions**, **37/37 privacy assertions**, **46/46 REST and Storage tests**, and **5/5 notification tests**. Database lint, strict TypeScript, production build, and dependency audit passed. There were no failed or unexecuted SQL assertions. The previously recorded hosted defects in SQL execution/fixture roles, leaderboard runtime, and the two leaderboard source-format assertions are closed by this accepted run.
+
+This is isolated hosted synthetic database/API/browser evidence. It does not establish Android or iOS native acceptance, accessibility sign-off, production privacy/security/operations readiness, or authorization to activate any feature flag or deploy publicly. No workflow was rerun for this documentation update.
+
+The pre-acceptance entries below are retained as history and are superseded wherever they say the hosted Phase 9D run is pending.
+
+## Historical pre-acceptance QA correction checkpoint
 
 The owner-provided full hosted run [#52979485122](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52979485122) completed 18/21 check groups. It reported 690 SQL assertions passed, one failed and 60 not executed; REST/Storage 46/46; notifications 5/5; and Playwright 65/67. Those results belong to the prior hosted commit. This correction cycle did not reset or contact a database, start Docker, run browser integration, or dispatch a workflow.
 
 Source corrections now include 71 ordered migrations and 14 SQL test files with 771 planned assertions. The effective completion request uses a qualified `RETURNING` target and explicit UUID variable. Completion and certificate-appeal resubmission preserve reviewer history and clear prior feedback. Null completion/appeal decisions are rejected explicitly. The public tracking resolver uses distinct aliases while retaining active member/campaign checks, expiry, aggregate counters and its rolling per-minute limit. The anonymous RPC assertion uses exact function signatures. Privacy and referral SQL tests reset role only for privileged fixture inspection and restore authenticated identities/claims before subsequent user-facing RPC calls. Authenticated direct access to private ambassador data and the referral ledger remains denied.
 
-The administrator recognition timeout root cause was the exact safe-return-path allowlist omitting the recognition route. The route still calls `requireAdministrator`, and all three administrator RPC loaders retain Zod response validation. The heading assertion now matches the rendered “Collaboration proposals” title. A stateless regression verifies the allowlist while retaining those authorization boundaries. Static inspection found the current configuration, recognition-queue and completion-queue response shapes align with their Zod schemas; live server-side execution remains unverified.
+The administrator recognition timeout root cause was the exact safe-return-path allowlist omitting the recognition route. The route still calls `requireAdministrator`, and all three administrator RPC loaders retain Zod response validation. The heading assertion now matches the rendered “Collaboration proposals” title. A stateless regression verifies the allowlist while retaining those authorization boundaries. At that historical source checkpoint the response shapes were only inspected statically; workflow #17 later passed the hosted database/API/browser suite for the accepted commit.
 
 Previous source-check results remain historical. In the final pre-dispatch correction cycle, `npm run test:qa-diagnostics` passed **39/39**, `npm run test:qa-isolation` passed **11/11**, `npm run test:campus-ambassador-growth` passed **10/10** with the temporary exact-lockfile `qrcode@1.5.4` resolver, `npm run test:campus-ambassador-recognition` passed **13/13**, and `npm run test:production-privacy` passed **3/3**. Total targeted stateless Node tests passed: **76/76**. ESLint passed with zero errors and two existing warnings. Strict TypeScript and the webpack production build passed using temporary source-local links to the exact lockfile-pinned QR package and type definitions. The links were removed by a cleanup trap. Build output included a Tailwind content-glob warning while that temporary link was under `src`. npm audit was not rerun in this correction cycle; no dependency files changed.
 
-The SQL fixtures each have one plan, one `finish()`, and rollback handling. The source mapper confirms **771 planned assertions across 14 files**. The Phase 9D foundation test now plans 129. Four assertions cover the disabled leaderboard response, opt-in and enabled privacy-suppressed response, and complete referral eligibility. Its rate-limit test uses 125 sequential anonymous RPC calls in one SQL statement, expecting 120 accepted, five rejected and matching persisted counters without changing the production limit. The referral administrator action consumes a fixture-owner-selected UUID through a temporary test table, and private referral/ledger reads occur after `RESET ROLE`. These source checks do not execute SQL. No authorized disposable PostgreSQL environment was available, so database lint, pgTAP runtime, REST/Storage, notification, and browser acceptance remain unverified. No workflow was dispatched.
+At that historical source checkpoint the SQL fixtures each had one plan, one `finish()`, and rollback handling. The source mapper confirmed **771 planned assertions across 14 files**. The Phase 9D foundation test planned 129. Its rate-limit test used 125 sequential anonymous RPC calls, expecting 120 accepted and five rejected without changing the production limit. No authorized disposable PostgreSQL environment was available then, so runtime acceptance was pending. Workflow #17 subsequently executed and passed the complete SQL, API/Storage, notification and browser inventories.
 
-**Remaining acceptance gap:** the 771 SQL assertions, database lint, REST/Storage, notification, and 9D browser checks require one owner-dispatched, marker-verified full hosted run. The current local isolated QA marker and service ports are unavailable. Do not use the owner database or infer hosted success from source tests.
+**Historical gap, closed by workflow #17:** the 771 SQL assertions, database lint, REST/Storage, notifications, and browser checks were pending at this source checkpoint. Workflow #17 subsequently passed them all; see the latest acceptance block above.
 
 The owner should dispatch one manual full hosted acceptance after reviewing the pushed commit. No workflow was dispatched during this source-correction cycle. The earlier task instructions explicitly prohibit automatic workflow dispatch here.
 
-## Latest continuation checkpoint — Phase 9D.5 mobile source integration
+## Historical Phase 9D.5 mobile source checkpoint — before hosted workflow #17
 
 The product owner authorized the Flutter integration source changes before one consolidated hosted acceptance run. This update does not apply migrations, use databases or start services. All programme, growth, recognition and public-credential gates remain in their existing fail-closed state.
 
@@ -31,25 +41,29 @@ The product owner authorized the Flutter integration source changes before one c
 - `qr_flutter` 4.1.0 is the only new mobile dependency, with transitive `qr` 3.0.3. Both package source licenses in the resolved local cache contain BSD 3-Clause terms; the pub lockfile includes the registry SHA-256 values. The existing web QR package remains unchanged. No APK or simulator artifact was built. A Dart/native CVE scanner was unavailable, so the license check is not a vulnerability scan.
 - Focused source checks found and corrected two route issues: the public mobile invitation had used an authenticated-only repository helper, and the web tracking endpoint did not distinguish unavailable service responses from invalid links. Regression tests preserve the status distinction and anonymous account-switch guard.
 
+Workflow #17 later passed the current full hosted database/API/browser suite. That does not cover native Flutter execution; the device, accessibility, and persisted web/mobile synchronization items below remain open.
+
 | Phase 9D.5 item | Source status | Runtime status / next action |
 | --- | --- | --- |
 | Student application, programme and membership states | Mobile workspace uses existing scoped RPCs and presents programme/application states | Live role, verification, account-isolation and membership transitions need hosted and device validation. |
-| Training and progress | Current training state and completion actions are represented | Completion persistence and eligibility effects need hosted SQL/API validation. |
-| Campaigns, tasks and reviewer outcomes | Campaign/task lists, assignment state and review results are represented | Revision conflicts, reviewer transitions and assignment authorization need hosted/browser validation. |
-| Tracking links, referral hints and local QR | Public invite resolver, signup handoff, local QR preview and share entry points are implemented | Persisted attribution, deep-link cold/warm behavior and native sharing need browser/Android testing. Auth-side attribution remains authoritative. |
-| Impact Score and Z Points | UI reads server aggregates and suppresses unavailable values | Reconciliation, consent, revocation and ledger agreement need hosted stateful validation. |
-| Achievements, certificates and appeals | Recognition views and bearer-only certificate PDF route are implemented | Ownership, revocation, appeal lifecycle, PDF bytes and native share sheet need hosted/device tests. |
-| Leaderboard consent | Consent state is presented through existing database-backed operations | Opt-in/withdrawal persistence, privacy suppression and account isolation need hosted validation. |
-| Campaign resources and partnership proposals | Approved-resource list and private proposal workflow are represented | Resource scope, proposal transitions and notifications need hosted/browser validation. |
+| Training and progress | Current training state and completion actions are represented | Hosted SQL/API/browser checks passed in workflow #17. Native-device training and persisted mobile synchronization remain open. |
+| Campaigns, tasks and reviewer outcomes | Campaign/task lists, assignment state and review results are represented | Hosted SQL/API/browser checks passed in workflow #17. Native-device review and persisted mobile synchronization remain open. |
+| Tracking links, referral hints and local QR | Public invite resolver, signup handoff, local QR preview and share entry points are implemented | Hosted backend/browser checks passed in workflow #17. Deep-link cold/warm behavior and native sharing remain open. Auth-side attribution remains authoritative. |
+| Impact Score and Z Points | UI reads server aggregates and suppresses unavailable values | Hosted recognition, privacy, reversal and ledger assertions passed in workflow #17. Native-device presentation and cross-platform persisted-state checks remain open. |
+| Achievements, certificates and appeals | Recognition views and bearer-only certificate PDF route are implemented | Hosted ownership, recognition and privacy assertions passed in workflow #17. Native PDF/share behavior remains open. |
+| Leaderboard consent | Consent state is presented through existing database-backed operations | Hosted opt-in, privacy suppression and account-isolation checks passed in workflow #17. Native-device interaction remains open. |
+| Campaign resources and partnership proposals | Approved-resource list and private proposal workflow are represented | Hosted SQL/API/browser checks passed in workflow #17. Native-device workflow validation remains open. |
 | Notifications and profile entry points | Ambassador destination is allowed by notification routing and linked from profile | Safe destination navigation and cross-platform persisted state need authenticated browser/device checks. |
-| Database and browser acceptance | No schema changes or new migrations | Run one consolidated marker-verified hosted workflow after source review and branch push. |
+| Database and browser acceptance | Full marker-verified hosted acceptance passed in workflow #17, including the complete 71-migration chain and current SQL/API/browser inventories | No rerun is required for this unchanged accepted commit. Re-run if a later code or migration change affects this scope. |
 | Android and iOS acceptance | Flutter widgets and source integration exist; no native runtime was used | Android invite, sharing, account-switch and persisted-state journey remains open. iOS remains blocked by full Xcode/Simulator availability. |
 | Accessibility and layout | Controls have labels and responsive Flutter layouts are authored | Rendered accessibility, text scaling, TalkBack, VoiceOver and device screenshots remain untested. |
-| Full root static validation | Lint and current npm audit passed; focused web TypeScript check passed | Full TypeScript checking OOMed twice. Root production build was not run. Resolve tool memory constraints before claiming full static validation. |
+| Full root static validation | Workflow #17 passed strict TypeScript, production build, and dependency audit for the accepted commit | Dart/native device validation remains separate. |
 
-### Requested Phase 9D.5 item checklist
+### Requested Phase 9D.5 item checklist — hosted status superseded by workflow #17
 
 `Source` means implemented or represented in the current source tree. It does not mean the workflow passed against a device or persisted backend state.
+
+Workflow #17 closes the hosted SQL/API/browser validation gaps described in this historical source checklist. It does not close Android/iOS device execution, native deep links/sharing, native accessibility, or web/mobile persisted-state synchronization.
 
 | Item | Status |
 | --- | --- |
@@ -80,7 +94,7 @@ The product owner authorized the Flutter integration source changes before one c
 | Growth, recognition, QA diagnostics and isolation source suites | Passed 10/10, 12/12, 32/32 and 11/11 |
 | Root ESLint | Passed with zero errors and one existing warning |
 | Focused TypeScript for changed web modules | Passed |
-| Full root TypeScript and webpack build | Typecheck blocked by heap exhaustion; build not run. The npm audit separately passed as recorded above. |
+| Full root TypeScript and webpack build | Historical source-check status superseded by workflow #17, which passed strict TypeScript and production build for the accepted commit. This does not establish Flutter/native runtime acceptance. |
 | Android APK build, emulator and device acceptance | Not run. A temporary-output build request was rejected by automatic review for this source-only checkpoint. |
 | iOS build, Simulator, device and VoiceOver acceptance | Not run; full Xcode/Simulator unavailable |
 | Docs, migration inventory and source diff review | Updated; no migration added; final `git diff --check` passed |
@@ -88,7 +102,7 @@ The product owner authorized the Flutter integration source changes before one c
 
 ### Source acceptance disposition
 
-The mobile source integration is ready for source review, not Phase 9D.5 acceptance. Source suites validate selected parsing, route, isolation, widget and contract behaviors. They do not prove training/task writes, campaign access, referral attribution, certificate download, account switching, native share behavior or persisted web/mobile synchronization. The full root typecheck did not complete due to repeatable Node heap exhaustion at both configured heap sizes. No consolidated hosted workflow was dispatched.
+The hosted web/backend Phase 9D acceptance is complete, but Phase 9D.5 mobile acceptance remains open. Source suites and workflow #17 do not prove Android/iOS runtime behavior, native share, account switching on device, or persisted web/mobile synchronization. The historical heap and pre-acceptance status in this checkpoint are superseded for web TypeScript/build by workflow #17. No native run is represented as passed.
 
 ## Previous continuation checkpoint — Phase 9D.4 source implementation
 
@@ -219,7 +233,7 @@ These checks ran after the latest source changes. They do not substitute for the
 | Static migration audit | Found exactly the three expected `STABLE` plus row-lock functions in the migration chain. No other matching function was found. |
 | Hosted database lint, pgTAP, REST/Storage and browser tests | Not run for this correction commit. One full hosted workflow is still required. |
 
-## Workflow #10 targeted QA findings and corrections
+## Historical workflow #10 targeted QA findings — superseded by workflow #17
 
 Run #10 (`52795491121`, tested commit `8c59def1b6e1d6043314c8d671a51996ecb934d2`) finished with 16/20 check groups passed. The existing SQL suite reported 510/510 passed. The new Phase 9D.1 test reported 34/54, Phase 9D.2 reported 37/38, REST/Storage reported 46/46 and notification checks reported 5/5. Playwright reported 60/63 with three failures. Lint, typecheck and webpack build passed. Database lint and dependency audit failed, but the available workflow log only supplied generic failure categories and no downloadable diagnostic artifacts.
 
@@ -235,43 +249,40 @@ The local `npm audit` attempt in the Phase 9D worktree could not reach `registry
 
 Prior stateless validation passed QA diagnostics 28/28, isolation guards 11/11, review communication 14/14, and auth-header checks 5/5. Current targeted stateless results are recorded after the hosted corrections section when available. ESLint had previously completed with zero errors and one existing unused-variable warning at `scripts/test-supabase-rest.mjs:585`. Strict typecheck and webpack production build had passed in the prior continuation. Playwright discovery listed nine selected tests across five files. A `--list` result validates selection only; it is not browser execution. No database lint, pgTAP, API/Storage, database-backed browser tests or workflow dispatch was performed in this continuation.
 
-The next owner-dispatched hosted run should use the manual **Zevunio isolated QA** workflow on `feature/phase-9d-campus-ambassador` with the **full** scope. The focused browser suite already passed on the preceding source commit, so a separate focused run would repeat work. Full acceptance must include database lint and all 608 SQL assertions under the existing marker and loopback guards, then stop the disposable project as before.
+At this historical checkpoint, the next action was one manual full hosted run. Workflow #17 subsequently executed the current 71-migration, 14-file, 771-assertion inventory and passed all 21 QA groups. Do not rerun that unchanged accepted workflow.
 
-## Phase 9D.1 — foundation and pending acceptance
+## Historical Phase 9D.1 foundation checklist — hosted acceptance closed by workflow #17
 
 | Work item | Status | Files and evidence | Next action / blocker |
 | --- | --- | --- | --- |
-| Private programme, cohort, versioned policy, canonical campus capacity, application, history and membership schema | Implemented, database untested | `20261230000000_campus_ambassador_programme_foundation.sql`; 59 planned assertions in `phase_9d_campus_ambassador_test.sql`, including invalid lifecycle denial and row-locking RPC runtime reads | Validate through one manually authorized, independently marker-verified full hosted workflow. |
-| Current verified-student eligibility, capacity-safe selection, admin review, scoped membership permissions and audit | Implemented, security tests unexecuted | Foundation migration and 59-assertion test | Run the full hosted workflow. Do not treat static checks as proof of RLS or transaction behavior. |
-| Intake disabled by default and no student flag enablement | Implemented, database assertion unexecuted | Foundation migration; admin settings in `/admin/ambassadors` | Verify flag default and API denial in hosted QA. Live recruitment remains out of scope. |
-| Manual-only hosted QA branch allowance, pinning and public-data-only fixture rules | Workflow #12 ran under the existing isolation guards | `.github/workflows/zevunio-qa.yml`, preflight and isolated runner; workflow #12 validated the earlier 604 assertion source | Run one full hosted workflow against this correction commit. |
-| Source-level checks | Passed for the current correction set | QA diagnostics 31/31; QA isolation 11/11; lint zero errors with one pre-existing warning; typecheck and webpack build passed | Stateless/source checks do not establish migration, RLS, browser runtime or hosted lint behavior. |
-| Database lint and all 608 SQL assertions | Pending full hosted rerun | 65 migration files, 12 SQL files, 608 planned assertions. Workflow #12 passed the older 604 assertion inventory but failed only database lint. New volatility and positive-path RPC assertions are source-only so far. | Run one full hosted workflow against the pushed correction commit. Do not use local DB/Docker. |
-| REST/Storage authorization and focused recruitment/ambassador browser workflows | Workflow #12 passed REST/Storage 46/46 and focused Playwright 9/9 | Run #12 validated the earlier source commit. | Re-run as part of the full hosted workflow to validate the current commit. Retain all original security assertions. |
+| Private programme, cohort, versioned policy, canonical campus capacity, application, history and membership schema | Hosted accepted | Current migrations included in the 71-migration chain; workflow #17 passed the full SQL inventory | No unchanged-scope rerun required. |
+| Current verified-student eligibility, capacity-safe selection, admin review, scoped membership permissions and audit | Hosted accepted | Workflow #17 passed the 129 Campus Ambassador foundation assertions and full API/browser suites | Native-device and production operations remain separate gates. |
+| Intake disabled by default and no student flag enablement | Hosted accepted; feature remains gated | Workflow #17 passed the relevant SQL/API/browser inventory | Keep live recruitment and feature flags disabled until pilot authorization. |
+| Manual-only hosted QA branch allowance, pinning and public-data-only fixture rules | Hosted acceptance passed under existing isolation guards | Workflow #17 used the isolated hosted runner | Preserve guards for future runs. |
+| Source-level checks | Hosted acceptance passed | Workflow #17 passed database lint, strict TypeScript, production build and dependency audit | No rerun required for the unchanged accepted commit. |
+| Database lint and all 771 SQL assertions | Passed in workflow #17 | 71 migrations, 14 SQL files, 771/771 assertions; no failed or unexecuted assertions | Closed for the accepted commit. |
+| REST/Storage authorization and recruitment/ambassador browser workflows | Passed in workflow #17 | REST/Storage 46/46; browser tests 67/67 | Closed for hosted synthetic scope; native/device and production review remain open. |
 
-## Phase 9D.2 — source implementation and validation state
+## Phase 9D.2 — implementation with hosted validation accepted in workflow #17
 
 | Work item | Status | Files | Actual test result / next action |
 | --- | --- | --- | --- |
-| Training catalogue, knowledge checks, progress and selection-to-training boundary | Implemented, untested | Workspace migration; `/ambassadors/training`; `workspace-data.ts`; workspace actions | Correct answers are omitted from the student RPC. A `changes_requested` review reopens required modules. Validate attempt limits, answer handling, review and transaction behavior in hosted QA. |
-| Training review and membership activation gate | Implemented, untested | Workspace migration; `/admin/ambassadors`; `phase_9d_campus_ambassador_test.sql`; new pgTAP file | Activation requires reviewed completion, current student eligibility and active programme/cohort dates. Admin review cannot mark training complete through the legacy checkbox. Run hosted assertions. |
-| Student dashboard and counts | Implemented, untested | `/ambassadors/dashboard`; workspace data RPCs | The page uses current membership/task state. Referral analytics and Impact Score remain marked unavailable until 9D.3. Verify empty, restricted, expired, error and current-member states. |
-| Campaign creation, state transitions and campus scope | Implemented, untested | `/admin/ambassadors/campaigns`; workspace actions and migration | Draft creation is possible for administrators. Scheduling/activation/task publication are blocked by the private default-off campaign gate. Campaigns are queried by cohort and canonical campus. Run negative and positive hosted tests. |
-| Campaign discovery, resources and details | Implemented, untested | `/ambassadors/campaigns`, `/ambassadors/campaigns/[id]`, `/admin/ambassadors/campaigns/resources` | Scheduled campaigns can appear before their start date when they are in scope. Resource links are credential-free HTTPS and are not fetched. Verify selected campus and membership gates. |
-| Task assignment, lifecycle, draft, submit and review history | Implemented, untested | `/admin/ambassadors/tasks`, `/admin/ambassadors/reviews`, `/ambassadors/tasks`, `/ambassadors/tasks/[id]`, `/ambassadors/contributions`, workspace migration | Assignment, revision, deadline, row-lock, current-revision and submission-limit checks exist. Evidence is text/aggregate count/public HTTPS URL only. No file upload or arbitrary URL fetching. Test race, stale submission, self-review, retry and history. |
+| Training catalogue, knowledge checks, progress and selection-to-training boundary | Hosted SQL/API/browser checks passed; native runtime remains open | Workspace migration; `/ambassadors/training`; `workspace-data.ts`; workspace actions | Correct answers are omitted from the student RPC. A `changes_requested` review reopens required modules. Device behavior remains to be validated. |
+| Training review and membership activation gate | Hosted accepted | Workspace migration; `/admin/ambassadors`; Phase 9D foundation assertions | Activation requires reviewed completion, current student eligibility and active programme/cohort dates. Keep feature gates closed pending pilot authorization. |
+| Student dashboard and counts | Hosted browser/backend checks passed; native runtime remains open | `/ambassadors/dashboard`; workspace data RPCs | Referral and Impact Score behavior follow current supported implementation. Validate native rendering/accessibility in Android/iOS acceptance. |
+| Campaign creation, state transitions and campus scope | Hosted accepted; feature remains gated | `/admin/ambassadors/campaigns`; workspace actions and migration | Publication remains blocked by the private default-off campaign gate until separately authorized. |
+| Campaign discovery, resources and details | Hosted accepted; native runtime remains open | `/ambassadors/campaigns`, `/ambassadors/campaigns/[id]`, `/admin/ambassadors/campaigns/resources` | Resource links remain credential-free HTTPS and are not fetched. |
+| Task assignment, lifecycle, draft, submit and review history | Hosted SQL/API/browser checks passed; native runtime remains open | `/admin/ambassadors/tasks`, `/admin/ambassadors/reviews`, `/ambassadors/tasks`, `/ambassadors/tasks/[id]`, `/ambassadors/contributions`, workspace migration | Evidence remains limited to text, aggregate counts and public HTTPS URLs. No file upload or arbitrary URL fetching. |
 | Administrator workspace and review filters | Implemented, untested | Training queue, campaign/task/resource pages, review page, workspace data/actions | Administrator-only UI and database RPC checks are in place. Current 9D.1 has no separate programme-staff assignment model. Access is platform-administrator scoped, not delegated per programme. Programme-scoped staff support is a pilot blocker and must be designed before enabling this for non-administrator staff. |
 | Notifications and preferences | Partially implemented, untested | Workspace migration; `/settings/notifications`; notification action | Training assignment/completion/review, activation, campaign/task assignment, submission/review and cancellation events use dedupe keys and the existing in-app inbox. A self-owned in-app preference defaults on. Deadline reminders and programme announcements do not yet have a scheduler/trigger. Do not describe them as implemented. |
 | Feature flags and evidence privacy | Implemented in source, untested | Private feature flag, server RPCs and workspace migration | Campaign/task publication defaults off. No evidence bucket exists. Manual enablement and real recruitment are not authorized. Validate grants, disabled-gate behavior and direct REST denial in hosted QA. |
-| New database tests | Source added, hosted execution pending | `phase_9d2_workspace_test.sql` plans 39; `phase_9d_campus_ambassador_test.sql` now plans 129, including row-locking reads, restored role assertion, rate-limit, leaderboard and referral qualification coverage. | Full hosted workflow only. |
-| Focused browser tests | Latest earlier hosted result passed 9/9 | `tests/e2e/phase9d-ambassadors.spec.ts` and Explore loading fallback | Current branch has not rerun browser tests since the new SQL-only correction. Re-run within the full hosted workflow. |
-| Source lint, strict TypeScript and production build | Passed in this correction cycle | Modified scripts, SQL fixtures and inventory docs; no application TypeScript changes | Lint passed with zero errors and two existing warnings. `npm run typecheck` and `npm run build` passed using the exact locked QR package/type resolver overlay. Database-backed routes remain unvalidated until hosted QA. |
+| New database tests | Passed in hosted workflow #17 | Full inventory includes Phase 9D training, campaign/task, recognition and privacy coverage | 771/771 total pgTAP assertions passed. |
+| Focused browser tests | Passed in hosted workflow #17 | `tests/e2e/phase9d-ambassadors.spec.ts` and current full browser inventory | 67/67 browser tests passed. |
+| Source lint, strict TypeScript and production build | Passed in hosted workflow #17 | Accepted commit `a4b81ed89dd675bfba33d53030953d17fc6fa7be` | Database lint, strict TypeScript and production build passed. |
 
-## Hosted QA dispatch procedure
+## Hosted QA acceptance record
 
-1. Confirm the pushed branch is `feature/phase-9d-campus-ambassador` and its SHA matches the reviewed commit.
-2. In GitHub Actions, open **Zevunio isolated QA**, select **Run workflow**, choose `feature/phase-9d-campus-ambassador`, and select the full acceptance scope. This is a manual action by the owner. Do not select an Android workflow.
-3. The workflow must retain read-only repository permissions, pinned actions, a fresh hosted disposable project, independent marker verification, loopback-only service bindings, public-data-only institution fixtures and synthetic accounts. Stop if GitHub prompts for paid runners or any guard fails.
-4. Review lint, migration inventory, all 771 SQL assertions, REST/Storage checks, notification checks, application checks and the focused 9D browser cases. Record the actual workflow URL and failures. Do not call 9D.1 or 9D.2 validated from source or static checks alone. If full hosted acceptance passes, Phase 9D.3 can be considered for separate owner-authorized development.
+Workflow #17 is the completed manual full hosted acceptance for commit `a4b81ed89dd675bfba33d53030953d17fc6fa7be`. It retained the marker-isolated hosted disposable project and passed the complete current migration, SQL, API, notification, browser, typecheck, build, and audit checks. Do not rerun the unchanged workflow. Future workflow dispatches require a changed code/migration scope or a specific new acceptance need.
 
 ## Scope and unresolved gates
 
@@ -280,23 +291,23 @@ The next owner-dispatched hosted run should use the manual **Zevunio isolated QA
 - Upcoming task-deadline notification scheduling and programme announcement delivery remain unimplemented. Existing transaction notifications are in-app only; Brevo, Telegram and WhatsApp remain disabled.
 - Evidence files, photos, classmate identity details, contact lists and unredacted attendance sheets are unsupported and must not be requested.
 - Referral attribution, campaign links/QR codes, conversion analytics, fraud reconciliation and Campus Impact Score are Phase 9D.3, not part of this change.
-- Phase 9D.4 recognition/partnerships, 9D.5 Flutter, 9D.6 complete privacy/security/mobile acceptance and 9D.7 controlled pilot remain pending. Preserve future Open Source Collaboration and networking requirements.
+- Phase 9D.4 hosted recognition/partnership runtime checks passed, while feature activation and public use remain gated. Phase 9D.5 native Flutter acceptance, 9D.6 complete privacy/security/mobile acceptance, and 9D.7 controlled pilot remain pending. Preserve future Open Source Collaboration and networking requirements.
 - No public deployment, provider activation, paid resources, Android workflow, local Docker/Supabase action or shared-database migration is authorized by this continuation.
 
 ## Current next task
 
-The latest source corrections are pushed to `feature/phase-9d-campus-ambassador`. After owner review, dispatch one manual full hosted acceptance against that branch. It must validate the 71-migration chain, database lint, all 771 pgTAP assertions, REST/Storage, notifications, browser tests, lint, typecheck, build and dependency audit. Do not dispatch automatically from this work session. Do not start additional Phase 9D feature implementation or treat source checks as acceptance. Keep existing feature flags disabled until all runtime checks and separate product/privacy approvals are complete.
+Hosted Phase 9D acceptance is complete at workflow #17 for commit `a4b81ed89dd675bfba33d53030953d17fc6fa7be`. The shortest safe next work is to complete the remaining release gates without repeating that workflow: (1) resolve privacy/legal policy and data-erasure requirements, (2) prepare and independently review production security/operations, (3) finish authenticated Android native acceptance and accessibility checks, and (4) authorize signing and staged release only after those gates pass. Keep existing feature flags disabled. iOS remains a separate gate requiring Xcode/Simulator and native validation. No feature development or deployment is authorized by this record.
 
 
-## Phase 9A–9C production readiness continuation — 2026-12-31
+## Historical Phase 9A–9C production readiness source checkpoint — 2026-12-31
 
 Phase 9A–9C source preparation adds the web/mobile privacy request center, the private `20261231000000_account_privacy_requests.sql` intake schema, public draft policy routes, configuration preflight, health/configuration endpoints, and operations/release documentation. No deletion executor, data export, access restriction or completion notification was added. No database was reset or contacted.
 
-The source inventory is now **69 migrations, 14 SQL files, and 751 planned assertions**. The new 37-assertion pgTAP file has not been run. Existing historical validation results do not cover it. The current TypeScript OOM report did not reproduce with extended diagnostics. Strict `tsconfig` settings and Next route validator includes remain unchanged. This worktree's shared linked dependency directory currently lacks the exact package-locked `qrcode`; validation uses a temporary local overlay and must be repeated before release.
+At that historical checkpoint the source inventory was **69 migrations, 14 SQL files, and 751 planned assertions**. Workflow #17 later accepted the current 71-migration, 14-file, 771-assertion inventory. The TypeScript/dependency observations below describe that earlier source checkpoint and should not be read as the current hosted acceptance result.
 
 `docs/PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md` is the active checklist. Phase 9D feature acceptance, Phase 8.1 native acceptance, production privacy/legal approval, account erasure, media scanning/retention, hosting and launch remain outstanding.
 
-## Final hosted QA root-cause corrections — source validated, runtime pending
+## Historical final hosted QA root-cause corrections — superseded by workflow #17
 
 The latest owner-dispatched run (#53025240881, commit `20203eaa92108394105024f609213636761c6e5f`) completed 19/21 groups. It reported 736/767 SQL assertions before the ambassador test stopped at a permission error, zero reported failed TAP assertions, and 67/67 Playwright tests. Database lint reported SQLSTATE `42P01` in `public.my_campus_ambassador_leaderboard`. REST/Storage passed 46/46, notifications 5/5, and the hosted lint, strict typecheck, webpack build, and dependency audit groups passed. These are prior-run results, not validation of the corrections below.
 
@@ -306,4 +317,4 @@ The Phase 9D rollback-only SQL fixture now plans 129 assertions. It stores the o
 
 The source inventory is **71 migrations, 14 SQL files, and 771 planned assertions**. The hosted runner and local preflight inventory checks were updated. Stateless validation actually passed: QA diagnostics 42/42; privacy source checks 3/3; QA isolation guards 11/11; growth source checks 10/10; recognition source checks 13/13; production configuration checks 5/5; ESLint with zero errors and two existing warnings; strict TypeScript; and webpack production build. The build emitted the existing Tailwind broad-glob warning while a temporary resolver symlink supplied the already-present lockfile-pinned QR package; the symlink was removed afterward. No dependencies changed, so npm audit was not rerun in this source-only correction.
 
-No disposable marker was available in this worktree. Only the regular local Supabase ports were listening; they were not contacted. No Docker or Supabase service was started or restarted, no migration was applied, and no GitHub workflow was dispatched. PostgreSQL lint and execution of the 771 TAP assertions, REST/Storage, notification, and browser acceptance remain unverified. After reviewing the pushed branch, the owner must dispatch one full hosted run. A green source test or successful build is not database acceptance.
+At this historical source checkpoint no disposable marker was available in the worktree, so the regular local Supabase ports were not contacted, no service was changed, and no workflow had yet been dispatched. Workflow #17 subsequently passed database lint, 771/771 TAP assertions, REST/Storage, notifications, browser acceptance, strict TypeScript, production build, and dependency audit for the accepted commit. That hosted evidence does not establish native-device or public-production acceptance.

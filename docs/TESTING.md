@@ -407,7 +407,7 @@ The full workflow runs DB lint, migration inventory, all current pgTAP tests, RE
 
 To dispatch after the workflow file is present on the default branch, open the repository's **Actions** tab, select **Zevunio Phase 8.1E QA**, choose `feature/phase-8-flutter-mobile-app` in **Run workflow**, and start it. GitHub documents that a `workflow_dispatch` workflow must exist on the default branch to expose the UI dispatch control. This repository currently reports public visibility, so GitHub documents standard hosted Linux runner use as free. The repository Actions setting itself must still be confirmed in GitHub UI.
 
-No hosted workflow has been dispatched from this work session. Database, API, worker, browser, CSP and accessibility results remain pending until a run completes. Do not treat pre-existing QA results as this workflow's result. No local Docker or database command is authorized by this workflow task.
+At that earlier source-only checkpoint no hosted workflow had been dispatched from that work session, so database, API, worker, browser, CSP and accessibility results were pending there. Workflow #17, recorded below, later passed the Phase 9D hosted SQL/API/browser suite. No local Docker or database command was authorized by that historical workflow task.
 
 ## Hosted Phase 8.1 diagnostic correction follow-up
 
@@ -435,4 +435,10 @@ On the preferred development checkout, Flutter 3.44.2/Dart 3.12.2 analysis passe
 
 ## Phase 9A–9C production-readiness source tests
 
-Run `npm run test:production-config` and `npm run test:production-privacy` for stateless validator and source-boundary tests. Flutter privacy UI tests are in `apps/mobile/test/privacy_screen_test.dart`. These do not apply or execute the account-privacy migration. After the final fixture corrections, current source inventory is 70 migrations, 14 SQL files and 767 planned assertions. Database validation remains restricted to the marker-verified disposable project after explicit authorization.
+Run `npm run test:production-config` and `npm run test:production-privacy` for stateless validator and source-boundary tests. Flutter privacy UI tests are in `apps/mobile/test/privacy_screen_test.dart`. The earlier source-only checkpoint reported 70 migrations and 767 planned assertions; it is superseded by hosted workflow #17 below, which passed the current 71-migration / 771-assertion chain in an isolated hosted environment.
+
+## Final hosted Phase 9D acceptance — workflow #17
+
+Workflow [#17](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53072730755) completed successfully against commit `a4b81ed89dd675bfba33d53030953d17fc6fa7be` on `feature/phase-9d-campus-ambassador`. The complete hosted QA runner passed **21/21 groups**, **771/771 pgTAP assertions**, and **67/67 Playwright tests**. The assertion subsets were Phase 9D foundation **129/129**, recognition **56/56**, and account privacy **37/37**. REST/Storage passed **46/46**, notifications passed **5/5**, and database lint, strict TypeScript, production build, and dependency audit passed. Zero SQL assertions failed or remained unexecuted.
+
+This result closes the Phase 9D hosted SQL, API/Storage, notification and browser QA defects, including the leaderboard alias/runtime issue, the referral fixture role issue, and the two stale leaderboard function-definition formatting checks. It is hosted synthetic web/backend evidence. It does not establish Android/iOS native acceptance, TalkBack/VoiceOver sign-off, production security/privacy/operational readiness, or public-launch authorization. No repeat run was performed for this documentation update.

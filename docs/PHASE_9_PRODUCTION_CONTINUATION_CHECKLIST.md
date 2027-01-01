@@ -1,12 +1,18 @@
 # Phase 9A–9C production continuation checklist
 
-## Consolidated QA correction checkpoint
+## Current hosted acceptance — Phase 9D
+
+The manual full hosted workflow [#17](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53072730755) passed against `feature/phase-9d-campus-ambassador` at `a4b81ed89dd675bfba33d53030953d17fc6fa7be`. GitHub reports a completed successful run. It passed 21/21 groups, 771/771 pgTAP assertions, 67/67 browser tests, 129/129 Phase 9D foundation assertions, 56/56 recognition assertions, 37/37 account-privacy assertions, 46/46 REST/Storage checks and 5/5 notification checks. Database lint, strict TypeScript, production build and dependency audit passed; no SQL assertion failed or was skipped.
+
+This closes the hosted database/API/browser acceptance gaps recorded in the older sections below. It does not complete Android/iOS native acceptance or public production readiness. Privacy/legal, erasure, media, security, hosting, backup/restore, support, monitoring and release-signing gates remain. No workflow was rerun for this documentation change.
+
+## Historical pre-acceptance source checkpoint — superseded by workflow #17
 
 Owner-reported hosted workflow [#52979485122](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52979485122) completed 18/21 groups, with 690 SQL assertions passed, one failed, 60 not executed, REST/Storage 46/46, notifications 5/5 and Playwright 65/67. Current source contains 70 migrations and 14 rollback-only SQL files with 767 planned assertions. This is an inventory, not a runtime pass. The exact locked QR dependency needed by the growth test is absent from the linked install, so the test was run with integrity-verified copies from the local npm cache in a temporary directory. The initial sandboxed `next typegen` write was blocked; the retry succeeded with an authorized generated-output write.
 
 In the final pre-dispatch correction cycle, stateless suites passed: QA diagnostics 39/39, QA isolation 11/11, campus growth 10/10, recognition 13/13 and production privacy 3/3, for 76/76 total. ESLint passed with zero errors and two existing warnings. Strict TypeScript and the webpack production build passed with temporary source-local links to the exact locked QR package and type definitions, removed by a cleanup trap. The build emitted a Tailwind content-glob warning while the resolver symlink was under `src`. `npm audit` was not rerun because dependency files were unchanged. No database, Docker service, browser integration suite, or hosted workflow was run. See the matching entry in [RELEASE_BLOCKERS.md](RELEASE_BLOCKERS.md) and the detailed Phase 9D checkpoint in [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md).
 
-Checkpoint source branch: `feature/phase-9d-campus-ambassador`. This is an implementation and source-validation record only. No database, Docker, local app, hosted workflow, production provider or deployment was touched. No claim is made that Phase 8.1 or Phase 9D runtime acceptance is complete.
+Checkpoint source branch: `feature/phase-9d-campus-ambassador`. The statements in this historical checkpoint describe the state before workflow #17. The accepted hosted result above supersedes its Phase 9D database/API/browser-pending status. It remains true that Phase 8.1 native acceptance and production readiness are not complete.
 
 ## TypeScript and source validation
 
@@ -53,17 +59,16 @@ Checkpoint source branch: `feature/phase-9d-campus-ambassador`. This is an imple
 
 ## Database and acceptance inventory
 
-- Current source inventory: **70 migrations, 14 SQL test files, 767 planned pgTAP assertions**. The root-correction migration contributes 13 planned assertions; all 767 remain pending isolated database execution in this correction cycle.
-- New privacy SQL has not been applied to any database and its 37 pgTAP assertions have not executed.
+- Current source inventory: **71 migrations, 14 SQL test files, 771 pgTAP assertions**. Workflow #17 executed and passed all 771 assertions, including 129 Phase 9D foundation, 56 recognition and 37 account-privacy assertions.
+- The privacy migration was executed only inside workflow #17's isolated hosted QA database, where all 37 assertions passed. It has not been applied to the shared local or production database.
 - No generated database types were changed manually. Regenerate only from an explicitly authorized disposable database after owner authorization and marker verification.
-- No DB lint, pgTAP, REST/Storage, Playwright, retention integration, local Docker, Supabase, hosted Actions or native integration was run here.
+- Workflow #17 passed database lint, REST/Storage, notifications, browser tests, typecheck, build and dependency audit against the isolated hosted environment. No local Docker/Supabase service was used for this acceptance; Android/iOS native integration was not part of this workflow.
 - The 49/49 Flutter, 65/65 source, and prior QA results from the owner request are historical baseline only.
 
 ## Required order for next continuation
 
-1. Source tests, Flutter tests/analyze, ESLint, exact-lock typecheck, webpack build and npm audit passed at this checkpoint. Review the current diff and run a secret scan before committing. Gitleaks is not installed in this environment.
-2. Review the migration/test file statically, then obtain isolated QA authorization before applying or running it. Keep shared database untouched.
-3. Run the existing complete marker-verified backend/browser acceptance only once after source checks pass and new SQL/API tests are in its inventory.
-4. Implement an approved full erasure executor only after policy decisions and test plan are signed off.
-5. Complete native Android and iOS workflows on authorized devices; no store claim based on widget/static checks.
-6. Obtain privacy/legal, security, hosting, backup, support, budget and release owner decisions before deployment or beta.
+1. Preserve workflow #17 as accepted evidence; do not repeat it against the unchanged commit.
+2. Obtain privacy/legal decisions on age eligibility, notices/consent, data access, full deletion/erasure, retention, backup deletion and real-document handling. Implement and isolate-test approved erasure/export work before real-user intake.
+3. Complete production security and operational preparation: independent security review, CSP, trusted ingress/proxy, rate limits, secret management, monitoring/incident ownership, hosting, and database-plus-Storage backup/restore rehearsal.
+4. Complete authenticated Android native acceptance and TalkBack/reflow checks using synthetic accounts. Keep iOS separate until compatible Xcode/Simulator is available.
+5. Only after the preceding gates and owner approval, prepare signing custody, data-safety disclosures and a staged release plan. Do not deploy, activate providers, or enable feature flags from this checklist.
