@@ -185,13 +185,14 @@ jobs:
           unset XDG_CONFIG_HOME ANDROID_SDK_HOME ANDROID_USER_HOME ANDROID_EMULATOR_HOME ANDROID_SDK_ROOT
           avd_name='zevunio-phase81-android'
           emulator="$ANDROID_HOME/emulator/emulator"
-          if ! "$emulator" -list-avds | grep -Fxq "$avd_name"; then
+          "$emulator" -list-avds > "$RUNNER_TEMP/zevunio-emulator-only-preboot-list.txt"
+          if ! grep -Fxq "$avd_name" "$RUNNER_TEMP/zevunio-emulator-only-preboot-list.txt"; then
             echo 'Missing AVD registration: emulator -list-avds does not list the verified AVD.' >&2
             exit 1
           fi
           emulator_log="$RUNNER_TEMP/zevunio-emulator-only.log"
           emulator_pid_file="$RUNNER_TEMP/zevunio-emulator-only.pid"
-          nohup "$emulator" -avd "$avd_name" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+          nohup "$emulator" -avd "$avd_name" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader \
             > "$emulator_log" 2>&1 </dev/null &
           echo "$!" > "$emulator_pid_file"
           emulator_pid="$(cat "$emulator_pid_file")"
@@ -592,7 +593,7 @@ jobs:
           nohup "$emulator" \
             -avd "$avd_name" \
             -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect \
+            -gpu swiftshader \
             > "$emulator_log" 2>&1 </dev/null &
           echo "$!" > "$emulator_pid_file"
           sleep 2
