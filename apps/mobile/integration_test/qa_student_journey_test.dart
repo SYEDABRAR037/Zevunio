@@ -223,6 +223,39 @@ Future<Uri> _resolveCallback(Uri verifyLink) async {
   }
 }
 
+// Profile completion and referrals use lazy ListViews with long chip lists.
+// Select the outer vertical scrollable, not a nested editable-text scrollable.
+Finder _pageListScrollable() => find
+    .descendant(
+      of: find.byType(ListView).first,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Scrollable &&
+            widget.axisDirection == AxisDirection.down,
+      ),
+    )
+    .first;
+
+Future<void> _revealListItem(
+  WidgetTester tester,
+  Finder target, {
+  double delta = 300,
+}) async {
+  await dismissQaKeyboard(tester);
+  final scrollable = _pageListScrollable();
+  expect(scrollable, findsOneWidget);
+  if (target.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      target,
+      delta,
+      scrollable: scrollable,
+      maxScrolls: 80,
+    );
+  }
+  expect(target, findsOneWidget);
+  await tester.ensureVisible(target);
+  await tester.pump();
+}
+
 Future<void> _enterField(
   WidgetTester tester,
   String label,
@@ -231,9 +264,11 @@ Future<void> _enterField(
   final field = find.byWidgetPredicate(
     (widget) => widget is TextField && widget.decoration?.labelText == label,
   );
+  await _revealListItem(tester, field);
   expect(field, findsOneWidget, reason: 'profile field $label');
-  await tester.ensureVisible(field);
   await tester.enterText(field, value);
+  expect(tester.widget<TextField>(field).controller?.text, value);
+  await dismissQaKeyboard(tester);
 }
 
 Future<void> _waitForQaFinder(
@@ -627,16 +662,38 @@ void main() {
 
       // First verify that the mandatory server-backed gate rejects an empty
       // submission. No profile field is made optional by this journey.
-      await tester.tap(find.text('Save and continue'));
-      await tester.pump();
-      expect(
-        find.textContaining('Complete every required field'),
-        findsOneWidget,
+      final saveProfile = find.widgetWithText(
+        FilledButton,
+        'Save and continue',
       );
-      await tester.tap(find.byType(InkWell).first);
+      await _revealListItem(tester, saveProfile);
+      await tapVisibleQa(tester, saveProfile);
+      await tester.pump();
+      final requiredError = find.textContaining('Complete every required field');
+      await _revealListItem(tester, requiredError, delta: -180);
+      expect(requiredError, findsOneWidget);
+      expect((await repository.accessState()).profileComplete, isFalse);
+      expect((await repository.accessState()).canDiscover, isFalse);
+
+      // Scroll back to the specific avatar control, never an arbitrary InkWell.
+      final photoButton = find.ancestor(
+        of: find.byType(CircleAvatar),
+        matching: find.byType(InkWell),
+      );
+      await _revealListItem(tester, photoButton, delta: -300);
+      await tapVisibleQa(tester, photoButton);
       await _postStage('profile_picker_open');
       await _waitForStage('profile_photo_selected');
-      await tester.pump();
+      final selectedAvatar = find.byWidgetPredicate(
+        (widget) => widget is CircleAvatar && widget.backgroundImage is FileImage,
+      );
+      await _waitForQaFinder(
+        tester,
+        selectedAvatar,
+        timeout: const Duration(seconds: 30),
+        reason: 'the native profile photo picker did not return an image',
+      );
+      expect(selectedAvatar, findsOneWidget);
       await _enterField(
         tester,
         'Biography *',
@@ -677,7 +734,8 @@ void main() {
         'Achievements (optional)',
         'Completed a synthetic onboarding journey',
       );
-      await tester.tap(find.text('Save and continue'));
+      await _revealListItem(tester, saveProfile);
+      await tapVisibleQa(tester, saveProfile);
       await _waitForQaFinder(
         tester,
         find.text('Opportunity Radar'),
@@ -740,7 +798,7 @@ void main() {
       final signInFields = find.byType(TextFormField);
       await tester.enterText(signInFields.at(0), referrerEmail);
       await tester.enterText(signInFields.at(1), referrerPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tapVisibleQa(tester, find.widgetWithText(FilledButton, 'Sign in'));
       await _waitForQaFinder(
         tester,
         find.text('Opportunity Radar'),
@@ -772,10 +830,17 @@ void main() {
         isTrue,
       );
       await captureQaScreen(tester, 'journey-referral-qualified');
-      await tester.tap(find.text('View Z Points history'));
-      await settleQaUi(tester, 30);
+      final historyButton = find.text('View Z Points history');
+      await _revealListItem(tester, historyButton);
+      await tapVisibleQa(tester, historyButton);
+      await _waitForQaFinder(
+        tester,
+        find.text('100 points'),
+        timeout: const Duration(seconds: 60),
+        reason: 'the native points history did not show the referral reward',
+      );
       expect(find.text('Z Points history'), findsOneWidget);
-      expect(find.text('100 points'), findsOneWidget);
+      expect(find.text('100 points'), findsWidgets);
       await captureQaScreen(tester, 'journey-z-points-history');
 
       await Supabase.instance.client.auth.signOut();
@@ -790,7 +855,7 @@ void main() {
       final studentSignInFields = find.byType(TextFormField);
       await tester.enterText(studentSignInFields.at(0), _journeyEmail);
       await tester.enterText(studentSignInFields.at(1), _journeyPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tapVisibleQa(tester, find.widgetWithText(FilledButton, 'Sign in'));
       await _waitForQaFinder(
         tester,
         find.text('Opportunity Radar'),
@@ -842,7 +907,7 @@ void main() {
       final finalSignInFields = find.byType(TextFormField);
       await tester.enterText(finalSignInFields.at(0), referrerEmail);
       await tester.enterText(finalSignInFields.at(1), referrerPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tapVisibleQa(tester, find.widgetWithText(FilledButton, 'Sign in'));
       await _waitForQaFinder(
         tester,
         find.text('Opportunity Radar'),
