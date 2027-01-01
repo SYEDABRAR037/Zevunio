@@ -266,9 +266,17 @@ Future<void> _enterField(
   );
   await _revealListItem(tester, field);
   expect(field, findsOneWidget, reason: 'profile field $label');
+  // The owning profile screen keeps these controllers alive even when
+  // the Android IME resizes the viewport and ListView unmounts a field.
+  // Capture the controller before the actual text-input interaction.
+  final controller = tester.widget<TextField>(field).controller;
+  if (controller == null) {
+    fail('Missing profile field controller: $label');
+  }
   await tester.enterText(field, value);
-  expect(tester.widget<TextField>(field).controller?.text, value);
+  expect(controller.text, value, reason: 'entered profile field: $label');
   await dismissQaKeyboard(tester);
+  expect(controller.text, value, reason: 'retained profile field: $label');
 }
 
 Future<void> _waitForQaFinder(
@@ -754,6 +762,39 @@ void main() {
         'I enjoy building useful student projects and finding research opportunities.',
       );
       expect(jsonMap(profile['details'])['photo_available'], isTrue);
+      final savedSocial = jsonMap(profile['social']);
+      expect(
+        savedSocial['linkedin_url'],
+        'https://linkedin.com/in/zevunio-journey-student',
+      );
+      expect(
+        savedSocial['instagram_url'],
+        'https://instagram.com/zevunio.journey.student',
+      );
+      expect(
+        savedSocial['github_url'],
+        'https://github.com/zevunio-journey-student',
+      );
+      expect(
+        savedSocial['portfolio_url'],
+        'https://portfolio.example.invalid/zevunio-journey',
+      );
+      expect(
+        savedSocial['achievements'],
+        contains('Completed a synthetic onboarding journey'),
+      );
+      expect(
+        jsonRows(profile['skills']).any(
+          (row) => row['custom_skill_name'] == 'Synthetic integration testing',
+        ),
+        isTrue,
+      );
+      expect(
+        jsonRows(profile['custom_interests']).any(
+          (row) => row['name'] == 'Student opportunity discovery',
+        ),
+        isTrue,
+      );
       await captureQaScreen(tester, 'journey-mobile-dashboard');
       await _postStage('profile_completed');
 
