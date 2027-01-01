@@ -77,7 +77,8 @@ Future<void> tapVisibleQa(WidgetTester tester, Finder target) async {
     await tester.pump(const Duration(milliseconds: 100));
   } while (DateTime.now().isBefore(deadline));
   throw TestFailure(
-    'QA target did not become reachable above the keyboard: ${target.description}',
+    'QA target did not become reachable above the keyboard: '
+    '${target.describeMatch(Plurality.one)}',
   );
 }
 
