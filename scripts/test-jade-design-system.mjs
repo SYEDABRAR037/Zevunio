@@ -9,6 +9,7 @@ const css = read("../src/app/globals.css");
 const tailwind = read("../tailwind.config.ts");
 const flutterTheme = read("../apps/mobile/lib/app/theme.dart");
 const icon = read("../apps/mobile/assets/zevunio_app_icon.svg");
+const webIcon = read("../src/app/icon.svg");
 
 const palette = {
   deep: "#05261F",
@@ -79,6 +80,7 @@ test("retired violet colors are absent from active web and mobile brand source",
     ...filesUnder(fileURLToPath(new URL("../src", import.meta.url)), new Set([".css", ".ts", ".tsx"])),
     ...filesUnder(fileURLToPath(new URL("../apps/mobile/lib", import.meta.url)), new Set([".dart"])),
     fileURLToPath(new URL("../apps/mobile/assets/zevunio_app_icon.svg", import.meta.url)),
+    fileURLToPath(new URL("../src/app/icon.svg", import.meta.url)),
   ];
   const previousPalette = ["#7165" + "E8", "#6B5C" + "DB", "#1113" + "22", "#F7F8" + "FC"];
   for (const file of activeFiles) {
@@ -94,4 +96,13 @@ test("launcher source keeps its compass geometry with jade and midnight fills", 
   assert.match(icon, /<circle cx="512" cy="512" r="296"/);
   assert.match(icon, /fill="#0C6B5B"/);
   assert.match(icon, /fill="#05261F"/);
+});
+
+
+test("web icon uses the jade brand mark colors and scalable vector geometry", () => {
+  assert.match(webIcon, /viewBox="0 0 512 512"/);
+  assert.match(webIcon, /stop-color="#0C6B5B"/);
+  assert.match(webIcon, /stop-color="#08453A"/);
+  assert.match(webIcon, /fill="#FFFFFF"/);
+  assert.match(webIcon, /<path d="M132 151h248/);
 });

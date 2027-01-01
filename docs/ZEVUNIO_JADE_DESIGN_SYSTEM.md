@@ -41,7 +41,7 @@ The web uses the existing Inter-first system sans-serif stack. Flutter retains i
 
 ## Brand assets
 
-`src/components/brand-mark.tsx` keeps its existing Z geometry and uses a Rich Jade to Forest Teal treatment. `apps/mobile/assets/zevunio_app_icon.svg` keeps its existing compass geometry and uses Rich Jade with Deep Jade. Existing transactional email HTML templates use Deep Jade and Rich Jade while retaining their previous copy and delivery gates. `npm run mobile:icons` regenerates the checked-in Android launcher, iOS icon, and launch-image raster assets from that SVG. The icon remains a development design, not trademark clearance or final production brand approval.
+`src/components/brand-mark.tsx` keeps its existing Z geometry and uses a Rich Jade to Forest Teal treatment. Added `src/app/icon.svg` as a scalable Next.js browser icon using the existing Zevunio Z mark. `apps/mobile/assets/zevunio_app_icon.svg` keeps its existing compass geometry and uses Rich Jade with Deep Jade. Existing transactional email HTML templates use Deep Jade and Rich Jade while retaining their previous copy and delivery gates. `npm run mobile:icons` regenerates the checked-in Android launcher, iOS icon, and launch-image raster assets from that SVG. The icon remains a development design, not trademark clearance or final production brand approval.
 
 ## Responsive behavior and accessibility
 
@@ -51,7 +51,7 @@ Measured text contrast for the primary pairs is 6.42:1 for Rich Jade on white, 1
 
 ## Validation and evidence
 
-The source checkpoint adds `npm run test:jade-design-system` and it passed 5/5 checks. Web lint passed with zero errors and two existing warnings, strict TypeScript passed, and the webpack build generated all 23 route outputs. Flutter analyze passed with no issues and changed files passed Dart formatting. The Flutter widget/unit suite did not execute because the sandbox denied its local ephemeral socket before test files loaded. Full details and the temporary dependency-overlay note are in `docs/ZEVUNIO_MASTER_LAUNCH_CHECKLIST.md`. `npm audit` was not rerun because no dependencies or lockfiles changed.
+The source checkpoint adds `npm run test:jade-design-system` and it passed 6/6 checks. Web lint passed with zero errors and two existing warnings, strict TypeScript passed, and the webpack build generated all 23 route outputs. Flutter analyze passed with no issues and changed files passed Dart formatting. The Flutter widget/unit suite did not execute because the sandbox denied its local ephemeral socket before test files loaded. Full details and the temporary dependency-overlay note are in `docs/ZEVUNIO_MASTER_LAUNCH_CHECKLIST.md`. `npm audit` was not rerun because no dependencies or lockfiles changed.
 
 No screenshot is represented as rendered evidence unless captured from the running application. This checkpoint does not restart databases, Docker, Supabase, or an Android emulator. If those services are unavailable, screenshots remain outstanding and the source-only status must be reported.
 
