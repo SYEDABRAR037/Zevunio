@@ -291,6 +291,8 @@ function parsePickerNodes(xml) {
       text: attributes.text ?? '',
       description: attributes['content-desc'] ?? '',
       className: attributes.class ?? '',
+      resourceId: attributes['resource-id'] ?? '',
+      packageName: attributes.package ?? '',
       clickable: attributes.clickable === 'true',
       bounds: bounds ? bounds.slice(1).map(Number) : null,
     };
@@ -313,6 +315,33 @@ function uniqueNode(nodes, predicate, label) {
     fail(`The Android picker did not expose one unique accessible ${label} target.`);
   }
   return [...byBounds.values()][0];
+}
+
+// AOSP CTS uses icon_thumbnail resource IDs on the classic picker and
+// Media/Photo accessibility descriptions on the Compose picker. A thumbnail
+// need not itself be clickable: its parent handles the pointer event.
+function findSingleMediaTile(nodes, fileName) {
+  const isPickerNode = (node) =>
+    /^(?:com\.google\.android\.photopicker|com\.(?:google\.)?android\.providers\.media(?:\.module)?)$/.test(node.packageName);
+  const eligible = nodes.filter((node) => isPickerNode(node) && nodeCenter(node));
+  const candidates = [
+    eligible.filter((node) => node.text === fileName || node.description === fileName),
+    eligible.filter((node) => /:id\/icon_thumbnail$/.test(node.resourceId)),
+    eligible.filter((node) => /^(?:Media|Photo)(?:$|[\s,:;])/i.test(node.description)),
+  ];
+  for (const group of candidates) {
+    if (group.length === 0) continue;
+    const unique = [...new Map(group.map((node) => [node.bounds.join(','), node])).values()];
+    if (unique.length === 1) return unique[0];
+    // Accessibility may expose a labelled parent and a nested thumbnail
+    // for the same media cell. Only collapse them if one contains all others.
+    const contains = (outer, inner) =>
+      outer.bounds[0] <= inner.bounds[0] && outer.bounds[1] <= inner.bounds[1] &&
+      outer.bounds[2] >= inner.bounds[2] && outer.bounds[3] >= inner.bounds[3];
+    const innermost = unique.filter((node) => unique.every((other) => contains(other, node)));
+    return innermost.length === 1 ? innermost[0] : null;
+  }
+  return null;
 }
 
 async function currentForeground(deviceId, signal) {
@@ -521,27 +550,20 @@ async function selectSyntheticPickerItem(deviceId, albumName, fileName, signal) 
       const foreground = await currentForeground(deviceId, signal);
       if (!isPickerComponent(foreground.component)) fail('The Android photo picker closed before its synthetic image was selected.');
       nodes = await readPickerNodes(deviceId, signal);
-      const exactName = nodes.filter((node) => node.text === fileName || node.description === fileName);
-      if (exactName.length > 0) {
-        imageTarget = uniqueNode(nodes, (node) => node.text === fileName || node.description === fileName, 'named synthetic image');
-        break;
-      }
-      const thumbnails = nodes.filter((node) => {
-        if (!node.clickable || !nodeCenter(node) || !node.bounds) return false;
-        const [left, top, right, bottom] = node.bounds;
-        const width = right - left;
-        const height = bottom - top;
-        return width >= 100 && height >= 100 && width <= 900 && height <= 900 &&
-          /imageview|thumbnail|photo/i.test(`${node.className} ${node.description}`);
-      });
-      const byBounds = new Map(thumbnails.map((node) => [node.bounds.join(','), node]));
-      if (byBounds.size === 1) {
-        imageTarget = [...byBounds.values()][0];
-        break;
-      }
+      imageTarget = findSingleMediaTile(nodes, fileName);
+      if (imageTarget) break;
       await sleep(300, signal);
     }
-    if (!imageTarget) fail('The picker did not expose one verified accessible target for the sole image in the synthetic album.');
+    if (!imageTarget) {
+      // Emit only allowlisted structural counts; never raw UI labels or XML.
+      const counts = {
+        nodes: nodes.length,
+        thumbnailIds: nodes.filter((node) => /:id\/icon_thumbnail$/.test(node.resourceId)).length,
+        mediaDescriptions: nodes.filter((node) => /^(?:Media|Photo)(?:$|[\s,:;])/i.test(node.description)).length,
+      };
+      fail(`No unique verified media tile in ${albumName}; structural counts: ${JSON.stringify(counts)}.`);
+    }
+    await assertSingleCategoryFixture(deviceId, albumName, fileName, signal);
     await tapAccessibleNode(deviceId, imageTarget, signal);
 
     const returnDeadline = Date.now() + 20_000;
@@ -688,6 +710,7 @@ export async function runStudentJourney({ deviceId }) {
     QA_JOURNEY_EMAIL: journeyEmail,
     QA_JOURNEY_PASSWORD: journeyPassword,
     QA_JOURNEY_NAME: journeyName,
+    QA_JOURNEY_VERIFICATION_FILENAME: verificationFileName,
     QA_JOURNEY_COORDINATOR_URL: coordinator.url,
     QA_JOURNEY_COORDINATOR_TOKEN: coordinatorToken,
   });
