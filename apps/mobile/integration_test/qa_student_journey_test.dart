@@ -915,7 +915,20 @@ void main() {
       final revokedAccess = await repository.accessState();
       expect(revokedAccess.verified, isFalse);
       expect(revokedAccess.canDiscover, isFalse);
-      expect(await repository.dashboard(), isEmpty);
+      // The dashboard RPC fails closed with SQLSTATE 42501 for revoked
+      // students. An empty successful response is not its access contract.
+      await expectLater(
+        repository.dashboard(),
+        throwsA(
+          isA<PostgrestException>()
+              .having((error) => error.code, 'SQLSTATE', '42501')
+              .having(
+                (error) => error.message,
+                'message',
+                'verified complete student profile required',
+              ),
+        ),
+      );
       final revokedRow = await Supabase.instance.client
           .from('student_verifications')
           .select('status')
