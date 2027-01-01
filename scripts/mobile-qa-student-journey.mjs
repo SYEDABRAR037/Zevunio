@@ -849,9 +849,19 @@ export async function runStudentJourney({ deviceId }) {
       await expect(adminPage.getByText('The verification decision was saved.', { exact: true })).toBeVisible();
       await studentPage.goto(`${baseUrl}/dashboard`, { waitUntil: 'domcontentloaded' });
       await expect(studentPage).toHaveURL(/\/verification\/status$/);
-      await expect(studentPage.getByText('Revoked', { exact: true }).first()).toBeVisible();
+      // The student-facing page intentionally calls revoked verification
+      // "Access restricted", rather than rendering the raw database enum.
+      await expect(studentPage.getByRole('heading', {
+        name: 'Your verification access is revoked.',
+        exact: true,
+      })).toBeVisible({ timeout: 30_000 });
+      await expect(studentPage.getByText('Access restricted', { exact: true }).first()).toBeVisible();
+      await expect(studentPage.getByRole('link', { name: 'Continue to dashboard', exact: true })).toHaveCount(0);
+      // Reload before checking the ledger: do not assert stale pre-revocation metrics.
+      await referrerPage.goto(`${baseUrl}/referrals`, { waitUntil: 'domcontentloaded' });
       expect(await readMetric(referrerPage, 'Available balance')).toBe(baseline.points + 100);
       expect(await readMetric(referrerPage, 'Successful referrals')).toBe(baseline.successful + 1);
+      expect(await referrerPage.getByRole('row').filter({ hasText: 'Reward reversed' }).count()).toBe(baseline.reversed);
       await studentPage.screenshot({
         path: resolve(webEvidenceRoot, 'journey-web-revoked-access.png'),
         fullPage: true,
