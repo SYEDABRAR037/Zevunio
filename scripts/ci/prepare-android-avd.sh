@@ -153,12 +153,41 @@ if [[ ! -s "$avd_config" ]]; then
   exit 1
 fi
 
-if ! grep -Fxq "AvdId=$avd_name" "$avd_config" \
-  || ! grep -Fxq 'abi.type=x86_64' "$avd_config" \
-  || ! grep -Eq '^image\.sysdir\.1=system-images/android-36/google_apis/x86_64/?$' "$avd_config"; then
-  echo 'AVD configuration path mismatch: generated config.ini does not describe the requested Pixel 7 API 36 x86_64 image.' >&2
-  exit 1
-fi
+# Validate the generated configuration semantically, not Android Studio-specific metadata.
+python3 - "$avd_config" "$ANDROID_HOME" "$image_dir" "$avd_name" <<'PY'
+from pathlib import Path
+import sys
+
+config_path, sdk_root, expected_image = map(Path, sys.argv[1:4])
+avd_name = sys.argv[4]
+keys = {'AvdId', 'abi.type', 'image.sysdir.1', 'hw.device.name', 'tag.id'}
+values = {}
+for line in config_path.read_text(encoding='utf-8-sig').splitlines():
+    key, sep, value = line.partition('=')
+    key, value = key.strip(), value.strip()
+    if not sep or key not in keys:
+        continue
+    if key in values and values[key] != value:
+        sys.exit(f'AVD configuration mismatch: conflicting values for {key}.')
+    values[key] = value
+for key in sorted(keys):
+    print(f'  {key}={values.get(key, "<absent>")}')
+# CLI-created AVDs may omit the Android Studio ID. Both manager listings
+# below independently verify the actual name and registration path.
+if values.get('AvdId') not in (None, '', avd_name):
+    sys.exit('AVD configuration mismatch: unexpected AvdId.')
+if values.get('abi.type') != 'x86_64':
+    sys.exit('AVD configuration mismatch: expected abi.type=x86_64.')
+image = values.get('image.sysdir.1')
+if not image or (sdk_root / image).resolve() != expected_image.resolve():
+    sys.exit('AVD configuration mismatch: unexpected system image path.')
+if values.get('tag.id') not in (None, '', 'google_apis'):
+    sys.exit('AVD configuration mismatch: unexpected system image tag.')
+profile = values.get('hw.device.name', '')
+if profile and profile.lower().replace('_', '').replace(' ', '') != 'pixel7':
+    sys.exit('AVD configuration mismatch: unexpected hardware profile.')
+print('Generated AVD image and ABI verified; checking manager registrations next.')
+PY
 
 avdmanager_listing="$RUNNER_TEMP/zevunio-avdmanager-list.txt"
 if ! "$avdmanager" list avd > "$avdmanager_listing"; then
@@ -199,9 +228,9 @@ settings = {
     'hw.ramSize': '4096',
     'disk.dataPartition.size': '4G',
     'hw.gpu.enabled': 'yes',
-    'hw.gpu.mode': 'swiftshader_indirect',
+    'hw.gpu.mode': 'swiftshader',
 }
-lines = [line for line in config_path.read_text().splitlines() if line.split('=', 1)[0] not in settings]
+lines = [line for line in config_path.read_text().splitlines() if line.split('=', 1)[0].strip() not in settings]
 lines.extend(f'{key}={value}' for key, value in settings.items())
 config_path.write_text('\n'.join(lines) + '\n')
 PY
