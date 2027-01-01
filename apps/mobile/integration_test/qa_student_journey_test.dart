@@ -349,35 +349,40 @@ void main() {
             widget is TextField &&
             widget.decoration?.labelText == 'College or institution *',
       );
+      // This fixture exists in both local and public-data-only hosted QA.
       final authenticatedInstitutionRows = await Supabase.instance.client.rpc(
         'search_colleges',
         params: {
-          'p_query': 'Army Institute of Technology',
+          'p_query': 'Example Fictional Institute',
           'p_limit': 12,
           'p_offset': 0,
         },
       );
-      final authenticatedAitMatches = (authenticatedInstitutionRows as List)
+      final authenticatedFixtureMatches = (authenticatedInstitutionRows as List)
           .whereType<Map>()
-          .where((row) => row['name'] == 'Army Institute of Technology')
+          .where(
+            (row) =>
+                row['name'] == 'Example Fictional Institute' &&
+                row['id'] == '20000000-0000-4000-8000-000000000001',
+          )
           .length;
       expect(
-        authenticatedAitMatches,
+        authenticatedFixtureMatches,
         1,
-        reason: 'authenticated reference directory search must include AIT',
+        reason: 'authenticated reference directory search must include the seeded institution',
       );
-      await tester.enterText(institutionSearch, 'Army Institute of Technology');
+      await tester.enterText(institutionSearch, 'Example Fictional Institute');
       await tester.pump(const Duration(milliseconds: 350));
       final institutionOption = find.widgetWithText(
         ListTile,
-        'Army Institute of Technology',
+        'Example Fictional Institute',
       );
       await _waitForQaFinder(
         tester,
         institutionOption,
         timeout: const Duration(seconds: 20),
         reason:
-            'The authenticated college search returned $authenticatedAitMatches exact AIT row(s), but the native picker did not render the institution result.',
+            'The authenticated college search returned $authenticatedFixtureMatches exact synthetic institution row(s), but the native picker did not render the institution result.',
       );
       await captureQaScreen(tester, 'journey-institution-search');
       expect(institutionOption, findsWidgets);
@@ -486,7 +491,10 @@ void main() {
           )
           .eq('user_id', currentUserId)
           .single();
-      expect(claimed['college_id'], isNotNull);
+      expect(
+        claimed['college_id'],
+        '20000000-0000-4000-8000-000000000001',
+      );
       expect(claimed['course_id'], isNotNull);
       expect(claimed['branch_id'], isNotNull);
       expect(claimed['academic_year'], 1);
@@ -557,7 +565,10 @@ void main() {
           )
           .eq('user_id', currentUserId)
           .single();
-      expect(approvedAcademic['verified_college_id'], isNotNull);
+      expect(
+        approvedAcademic['verified_college_id'],
+        '20000000-0000-4000-8000-000000000001',
+      );
       expect(approvedAcademic['verified_course_id'], isNotNull);
       expect(approvedAcademic['verified_branch_id'], isNotNull);
       expect(approvedAcademic['verified_academic_year'], 1);
