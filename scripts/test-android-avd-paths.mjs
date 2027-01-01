@@ -23,7 +23,7 @@ function writeExecutable(path, content) {
   chmodSync(path, 0o755);
 }
 
-function runHelper({ home, temp, envFile, wrongPath = false }) {
+function runHelper({ home, temp, envFile, wrongPath = false, variant = 'cli' }) {
   mkdirSync(temp, { recursive: true });
   mkdirSync(home, { recursive: true });
   writeFileSync(envFile, '');
@@ -44,6 +44,7 @@ function runHelper({ home, temp, envFile, wrongPath = false }) {
       RUNNER_TEMP: temp,
       GITHUB_ENV: envFile,
       FAKE_AVD_WRONG_PATH: wrongPath ? 'true' : 'false',
+      FAKE_AVD_VARIANT: variant,
     },
   });
 }
@@ -131,7 +132,16 @@ case "$1" in
       target_path="$HOME/.android/avd/$name.avd"
     fi
     mkdir -p "$target_path"
-    printf 'AvdId=%s\\nabi.type=x86_64\\nimage.sysdir.1=system-images/android-36/google_apis/x86_64/\\n' "$name" > "$target_path/config.ini"
+    case "\${FAKE_AVD_VARIANT:-cli}" in
+      cli) printf 'abi.type=x86_64\\nimage.sysdir.1=system-images/android-36/google_apis/x86_64/\\nhw.device.name=pixel_7\\n' ;;
+      studio) printf 'AvdId=%s\\nabi.type=x86_64\\nimage.sysdir.1=system-images/android-36/google_apis/x86_64/\\n' "$name" ;;
+      spaced) printf 'abi.type = x86_64\\r\\nimage.sysdir.1 = %s/system-images/android-36/google_apis/x86_64\\r\\nhw.device.name = Pixel 7\\r\\n' "$ANDROID_HOME" ;;
+      bad-abi) printf 'abi.type=arm64-v8a\\nimage.sysdir.1=system-images/android-36/google_apis/x86_64/\\n' ;;
+      bad-image) printf 'abi.type=x86_64\\nimage.sysdir.1=system-images/android-35/google_apis/x86_64/\\n' ;;
+      bad-profile) printf 'abi.type=x86_64\\nimage.sysdir.1=system-images/android-36/google_apis/x86_64/\\nhw.device.name=pixel_7_pro\\n' ;;
+      bad-id) printf 'AvdId=other\\nabi.type=x86_64\\nimage.sysdir.1=system-images/android-36/google_apis/x86_64/\\n' ;;
+      *) exit 2 ;;
+    esac > "$target_path/config.ini"
     ;;
   *) exit 2 ;;
 esac
@@ -158,11 +168,29 @@ fi
   assert.match(config, /^hw\.cpu\.ncore=2$/m);
   assert.match(config, /^hw\.ramSize=4096$/m);
   assert.match(config, /^disk\.dataPartition\.size=4G$/m);
-  assert.match(config, /^hw\.gpu\.mode=swiftshader_indirect$/m);
+  assert.match(config, /^hw\.gpu\.mode=swiftshader$/m);
   assert.equal(readFileSync(githubEnv, 'utf8').trim(), `ANDROID_AVD_HOME=${expectedAvdHome}`);
   assert.match(result.stdout, /ANDROID_SDK_HOME=<unset>/);
   assert.match(result.stdout, /XDG_CONFIG_HOME=<unset for avdmanager create>/);
   assert.match(result.stdout, /Verified Pixel 7 AVD config and both registrations/);
+
+  for (const [variant, status, message] of [
+    ['studio', 0, ''],
+    ['spaced', 0, ''],
+    ['bad-abi', 1, 'expected abi.type=x86_64'],
+    ['bad-image', 1, 'unexpected system image path'],
+    ['bad-profile', 1, 'unexpected hardware profile'],
+    ['bad-id', 1, 'unexpected AvdId'],
+  ]) {
+    const variantResult = runHelper({
+      home: join(sandbox, variant + '-home'),
+      temp: join(sandbox, variant + '-temp'),
+      envFile: join(sandbox, variant + '-env'),
+      variant,
+    });
+    assert.equal(variantResult.status, status, variant + ': ' + variantResult.stdout + variantResult.stderr);
+    if (message) assert.ok(variantResult.stderr.includes(message), variantResult.stderr);
+  }
 
   const mismatchHome = join(sandbox, 'mismatch-home');
   const mismatchRunnerTemp = join(sandbox, 'mismatch-runner-temp');
