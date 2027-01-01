@@ -3,8 +3,9 @@ import { Building2 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { Card } from "@/components/ui/card";
 import { AcceptInvitationForm } from "@/features/organiser/accept-invitation-form";
+import { noIndexMetadata } from "@/lib/seo/no-index-metadata";
 
-export const metadata = { title: "Accept organisation invitation" };
+export const metadata = noIndexMetadata("Accept organisation invitation");
 export const dynamic = "force-dynamic";
 
 export default function AcceptOrganisationInvitationPage() {

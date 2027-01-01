@@ -2,12 +2,13 @@ import Link from "next/link";
 import { AuthCard } from "@/features/auth/auth-card";
 import { AuthForm } from "@/features/auth/auth-form";
 import { getSafeReturnPath } from "@/lib/auth/redirects";
+import { noIndexMetadata } from "@/lib/seo/no-index-metadata";
 
 type LoginPageProps = {
   searchParams: Promise<{ next?: string; passwordUpdated?: string; authError?: string }>;
 };
 
-export const metadata = { title: "Log in" };
+export const metadata = noIndexMetadata("Log in");
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {

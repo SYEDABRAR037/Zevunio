@@ -2,9 +2,10 @@ import Link from "next/link";
 import { ArrowRight, Compass, ShieldCheck, UsersRound } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { getPublicAmbassadorProgrammes } from "@/features/ambassadors/server/data";
+import { noIndexMetadata } from "@/lib/seo/no-index-metadata";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Campus Ambassador Program | Zevunio" };
+export const metadata = noIndexMetadata("Campus Ambassador Program");
 
 export default async function CampusAmbassadorLandingPage() {
   const programmes = await getPublicAmbassadorProgrammes();

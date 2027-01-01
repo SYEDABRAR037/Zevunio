@@ -4,11 +4,9 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, Mail, ShieldCheck } from "lucide-react";
 import { AuthCard } from "@/features/auth/auth-card";
 import { AuthForm } from "@/features/auth/auth-form";
+import { noIndexMetadata } from "@/lib/seo/no-index-metadata";
 
-export const metadata = {
-  title: "Check your email",
-  robots: { index: false, follow: false },
-};
+export const metadata = noIndexMetadata("Check your email");
 export const dynamic = "force-dynamic";
 
 function isLocalDevelopment() {

@@ -27,3 +27,9 @@ This register contains decisions that remain open after the source-only privacy/
 ## Data inventory limitation
 
 The repository migration sources were reviewed for table relationships and Auth references. A current PostgreSQL catalog snapshot, all live constraint delete actions, triggers, Storage ownership records, deployment-provider copies and external-provider retention have not been inspected. No preserved database was queried or changed for this checkpoint. The migration-source scan is not final foreign-key evidence.
+
+## Official commencement-source check — 2027-01-01
+
+The Ministry of Electronics and Information Technology's Gazette notification G.S.R. 843(E), dated 13 November 2025, specifies staged commencement dates for provisions of the Digital Personal Data Protection Act, 2023. The Rules notification G.S.R. 846(E), dated 13 November 2025, also phases commencement. The 10 December 2025 G.S.R. 892(E) corrigendum corrects wording in the Rules. See the [Act commencement notification](https://www.meity.gov.in/static/uploads/2025/11/c56ceae6c383460ca69577428d36828b.pdf), [Digital Personal Data Protection Rules, 2025](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf), [Rules corrigendum](https://www.meity.gov.in/static/uploads/2025/12/3c7ebbae0e5456f493f486e6845df86b.pdf), and the [MeitY Act and Policies timeline page](https://www.meity.gov.in/documents/act-and-policies/enforcement-timeline-for-the-dpdp-act-2025-gDOxUjMtQWa).
+
+This source check is not legal advice and does not decide which provisions apply to Zevunio or satisfy any legal duty. Qualified counsel must review the current Gazette text and any later instruments, the operating entity, purposes, notices, rights handling, minors, retention and cross-border processing before launch. Existing adult-only restrictions, disabled export/erasure/media gates and draft legal notices remain unchanged.

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { AuthCard } from "@/features/auth/auth-card";
 import { AuthForm } from "@/features/auth/auth-form";
+import { noIndexMetadata } from "@/lib/seo/no-index-metadata";
 
-export const metadata = { title: "Reset your password" };
+export const metadata = noIndexMetadata("Reset your password");
 
 export default function ForgotPasswordPage() {
   return (

@@ -23,6 +23,7 @@ const noStoreHeaders = {
   "Content-Type": "text/html; charset=utf-8",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
+  "X-Robots-Tag": "noindex, nofollow, noarchive",
 };
 
 function unavailable(status: 404 | 503) {
@@ -84,6 +85,7 @@ export async function GET(
       headers: {
         "Cache-Control": "private, no-store",
         "Referrer-Policy": "no-referrer",
+        "X-Robots-Tag": "noindex, nofollow, noarchive",
       },
     });
     const cookieOptions = {

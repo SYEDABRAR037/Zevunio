@@ -39,6 +39,9 @@ export function validateProductionConfig(env) {
   const errors = [];
   if (env.NODE_ENV !== 'production') errors.push('NODE_ENV must be production.');
   if (!validHttpsOrigin(env.NEXT_PUBLIC_APP_URL ?? '')) errors.push('NEXT_PUBLIC_APP_URL must be an approved public HTTPS origin.');
+  if (env.ZEVUNIO_PUBLIC_INDEXING_ENABLED !== undefined && !['true', 'false'].includes(env.ZEVUNIO_PUBLIC_INDEXING_ENABLED)) {
+    errors.push('ZEVUNIO_PUBLIC_INDEXING_ENABLED must be true or false when provided.');
+  }
   let supabaseUrl;
   try { supabaseUrl = new URL(env.NEXT_PUBLIC_SUPABASE_URL ?? ''); } catch { /* reported below */ }
   if (!supabaseUrl || supabaseUrl.protocol !== 'https:' || supabaseUrl.username !== '' || supabaseUrl.password !== '' || supabaseUrl.pathname !== '/' || supabaseUrl.search !== '' || supabaseUrl.hash !== '' || ['localhost','127.0.0.1','::1'].includes(supabaseUrl.hostname.toLowerCase())) {

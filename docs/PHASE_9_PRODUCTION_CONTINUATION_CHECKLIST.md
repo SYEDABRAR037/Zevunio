@@ -1,5 +1,16 @@
 # Phase 9A–9C production continuation checklist
 
+## Current source-only launch checkpoint — public indexing boundary
+
+This checkpoint is based on `8d04c926dd5e879a654296b35e110a4e0d8c2722` and does not replace or rerun hosted workflow #17.
+
+- Added `ZEVUNIO_PUBLIC_INDEXING_ENABLED=false` to the environment template and a strict boolean config check. Indexing requires production mode, an explicit `true`, and a clean public HTTPS origin. Because Next.js emits `robots.txt` and `sitemap.xml` as static metadata routes here, the setting must be supplied at build time.
+- The generated sitemap includes only the public landing page. Account/auth/help/legal/invitation/protected routes are noindex or excluded from crawling. The campus tracking redirect returns `X-Robots-Tag: noindex, nofollow, noarchive` and remains private/no-store. These are crawler hints, not security controls. Existing server authorization remains required.
+- New indexing tests passed 3/3. Config tests passed 7/7; privacy request/export-primitive tests 3/3; backup-manifest tests 3/3; erasure-replay-plan tests 2/2; security-primitive tests 10/10. Total for these six focused commands is 28/28.
+- `npm run lint` passed with two existing warnings and no errors. Strict TypeScript and `npm run build` passed using a temporary overlay reconstructed from local npm-cache tarballs whose SHA-512 values matched `package-lock.json` for `qrcode@1.5.4`, `@types/qrcode@1.5.6`, and their missing `dijkstrajs@1.0.3`/`pngjs@5.0.0` dependencies. The overlay was removed. The build printed the existing broad Tailwind content-glob warning while temporary links were nested under `src`.
+- No database, Docker/Supabase service, account, private data, recovery archive, external provider, or production feature flag was touched. No browser or hosted workflow ran in this checkpoint.
+- Data export still has no endpoint/artifact lifecycle; erasure still has no executor; ClamAV is still not wired to an upload quarantine. These remain gated on policy approval, live dependency inventory in an explicitly authorized isolated database, and durable lifecycle design. Do not expose the operations or enable media intake yet.
+
 ## Final privacy/security implementation checkpoint
 
 This source checkpoint preserves the hosted acceptance evidence below and adds server-side safety primitives without adding migrations or touching a database.

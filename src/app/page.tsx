@@ -20,6 +20,29 @@ import {
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ButtonLink } from "@/components/ui/button-link";
+import type { Metadata } from "next";
+import { getPublicIndexingOrigin } from "@/lib/seo/public-indexing.mjs";
+
+export function generateMetadata(): Metadata {
+  const origin = getPublicIndexingOrigin();
+  return {
+    title: "Discover student opportunities beyond your campus",
+    description: "Explore hackathons, internships, scholarships, workshops and competitions with Zevunio.",
+    ...(origin ? { alternates: { canonical: origin } } : {}),
+    openGraph: {
+      type: "website",
+      locale: "en_IN",
+      siteName: "Zevunio",
+      title: "Discover student opportunities beyond your campus",
+      description: "Explore hackathons, internships, scholarships, workshops and competitions with Zevunio.",
+    },
+    twitter: {
+      card: "summary",
+      title: "Discover student opportunities beyond your campus",
+      description: "Explore hackathons, internships, scholarships, workshops and competitions with Zevunio.",
+    },
+  };
+}
 
 const opportunityTypes = [
   { label: "Hackathons", detail: "Build with a team", Icon: CodeXml, tint: "bg-violet-100 text-violet-700" },
@@ -52,8 +75,17 @@ const howItWorks = [
 ];
 
 export default function Home() {
+  const origin = getPublicIndexingOrigin();
+  const websiteJsonLd = origin ? JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Zevunio",
+    url: origin,
+    description: "Explore student opportunities beyond your campus.",
+  }).replace(/</g, "\\u003c") : null;
   return (
     <main className="overflow-hidden bg-brand-background">
+      {websiteJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: websiteJsonLd }} />}
       <SiteHeader />
 
       <section className="relative isolate border-b border-violet-100 bg-[#f2f0ff]">

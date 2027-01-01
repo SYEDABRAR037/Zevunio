@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { AuthCard } from "@/features/auth/auth-card";
+import { noIndexMetadata } from "@/lib/seo/no-index-metadata";
 import { AuthForm } from "@/features/auth/auth-form";
 
-export const metadata = { title: "Student sign up" };
+export const metadata = noIndexMetadata("Student sign up");
 
 export default async function StudentSignupPage({ searchParams }: PageProps<"/signup/student">) {
   const initialEmail = (await cookies()).get("zevunio_signup_email")?.value ?? "";

@@ -81,3 +81,9 @@ test('requires explicit authentication, administrator, proxy-isolation, and logg
     assert.ok(validateProductionConfig({ ...ready, [variable]: 'false' }).some((error) => error.includes(variable)));
   }
 });
+
+test('validates the optional public indexing flag without enabling it by default', () => {
+  assert.deepEqual(validateProductionConfig({ ...ready, ZEVUNIO_PUBLIC_INDEXING_ENABLED: 'false' }), []);
+  assert.deepEqual(validateProductionConfig({ ...ready, ZEVUNIO_PUBLIC_INDEXING_ENABLED: 'true' }), []);
+  assert.ok(validateProductionConfig({ ...ready, ZEVUNIO_PUBLIC_INDEXING_ENABLED: 'yes' }).some((error) => error.includes('ZEVUNIO_PUBLIC_INDEXING_ENABLED')));
+});

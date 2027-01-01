@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { Building2, ClipboardCheck, Compass, Gift, Settings2, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { LogoutButton } from "@/features/auth/logout-button";
@@ -6,6 +7,9 @@ import { NotificationBell } from "@/features/notifications/notification-bell";
 import { requireAuthenticatedUser } from "@/features/auth/server/access";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  robots: { index: false, follow: false, noarchive: true },
+};
 
 export default async function ProtectedLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { supabase, userId } = await requireAuthenticatedUser();

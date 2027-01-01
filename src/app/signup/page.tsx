@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { noIndexMetadata } from "@/lib/seo/no-index-metadata";
 import { ArrowRight, GraduationCap, Megaphone, ShieldCheck } from "lucide-react";
 import { AuthCard } from "@/features/auth/auth-card";
 
-export const metadata = { title: "Create an account" };
+export const metadata = noIndexMetadata("Create an account");
 
 const accountTypes = [
   {
