@@ -205,7 +205,10 @@ void main() {
       await tester.enterText(fields.at(1), 'not-an-email');
       await tester.enterText(fields.at(2), 'short');
       await tester.enterText(fields.at(3), 'different');
-      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tapVisibleQa(
+        tester,
+        find.widgetWithText(FilledButton, 'Create account'),
+      );
       await tester.pumpAndSettle();
       expect(
         find.text('Enter your name using at least two characters.'),
@@ -223,7 +226,10 @@ void main() {
       await tester.enterText(fields.at(1), qaStudentEmail);
       await tester.enterText(fields.at(2), qaStudentPassword);
       await tester.enterText(fields.at(3), qaStudentPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tapVisibleQa(
+        tester,
+        find.widgetWithText(FilledButton, 'Create account'),
+      );
       await settleQaUi(tester, 90);
       expect(Supabase.instance.client.auth.currentSession, isNull);
       expect(find.textContaining('already registered'), findsNothing);
@@ -249,7 +255,10 @@ void main() {
       await tester.enterText(fields.at(1), email);
       await tester.enterText(fields.at(2), qaStudentPassword);
       await tester.enterText(fields.at(3), qaStudentPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tapVisibleQa(
+        tester,
+        find.widgetWithText(FilledButton, 'Create account'),
+      );
       await settleQaUi(tester, 90);
 
       if (find.text('Check your email.').evaluate().isEmpty) {
@@ -378,7 +387,7 @@ void main() {
       await settleQaUi(tester, 15);
       fields = find.byType(TextFormField);
       await tester.enterText(fields.first, email);
-      await tester.tap(find.text('Send reset instructions'));
+      await tapVisibleQa(tester, find.text('Send reset instructions'));
       await settleQaUi(tester, 30);
       expect(
         find.text(
@@ -406,7 +415,10 @@ void main() {
       final resetFields = find.byType(TextField);
       await tester.enterText(resetFields.at(0), updatedPassword);
       await tester.enterText(resetFields.at(1), updatedPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Update password'));
+      await tapVisibleQa(
+        tester,
+        find.widgetWithText(FilledButton, 'Update password'),
+      );
       await settleQaUi(tester, 60);
       final resetLabels = tester
           .widgetList<Text>(find.byType(Text))
@@ -421,7 +433,7 @@ void main() {
       fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), email);
       await tester.enterText(fields.at(1), updatedPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tapVisibleQa(tester, find.widgetWithText(FilledButton, 'Sign in'));
       await settleQaUi(tester, 60);
       expect(Supabase.instance.client.auth.currentUser?.email, email);
       expect(find.text('Build your student profile'), findsOneWidget);
