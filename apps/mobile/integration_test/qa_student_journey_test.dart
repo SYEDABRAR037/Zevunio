@@ -525,7 +525,17 @@ void main() {
         reason:
             'the selected synthetic verification image preview did not appear',
       );
-      await tester.tap(find.text('Submit for review'));
+      const expectedVerificationFile = String.fromEnvironment(
+        'QA_JOURNEY_VERIFICATION_FILENAME',
+      );
+      expect(expectedVerificationFile, isNotEmpty);
+      await _waitForQaFinder(
+        tester,
+        find.text(expectedVerificationFile),
+        timeout: const Duration(seconds: 20),
+        reason: 'the selected file must match the exact synthetic document',
+      );
+      await tapVisibleQa(tester, find.text('Submit for review'));
       await _waitForQaFinder(
         tester,
         find.text('Check verification status'),
