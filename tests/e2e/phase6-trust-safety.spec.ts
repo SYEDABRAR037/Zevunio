@@ -38,8 +38,12 @@ test("moderator reviews a listing, triages a report, creates a case and opens or
 
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Trust and Safety" })).toBeVisible();
-  const moderationLink = page.getByRole("link", { name: "Open moderation queue" });
-  await expect(moderationLink).toHaveCSS("background-color", "rgb(17, 19, 34)");
+  await expect(page.getByText("Trust and Safety counts could not be loaded. Reload to retry.", { exact: true })).toHaveCount(0);
+  const moderationLink = page.getByRole("link", { name: "Open moderation queue", exact: true });
+  await expect(moderationLink).toBeVisible();
+  // Assert the resting Jade brand-ink color, not the hover color or retired midnight token.
+  await page.mouse.move(0, 0);
+  await expect(moderationLink).toHaveCSS("background-color", "rgb(5, 38, 31)");
   await expect(moderationLink).toHaveCSS("color", "rgb(255, 255, 255)");
   await page.screenshot({ path: "test-results/phase6-trust-safety-desktop.png", fullPage: true, style: "nextjs-portal { display: none !important; }" });
 
