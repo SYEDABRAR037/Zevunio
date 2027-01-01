@@ -62,12 +62,7 @@ void main() {
         '3rd Year',
         '4th Year',
       ]);
-      if (tester.testTextInput.isRegistered) {
-        tester.testTextInput.hide();
-        await tester.pumpAndSettle();
-      }
-      await tester.ensureVisible(yearField);
-      await tester.tap(yearField);
+      await tapVisibleQa(tester, yearField);
       await settleQaUi(tester, 15);
       await captureQaScreen(tester, 'onboarding-academic-year-options');
       await tester.tap(find.text('Class 11').last);
@@ -111,9 +106,13 @@ void main() {
       await settleQaUi(tester, 45);
       final scienceOption = find.widgetWithText(ListTile, 'Science');
       expect(scienceOption, findsWidgets);
-      await tester.ensureVisible(scienceOption.first);
-      await tester.tap(scienceOption.first);
+      await tapVisibleQa(tester, scienceOption.first);
       await settleQaUi(tester, 15);
+      expect(
+        tester.widget<TextField>(streamField).controller?.text,
+        'Science',
+        reason: 'The native stream picker must actually commit its selection.',
+      );
       await tester.scrollUntilVisible(
         find.text('Expected completion year *'),
         300,
@@ -130,7 +129,9 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(exploreEverything);
+      await tapVisibleQa(tester, exploreEverything);
+      await settleQaUi(tester, 15);
+      expect(tester.widget<SwitchListTile>(exploreEverything).value, isTrue);
       final adultAttestation = find.widgetWithText(
         CheckboxListTile,
         'I confirm that I am 18 or older for this provisional local pilot. *',
@@ -140,14 +141,16 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(adultAttestation);
+      await tapVisibleQa(tester, adultAttestation);
+      await settleQaUi(tester, 15);
+      expect(tester.widget<CheckboxListTile>(adultAttestation).value, isTrue);
       final saveButton = find.text('Save onboarding and continue');
       await tester.scrollUntilVisible(
         saveButton,
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(saveButton);
+      await tapVisibleQa(tester, saveButton);
       await settleQaUi(tester, 90);
 
       expect(find.text('Student verification'), findsOneWidget);
