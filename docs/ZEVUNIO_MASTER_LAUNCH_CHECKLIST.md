@@ -1,6 +1,6 @@
 # Zevunio master launch checklist
 
-Last reconciled 2027-01-01 on `feature/phase-9d-campus-ambassador`, starting from `8d04c926dd5e879a654296b35e110a4e0d8c2722`.
+Last reconciled 2027-01-01 on `feature/phase-9d-campus-ambassador`, starting from verified hosted Android commit `66a173f3fc1f09f3166478681b333ac27836c060`.
 
 This checklist is a status index. Detailed policies and evidence remain in the linked supporting documents. `Runtime validated` applies only to the specifically named test environment and synthetic data. It is not production enablement.
 
@@ -12,6 +12,13 @@ This checklist is a status index. Detailed policies and evidence remain in the l
 - The carried-forward privacy/security checkpoint passed 37/37 focused Node tests. This checkpoint passed 28/28 focused Node tests, ESLint with zero errors and two existing warnings, strict TypeScript, webpack production build, and `git diff --check`. Typecheck/build used a temporary overlay verified against the exact locked QR package hashes because the shared linked dependency tree is incomplete. Neither checkpoint reran workflow #17, database/browser integration, native-device tests, a restore, or `npm audit`.
 - Public indexing is explicitly off by default. When deliberately enabled at production build time for a clean HTTPS origin, the sitemap exposes only `/`; protected, account, legal, invite, and referral surfaces carry noindex/crawl controls. These controls do not replace authorization. There is no production domain or Search Console verification.
 - Production privacy, media, communication and Campus Ambassador feature flags remain disabled. No production infrastructure is configured.
+
+### Phase 9E.1 checkpoint
+
+- The preferred `Zevunio-Phase-9D` worktree was clean before synchronization, fast-forwarded from `e1d988e6222009d775be9997470276979e4dea4c` to hosted Android acceptance commit `66a173f3fc1f09f3166478681b333ac27836c060`, and remains isolated from the Phase 8 worktree and Desktop checkout.
+- Workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043) passed 7/7 hosted Android scenarios at the exact commit. This closes the prior hosted native runtime gap for the listed scenarios. iOS, TalkBack/VoiceOver, signing, production configuration and launch approvals remain separate.
+- Privacy request intake and server-only synthetic lifecycle primitives are present. This checkpoint adds concurrency regressions for one-time export consumption and serialized erasure workers. There is still no durable export or erasure adapter, connected export endpoint/worker, actual account erasure, private quarantine storage integration or backup restore provider. No new migration is added and the recorded source inventory remains 71 migrations, 14 SQL files, 771 assertions.
+- Actual focused validation passed: Node privacy/config suites 28/28, full Flutter unit/widget suite 55/55 and `flutter analyze` with no issues, lint with 0 errors and 2 existing warnings, strict TypeScript, and webpack production build. Database/RLS, REST/Storage, browser, dependency audit and hosted regression were not rerun. A guarded Phase81 start stopped before Supabase startup because the existing loopback-only Docker network has a different independent marker identity. Read-only inspection found the preserved Phase81 containers/volumes stopped; none was started or modified. Do not bypass or remove that network or use those volumes without a matching marker. See `docs/PHASE_9E_1_QA_REPORT.md`.
 
 ## Phase 9B — functional privacy and security
 
@@ -111,6 +118,6 @@ The owner selected an individual-founder planning structure, left the official s
 
 Workflow [#19](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53099311706) is the latest accepted hosted web/backend baseline at `eaf1578e5d2bd6d69c5fde054e39fde66c0c676a`: 21/21 groups, 771/771 SQL diagnostics, 67/67 browser tests, 46/46 REST/Storage, 5/5 notifications, lint, migration validation, strict TypeScript, production build and dependency audit passed. It does not cover later changes or Android native runtime.
 
-Synthetic privacy lifecycle source and 14 focused tests were added after the accepted baseline. The new export, erasure, quarantine and recovery modules have adapter contracts only. No database/Storage route, durable queue, malware daemon, backup/restore provider or destructive operation is connected. All production gates remain closed. Existing unit/source checks are recorded in [TESTING.md](TESTING.md); one full hosted regression is needed against the pushed source tip.
+Synthetic privacy lifecycle source and focused tests were added after the accepted baseline. The new export, erasure, quarantine and recovery modules have adapter contracts only. This continuation adds two concurrency regressions, bringing `test:master-privacy-lifecycles` to 16/16. No database/Storage route, durable queue, malware daemon, backup/restore provider or destructive operation is connected. All production gates remain closed. The actual current checks and Phase81 environment blocker are recorded in [TESTING.md](TESTING.md) and [PHASE_9E_1_QA_REPORT.md](PHASE_9E_1_QA_REPORT.md). One full hosted regression remains necessary after durable implementation and all relevant source changes are ready.
 
 The Android workflow now contains a bounded owner-only `/dev/kvm` permission correction and path-regression checks. The previous hosted run failed before emulator boot when its KVM read/write check failed; it did not run Zevunio. The correction has not yet been tested on a hosted runner. First dispatch the `emulator-only` scope on `feature/phase-9d-campus-ambassador`; continue to native smoke only if it passes. No Phase 9 feature expansion, production service activation or database reset is included.

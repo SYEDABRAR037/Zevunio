@@ -177,11 +177,31 @@ test("export cleanup retries deletion and marks completion only after absence is
   assert.equal(a.store.rows.get(prepared.requestId).state, "expired");
 });
 
+test("simultaneous export downloads consume one capability exactly once", async () => {
+  const a = createExportAdapters();
+  const prepared = await exportLifecycle.preparePersonalDataExport({ enabled: true, policyApproved: true, policyVersion: "synthetic-v1", claims, subjectUserId: subject, source: exportSource, idempotencyKey: "0123456789abcdef", now, ...a });
+  const args = { enabled: true, policyApproved: true, claims, subjectUserId: subject, requestId: prepared.requestId, capability: prepared.downloadCapability, now: new Date(now.getTime() + 1), ...a };
+  const results = await Promise.allSettled([
+    exportLifecycle.consumePersonalDataExport(args),
+    exportLifecycle.consumePersonalDataExport(args),
+  ]);
+  assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+  assert.equal(results.filter((result) => result.status === "rejected").length, 1);
+  assert.equal(a.store.rows.get(prepared.requestId).state, "consumed");
+});
+
 function erasureStore(job) {
   const states = new Map(erasurePlan.ACCOUNT_ERASURE_ORDER.map((step) => [step, "pending"]));
+  let lockTail = Promise.resolve();
   return {
     job: { ...job }, states, tombstones: [],
-    async withRequestLock(_id, action) { return action(); },
+    async withRequestLock(_id, action) {
+      const prior = lockTail;
+      let release;
+      lockTail = new Promise((resolve) => { release = resolve; });
+      await prior;
+      try { return await action(); } finally { release(); }
+    },
     async current() { return { ...this.job }; },
     async setProcessing() {},
     async stepState(_id, step) { return this.states.get(step); },
@@ -239,6 +259,24 @@ test("erasure resumes after interruption without replaying completed checkpoints
   assert.equal(second.status, "completed");
   assert.equal(counts.get("verify_recent_auth_and_ownership"), 1);
   assert.equal(counts.get("delete_private_storage_through_storage_api_and_confirm"), 2);
+});
+
+test("concurrent erasure workers serialize on the request and execute each step once", async () => {
+  const store = erasureStore(job);
+  const counts = new Map();
+  const stepActions = Object.fromEntries(erasurePlan.ACCOUNT_ERASURE_ORDER.map((step) => [step, async () => {
+    counts.set(step, (counts.get(step) ?? 0) + 1);
+    await new Promise((resolve) => setImmediate(resolve));
+  }]));
+  const at = new Date("2027-01-09T12:00:00.000Z");
+  const results = await Promise.all([
+    erasure.executeAccountErasure(erasureArgs(store, { now: at, actions: stepActions })),
+    erasure.executeAccountErasure(erasureArgs(store, { now: at, actions: stepActions })),
+  ]);
+  assert.equal(results.filter((result) => result.status === "completed").length, 1);
+  assert.equal(results.filter((result) => result.status === "blocked").length, 1);
+  for (const step of erasurePlan.ACCOUNT_ERASURE_ORDER) assert.equal(counts.get(step), 1, step);
+  assert.equal(store.tombstones.length, 1);
 });
 
 function quarantineStorage({ failDelete = false } = {}) {

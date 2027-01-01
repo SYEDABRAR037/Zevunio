@@ -2,15 +2,16 @@
 
 ## Status
 
-The separate workflow source is .github/workflows/zevunio-android-qa.yml. It is manual-only and has not yet been dispatched. A workflow definition is not evidence of Android execution or acceptance.
+Hosted synthetic Android runtime acceptance passed in [workflow #18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043) against commit `66a173f3fc1f09f3166478681b333ac27836c060` on `feature/phase-9d-campus-ambassador`. The isolated synthetic Android runtime job completed successfully and all seven scenarios passed: native runtime smoke, authentication callbacks, academic onboarding, bookmarks and notifications, submissions and reports, access gates and account isolation, and the verification/profile/referral journey. The last journey exercised native image selection and upload, web administrator approval/revocation, mobile profile completion, web/mobile profile synchronization, and referral qualification. This is hosted-emulator evidence for that exact commit. No workflow was rerun while the source remained unchanged.
+
+This result does not establish iOS acceptance, physical-device performance, TalkBack/VoiceOver sign-off, signed release artifacts, production configuration or public-launch readiness. Later source commits require applicable regression validation.
 
 ## Run the workflow
 
 1. Open the repository's **Actions** tab.
 2. Select **Zevunio Phase 8.1 Android hosted QA**.
-3. Select **Run workflow** and choose the feature/phase-8-flutter-mobile-app branch.
-4. Choose **smoke** first. This boots the API 36 x86_64 emulator and runs one authenticated native runtime scenario against synthetic QA.
-5. After reviewing the run and resource report, dispatch **focused** to run the additional native integration scenarios.
+3. Select **Run workflow** and choose the reviewed `feature/phase-9d-campus-ambassador` branch when validating this line of work.
+4. For a new code change, choose **smoke** first. The accepted workflow #18 already completed its seven-scenario synthetic runtime scope on the commit above. A new run should be dispatched only after reviewing changes that need hosted validation.
 
 The workflow stops before setup if the selected branch is wrong, the repository is not public, available runner disk or memory is below its thresholds, or the KVM device and x86 virtualization capability are absent. Its job timeout is bounded at 120 minutes. A preflight failure is recorded as blocked infrastructure and does not count as a passed Android test.
 
