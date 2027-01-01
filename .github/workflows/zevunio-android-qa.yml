@@ -98,6 +98,23 @@ jobs:
             exit 1
           fi
 
+      - name: Install Android emulator host runtime libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The SDK emulator links these host libraries even in headless/no-audio mode.
+          # Install explicitly on the ephemeral Ubuntu runner, not on developer machines.
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 \
+            libpulse0 libasound2t64 libgl1 libegl1 libegl-mesa0 libgl1-mesa-dri \
+            libglu1-mesa libnss3 libx11-xcb1 libxkbcommon0 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-keysyms1 libxcb-xinerama0 libxcb-xkb1
+          python3 - <<'PY'
+          import ctypes
+          ctypes.CDLL("libpulse.so.0")
+          print("Required PulseAudio client library can be loaded.")
+          PY
+
       - name: Install only Android SDK emulator components
         shell: bash
         run: |
@@ -130,6 +147,19 @@ jobs:
           emulator="$ANDROID_HOME/emulator/emulator"
           if [[ ! -x "$emulator" ]]; then
             echo "Emulator tooling failure: emulator executable is unavailable after SDK setup." >&2
+            exit 1
+          fi
+          qemu="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          if [[ ! -x "$qemu" ]]; then
+            echo 'Android emulator QEMU executable is missing after SDK installation.' >&2
+            exit 1
+          fi
+          # Use the SDK's bundled library paths for diagnostics; the launcher still
+          # performs the authoritative executable and KVM checks below.
+          qemu_libs="$ANDROID_HOME/emulator/lib64:$ANDROID_HOME/emulator/lib64/qt/lib"
+          LD_LIBRARY_PATH="$qemu_libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$qemu" > "$RUNNER_TEMP/zevunio-qemu-ldd.txt"
+          if grep -F 'not found' "$RUNNER_TEMP/zevunio-qemu-ldd.txt"; then
+            echo 'Android emulator host dependency check failed; missing libraries listed above.' >&2
             exit 1
           fi
           printf 'Emulator version:\n'
@@ -451,6 +481,23 @@ jobs:
           PY
           npx playwright install --with-deps chromium
 
+      - name: Install Android emulator host runtime libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The SDK emulator links these host libraries even in headless/no-audio mode.
+          # Install explicitly on the ephemeral Ubuntu runner, not on developer machines.
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 \
+            libpulse0 libasound2t64 libgl1 libegl1 libegl-mesa0 libgl1-mesa-dri \
+            libglu1-mesa libnss3 libx11-xcb1 libxkbcommon0 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-keysyms1 libxcb-xinerama0 libxcb-xkb1
+          python3 - <<'PY'
+          import ctypes
+          ctypes.CDLL("libpulse.so.0")
+          print("Required PulseAudio client library can be loaded.")
+          PY
+
       - name: Recheck capacity and install the pinned Android SDK image
         shell: bash
         run: |
@@ -484,6 +531,20 @@ jobs:
             "platforms;android-36" \
             "build-tools;36.0.0" \
             "system-images;android-36;google_apis;x86_64"
+          qemu="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          if [[ ! -x "$qemu" ]]; then
+            echo 'Android emulator QEMU executable is missing after SDK installation.' >&2
+            exit 1
+          fi
+          # Use the SDK's bundled library paths for diagnostics; the launcher still
+          # performs the authoritative executable and KVM checks below.
+          qemu_libs="$ANDROID_HOME/emulator/lib64:$ANDROID_HOME/emulator/lib64/qt/lib"
+          LD_LIBRARY_PATH="$qemu_libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$qemu" > "$RUNNER_TEMP/zevunio-qemu-ldd.txt"
+          if grep -F 'not found' "$RUNNER_TEMP/zevunio-qemu-ldd.txt"; then
+            echo 'Android emulator host dependency check failed; missing libraries listed above.' >&2
+            exit 1
+          fi
+          "$ANDROID_HOME/emulator/emulator" -version
           "$ANDROID_HOME/emulator/emulator" -accel-check
           test -r /dev/kvm && test -w /dev/kvm
 
