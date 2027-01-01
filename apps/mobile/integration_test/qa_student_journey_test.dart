@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -525,16 +526,48 @@ void main() {
         reason:
             'the selected synthetic verification image preview did not appear',
       );
-      const expectedVerificationFile = String.fromEnvironment(
-        'QA_JOURNEY_VERIFICATION_FILENAME',
+      // The Android plugin can rewrite the filename during resizing.
+      // Validate the actual picked document preview instead. The host also
+      // verifies that its isolated media category contains exactly one file.
+      final documentPreview = find.byWidgetPredicate(
+        (widget) => widget is Image && widget.image is FileImage,
       );
-      expect(expectedVerificationFile, isNotEmpty);
       await _waitForQaFinder(
         tester,
-        find.text(expectedVerificationFile),
+        documentPreview,
         timeout: const Duration(seconds: 20),
-        reason: 'the selected file must match the exact synthetic document',
+        reason: 'the synthetic document preview must render',
       );
+      expect(documentPreview, findsOneWidget);
+      final file = (tester.widget<Image>(documentPreview).image as FileImage)
+          .file;
+      final codec = await ui.instantiateImageCodec(await file.readAsBytes());
+      final frame = await codec.getNextFrame();
+      try {
+        expect(frame.image.width, 640);
+        expect(frame.image.height, 420);
+        final pixels = await frame.image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        expect(pixels, isNotNull);
+        final rgba = pixels!;
+        // Sample flat regions well away from anti-aliased edges. This
+        // distinguishes the document fixture from the profile fixture even
+        // if the platform recompresses it.
+        for (final sample in const [
+          (10, 210, 245, 250, 248),
+          (320, 80, 255, 255, 255),
+          (90, 100, 33, 184, 137),
+        ]) {
+          final offset = (sample.$2 * 640 + sample.$1) * 4;
+          expect(rgba.getUint8(offset), closeTo(sample.$3, 12));
+          expect(rgba.getUint8(offset + 1), closeTo(sample.$4, 12));
+          expect(rgba.getUint8(offset + 2), closeTo(sample.$5, 12));
+        }
+      } finally {
+        frame.image.dispose();
+        codec.dispose();
+      }
       await tapVisibleQa(tester, find.text('Submit for review'));
       await _waitForQaFinder(
         tester,
