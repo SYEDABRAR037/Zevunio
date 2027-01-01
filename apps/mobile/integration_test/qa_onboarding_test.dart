@@ -104,15 +104,19 @@ void main() {
       await tester.enterText(streamField, 'Science');
       await tester.pump(const Duration(milliseconds: 350));
       await settleQaUi(tester, 45);
+      final scienceRows = await repository.searchCourses(
+        'Science',
+        streamsOnly: true,
+      );
+      final scienceId = scienceRows.singleWhere(
+        (row) => row['name'] == 'Science',
+      )['id'];
       final scienceOption = find.widgetWithText(ListTile, 'Science');
       expect(scienceOption, findsWidgets);
       await tapVisibleQa(tester, scienceOption.first);
       await settleQaUi(tester, 15);
-      expect(
-        tester.widget<TextField>(streamField).controller?.text,
-        'Science',
-        reason: 'The native stream picker must actually commit its selection.',
-      );
+      // Selecting a result removes its tile and may unmount the search
+      // field. The persisted course ID below proves the actual selection.
       await tester.scrollUntilVisible(
         find.text('Expected completion year *'),
         300,
@@ -162,7 +166,7 @@ void main() {
       final profile = await Supabase.instance.client
           .from('student_profiles')
           .select(
-            'custom_institution_name,custom_institution_type,custom_institution_state,custom_institution_city,college_id,verified_college_id,education_level,academic_year',
+            'custom_institution_name,custom_institution_type,custom_institution_state,custom_institution_city,college_id,verified_college_id,education_level,academic_year,course_id',
           )
           .eq('user_id', Supabase.instance.client.auth.currentUser!.id)
           .single();
@@ -176,6 +180,7 @@ void main() {
       expect(profile['college_id'], isNull);
       expect(profile['verified_college_id'], isNull);
       expect(profile['education_level'], 'higher_secondary');
+      expect(profile['course_id'], scienceId);
       expect(profile['academic_year'], 1);
     },
   );
