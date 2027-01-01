@@ -10,6 +10,7 @@ const tailwind = read("../tailwind.config.ts");
 const flutterTheme = read("../apps/mobile/lib/app/theme.dart");
 const icon = read("../apps/mobile/assets/zevunio_app_icon.svg");
 const webIcon = read("../src/app/icon.svg");
+const certificatePdf = read("../src/features/ambassadors/server/certificate-pdf.ts");
 
 const palette = {
   deep: "#05261F",
@@ -105,4 +106,13 @@ test("web icon uses the jade brand mark colors and scalable vector geometry", ()
   assert.match(webIcon, /stop-color="#08453A"/);
   assert.match(webIcon, /fill="#FFFFFF"/);
   assert.match(webIcon, /<path d="M132 151h248/);
+});
+
+
+test("certificate PDF uses jade branding while retaining its warning disclaimer", () => {
+  assert.match(certificatePdf, /0\.020 0\.149 0\.122 rg 0 0 595 842 re f Q/);
+  assert.match(certificatePdf, /0\.047 0\.420 0\.357 rg 92 730 Td/);
+  assert.match(certificatePdf, /0\.047 0\.420 0\.357 RG 1 w 92 320/);
+  assert.doesNotMatch(certificatePdf, /0\.443 0\.396 0\.910|0\.067 0\.075 0\.133/);
+  assert.match(certificatePdf, /not an academic/);
 });
