@@ -79,6 +79,11 @@ Phase 10 Open Source Collaboration and Phase 11 Student Networking remain roadma
 4. In parallel, perform official hosting/provider research and a physical Android acceptance plan. Do not create resources, collect real evidence, deploy, or publish.
 5. Once infrastructure is explicitly approved, execute one consolidated hosted acceptance for the changed database/API/browser scope, then complete physical Android tests before signing or beta decisions.
 
+## Non-provisioning hosting research — 2027-01-01
+
+- Reviewed current official Vercel and Supabase region, plan and terms documentation. A Vercel Hobby deployment is limited to personal/non-commercial use. Their Pro page lists a $20 monthly platform fee with usage credit. Supabase lists a Mumbai region and a Pro starting price of $25/month. These are current public listings, not a total cost or compliance assessment.
+- Added `docs/PRODUCTION_PROVIDER_RESEARCH.md` with a candidate Mumbai-region architecture, limitations, owner decisions and source links. No vendor, plan, account, domain, project or service was selected or created. Contract, privacy/legal, data-location, backup, monitoring and budget decisions remain open.
+
 ## Jade design-system checkpoint — 2027-01-01
 
 - Implemented the owner-approved Jade palette across shared web tokens and active web routes, including student discovery, authentication/onboarding, organiser, administrator, moderation, privacy, and Campus Ambassador screens. Shared button, input, card, and focus styling now uses named semantic tokens. Email/certificate semantic status meaning and event data behavior are unchanged.
