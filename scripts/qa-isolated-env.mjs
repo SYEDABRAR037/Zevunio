@@ -161,6 +161,21 @@ export function assertLoopbackProbeEvidence({ expectedPort, dockerPortOutput, ho
   return { listenerCount: listeners.length };
 }
 
+export function normalizeDarwinListenerEvidence(lsofOutput, expectedPort) {
+  const lines = String(lsofOutput ?? "").trim().split(/\r?\n/).filter(Boolean);
+  const addresses = [];
+  for (const line of lines) {
+    // lsof always emits a PID field, even when only the name field is selected.
+    // Its file-descriptor field is likewise mandatory in this output mode.
+    if (/^[pf]\d+$/.test(line)) continue;
+    if (!line.startsWith("n")) throw new Error("lsof returned malformed listener evidence.");
+    const address = line.slice(1);
+    if (!address.endsWith(`:${expectedPort}`)) throw new Error("lsof returned a listener for an unexpected port.");
+    addresses.push(`LISTEN 0 0 ${address} *:*`);
+  }
+  return addresses.join("\n");
+}
+
 export function isPublicDataOnlyQa(env = process.env) {
   return env.ZEVUNIO_QA_PUBLIC_DATA_ONLY === "1";
 }

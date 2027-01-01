@@ -8,17 +8,19 @@ import {
   QA_PORTS,
   QA_PROFILE,
   QA_PROFILE_NAME,
+  QA_PROJECT_ROOT,
   QA_PROJECT_ID,
   assertIsolatedQaEnvironment,
   assertLoopbackProbeEvidence,
+  normalizeDarwinListenerEvidence,
   assertPublicDataOnlyQaRunner,
   shouldExcludePermissionReviewDataset,
 } from "./qa-isolated-env.mjs";
 import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, safeDatabaseLintDiagnostics, safeNpmAuditDiagnostic, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const qaRoot = join(repositoryRoot, ".qa", QA_PROFILE.rootName);
-const projectRoot = join(qaRoot, "project");
+const projectRoot = QA_PROJECT_ROOT;
+const qaRoot = resolve(projectRoot, "..");
 const markerPath = join(qaRoot, ".zevunio-disposable.json");
 const publicDataOnly = process.env.ZEVUNIO_QA_PUBLIC_DATA_ONLY === "1";
 let captureChildOutput = false;
@@ -61,6 +63,18 @@ function run(binary, args, { cwd = projectRoot, env = process.env, quiet = false
   });
   if (!quiet && !captureChildOutput && process.env.GITHUB_ACTIONS !== "true" && result.trim()) process.stdout.write(redact(result));
   return result;
+}
+
+function hostListenerEvidence(port) {
+  if (process.platform !== "darwin") return run("ss", ["-ltnH", "sport = :" + port], { quiet: true }).trim();
+  try {
+    const output = run("lsof", ["-nP", "-a", "-iTCP:" + port, "-sTCP:LISTEN", "-F", "n"], { quiet: true });
+    return normalizeDarwinListenerEvidence(output, port);
+  } catch (error) {
+    // lsof exits with status 1, and no stderr, when the selected port has no listener.
+    if (error?.status === 1 && !String(error?.stderr ?? "").trim() && !String(error?.stdout ?? "").trim()) return "";
+    throw error;
+  }
 }
 
 function runPackage(script, env = loadQaEnv(), args = []) {
@@ -421,7 +435,7 @@ function verifyLoopbackNetworkPublishing(marker) {
 
   const port = 57981;
   const probeName = "zevunio-" + QA_PROFILE_NAME + "-binding-" + marker.markerId.slice(0, 10);
-  const priorListener = run("ss", ["-ltnH", "sport = :" + port], { quiet: true }).trim();
+  const priorListener = hostListenerEvidence(port);
   if (priorListener) throw new Error("The reserved loopback probe port is already in use on the GitHub runner.");
   let evidence;
   try {
@@ -462,7 +476,7 @@ function verifyLoopbackNetworkPublishing(marker) {
       throw new Error("Docker returned malformed loopback probe binding evidence.");
     }
     const dockerPortOutput = run("docker", ["port", probeName, "8080/tcp"], { quiet: true });
-    const listenerOutput = run("ss", ["-ltnH", "sport = :" + port], { quiet: true });
+    const listenerOutput = hostListenerEvidence(port);
     evidence = assertLoopbackProbeEvidence({
       expectedPort: port,
       dockerPortOutput,

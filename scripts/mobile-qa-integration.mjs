@@ -1,12 +1,12 @@
 import { chmodSync, existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
-import { assertIsolatedQaEnvironment, QA_CONTAINER, QA_PORTS, QA_PROFILE, QA_PROFILE_NAME, QA_PROJECT_ID } from './qa-isolated-env.mjs';
+import { assertIsolatedQaEnvironment, QA_CONTAINER, QA_PORTS, QA_PROFILE, QA_PROFILE_NAME, QA_PROJECT_ID, QA_PROJECT_ROOT } from './qa-isolated-env.mjs';
 
 const root = process.cwd();
 process.env.PATH = [dirname(process.execPath), resolve(root, 'node_modules/.bin'), process.env.PATH || ''].join(':');
-const qaRoot = resolve(root, '.qa', QA_PROFILE.rootName);
-const projectRoot = resolve(qaRoot, 'project');
+const projectRoot = QA_PROJECT_ROOT;
+const qaRoot = resolve(projectRoot, '..');
 const markerPath = resolve(qaRoot, '.zevunio-disposable.json');
 const envPath = resolve(projectRoot, '.env.local');
 const credentialsPath = resolve(projectRoot, '.local-test-credentials.json');

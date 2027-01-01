@@ -9,6 +9,7 @@ import {
   assertIsolatedQaEnvironment,
   assertLoopbackPublishedBindings,
   assertLoopbackProbeEvidence,
+  normalizeDarwinListenerEvidence,
   assertPublicDataOnlyQaRunner,
   assertQaProfileIdentity,
   configuredServicePorts,
@@ -152,6 +153,24 @@ test("the fresh-runner loopback probe accepts both Docker port formats and rejec
     ...base,
     listenerOutput: "LISTEN 0 4096 [::]:57981 [::]:*",
   }), /wildcard, IPv6 or unexpected host listener/);
+});
+
+test("Darwin lsof listener evidence is normalized without accepting wildcard or IPv6 listeners", () => {
+  assert.equal(normalizeDarwinListenerEvidence("p1234\nf12\nn127.0.0.1:57981\n", 57981),
+    "LISTEN 0 0 127.0.0.1:57981 *:*");
+  assert.equal(normalizeDarwinListenerEvidence("", 57981), "");
+  for (const evidence of ["p1234\nn127.0.0.1:57982", "unexpected"]) {
+    assert.throws(() => normalizeDarwinListenerEvidence(evidence, 57981));
+  }
+  for (const address of ["*", "0.0.0.0", "[::]", "[::1]"]) {
+    assert.throws(() => assertLoopbackProbeEvidence({
+      expectedPort: 57981,
+      dockerPortOutput: "8080/tcp -> 127.0.0.1:57981",
+      hostConfigBindings: { "8080/tcp": [{ HostIp: "127.0.0.1", HostPort: "57981" }] },
+      effectiveBindings: { "8080/tcp": [{ HostIp: "127.0.0.1", HostPort: "57981" }] },
+      listenerOutput: normalizeDarwinListenerEvidence(`p1234\nn${address}:57981`, 57981),
+    }), /wildcard, IPv6 or unexpected host listener/);
+  }
 });
 
 test("public-data-only QA mode is GitHub-runner-only and excludes the permission-review CSV", () => {
