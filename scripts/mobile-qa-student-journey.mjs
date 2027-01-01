@@ -692,7 +692,7 @@ export async function runStudentJourney({ deviceId }) {
       await adminPage.goto(`${baseUrl}/admin/verifications`, { waitUntil: 'domcontentloaded' });
       const application = adminPage.locator('li').filter({ has: adminPage.getByRole('heading', { name: journeyName, exact: true }) }).first();
       await expect(application.getByRole('heading', { name: journeyName, exact: true })).toBeVisible({ timeout: 90_000 });
-      await expect(application.getByText('Army Institute of Technology', { exact: false })).toBeVisible();
+      await expect(application.getByText('Example Fictional Institute', { exact: false })).toBeVisible();
       await expect(application.getByText('Computer Engineering', { exact: true })).toBeVisible();
       const documentImage = application.locator('img');
       await expect.poll(() => documentImage.evaluate((image) => image.naturalWidth), { timeout: 30_000 }).toBeGreaterThan(0);
