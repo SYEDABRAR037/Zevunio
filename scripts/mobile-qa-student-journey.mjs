@@ -373,8 +373,23 @@ async function tapAccessibleNode(deviceId, node, signal) {
   });
 }
 
+// Android Photo Picker exposes system categories, not arbitrary folder names.
+// Keep each generated image in a distinct supported category.
+const pickerCategories = Object.freeze({
+  Camera: 'DCIM/Camera/',
+  Screenshots: 'Pictures/Screenshots/',
+  Downloads: 'Download/',
+});
+
+function pickerFixturePath(albumName, fileName) {
+  if (!Object.hasOwn(pickerCategories, albumName) || !/^zevunio-[A-Za-z0-9_-]+\.png$/.test(fileName)) {
+    fail('Synthetic picker category or fixture name is not allowlisted.');
+  }
+  return `/sdcard/${pickerCategories[albumName]}${fileName}`;
+}
+
 async function waitForIndexedFixture(deviceId, albumName, fileName, signal) {
-  const relativePath = `Pictures/${albumName}/`;
+  const relativePath = pickerCategories[albumName];
   const where = `_display_name='${fileName}'`;
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
@@ -391,17 +406,49 @@ async function waitForIndexedFixture(deviceId, albumName, fileName, signal) {
 }
 
 async function makeImageAvailable(deviceId, imagePath, albumName, fileName, signal) {
-  if (!/^[A-Za-z0-9_-]+$/.test(albumName) || !/^zevunio-[A-Za-z0-9_-]+\.png$/.test(fileName)) {
-    fail('Synthetic picker fixture names did not match the safe naming rules.');
-  }
-  const destination = `/sdcard/Pictures/${albumName}/${fileName}`;
-  await runAdb(deviceId, ['shell', 'mkdir', '-p', `/sdcard/Pictures/${albumName}`], { timeoutMs: 8_000, signal });
+  const destination = pickerFixturePath(albumName, fileName);
+  await runAdb(deviceId, ['shell', 'mkdir', '-p', `/sdcard/${pickerCategories[albumName]}`], { timeoutMs: 8_000, signal });
   await runAdb(deviceId, ['push', imagePath, destination], { timeoutMs: 15_000, signal });
   await runAdb(deviceId, [
     'shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
     '-d', `file://${destination}`,
   ], { timeoutMs: 12_000, signal });
   await waitForIndexedFixture(deviceId, albumName, fileName, signal);
+}
+
+// Only use a thumbnail fallback if MediaStore proves that the entire system
+// category contains precisely the intended fixture. Never pick an arbitrary
+// image, even if a local emulator contains unrelated photos.
+async function assertSingleCategoryFixture(deviceId, albumName, fileName, signal) {
+  pickerFixturePath(albumName, fileName);
+  const rows = await runAdb(deviceId, [
+    'shell', 'content', 'query', '--uri', 'content://media/external/images/media',
+    '--projection', '_id:_display_name:relative_path:is_download',
+  ], { timeoutMs: 12_000, signal });
+  const media = rows.split(/\r?\n/).filter((row) => row.startsWith('Row:')).map((row) => {
+    const match = row.match(/_display_name=(.*?), relative_path=(.*?), is_download=(\d+|NULL|null)$/i);
+    if (!match) fail('Unable to verify MediaStore category membership safely.');
+    return { name: match[1], path: match[2], downloaded: match[3] === '1' };
+  });
+  const members = media.filter((item) => {
+    const path = item.path.toLowerCase();
+    if (albumName === 'Camera') return path.startsWith('dcim/camera/');
+    if (albumName === 'Screenshots') return path.split('/').includes('screenshots');
+    return item.downloaded || path.startsWith('download/');
+  });
+  if (members.length !== 1 || members[0].name !== fileName ||
+      members[0].path !== pickerCategories[albumName]) {
+    fail(`The ${albumName} picker category does not contain exactly the one expected synthetic image; use a clean QA emulator.`);
+  }
+}
+
+async function removeSyntheticPickerFixture(deviceId, albumName, fileName) {
+  const path = pickerFixturePath(albumName, fileName);
+  await runAdb(deviceId, ['shell', 'rm', '-f', path], { timeoutMs: 8_000 });
+  await runAdb(deviceId, [
+    'shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+    '-d', `file://${path}`,
+  ], { timeoutMs: 12_000 });
 }
 
 async function capturePickerDiagnostics(deviceId, label) {
@@ -445,12 +492,13 @@ async function waitForPickerForeground(deviceId, signal, timeoutMs = 90_000) {
 async function selectSyntheticPickerItem(deviceId, albumName, fileName, signal) {
   try {
     await waitForPickerForeground(deviceId, signal);
+    await assertSingleCategoryFixture(deviceId, albumName, fileName, signal);
     let nodes = await readPickerNodes(deviceId, signal);
     const albumVisible = () => nodes.some((node) => node.text === albumName || node.description === albumName);
     if (!albumVisible()) {
       const albumsTab = uniqueNode(nodes, (node) => node.text === 'Albums' || node.description === 'Albums', 'Albums tab');
       await tapAccessibleNode(deviceId, albumsTab, signal);
-      const albumDeadline = Date.now() + 20_000;
+      const albumDeadline = Date.now() + 45_000;
       while (Date.now() < albumDeadline) {
         const foreground = await currentForeground(deviceId, signal);
         if (!isPickerComponent(foreground.component)) fail('The Android photo picker closed before the synthetic album appeared.');
@@ -458,12 +506,16 @@ async function selectSyntheticPickerItem(deviceId, albumName, fileName, signal) 
         if (albumVisible()) break;
         await sleep(300, signal);
       }
-      if (!albumVisible()) fail('The indexed synthetic album did not appear in the Android picker Albums view.');
+      if (!albumVisible()) {
+        const visibleCategories = Object.keys(pickerCategories).filter((label) =>
+          nodes.some((node) => node.text === label || node.description === label));
+        fail(`The indexed ${albumName} category did not appear in Albums (recognized categories: ${visibleCategories.join(', ') || 'none'}).`);
+      }
     }
     const albumNode = uniqueNode(nodes, (node) => node.text === albumName || node.description === albumName, 'synthetic album');
     await tapAccessibleNode(deviceId, albumNode, signal);
 
-    const mediaDeadline = Date.now() + 20_000;
+    const mediaDeadline = Date.now() + 45_000;
     let imageTarget;
     while (Date.now() < mediaDeadline) {
       const foreground = await currentForeground(deviceId, signal);
@@ -624,8 +676,8 @@ export async function runStudentJourney({ deviceId }) {
   const coordinator = await startCoordinator(coordinatorToken, new Map());
   const verificationImage = resolve(evidenceRoot, `journey-document-${runId}.png`);
   const profileImage = resolve(evidenceRoot, `journey-avatar-${runId}.png`);
-  const verificationAlbum = `ZevunioQA-${runId}-verification`;
-  const profileAlbum = `ZevunioQA-${runId}-profile`;
+  const verificationAlbum = 'Camera';
+  const profileAlbum = 'Screenshots';
   const verificationFileName = `zevunio-verification-${runId}.png`;
   const profileFileName = `zevunio-profile-${runId}.png`;
   await writeSyntheticImage(verificationImage, 'FICTIONAL / NO PERSONAL DATA');
@@ -824,6 +876,11 @@ export async function runStudentJourney({ deviceId }) {
     coordinator.server.close();
     if (browser) await browser.close().catch(() => {});
     if (existsSync(definesPath)) unlinkSync(definesPath);
+    for (const [album, name] of [[verificationAlbum, verificationFileName], [profileAlbum, profileFileName]]) {
+      await removeSyntheticPickerFixture(deviceId, album, name).catch(() => {
+        process.stderr.write('Could not remove an exact generated picker fixture from the QA emulator.\n');
+      });
+    }
   }
 }
 
@@ -837,7 +894,7 @@ export async function runPhotoPickerSmoke({ deviceId, repetitions = 3 }) {
   const runId = `${Date.now()}-${randomBytes(3).toString('hex')}`;
   const fixtures = [];
   for (let index = 1; index <= repetitions; index++) {
-    const albumName = `ZevunioPickerSmoke-${runId}-${index}`;
+    const albumName = ['Camera', 'Screenshots', 'Downloads'][index - 1];
     const fileName = `zevunio-picker-${runId}-${index}.png`;
     const imagePath = resolve(evidenceRoot, `${fileName}`);
     await writeSyntheticImage(imagePath, `FICTIONAL / PICKER SMOKE ${index}`);
@@ -874,5 +931,10 @@ export async function runPhotoPickerSmoke({ deviceId, repetitions = 3 }) {
   } finally {
     cancellation.abort();
     mobileRun.stop();
+    for (const fixture of fixtures) {
+      await removeSyntheticPickerFixture(deviceId, fixture.albumName, fixture.fileName).catch(() => {
+        process.stderr.write('Could not remove an exact generated picker fixture from the QA emulator.\n');
+      });
+    }
   }
 }
