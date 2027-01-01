@@ -1,5 +1,18 @@
 # Phase 9A–9C production continuation checklist
 
+## Final privacy/security implementation checkpoint
+
+This source checkpoint preserves the hosted acceptance evidence below and adds server-side safety primitives without adding migrations or touching a database.
+
+- Public certificate verification accepts only a canonical client address with a signed timestamp (60-second skew window) and HMAC. It uses a separate key for the existing database-backed rate limit. Raw forwarding headers are ignored. Production ingress, secret setup, direct-origin denial, key rotation and runtime rate-limit behavior remain unverified.
+- Privacy operation gates require a runtime switch, a separately approved policy flag and a version. A strict v1 export field allowlist, authenticated AES-256-GCM envelope, recent-auth/subject helpers and ordered erasure plan are implemented as server-side source primitives. No export route, temporary encrypted object, expiry cleanup, audit RPC or erasure executor exists. Destructive operations remain disabled.
+- A ClamD `INSTREAM` adapter is bounded, private-address-only and fail-closed. Its synthetic mock covers clean, infected, scanner-error, disabled, oversized, public-host and unavailable cases. It is not connected to a private quarantine bucket or upload route. No real ClamAV daemon or signature database was used.
+- Read-only backup tooling checks database/Storage artifact manifest hashes, path containment and expiry. A second tool counts completed tombstones newer than a snapshot. Neither tool proves encryption, decrypts, restores, deletes, or performs replay. No production backup was generated or restored.
+- The CSP candidate is centralized in test code only. It still allows inline scripts/styles for compatibility; it does not use `unsafe-eval` or broad wildcards. No production CSP header or report collector is active. An allowlisted log-context helper is available, but existing log call sites have not all migrated.
+- Owner/legal decisions and exact acceptance remain in [PRIVACY_SECURITY_APPROVAL_REGISTER.md](PRIVACY_SECURITY_APPROVAL_REGISTER.md). The source migration review is not a current PostgreSQL catalog/FK report.
+
+The implementation’s stateless test outcomes are recorded in the latest checkpoint at the bottom of this document. No SQL migration inventory, hosted workflow, Docker/Supabase service, owner account, recovery archive, real scanner or provider was used.
+
 ## Current hosted acceptance — Phase 9D
 
 The manual full hosted workflow [#17](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53072730755) passed against `feature/phase-9d-campus-ambassador` at `a4b81ed89dd675bfba33d53030953d17fc6fa7be`. GitHub reports a completed successful run. It passed 21/21 groups, 771/771 pgTAP assertions, 67/67 browser tests, 129/129 Phase 9D foundation assertions, 56/56 recognition assertions, 37/37 account-privacy assertions, 46/46 REST/Storage checks and 5/5 notification checks. Database lint, strict TypeScript, production build and dependency audit passed; no SQL assertion failed or was skipped.
@@ -72,3 +85,12 @@ Checkpoint source branch: `feature/phase-9d-campus-ambassador`. The statements i
 3. Complete production security and operational preparation: independent security review, CSP, trusted ingress/proxy, rate limits, secret management, monitoring/incident ownership, hosting, and database-plus-Storage backup/restore rehearsal.
 4. Complete authenticated Android native acceptance and TalkBack/reflow checks using synthetic accounts. Keep iOS separate until compatible Xcode/Simulator is available.
 5. Only after the preceding gates and owner approval, prepare signing custody, data-safety disclosures and a staged release plan. Do not deploy, activate providers, or enable feature flags from this checklist.
+
+## 2027-01-01 production privacy/security source validation
+
+- Focused Node source suites passed **37/37** across trusted proxy context, privacy gates, export field allowlist/envelope, erasure planning, ClamAV protocol mock, backup manifest verification, erasure replay planning, production configuration, privacy request boundaries and Campus Ambassador recognition. The first sandboxed invocation could not bind the loopback-only scanner mock (`EPERM`); the same tests passed on an authorized local loopback retry. No external scanner, provider, database or account was contacted.
+- `npm run lint` passed with zero errors and two existing warnings: the unused `_substage` in `scripts/qa-isolated.mjs:129` and unused `error` in `scripts/test-supabase-rest.mjs:585`. `git diff --check` passed.
+- `npm run typecheck` passed, including Next route type generation. `npm run build` passed with the existing webpack command, compiled in 12.7 seconds, completed Next's TypeScript pass in 4.4 seconds and generated all 21 static pages. The linked shared `node_modules` tree lacks packages present in this checkout's lockfile, so the run used temporary links built from local npm-cache tarballs whose SHA-512 digests and versions matched `package-lock.json`. The temporary overlay was removed. Tailwind emitted its broad-content-glob warning while that overlay lived under `src`; this is a validation-environment warning, not a source/configuration change.
+- No package dependency or lockfile changed. `npm audit` was not rerun; workflow #17's dependency audit remains the latest executed audit. No SQL, pgTAP, REST/Storage, browser, retention, hosted workflow, native-device or restore test was rerun. Workflow #17 remains the accepted isolated hosted result.
+- No migration was added. The source inventory remains 71 migrations, 14 SQL test files and 771 assertions. No local database, Docker/Supabase service, recovery archive or user account was accessed or modified.
+- The export envelope/allowlist and erasure sequence are preparatory primitives. There is no end-user export route, temporary delivery/expiry/audit system or erasure executor. ClamAV is not connected to quarantine/upload flows. Production proxy ingress, distributed abuse controls, MFA enforcement, monitoring, backup/restore and CSP enforcement are not established. Keep all corresponding runtime flags off until the approval register and operational acceptance are complete.

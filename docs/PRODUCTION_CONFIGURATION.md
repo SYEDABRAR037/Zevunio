@@ -9,12 +9,12 @@ The checker currently requires:
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and server-only `SUPABASE_SECRET_KEY` references.
 - Non-placeholder public and server key values. It does not attempt to authenticate with either key.
 - `ZEVUNIO_AUTH_REDIRECT_ORIGINS` as a comma-separated HTTPS-origin allowlist that includes the app origin.
-- Explicit operational attestations for private Storage policy, trusted proxy, monitoring, backup approval, and references to the proxy fingerprint and backup-encryption secrets.
-- The following flags explicitly set to `false`: Brevo, external delivery approval, Brevo webhook, Telegram linking/send/webhook, WhatsApp webhook, production media intake, account-erasure execution, and Campus Ambassador applications/growth/recognition.
+- Explicit operational attestations for private Storage policy, trusted proxy, authentication abuse controls, administrator MFA, direct-origin bypass prevention, log-redaction operation, monitoring and backup approval, and non-secret references to proxy, rate-limit and backup-encryption keys.
+- The following flags explicitly set to `false`: Brevo, external delivery approval, Brevo webhook, Telegram linking/send/webhook, WhatsApp webhook, production media intake, malware scanning, media-policy approval, account-erasure execution/policy approval, personal-data export/scope approval, and Campus Ambassador applications/growth/recognition.
 
 Example secret-manager references are placeholders only. Do not copy synthetic test values into production. The checker cannot verify Supabase Auth's dashboard redirect list, active storage policies, key scopes, TLS certificates, reverse-proxy header behavior, backup schedule, restore evidence, notification quota, or monitoring alert delivery. Those are human/automated deployment acceptance tasks and must fail the release gate until evidenced.
 
-The initial configuration deliberately keeps external communication, identity media, erasure execution and Campus Ambassador gates disabled. There is no production provider or Supabase project configured by this change.
+The initial configuration deliberately keeps external communication, identity media, malware scanning, export, erasure execution and Campus Ambassador gates disabled. The checker does not prove an ingress signature, MFA, policy approval, backup or monitoring service. There is no production provider or Supabase project configured by this change.
 
 ## Run
 

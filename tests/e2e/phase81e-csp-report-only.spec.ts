@@ -1,21 +1,10 @@
 import { expect, test } from "./qa-test";
 import { getLocalTestCredential, getQaAppOrigin } from "./helpers";
+import { buildReportOnlyCspCandidate } from "../../scripts/lib/csp-candidate.mjs";
 
 const appOrigin = getQaAppOrigin();
 const supabaseOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:57321").origin;
-const supabaseWebSocketOrigin = supabaseOrigin.replace(/^http/, "ws");
-const reportOnlyPolicy = [
-  "default-src 'self'",
-  "base-uri 'self'",
-  "object-src 'none'",
-  "frame-ancestors 'none'",
-  "form-action 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: " + supabaseOrigin,
-  "connect-src 'self' " + supabaseOrigin + " " + supabaseWebSocketOrigin,
-  "font-src 'self' data:",
-].join("; ");
+const reportOnlyPolicy = buildReportOnlyCspCandidate(appOrigin, supabaseOrigin);
 
 async function signIn(page: import("@playwright/test").Page, label: Parameters<typeof getLocalTestCredential>[0]) {
   const credential = getLocalTestCredential(label);

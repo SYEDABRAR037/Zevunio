@@ -2,6 +2,14 @@
 
 This document is a planning checklist. It does not authorize deployment, paid subscriptions, provider activation, production document intake, or app-store submission.
 
+## Latest privacy/security source checkpoint
+
+Additional source primitives now cover signed timestamped trusted-proxy context, a distinct database rate-limit HMAC key, a privacy/export/erasure policy gate, an export field allowlist and authenticated short-lived envelope, a planning-only erasure order, a fail-closed ClamAV `INSTREAM` adapter with synthetic mock coverage, CSP candidate centralization, and read-only backup/tombstone planning tools. The production configuration preflight now requires explicit abuse-control, administrator-MFA, direct-origin and log-redaction attestations while keeping export, erasure, scanning and real media intake disabled.
+
+These changes are not production activation. No route serves an export, no erasure worker executes, no quarantine bucket or scanner is connected to upload handling, no production proxy/monitoring/backup exists, no restore or live foreign-key catalog review was performed, and no CSP is enforced. The complete remaining owner/legal and operational choices are in [PRIVACY_SECURITY_APPROVAL_REGISTER.md](PRIVACY_SECURITY_APPROVAL_REGISTER.md). Workflow #17 remains the accepted hosted web/backend baseline. Android/iOS native acceptance, deployment and public-launch readiness remain outstanding.
+
+Focused source validation passed 37/37 Node tests, ESLint (two existing warnings), strict TypeScript, webpack production build (21 static pages) and `git diff --check`. TypeScript/build temporarily resolved exact SHA-512-verified lockfile packages from the local npm cache because the shared linked `node_modules` tree is incomplete; the overlay was removed. The build emitted a Tailwind content-glob warning under that overlay. No DB/browser/API/native suite or `npm audit` was rerun; package manifests and lockfile were unchanged. The dated results are recorded in the continuation checklist.
+
 
 ## Historical Phase 9A–9C source checkpoint — 2026-12-31
 

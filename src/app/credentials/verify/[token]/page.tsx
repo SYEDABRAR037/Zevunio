@@ -5,6 +5,7 @@ import { createHmac } from "node:crypto";
 import { BadgeCheck, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { trustedProxyClientIp } from "@/lib/security/trusted-proxy";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -26,10 +27,11 @@ const statusSchema = (value: unknown): { valid: boolean; rate_limited?: boolean;
 export default async function PublicAmbassadorCertificateStatusPage(props: PageProps<"/credentials/verify/[token]">) {
   const { token } = await props.params;
   if (!/^[a-f0-9]{64}$/.test(token)) notFound();
-  const address = (await headers()).get("x-real-ip")?.trim();
+  const address = trustedProxyClientIp(await headers(), process.env.ZEVUNIO_TRUSTED_PROXY_HMAC_KEY);
   const serverKey = process.env.SUPABASE_SECRET_KEY;
-  if (!address || !serverKey?.startsWith("sb_secret_")) return <main className="mx-auto max-w-2xl px-4 py-16"><Card role="alert" className="p-6"><h1 className="text-xl font-semibold text-brand-ink">Certificate status is unavailable</h1><p className="mt-2 text-sm text-slate-600">Secure verification is not configured for this request.</p></Card></main>;
-  const rateKey = createHmac("sha256", serverKey).update(`zevunio-certificate-verification-v1\0${address}`).digest();
+  const rateLimitKey = process.env.ZEVUNIO_RATE_LIMIT_HMAC_KEY;
+  if (!address || !serverKey?.startsWith("sb_secret_") || !rateLimitKey || Buffer.byteLength(rateLimitKey, "utf8") < 32) return <main className="mx-auto max-w-2xl px-4 py-16"><Card role="alert" className="p-6"><h1 className="text-xl font-semibold text-brand-ink">Certificate status is unavailable</h1><p className="mt-2 text-sm text-slate-600">Secure verification is not configured for this request.</p></Card></main>;
+  const rateKey = createHmac("sha256", rateLimitKey).update(`zevunio-certificate-verification-v1\0${address}`).digest();
   const supabase = createSupabaseAdminClient();
   const result = await (supabase as unknown as RpcClient).rpc("verify_campus_ambassador_certificate", { p_token: token, p_rate_key: `\\x${rateKey.toString("hex")}` });
   if (result.error) return <main className="mx-auto max-w-2xl px-4 py-16"><Card role="alert" className="p-6"><h1 className="text-xl font-semibold text-brand-ink">Certificate status is unavailable</h1><p className="mt-2 text-sm text-slate-600">Please try again later. No certificate details were disclosed.</p></Card></main>;

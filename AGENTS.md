@@ -19,6 +19,15 @@ Zevunio helps verified college students in India discover events, competitions, 
 - Use semantic labels, keyboard access, contrast, clear errors and reduced-motion support.
 - Keep `.env.local`, Docker/Supabase state, build output, student documents and database dumps out of Git.
 
+## Production privacy/security preparation
+
+- For public credential verification, never derive rate-limit identity from raw `x-real-ip` or `x-forwarded-for`. Use `src/lib/security/trusted-proxy.ts` and accept only a canonical IP signed by the trusted ingress with the short-lived timestamp contract. Keep proxy-signing and database-rate-limit HMAC keys distinct. Block direct-origin bypass in the eventual deployment.
+- Personal-data export, account erasure, production media intake and malware scanning remain disabled. Export and erasure helpers are policy-gated. Do not add a public route or call a privileged database/Storage/Auth operation until ownership/recent-auth, a reviewed field-level policy, durable cleanup/audit and synthetic isolated acceptance exist.
+- Supabase Storage object deletion must use the Storage API and must be confirmed before clearing references or deleting the Auth user. Already-issued JWTs may remain usable until expiry unless sensitive operations recheck live session/account status. Preserve a backup erasure tombstone and replay it before restored service is made available.
+- Malware-scanner failures are denials. The ClamAV adapter is dependency-ready only and is not wired into production upload paths. A real private quarantine, scanner freshness/health policy, access audit, retention and incident process are mandatory before any real document/photo intake.
+- Use `safeOperationalContext` as an allowlist for operational metadata. Never log raw user/provider records, credentials, identity data, signed URLs or object paths. The helper does not replace reviewing existing log call sites.
+- Keep the CSP candidate in report-only QA until production-like flows are observed and reviewed. Do not add an enforced policy or widen sources to suppress violations without a separate compatibility review.
+
 ## Repository conventions
 
 - `src/app` contains route segments, layouts, server actions and route handlers.

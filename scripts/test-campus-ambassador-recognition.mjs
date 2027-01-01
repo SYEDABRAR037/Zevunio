@@ -69,9 +69,11 @@ test("public certificate verification uses a server-only rate-limited boundary a
   assert.match(migration, /hits>20/);
   assert.match(migration, /window_started_at<=statement_timestamp\(\)-interval '5 minutes'/);
   assert.match(migration, /gen_random_bytes\(32\)/);
-  assert.match(publicVerify, /createHmac\("sha256", serverKey\)/);
+  assert.match(publicVerify, /createHmac\("sha256", rateLimitKey\)/);
   assert.match(publicVerify, /createSupabaseAdminClient\(\)/);
-  assert.match(publicVerify, /x-real-ip/);
+  assert.match(publicVerify, /trustedProxyClientIp\(await headers\(\), process\.env\.ZEVUNIO_TRUSTED_PROXY_HMAC_KEY\)/);
+  assert.match(publicVerify, /ZEVUNIO_RATE_LIMIT_HMAC_KEY/);
+  assert.doesNotMatch(publicVerify, /\.get\(["']x-real-ip["']\)/i);
   assert.match(publicVerify, /robots: \{ index: false, follow: false, noarchive: true \}/);
   assert.doesNotMatch(publicVerify, /email|phone|college_id|document/i);
 });

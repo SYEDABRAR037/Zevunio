@@ -37,13 +37,13 @@ async function signIn(
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 }
 
-test("invalid public credential links disclose no identity and a disabled verifier remains unavailable", async ({ page }) => {
+test("invalid public credential links disclose no identity and unsigned proxy headers cannot invoke verification", async ({ page }) => {
   await page.goto("/credentials/verify/not-a-valid-token");
   await expect(page).toHaveURL(/\/credentials\/verify\/not-a-valid-token$/);
   await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
   await page.setExtraHTTPHeaders({ "x-real-ip": "127.0.0.1" });
   await page.goto(`/credentials/verify/${"0".repeat(64)}`);
-  await expect(page.getByText("This certificate could not be verified", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Certificate status is unavailable" })).toBeVisible();
   await expect(page.getByText(/email|phone|college|student id/i)).toHaveCount(0);
 });
 

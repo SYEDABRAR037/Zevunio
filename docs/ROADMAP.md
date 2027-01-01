@@ -1,5 +1,9 @@
 # Zevunio roadmap
 
+## Phase 9A–9C privacy/security implementation preparation
+
+After the accepted Phase 9D hosted QA checkpoint, a source-only privacy/security pass added gated export/erasure primitives, signed-proxy context for public credential rate limiting, a fail-closed ClamAV adapter, CSP candidate centralization, safe operational context filtering and read-only backup/tombstone planning tools. No migration or production service was added or activated. End-user export delivery, erasure execution, private quarantine integration, provider backup/restore, production ingress, monitoring, CSP enforcement and all owner/legal decisions remain release blockers. See [PRIVACY_SECURITY_APPROVAL_REGISTER.md](PRIVACY_SECURITY_APPROVAL_REGISTER.md) and [PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md](PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md).
+
 This roadmap is a proposed sequence. Each phase should have acceptance criteria and security review before release.
 
 ## Phase 1 — Foundation (complete)

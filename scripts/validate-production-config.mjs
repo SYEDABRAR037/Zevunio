@@ -9,7 +9,12 @@ const REQUIRED_FALSE_FLAGS = [
   'ZEVUNIO_TELEGRAM_WEBHOOK_ENABLED',
   'ZEVUNIO_WHATSAPP_WEBHOOK_ENABLED',
   'ZEVUNIO_PRODUCTION_MEDIA_INTAKE_ENABLED',
+  'ZEVUNIO_MALWARE_SCAN_ENABLED',
+  'ZEVUNIO_MEDIA_SECURITY_POLICY_APPROVED',
   'ZEVUNIO_ACCOUNT_ERASURE_EXECUTION_ENABLED',
+  'ZEVUNIO_ACCOUNT_ERASURE_POLICY_APPROVED',
+  'ZEVUNIO_PERSONAL_DATA_EXPORT_ENABLED',
+  'ZEVUNIO_PERSONAL_DATA_EXPORT_SCOPE_APPROVED',
   'ZEVUNIO_AMBASSADOR_APPLICATIONS_ENABLED',
   'ZEVUNIO_AMBASSADOR_GROWTH_ENABLED',
   'ZEVUNIO_AMBASSADOR_RECOGNITION_ENABLED',
@@ -49,10 +54,19 @@ export function validateProductionConfig(env) {
   if (!redirectOrigins.length || redirectOrigins.some((origin) => !validHttpsOrigin(origin)) || !redirectOrigins.includes(appOrigin)) {
     errors.push('ZEVUNIO_AUTH_REDIRECT_ORIGINS must contain only approved HTTPS origins and include the application origin.');
   }
-  for (const variable of ['ZEVUNIO_PRIVATE_STORAGE_POLICY_ATTESTED','ZEVUNIO_TRUSTED_PROXY_CONFIGURED','ZEVUNIO_MONITORING_CONFIGURED','ZEVUNIO_BACKUP_POLICY_APPROVED']) {
+  for (const variable of [
+    'ZEVUNIO_PRIVATE_STORAGE_POLICY_ATTESTED',
+    'ZEVUNIO_TRUSTED_PROXY_CONFIGURED',
+    'ZEVUNIO_AUTH_ABUSE_CONTROLS_ATTESTED',
+    'ZEVUNIO_ADMIN_MFA_ENFORCED',
+    'ZEVUNIO_DIRECT_ORIGIN_BYPASS_BLOCKED',
+    'ZEVUNIO_LOG_REDACTION_CONFIGURED',
+    'ZEVUNIO_MONITORING_CONFIGURED',
+    'ZEVUNIO_BACKUP_POLICY_APPROVED',
+  ]) {
     if (env[variable] !== 'true') errors.push(`${variable} must be explicitly true after operational review.`);
   }
-  for (const variable of ['ZEVUNIO_TRUSTED_PROXY_SECRET_REF','ZEVUNIO_BACKUP_ENCRYPTION_KEY_REF']) {
+  for (const variable of ['ZEVUNIO_TRUSTED_PROXY_SECRET_REF','ZEVUNIO_RATE_LIMIT_HMAC_KEY_REF','ZEVUNIO_BACKUP_ENCRYPTION_KEY_REF']) {
     if (!/^[A-Za-z0-9._:/-]{3,200}$/.test(env[variable] ?? '')) errors.push(`${variable} must be a non-secret reference to approved secret-management material.`);
   }
   for (const variable of REQUIRED_FALSE_FLAGS) {
