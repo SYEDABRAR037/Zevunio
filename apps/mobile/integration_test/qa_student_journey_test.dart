@@ -769,7 +769,8 @@ void main() {
       );
       expect(
         savedSocial['instagram_url'],
-        'https://instagram.com/zevunio.journey.student',
+        // The database canonicalizes Instagram profile URLs with a slash.
+        'https://instagram.com/zevunio.journey.student/',
       );
       expect(
         savedSocial['github_url'],
