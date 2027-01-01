@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: Isolate Android emulator infrastructure or run native smoke/focused scenarios
+        description: Run emulator-only, smoke, full focused acceptance, or the student journey diagnostic
         type: choice
         required: true
         default: smoke
@@ -12,6 +12,7 @@ on:
           - emulator-only
           - smoke
           - focused
+          - journey-only
 
 permissions:
   contents: read
@@ -466,8 +467,8 @@ jobs:
             exit 1
           fi
 
-      - name: Install lockfile-matched Chromium for the focused web review
-        if: inputs.scope == 'focused'
+      - name: Install lockfile-matched Chromium for the student journey web review
+        if: inputs.scope == 'focused' || inputs.scope == 'journey-only'
         shell: bash
         run: |
           set -euo pipefail
@@ -715,15 +716,27 @@ jobs:
               failures=$((failures + 1))
             fi
           }
-          run_scenario "native-runtime-smoke" npm run mobile:qa:integration -- --only=qa_runtime_test.dart
-          if [[ "$ZEVUNIO_ANDROID_QA_SCOPE" == "focused" ]]; then
-            run_scenario "authentication-callbacks" npm run mobile:qa:integration -- --only=qa_auth_registration_test.dart
-            run_scenario "academic-onboarding" npm run mobile:qa:integration -- --only=qa_onboarding_test.dart
-            run_scenario "bookmarks-and-notifications" npm run mobile:qa:integration -- --only=qa_mutations_test.dart
-            run_scenario "submissions-and-reports" npm run mobile:qa:integration -- --only=qa_submission_report_test.dart
-            run_scenario "access-gates-and-account-isolation" npm run mobile:qa:integration -- --only=qa_access_gate_test.dart
-            run_scenario "verification-profile-and-referral-journey" npm run mobile:qa:student-journey
-          fi
+          case "$ZEVUNIO_ANDROID_QA_SCOPE" in
+            smoke|focused)
+              run_scenario "native-runtime-smoke" npm run mobile:qa:integration -- --only=qa_runtime_test.dart
+              if [[ "$ZEVUNIO_ANDROID_QA_SCOPE" == "focused" ]]; then
+                run_scenario "authentication-callbacks" npm run mobile:qa:integration -- --only=qa_auth_registration_test.dart
+                run_scenario "academic-onboarding" npm run mobile:qa:integration -- --only=qa_onboarding_test.dart
+                run_scenario "bookmarks-and-notifications" npm run mobile:qa:integration -- --only=qa_mutations_test.dart
+                run_scenario "submissions-and-reports" npm run mobile:qa:integration -- --only=qa_submission_report_test.dart
+                run_scenario "access-gates-and-account-isolation" npm run mobile:qa:integration -- --only=qa_access_gate_test.dart
+                run_scenario "verification-profile-and-referral-journey" npm run mobile:qa:student-journey
+              fi
+              ;;
+            journey-only)
+              echo 'Diagnostic scope: only the complete student journey is executed; not full Android acceptance.'
+              run_scenario "verification-profile-and-referral-journey" npm run mobile:qa:student-journey
+              ;;
+            *)
+              echo 'Unknown Android QA scenario scope; refusing to report acceptance.' >&2
+              exit 1
+              ;;
+          esac
           exit "$failures"
 
       - name: Write privacy-safe Android run summary
@@ -743,6 +756,9 @@ jobs:
             echo "- Raw logs, screenshots, traces, accounts and document bytes: not uploaded"
             echo
             echo "### Native installation and scenario results"
+            if [[ "$SELECTED_SCOPE" == "journey-only" ]]; then
+              echo "Diagnostic only: six independent native scenarios are not run in this scope. Full focused acceptance remains separate."
+            fi
             results="$RUNNER_TEMP/zevunio-android-native-results.tsv"
             if [[ -f "$results" ]]; then
               while IFS=$'\t' read -r scenario status; do
