@@ -17,7 +17,7 @@ export default async function ModerationQueuePage({ searchParams }: { searchPara
     <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Student submissions, organiser listings and published revisions remain separate records with their own review safeguards.</p>
     <AdminNavigation />
     <form method="get" className="mb-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-[1fr_12rem_auto]">
-      <label className="text-xs font-semibold text-slate-600">Search listings or hosts<input name="q" defaultValue={query} maxLength={120} className="mt-1 block min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal text-slate-800 focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-violet-100" /></label>
+      <label className="text-xs font-semibold text-slate-600">Search listings or hosts<input name="q" defaultValue={query} maxLength={120} className="mt-1 block min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal text-slate-800 focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-pale" /></label>
       <label className="text-xs font-semibold text-slate-600">Review state<select name="status" defaultValue={status} className="mt-1 block min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800"><option value="pending">Needs review</option><option value="all">All decisions</option><option value="published">Published</option><option value="rejected">Rejected</option><option value="stale">Stale revisions</option></select></label>
       <button className="self-end rounded-xl bg-brand-ink px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800">Filter</button>
     </form>

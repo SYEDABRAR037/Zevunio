@@ -85,10 +85,10 @@ async function main() {
   const studentPathTwo = `${studentId}/${randomUUID()}.jpg`;
   const studentPathThree = `${studentId}/${randomUUID()}.jpg`;
   stage = "reserve and store first synthetic student upload";
-  const studentDocumentOne = await reserveSyntheticUpload("student", studentId, null, randomUUID(), studentPathOne, "#7165e8");
+  const studentDocumentOne = await reserveSyntheticUpload("student", studentId, null, randomUUID(), studentPathOne, "#0C6B5B");
   await markReservationStale("student", studentId);
   stage = "reserve and store second synthetic student upload";
-  const studentDocumentTwo = await reserveSyntheticUpload("student", studentId, null, randomUUID(), studentPathTwo, "#6655dd");
+  const studentDocumentTwo = await reserveSyntheticUpload("student", studentId, null, randomUUID(), studentPathTwo, "#12987F");
   await markReservationStale("student", studentId);
   stage = "reserve third synthetic student upload without Storage object";
   const studentMissingObject = await reserveSyntheticUpload("student", studentId, null, randomUUID(), studentPathThree, "#5444cc", false);
@@ -96,7 +96,7 @@ async function main() {
 
   stage = "create synthetic abandoned organisation upload";
   const organisationPath = `${organisationId}/${randomUUID()}.jpg`;
-  const organisationDocument = await reserveSyntheticUpload("organisation", organisationId, organiserId, randomUUID(), organisationPath, "#111322");
+  const organisationDocument = await reserveSyntheticUpload("organisation", organisationId, organiserId, randomUUID(), organisationPath, "#05261F");
   await markReservationStale("organisation", organisationId);
 
   stage = "run scheduled expiry and orphan reservation scheduling";

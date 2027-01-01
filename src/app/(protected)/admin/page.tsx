@@ -36,7 +36,7 @@ export default async function TrustSafetyOverviewPage() {
     <AdminNavigation administrator={isAdministrator} />
     {error ? <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">Trust and Safety counts could not be loaded. Reload to retry.</p> : <>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {metrics.filter(([key]) => key !== "appeals_pending" || isAdministrator).map(([key, label, href]) => <Link key={key} href={href} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-violet-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary">
+        {metrics.filter(([key]) => key !== "appeals_pending" || isAdministrator).map(([key, label, href]) => <Link key={key} href={href} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-brand-aqua focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary">
           <p className="text-xs font-semibold text-slate-500">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums text-brand-ink">{Number(overview[key] ?? 0).toLocaleString("en-IN")}</p>
         </Link>)}
       </div>
@@ -46,7 +46,7 @@ export default async function TrustSafetyOverviewPage() {
           <p className="mt-1 text-xs text-slate-500">Redacted activity summaries. Detailed audit records are administrator-only.</p>
           {Array.isArray(overview.recent_activity) && overview.recent_activity.length ? <ul className="mt-4 divide-y divide-slate-100">{(overview.recent_activity as Array<Record<string, unknown>>).map((activity, index) => <li key={`${String(activity.action)}-${index}`} className="py-3"><p className="text-sm font-medium text-slate-800">{String(activity.action).replaceAll("_", " ")}</p><p className="mt-1 text-xs text-slate-500">{String(activity.entity_type)} · {new Date(String(activity.created_at)).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p></li>)}</ul> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No recent moderation events are recorded.</p>}
         </section>
-        <section className="rounded-2xl border border-violet-100 bg-violet-50/70 p-5">
+        <section className="rounded-2xl border border-brand-pale bg-brand-pale/70 p-5">
           <h2 className="text-lg font-semibold text-brand-ink">Triage priorities</h2>
           <p className="mt-2 text-sm leading-6 text-slate-700">Priority labels help reviewers order work. They are not findings of fraud or wrongdoing. Review each signal against its source and preserve a reason for consequential decisions.</p>
           <Link href="/admin/moderation" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-brand-ink px-4 text-sm font-semibold text-white hover:bg-slate-800">Open moderation queue</Link>

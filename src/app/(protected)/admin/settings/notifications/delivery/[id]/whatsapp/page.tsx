@@ -23,7 +23,7 @@ export default async function ManualWhatsAppPreviewPage({ params }: { params: Pr
         <dl className="mt-4 grid gap-3 text-sm"><div><dt className="font-medium text-slate-700">Contact</dt><dd className="text-slate-600">{preview.recipient_masked} · verified with transactional consent</dd></div><div><dt className="font-medium text-slate-700">Message</dt><dd className="mt-1 rounded-xl bg-slate-50 p-3 leading-6 text-slate-700">{preview.message}</dd></div></dl>
         <form action="/api/admin/review-communications/whatsapp" className="mt-5" method="post" target="_blank">
           <input name="job_id" type="hidden" value={id} />
-          <button className="min-h-11 rounded-xl bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-violet-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary" type="submit">Open WhatsApp with this preview</button>
+          <button className="min-h-11 rounded-xl bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-brand-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary" type="submit">Open WhatsApp with this preview</button>
         </form>
       </>}
     </Card>

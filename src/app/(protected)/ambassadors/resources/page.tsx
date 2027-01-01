@@ -42,12 +42,12 @@ export default async function AmbassadorResourcesPage(props: PageProps<"/ambassa
   return <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
     <Link href="/ambassadors/dashboard" className="inline-flex min-h-10 items-center text-sm font-semibold text-slate-600">← Ambassador workspace</Link>
     <header>
-      <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-700">Administrator-approved material</p>
+      <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-forest">Administrator-approved material</p>
       <h1 className="mt-2 text-3xl font-semibold text-brand-ink">Marketing resources</h1>
       <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Use each item only within its approved rights, campaign scope, and effective dates. Approval does not imply an institution or organization endorses Zevunio.</p>
     </header>
     <RecognitionNavigation current="/ambassadors/resources" />
-    {notice && <p role="status" className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-950">{notice}</p>}
+    {notice && <p role="status" className="rounded-xl border border-brand-aqua bg-brand-pale px-4 py-3 text-sm text-brand-deep">{notice}</p>}
     {!membership ? <Card className="border-dashed p-6">
       <h2 className="font-semibold">No active ambassador membership</h2>
       <p className="mt-2 text-sm text-slate-600">Resources are available only to currently authorized members with the required scoped permission.</p>
@@ -60,9 +60,9 @@ export default async function AmbassadorResourcesPage(props: PageProps<"/ambassa
           const href = safeHttps(item.url);
           return <Card key={`${item.id}-${item.version}`} className="p-5">
             <div className="flex items-start gap-3">
-              <FileText aria-hidden="true" className="mt-1 size-5 text-violet-700" />
+              <FileText aria-hidden="true" className="mt-1 size-5 text-brand-forest" />
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold uppercase tracking-wide text-violet-700">{item.category.replaceAll("_", " ")} · version {item.version}</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-brand-forest">{item.category.replaceAll("_", " ")} · version {item.version}</p>
                 <h2 className="mt-1 font-semibold text-brand-ink">{item.label}</h2>
                 {item.description && <p className="mt-2 text-sm leading-6 text-slate-600">{item.description}</p>}
                 <p className="mt-3 text-xs font-semibold text-slate-700">Approved use</p>
@@ -73,7 +73,7 @@ export default async function AmbassadorResourcesPage(props: PageProps<"/ambassa
                 <p className="mt-1 whitespace-pre-wrap break-words text-xs text-slate-500">{item.source_provenance}</p>
                 {item.accessibility_text && <p className="mt-2 text-xs text-slate-500">Accessibility note: {item.accessibility_text}</p>}
                 {item.expires_at && <p className="mt-2 text-xs text-amber-800">Expires {new Date(item.expires_at).toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" })} IST</p>}
-                {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-10 items-center gap-2 font-semibold text-violet-800">Open approved resource <ExternalLink aria-hidden="true" className="size-4" /></a> :
+                {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-10 items-center gap-2 font-semibold text-brand-forest">Open approved resource <ExternalLink aria-hidden="true" className="size-4" /></a> :
                   <p role="status" className="mt-4 text-sm text-amber-800">The resource destination is unavailable because it did not pass the HTTPS URL check.</p>}
               </div>
             </div>

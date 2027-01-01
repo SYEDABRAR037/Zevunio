@@ -12,7 +12,7 @@ export function CertificatePublication({ certificateId, membershipId, active }: 
     <p className="mt-1 text-xs leading-5 text-slate-600">Sharing is off unless you opt in. The public page shows certificate type and issue date. Your name is hidden unless separately selected. You can revoke the token at any time.</p>
     <form action={action} className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
       <input type="hidden" name="certificate_id" value={certificateId}/><input type="hidden" name="membership_id" value={membershipId}/>
-      <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" name="show_name" value="true" className="size-4 accent-violet-700"/>Show my saved display name publicly</label>
+      <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" name="show_name" value="true" className="size-4 accent-brand-primary"/>Show my saved display name publicly</label>
       <button name="enabled" value={active ? "false" : "true"} disabled={pending} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-brand-ink disabled:opacity-60">{pending ? "Saving…" : active ? "Revoke public link" : "Create public verification link"}</button>
     </form>
     {state.error && <p role="alert" className="mt-3 text-sm text-rose-800">{state.error}</p>}

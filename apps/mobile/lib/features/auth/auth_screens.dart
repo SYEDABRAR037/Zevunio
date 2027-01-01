@@ -513,12 +513,12 @@ class _EmailConfirmationScreenState extends State<EmailConfirmationScreen> {
                     width: 66,
                     height: 66,
                     decoration: BoxDecoration(
-                      color: ZevunioColors.violet.withValues(alpha: .12),
+                      color: ZevunioColors.richJade.withValues(alpha: .12),
                       borderRadius: BorderRadius.circular(22),
                     ),
                     child: const Icon(
                       Icons.mark_email_read_outlined,
-                      color: ZevunioColors.violet,
+                      color: ZevunioColors.richJade,
                       size: 34,
                     ),
                   ),
@@ -763,7 +763,11 @@ class _TrustNote extends StatelessWidget {
   Widget build(BuildContext context) => const Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Icon(Icons.verified_user_outlined, size: 18, color: ZevunioColors.violet),
+      Icon(
+        Icons.verified_user_outlined,
+        size: 18,
+        color: ZevunioColors.richJade,
+      ),
       SizedBox(width: 8),
       Expanded(
         child: Text(

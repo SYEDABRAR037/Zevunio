@@ -69,7 +69,7 @@ The database-managed taxonomy includes hackathons, ideathons, coding and robotic
 - No hardcoded secrets. Separate development, preview and production configuration.
 - Automated checks for authorization, validation and critical user journeys.
 - Clear product, architecture, operations and API documentation.
-- Use the brand palette with primary `#7165E8` and secondary `#111322`.
+- Use the current jade palette from `docs/ZEVUNIO_JADE_DESIGN_SYSTEM.md`, with Rich Jade `#0C6B5B`, Deep Jade `#05261F`, and Pale Mint `#DDF4ED` as the core light-theme anchors.
 
 ## Initial success signals
 Instrument these only after privacy review and consent requirements are defined.

@@ -46,7 +46,7 @@ export async function NotificationBell() {
           </Link>
         </li>)}
       </ul> : <p className="px-2 py-5 text-sm text-slate-600">You’re all caught up.</p>}
-      <Link className="mt-2 block rounded-xl bg-slate-50 px-3 py-2.5 text-center text-sm font-semibold text-brand-primary-contrast hover:bg-violet-50" href="/notifications">Open notification centre</Link>
+      <Link className="mt-2 block rounded-xl bg-slate-50 px-3 py-2.5 text-center text-sm font-semibold text-brand-primary-contrast hover:bg-brand-pale" href="/notifications">Open notification centre</Link>
     </div>
   </details>;
 }

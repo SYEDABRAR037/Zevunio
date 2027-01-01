@@ -42,18 +42,18 @@ export default async function DashboardPage() {
           </div>
           <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
             {photoUrl ? <Image src={photoUrl} width={48} height={48} loading="eager" unoptimized className="size-12 rounded-full object-cover" alt="Your profile photograph" />
-              : <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-violet-100 font-semibold text-brand-primary-contrast">{avatarInitial}</span>}
+              : <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-brand-pale font-semibold text-brand-primary-contrast">{avatarInitial}</span>}
             <div><p className="text-sm font-semibold text-brand-ink">{name || "Student"}</p><Link className="text-xs font-semibold text-brand-primary-contrast hover:underline" href="/profile">View profile</Link></div>
           </div>
         </section>
 
         <section aria-label="Search opportunities" className="rounded-3xl bg-brand-ink p-5 text-white sm:p-7">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-200">Opportunity Radar</p><h2 className="mt-1 text-xl font-semibold">Find something worth your time.</h2></div>
+            <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-aqua">Opportunity Radar</p><h2 className="mt-1 text-xl font-semibold">Find something worth your time.</h2></div>
             <form action="/explore" method="get" className="flex w-full gap-2 md:max-w-xl">
               <label className="sr-only" htmlFor="dashboard-search">Search opportunities</label>
-              <input id="dashboard-search" name="q" maxLength={120} placeholder="Try AI, internships, Pune…" className="min-h-12 min-w-0 flex-1 rounded-xl border border-white/20 bg-white px-4 text-sm text-brand-ink placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-300" />
-              <button className="grid min-h-12 min-w-12 place-items-center rounded-xl bg-brand-primary-contrast px-4 font-semibold hover:bg-violet-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" type="submit"><Search aria-hidden="true" className="size-4" /><span className="sr-only">Search</span></button>
+              <input id="dashboard-search" name="q" maxLength={120} placeholder="Try AI, internships, Pune…" className="min-h-12 min-w-0 flex-1 rounded-xl border border-white/20 bg-white px-4 text-sm text-brand-ink placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-aqua" />
+              <button className="grid min-h-12 min-w-12 place-items-center rounded-xl bg-brand-primary-contrast px-4 font-semibold hover:bg-brand-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" type="submit"><Search aria-hidden="true" className="size-4" /><span className="sr-only">Search</span></button>
             </form>
           </div>
         </section>
@@ -61,14 +61,14 @@ export default async function DashboardPage() {
         <section aria-labelledby="categories-heading">
           <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-600">Browse by category</p><h2 id="categories-heading" className="mt-1 text-xl font-semibold text-brand-ink">A good place to start</h2></div><Link className="text-sm font-semibold text-brand-primary-contrast hover:underline" href="/explore">All filters</Link></div>
           <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
-            {taxonomy.categories.slice(0, 10).map((category) => <Link key={category.id} href={`/explore?category=${encodeURIComponent(category.id)}`} className="shrink-0 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-brand-primary-contrast">{category.name}</Link>)}
+            {taxonomy.categories.slice(0, 10).map((category) => <Link key={category.id} href={`/explore?category=${encodeURIComponent(category.id)}`} className="shrink-0 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-brand-aqua hover:text-brand-primary-contrast">{category.name}</Link>)}
           </div>
         </section>
 
         {failures.length > 0 && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">We couldn’t refresh some opportunity lists. Try <Link className="font-semibold underline" href="/dashboard">loading the page again</Link>.</p>}
 
         <section aria-labelledby="radar-heading">
-          <div className="mb-4 flex items-end justify-between gap-3"><div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-violet-100 text-brand-primary-contrast"><Sparkles aria-hidden="true" className="size-5" /></span><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary-contrast">Opportunity Radar</p><h2 id="radar-heading" className="text-xl font-semibold text-brand-ink">Picked for you</h2></div></div><Link href="/explore" className="text-sm font-semibold text-brand-primary-contrast hover:underline">Explore all <ArrowRight aria-hidden="true" className="ml-1 inline size-4" /></Link></div>
+          <div className="mb-4 flex items-end justify-between gap-3"><div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-brand-pale text-brand-primary-contrast"><Sparkles aria-hidden="true" className="size-5" /></span><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary-contrast">Opportunity Radar</p><h2 id="radar-heading" className="text-xl font-semibold text-brand-ink">Picked for you</h2></div></div><Link href="/explore" className="text-sm font-semibold text-brand-primary-contrast hover:underline">Explore all <ArrowRight aria-hidden="true" className="ml-1 inline size-4" /></Link></div>
           <OpportunityGrid rows={dashboard.recommended} savedIds={savedIds} />
         </section>
 

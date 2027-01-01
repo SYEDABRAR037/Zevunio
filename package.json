@@ -76,7 +76,8 @@
     "qa:phase81:android-avd-path-test": "node scripts/test-android-avd-paths.mjs",
     "test:campus-ambassador-growth": "node --test scripts/test-campus-ambassador-growth.mjs",
     "test:campus-ambassador-recognition": "node --test scripts/test-campus-ambassador-recognition.mjs",
-    "test:public-indexing": "node --test scripts/test-public-indexing.mjs"
+    "test:public-indexing": "node --test scripts/test-public-indexing.mjs",
+    "test:jade-design-system": "node --test scripts/test-jade-design-system.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

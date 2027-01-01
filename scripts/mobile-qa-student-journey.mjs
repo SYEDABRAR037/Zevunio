@@ -264,10 +264,10 @@ function prepareJourneyFlutterWorkspace(integrationTarget = 'qa_student_journey_
 async function writeSyntheticImage(filePath, label, profile = false) {
   const sharpModule = await import('sharp');
   const sharp = sharpModule.default;
-  const background = profile ? '#7165E8' : '#F7F8FC';
-  const foreground = profile ? '#FFFFFF' : '#111322';
+  const background = profile ? '#0C6B5B' : '#F5FAF8';
+  const foreground = profile ? '#FFFFFF' : '#05261F';
   const caption = profile ? 'ZEVUNIO QA' : 'SYNTHETIC TEST DOCUMENT';
-  const svg = Buffer.from(`<svg width="640" height="420" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="420" rx="24" fill="${background}"/><rect x="28" y="28" width="584" height="364" rx="16" fill="${profile ? '#594EC1' : '#FFFFFF'}" stroke="${profile ? '#FFFFFF' : '#7165E8'}" stroke-width="4"/><circle cx="120" cy="120" r="44" fill="#21B889"/><path d="M110 120l9 9 20-25" fill="none" stroke="#111322" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><text x="320" y="230" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="${foreground}">${caption}</text><text x="320" y="280" text-anchor="middle" font-family="Arial,sans-serif" font-size="20" fill="${foreground}">${label}</text></svg>`);
+  const svg = Buffer.from(`<svg width="640" height="420" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="420" rx="24" fill="${background}"/><rect x="28" y="28" width="584" height="364" rx="16" fill="${profile ? '#08453A' : '#FFFFFF'}" stroke="${profile ? '#FFFFFF' : '#0C6B5B'}" stroke-width="4"/><circle cx="120" cy="120" r="44" fill="#21B889"/><path d="M110 120l9 9 20-25" fill="none" stroke="#05261F" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><text x="320" y="230" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="${foreground}">${caption}</text><text x="320" y="280" text-anchor="middle" font-family="Arial,sans-serif" font-size="20" fill="${foreground}">${label}</text></svg>`);
   await sharp(svg).png().toFile(filePath);
 }
 

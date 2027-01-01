@@ -13,7 +13,7 @@ export default function AcceptOrganisationInvitationPage() {
     <div className="mx-auto max-w-xl">
       <BrandMark />
       <Card className="mt-10 rounded-[28px] p-6 sm:p-9">
-        <span className="grid size-12 place-items-center rounded-2xl bg-violet-100 text-brand-primary-contrast"><Building2 aria-hidden="true" className="size-6" /></span>
+        <span className="grid size-12 place-items-center rounded-2xl bg-brand-pale text-brand-primary-contrast"><Building2 aria-hidden="true" className="size-6" /></span>
         <p className="mt-6 text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">Organisation team</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-brand-ink">Accept your invitation</h1>
         <p className="mt-3 text-sm leading-6 text-slate-600">Sign in with the confirmed email address that received this single-use link. Your role applies only to the invited organisation.</p>

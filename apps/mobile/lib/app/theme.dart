@@ -1,61 +1,86 @@
 import 'package:flutter/material.dart';
 
 abstract final class ZevunioColors {
-  static const violet = Color(0xFF7165E8);
-  static const midnight = Color(0xFF111322);
-  static const background = Color(0xFFF7F8FC);
+  static const deepJade = Color(0xFF05261F);
+  static const forestTeal = Color(0xFF08453A);
+  static const richJade = Color(0xFF0C6B5B);
+  static const emeraldTeal = Color(0xFF12987F);
+  static const freshMint = Color(0xFF3FC0A6);
+  static const softAqua = Color(0xFF8CDCC9);
+  static const paleMint = Color(0xFFDDF4ED);
+  static const background = Color(0xFFF5FAF8);
   static const success = Color(0xFF21B889);
+  static const warning = Color(0xFFA15C07);
+  static const danger = Color(0xFFB42318);
+  static const info = Color(0xFF175CD3);
 }
 
 ThemeData buildTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   final scheme = ColorScheme.fromSeed(
-    seedColor: ZevunioColors.violet,
+    seedColor: dark ? ZevunioColors.freshMint : ZevunioColors.richJade,
     brightness: brightness,
-    primary: ZevunioColors.violet,
-    surface: dark ? const Color(0xFF191A29) : Colors.white,
+    primary: dark ? ZevunioColors.freshMint : ZevunioColors.richJade,
+    onPrimary: dark ? ZevunioColors.deepJade : Colors.white,
+    secondary: dark ? ZevunioColors.softAqua : ZevunioColors.forestTeal,
+    onSecondary: dark ? ZevunioColors.deepJade : Colors.white,
+    surface: dark ? const Color(0xFF102F28) : Colors.white,
+    error: ZevunioColors.danger,
   );
+  final border = dark ? const Color(0xFF35675A) : const Color(0xFFD7E8E2);
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: dark
-        ? const Color(0xFF111322)
+        ? ZevunioColors.deepJade
         : ZevunioColors.background,
     textTheme: Typography.material2021(platform: TargetPlatform.android).black
         .apply(
-          bodyColor: dark ? const Color(0xFFF6F6FA) : ZevunioColors.midnight,
-          displayColor: dark ? const Color(0xFFF6F6FA) : ZevunioColors.midnight,
+          bodyColor: dark ? const Color(0xFFF2FAF7) : ZevunioColors.deepJade,
+          displayColor: dark ? const Color(0xFFF2FAF7) : ZevunioColors.deepJade,
         ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: dark ? ZevunioColors.deepJade : ZevunioColors.background,
+      foregroundColor: dark ? const Color(0xFFF2FAF7) : ZevunioColors.deepJade,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+    ),
+    dividerTheme: DividerThemeData(color: border, thickness: 1),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: dark ? const Color(0xFF202235) : Colors.white,
+      fillColor: dark ? const Color(0xFF173A32) : Colors.white,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: scheme.outlineVariant),
+        borderSide: BorderSide(color: border),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: scheme.outlineVariant),
+        borderSide: BorderSide(color: border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: ZevunioColors.violet, width: 2),
+        borderSide: BorderSide(
+          color: dark ? ZevunioColors.freshMint : ZevunioColors.richJade,
+          width: 2,
+        ),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     ),
     cardTheme: CardThemeData(
-      color: dark ? const Color(0xFF191A29) : Colors.white,
+      color: dark ? const Color(0xFF102F28) : Colors.white,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .7)),
+        side: BorderSide(color: border.withValues(alpha: .8)),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: ZevunioColors.violet,
-        foregroundColor: Colors.white,
+        backgroundColor: dark
+            ? ZevunioColors.freshMint
+            : ZevunioColors.richJade,
+        foregroundColor: dark ? ZevunioColors.deepJade : Colors.white,
         minimumSize: const Size(44, 52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: const TextStyle(fontWeight: FontWeight.w700),
@@ -64,11 +89,17 @@ ThemeData buildTheme(Brightness brightness) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(44, 48),
+        foregroundColor: dark
+            ? ZevunioColors.softAqua
+            : ZevunioColors.forestTeal,
+        side: BorderSide(color: border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      indicatorColor: ZevunioColors.violet.withValues(alpha: .13),
+      backgroundColor: dark ? const Color(0xFF102F28) : Colors.white,
+      indicatorColor: (dark ? ZevunioColors.freshMint : ZevunioColors.paleMint)
+          .withValues(alpha: dark ? .2 : 1),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
           fontSize: 12,
@@ -77,6 +108,12 @@ ThemeData buildTheme(Brightness brightness) {
               : FontWeight.w500,
         ),
       ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: dark ? const Color(0xFF173A32) : ZevunioColors.paleMint,
+      selectedColor: dark ? ZevunioColors.forestTeal : ZevunioColors.paleMint,
+      side: BorderSide(color: border),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
   );
 }

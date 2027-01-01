@@ -226,7 +226,7 @@ export function OpportunityAuthoringForm({
       <section aria-label="Opportunity authoring progress" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         <p aria-live="polite" className="text-sm font-semibold text-brand-ink" role="status">Step {activeStep + 1} of {steps.length}: {steps[activeStep]}</p>
         <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          {steps.map((step, index) => <li key={`${index}-${step}`}><button aria-current={index === activeStep ? "step" : undefined} className={`min-h-10 w-full rounded-lg px-2 text-left text-xs font-semibold ${index === activeStep ? "bg-violet-100 text-brand-primary-contrast" : index < activeStep ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-slate-50 text-slate-400"}`} disabled={index > activeStep} onClick={() => setActiveStep(index)} type="button"><span aria-hidden="true" className="mr-1">{index + 1}.</span>{step}</button></li>)}
+          {steps.map((step, index) => <li key={`${index}-${step}`}><button aria-current={index === activeStep ? "step" : undefined} className={`min-h-10 w-full rounded-lg px-2 text-left text-xs font-semibold ${index === activeStep ? "bg-brand-pale text-brand-primary-contrast" : index < activeStep ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-slate-50 text-slate-400"}`} disabled={index > activeStep} onClick={() => setActiveStep(index)} type="button"><span aria-hidden="true" className="mr-1">{index + 1}.</span>{step}</button></li>)}
         </ol>
       </section>
       <div hidden={activeStep !== 0} ref={(element) => { stepPanels.current[0] = element; }}>
@@ -317,7 +317,7 @@ export function OpportunityAuthoringForm({
         <div className="mt-5 grid gap-4 rounded-xl border border-slate-200 p-4 sm:grid-cols-[minmax(0,1fr)_220px]">
           <div className="space-y-4">
             {mediaUploadsEnabled ? <FormField htmlFor="banner_file" label="Opportunity poster or cover image (optional)" hint="JPEG, PNG or WebP · up to 5 MB. Real production uploads remain disabled.">
-              <input accept="image/jpeg,image/png,image/webp" className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-violet-50 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand-primary-contrast" id="banner_file" name="banner_file" onChange={(event) => {
+              <input accept="image/jpeg,image/png,image/webp" className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-pale file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand-primary-contrast" id="banner_file" name="banner_file" onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 setBannerError("");
                 if (previewObjectUrl.current) URL.revokeObjectURL(previewObjectUrl.current);
@@ -355,7 +355,7 @@ export function OpportunityAuthoringForm({
         {reviewSummary ? <dl className="mt-5 grid gap-3 sm:grid-cols-2">
           {[["Opportunity", reviewSummary.title], ["Host", reviewSummary.host], ["Category", reviewSummary.category], ["Type", reviewSummary.type], ["Registration destination", reviewSummary.registrationHost], ["Registration deadline (IST)", reviewSummary.deadline], ["Participation", reviewSummary.participation], ["Eligibility", reviewSummary.eligibility]].map(([label, value]) => <div className="rounded-xl bg-slate-50 p-3" key={label}><dt className="text-xs font-semibold text-slate-500">{label}</dt><dd className="mt-1 break-words text-sm text-brand-ink">{value}</dd></div>)}
         </dl> : <p className="mt-4 text-sm text-slate-600">Complete the previous steps to create a preview summary.</p>}
-        <p className="mt-5 rounded-xl border border-violet-100 bg-violet-50 p-4 text-sm leading-6 text-violet-950">New listings must pass independent review before students can discover them. Published edits stay live as-is until the revision is approved.</p>
+        <p className="mt-5 rounded-xl border border-brand-pale bg-brand-pale p-4 text-sm leading-6 text-brand-deep">New listings must pass independent review before students can discover them. Published edits stay live as-is until the revision is approved.</p>
         <p className="mt-3 text-xs leading-5 text-slate-500">Poster uploads are available only in local development and the isolated QA environment. The student-facing card and details preview is not yet included here. Do not submit personal or identity documents.</p>
       </Card>
       {revision && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">This published listing will remain unchanged while the revision is reviewed. The revised registration destination and details become visible only after approval.</div>}

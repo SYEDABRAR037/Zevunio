@@ -57,14 +57,14 @@ export function VerificationUploadForm({ endpoint, title, description, submitLab
   }
 
   return (
-    <section className="mt-6 rounded-2xl border border-violet-100 bg-violet-50/70 p-4 sm:p-5" aria-labelledby={`${endpoint}-title`}>
+    <section className="mt-6 rounded-2xl border border-brand-pale bg-brand-pale/70 p-4 sm:p-5" aria-labelledby={`${endpoint}-title`}>
       <h3 id={`${endpoint}-title`} className="font-semibold text-brand-ink">{title}</h3>
       <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
       <FormField label="Choose an image" htmlFor={`${endpoint}-document`} hint="JPEG, PNG or WebP · 5 MB maximum">
         <input
           id={`${endpoint}-document`}
           accept="image/jpeg,image/png,image/webp"
-          className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 file:mr-3 file:min-h-8 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:font-semibold file:text-brand-primary-contrast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2"
+          className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 file:mr-3 file:min-h-8 file:rounded-lg file:border-0 file:bg-brand-pale file:px-3 file:font-semibold file:text-brand-primary-contrast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2"
           onChange={(event) => {
             setErrorMessage("");
             setMessage("");
@@ -75,7 +75,7 @@ export function VerificationUploadForm({ endpoint, title, description, submitLab
           type="file"
         />
       </FormField>
-      {previewUrl && <div className="mt-4 overflow-hidden rounded-xl border border-violet-100 bg-white p-2"><img src={previewUrl} alt="Local preview of the selected verification image" className="max-h-64 w-full rounded-lg object-contain" /></div>}
+      {previewUrl && <div className="mt-4 overflow-hidden rounded-xl border border-brand-pale bg-white p-2"><img src={previewUrl} alt="Local preview of the selected verification image" className="max-h-64 w-full rounded-lg object-contain" /></div>}
       <p className="mt-3 text-xs leading-5 text-slate-500">Never upload an Aadhaar card or an image containing unrelated personal details. Local development accepts synthetic test images only; do not use a real student document here.</p>
       {errorMessage && <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{errorMessage}</p>}
       {message && <p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">{message}</p>}

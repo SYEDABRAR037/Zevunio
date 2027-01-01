@@ -18,7 +18,7 @@ export function DiscoveryShell({ active, children }: { active: string; children:
         <nav aria-label="Student discovery" className="sticky top-6 space-y-1 rounded-2xl border border-slate-200 bg-white p-2">
           {links.map(({ href, label, icon: Icon }) => (
             <Link key={href} aria-current={active === href ? "page" : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${active === href ? "bg-violet-50 text-brand-primary-contrast" : "text-slate-600 hover:bg-slate-50 hover:text-brand-ink"}`}
+              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${active === href ? "bg-brand-pale text-brand-primary-contrast" : "text-slate-600 hover:bg-slate-50 hover:text-brand-ink"}`}
               href={href}>
               <Icon aria-hidden="true" className="size-4" />{label}
             </Link>

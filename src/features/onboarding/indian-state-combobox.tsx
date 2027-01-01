@@ -81,7 +81,7 @@ export function IndianStateCombobox({
             <li key={option.name}>
               <button
                 aria-selected={index === activeIndex || option.name === value}
-                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary ${index === activeIndex ? "bg-violet-50" : "hover:bg-slate-50"}`}
+                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary ${index === activeIndex ? "bg-brand-pale" : "hover:bg-slate-50"}`}
                 id={`${listId}-option-${index}`}
                 onClick={() => choose(option.name)}
                 onMouseEnter={() => setActiveIndex(index)}

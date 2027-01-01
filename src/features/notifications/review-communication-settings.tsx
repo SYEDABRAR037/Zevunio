@@ -32,7 +32,7 @@ function Toggle({ name, title, description, checked = false, disabled = false }:
   name: string; title: string; description: string; checked?: boolean; disabled?: boolean;
 }) {
   return <label className={`flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 ${disabled ? "opacity-60" : ""}`}>
-    <input aria-label={title} className="mt-1 size-4 accent-violet-600" defaultChecked={checked} disabled={disabled} name={name} type="checkbox" />
+    <input aria-label={title} className="mt-1 size-4 accent-brand-primary" defaultChecked={checked} disabled={disabled} name={name} type="checkbox" />
     <span><span className="block text-sm font-semibold text-brand-ink">{title}</span><span className="mt-1 block text-sm leading-5 text-slate-600">{description}</span></span>
   </label>;
 }
@@ -98,7 +98,7 @@ export function ReviewCommunicationSettingsForm({ settings, telegramStatus, emai
           <input autoComplete="tel" className="min-h-11 rounded-xl border border-slate-300 bg-white px-3" inputMode="tel" name="whatsapp_e164" placeholder="Leave blank to keep the saved destination" />
         </label>
         <label className="mt-3 flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
-          <input className="mt-1 size-4 accent-violet-600" defaultChecked={settings.whatsapp_consented} name="whatsapp_consent" type="checkbox" />
+          <input className="mt-1 size-4 accent-brand-primary" defaultChecked={settings.whatsapp_consented} name="whatsapp_consent" type="checkbox" />
           <span>I consent to receive transactional event-review updates on this destination. This does not enable marketing messages.</span>
         </label>
         <div className="mt-3 grid gap-3">
@@ -119,12 +119,12 @@ export function ReviewCommunicationSettingsForm({ settings, telegramStatus, emai
           {isAdministrator && <Toggle name="daily_pending_summary" title="Daily pending-review summary" description="One email around 9:00 AM India time when at least one organisation submission is pending." checked={settings.daily_pending_summary} disabled={!settings.email_verified} />}
         </div>
       </section>
-      <button className="inline-flex min-h-11 items-center rounded-xl bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-violet-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary" type="submit">Save communication settings</button>
+      <button className="inline-flex min-h-11 items-center rounded-xl bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-brand-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary" type="submit">Save communication settings</button>
     </form>
     {isAdministrator && <section className="mt-10 border-t border-slate-200 pt-7">
       <h2 className="text-lg font-semibold text-brand-ink">Local synthetic QA</h2>
       <p className="mt-2 text-sm leading-6 text-slate-600">This control is available only when the application is connected to the explicitly selected, marker-verified local QA profile. The worker sends Mailpit messages only to fictional accounts.</p>
-      {qaAvailable ? <form action={queueSyntheticReviewCommunicationTest} className="mt-3"><button className="min-h-10 rounded-xl border border-brand-primary px-4 text-sm font-semibold text-brand-primary-contrast hover:bg-violet-50" type="submit">Queue a synthetic test notification</button></form>
+      {qaAvailable ? <form action={queueSyntheticReviewCommunicationTest} className="mt-3"><button className="min-h-10 rounded-xl border border-brand-primary px-4 text-sm font-semibold text-brand-primary-contrast hover:bg-brand-pale" type="submit">Queue a synthetic test notification</button></form>
         : <p className="mt-3 text-sm text-slate-600"><ShieldCheck aria-hidden="true" className="mr-1 inline size-4" />The synthetic test control is unavailable outside the isolated QA application.</p>}
     </section>}
     {isAdministrator && <section className="mt-10 border-t border-slate-200 pt-7" aria-labelledby="recent-delivery-heading">

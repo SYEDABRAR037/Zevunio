@@ -36,7 +36,7 @@ export default async function CheckEmailPage() {
       title="Check your email"
       footer={<Link className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-brand-ink hover:bg-slate-50" href="/login"><ArrowLeft aria-hidden="true" className="size-4" />Back to sign in</Link>}
     >
-      <section aria-labelledby="confirmation-title" className="rounded-2xl border border-violet-100 bg-violet-50 p-5">
+      <section aria-labelledby="confirmation-title" className="rounded-2xl border border-brand-pale bg-brand-pale p-5">
         <div className="flex items-start gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-brand-primary-contrast"><Mail aria-hidden="true" className="size-5" /></span>
           <div>

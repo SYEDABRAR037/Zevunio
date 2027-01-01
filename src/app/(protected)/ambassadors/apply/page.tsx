@@ -48,8 +48,8 @@ function ApplicationForm({ cohort, application }: { cohort: AvailableAmbassadorC
       <h4 id={`policies-${cohort.cohort_id}`} className="font-semibold">Current programme policies</h4>
       <details className="mt-2"><summary className="cursor-pointer text-sm font-semibold">{cohort.terms!.title} · version {cohort.terms!.version}</summary><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{cohort.terms!.body}</p></details>
       <details className="mt-2"><summary className="cursor-pointer text-sm font-semibold">{cohort.conduct!.title} · version {cohort.conduct!.version}</summary><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{cohort.conduct!.body}</p></details>
-      <label className="mt-4 flex items-start gap-3 text-sm"><input type="checkbox" name="accept_terms" value="yes" className="mt-1 size-4 accent-violet-600" />I have read and accept the current terms.</label>
-      <label className="mt-3 flex items-start gap-3 text-sm"><input type="checkbox" name="accept_conduct" value="yes" className="mt-1 size-4 accent-violet-600" />I have read and accept the current conduct policy.</label>
+      <label className="mt-4 flex items-start gap-3 text-sm"><input type="checkbox" name="accept_terms" value="yes" className="mt-1 size-4 accent-brand-primary" />I have read and accept the current terms.</label>
+      <label className="mt-3 flex items-start gap-3 text-sm"><input type="checkbox" name="accept_conduct" value="yes" className="mt-1 size-4 accent-brand-primary" />I have read and accept the current conduct policy.</label>
     </section>}
     <div className="flex flex-wrap gap-2">
       <button name="intent" value="save" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold"><FileText aria-hidden="true" className="size-4" />Save draft</button>
@@ -73,7 +73,7 @@ export default async function CampusAmbassadorApplicationPage({ searchParams }: 
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{notice}</p>}
 
     {memberships.length > 0 && <section aria-labelledby="memberships-heading"><h2 id="memberships-heading" className="mb-3 text-xl font-semibold">Programme membership</h2><div className="space-y-3">{memberships.map((membership) => <Card key={membership.membership_id} className="p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{membership.programme_name} · {membership.cohort_name}</h3><p className="mt-1 text-sm text-slate-600">Verified campus · {membership.college_name}</p></div><span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold capitalize text-violet-900">{membership.status.replaceAll("_", " ")}</span></div>
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{membership.programme_name} · {membership.cohort_name}</h3><p className="mt-1 text-sm text-slate-600">Verified campus · {membership.college_name}</p></div><span className="rounded-full bg-brand-pale px-3 py-1 text-xs font-bold capitalize text-brand-deep">{membership.status.replaceAll("_", " ")}</span></div>
       <p className="mt-3 text-sm text-slate-600">Training {membership.training_completed ? "completed" : "pending"}. {membership.currently_authorized ? "Current programme access is active." : "Programme access is not currently active."}</p>
       {membership.permissions.length > 0 && <p className="mt-2 text-xs text-slate-500">Scoped permissions · {membership.permissions.map((permission) => permission.replaceAll("_", " ")).join(", ")}</p>}
       <p className="mt-2 text-xs text-slate-500">Programme dates {new Date(membership.starts_at).toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" })}–{new Date(membership.ends_at).toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" })} IST</p>
@@ -83,7 +83,7 @@ export default async function CampusAmbassadorApplicationPage({ searchParams }: 
       const cohort = cohorts.find((item) => item.cohort_id === application.cohort_id);
       const editable = application.status === "draft" || application.status === "changes_requested";
       return <Card key={application.application_id} className="p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-semibold">{application.programme_name} · {application.cohort_name}</h3><p className="mt-1 text-sm text-slate-600">Verified campus · {application.college_name}</p></div><span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold capitalize text-violet-900">{labels[application.status] ?? application.status}</span></div>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-semibold">{application.programme_name} · {application.cohort_name}</h3><p className="mt-1 text-sm text-slate-600">Verified campus · {application.college_name}</p></div><span className="rounded-full bg-brand-pale px-3 py-1 text-xs font-bold capitalize text-brand-deep">{labels[application.status] ?? application.status}</span></div>
         {application.latest_feedback && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-950"><span className="font-semibold">Reviewer feedback</span><br />{application.latest_feedback}</p>}
         {editable && cohort && <ApplicationForm cohort={cohort} application={application} />}
         {editable && !cohort && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">This application window is not currently open. Your saved responses remain available if the programme is reopened.</p>}

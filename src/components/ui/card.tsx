@@ -5,5 +5,5 @@ type CardProps = HTMLAttributes<HTMLElement> & {
 };
 
 export function Card({ as: Element = "section", className = "", ...props }: CardProps) {
-  return <Element className={`rounded-3xl border border-slate-200 bg-white shadow-sm ${className}`} {...props} />;
+  return <Element className={`rounded-card border border-brand-border bg-white shadow-sm ${className}`} {...props} />;
 }

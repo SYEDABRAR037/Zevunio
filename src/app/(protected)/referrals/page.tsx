@@ -59,17 +59,17 @@ export default async function ReferralsPage({ searchParams }: {
 
     <Card className="overflow-hidden rounded-[28px]">
       <div className="bg-brand-ink p-5 text-white sm:p-7">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-200">Your referral code</p>
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-aqua">Your referral code</p>
         <p className="mt-2 font-mono text-2xl font-bold tracking-widest" data-testid="referral-code">{summary.referral_code}</p>
         <div className="mt-4 rounded-xl border border-white/15 bg-white/5 p-3">
-          <label className="text-xs font-semibold text-violet-100" htmlFor="referral-link">Shareable link</label>
-          <input id="referral-link" readOnly value={link} className="mt-1 min-h-11 w-full rounded-lg border border-white/20 bg-white px-3 text-xs text-brand-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300" />
+          <label className="text-xs font-semibold text-brand-aqua" htmlFor="referral-link">Shareable link</label>
+          <input id="referral-link" readOnly value={link} className="mt-1 min-h-11 w-full rounded-lg border border-white/20 bg-white px-3 text-xs text-brand-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-aqua" />
         </div>
         <ReferralShareActions code={summary.referral_code} link={link} />
       </div>
       <div className="grid gap-4 p-5 sm:grid-cols-3 sm:p-7">
-        <div className="flex gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-brand-primary-contrast"><UsersRound aria-hidden="true" className="size-4" /></span><div><h2 className="text-sm font-semibold text-brand-ink">1. Share your link</h2><p className="mt-1 text-xs leading-5 text-slate-600">A new student can use or change your code before signup.</p></div></div>
-        <div className="flex gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-brand-primary-contrast"><ArrowDownLeft aria-hidden="true" className="size-4" /></span><div><h2 className="text-sm font-semibold text-brand-ink">2. They complete Zevunio</h2><p className="mt-1 text-xs leading-5 text-slate-600">Email confirmation, current student verification and profile completion are required.</p></div></div>
+        <div className="flex gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-pale text-brand-primary-contrast"><UsersRound aria-hidden="true" className="size-4" /></span><div><h2 className="text-sm font-semibold text-brand-ink">1. Share your link</h2><p className="mt-1 text-xs leading-5 text-slate-600">A new student can use or change your code before signup.</p></div></div>
+        <div className="flex gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-pale text-brand-primary-contrast"><ArrowDownLeft aria-hidden="true" className="size-4" /></span><div><h2 className="text-sm font-semibold text-brand-ink">2. They complete Zevunio</h2><p className="mt-1 text-xs leading-5 text-slate-600">Email confirmation, current student verification and profile completion are required.</p></div></div>
         <div className="flex gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><Gift aria-hidden="true" className="size-4" /></span><div><h2 className="text-sm font-semibold text-brand-ink">3. Points are credited</h2><p className="mt-1 text-xs leading-5 text-slate-600">The provisional local policy awards 100 Z Points for a qualifying referral.</p></div></div>
       </div>
     </Card>
@@ -97,6 +97,6 @@ export default async function ReferralsPage({ searchParams }: {
       <div className="mt-3 flex justify-end gap-2">{page > 0 && <Link href={`/referrals?page=${page - 1}`} className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold">Previous</Link>}{history.length === 10 && <Link href={`/referrals?page=${page + 1}`} className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold">More transactions</Link>}</div>
     </section>
 
-    <Card className="bg-violet-50/60 p-5"><h2 className="text-sm font-semibold text-brand-ink">About this provisional programme</h2><p className="mt-2 text-sm leading-6 text-slate-700">Z Points currently have no established monetary value, cash withdrawal, transfer or redemption option. Qualification checks use current records and may require human review. Ordinary verification expiry does not reverse a previously earned reward.</p><Link href="/settings" className="mt-3 inline-flex min-h-10 items-center rounded-xl border border-violet-200 bg-white px-3 text-sm font-semibold text-brand-ink">Account settings</Link></Card>
+    <Card className="bg-brand-pale/60 p-5"><h2 className="text-sm font-semibold text-brand-ink">About this provisional programme</h2><p className="mt-2 text-sm leading-6 text-slate-700">Z Points currently have no established monetary value, cash withdrawal, transfer or redemption option. Qualification checks use current records and may require human review. Ordinary verification expiry does not reverse a previously earned reward.</p><Link href="/settings" className="mt-3 inline-flex min-h-10 items-center rounded-xl border border-brand-aqua bg-white px-3 text-sm font-semibold text-brand-ink">Account settings</Link></Card>
   </div>;
 }

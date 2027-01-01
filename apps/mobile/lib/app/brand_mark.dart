@@ -13,7 +13,7 @@ class BrandMark extends StatelessWidget {
         width: compact ? 34 : 42,
         height: compact ? 34 : 42,
         decoration: BoxDecoration(
-          color: ZevunioColors.violet,
+          color: ZevunioColors.richJade,
           borderRadius: BorderRadius.circular(compact ? 11 : 14),
         ),
         child: const Center(

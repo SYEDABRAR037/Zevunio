@@ -28,7 +28,7 @@ export function SaveOpportunityButton({ opportunityId, initialSaved = false }: {
     <div>
       <button type="button" disabled={pending} onClick={toggle} aria-pressed={saved}
         aria-label={saved ? "Remove from saved opportunities" : "Save opportunity"}
-        className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-ink hover:border-violet-300 hover:text-brand-primary-contrast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:opacity-60">
+        className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-ink hover:border-brand-aqua hover:text-brand-primary-contrast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:opacity-60">
         <Bookmark aria-hidden="true" className={`size-4 ${saved ? "fill-current text-brand-primary-contrast" : ""}`} />
         <span className="hidden sm:inline">{pending ? "Saving…" : saved ? "Saved" : "Save"}</span>
       </button>

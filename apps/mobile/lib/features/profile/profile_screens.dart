@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/brand_mark.dart';
+import '../../app/theme.dart';
 import '../../config/app_config.dart';
 import '../../data/mobile_api.dart';
 import '../../data/models.dart';
@@ -192,7 +193,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     label: 'Profile photo of $name',
                     child: CircleAvatar(
                       radius: 28,
-                      backgroundColor: const Color(0xFFECE9FF),
+                      backgroundColor: ZevunioColors.paleMint,
                       backgroundImage: photo == null
                           ? null
                           : MemoryImage(photo),
@@ -201,7 +202,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               _initials(name),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF594EC1),
+                                color: ZevunioColors.forestTeal,
                               ),
                             )
                           : null,
@@ -695,7 +696,7 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
                 borderRadius: BorderRadius.circular(60),
                 child: CircleAvatar(
                   radius: 50,
-                  backgroundColor: const Color(0xFFECE9FF),
+                  backgroundColor: ZevunioColors.paleMint,
                   backgroundImage: _photo == null
                       ? null
                       : FileImage(File(_photo!.path)),

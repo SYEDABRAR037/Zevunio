@@ -28,9 +28,9 @@ export default async function CollegeRequestsReviewPage({ searchParams }: { sear
 
   return (
     <div className="mx-auto max-w-5xl">
-      <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary-contrast hover:text-violet-800" href="/admin/verifications"><ArrowLeft aria-hidden="true" className="size-4" />Back to verification review</Link>
+      <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary-contrast hover:text-brand-forest" href="/admin/verifications"><ArrowLeft aria-hidden="true" className="size-4" />Back to verification review</Link>
       <div className="mt-6 flex items-center gap-3">
-        <span className="grid size-11 place-items-center rounded-2xl bg-violet-100 text-brand-primary-contrast"><Building2 aria-hidden="true" className="size-5" /></span>
+        <span className="grid size-11 place-items-center rounded-2xl bg-brand-pale text-brand-primary-contrast"><Building2 aria-hidden="true" className="size-5" /></span>
         <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">Restricted reviewer access</p><h1 className="mt-1 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">Institution requests</h1></div>
       </div>
       <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600">Check requests against official institution sources. Directory entries support student selection and do not verify an applicant’s identity or an organisation’s authority.</p>

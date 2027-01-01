@@ -49,7 +49,7 @@ export default async function AdminStudentsPage({ searchParams }: { searchParams
       <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-slate-600 hover:text-brand-ink" href="/admin/verifications"><ArrowLeft aria-hidden="true" className="size-4" />Verification review</Link>
       <div className="mt-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">Administration</p><h1 className="mt-3 flex items-center gap-3 text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl"><UsersRound aria-hidden="true" className="size-8 text-brand-primary-contrast" />Student management</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Search registered students and review their current verification and profile completion status. Approved students remain in this directory.</p></div>
-        <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary-contrast hover:text-violet-800" href="/admin/verifications">Open review queue<ArrowRight aria-hidden="true" className="size-4" /></Link>
+        <Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary-contrast hover:text-brand-forest" href="/admin/verifications">Open review queue<ArrowRight aria-hidden="true" className="size-4" /></Link>
       </div>
 
       {statsError && <p className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">Student statistics could not be loaded.</p>}
@@ -60,7 +60,7 @@ export default async function AdminStudentsPage({ searchParams }: { searchParams
           <label className="relative"><span className="sr-only">Search students</span><Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-600" /><Input className="pl-10" maxLength={100} name="q" placeholder="Name, email, institution, course, branch or state" defaultValue={query} /></label>
           <label className="grid gap-1 text-xs font-medium text-slate-600">Verification status<select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 text-sm text-brand-ink" name="status" defaultValue={status}><option value="all">All students</option><option value="approved">Approved</option><option value="pending_review">Pending</option><option value="rejected">Rejected</option><option value="expired">Expired</option><option value="revoked">Revoked</option><option value="not_submitted">Not submitted</option></select></label>
           <label className="grid gap-1 text-xs font-medium text-slate-600">Profile status<select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 text-sm text-brand-ink" name="completion" defaultValue={completion}><option value="all">All profiles</option><option value="complete">Profile complete</option><option value="incomplete">Profile incomplete</option></select></label>
-          <button className="min-h-12 self-end rounded-xl bg-brand-primary-contrast px-5 text-sm font-semibold text-white hover:bg-violet-700" type="submit">Apply filters</button>
+          <button className="min-h-12 self-end rounded-xl bg-brand-primary-contrast px-5 text-sm font-semibold text-white hover:bg-brand-primary" type="submit">Apply filters</button>
         </form>
         {rowsError && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">The student directory could not be loaded. Please retry.</p>}
         <div className="mt-5 hidden w-full min-w-0 max-w-full overflow-x-auto rounded-2xl border border-slate-100 lg:block">
@@ -72,7 +72,7 @@ export default async function AdminStudentsPage({ searchParams }: { searchParams
               <td className="px-4 py-4"><StatusBadge label={statusLabel[student.verification_status] ?? student.verification_status} tone={student.verification_status === "approved" ? "success" : student.verification_status === "revoked" ? "danger" : "warning"} />{student.approved_at && <p className="mt-2 text-xs text-slate-600">Approved {formatDate(student.approved_at)}</p>}</td>
               <td className="px-4 py-4"><StatusBadge label={student.profile_complete ? "Complete" : "Incomplete"} tone={student.profile_complete ? "success" : "neutral"} /></td>
               <td className="whitespace-nowrap px-4 py-4 text-slate-600">{formatDate(student.registered_at)}</td>
-              <td className="px-4 py-4"><Link className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-brand-primary-contrast hover:bg-violet-50" href={`/admin/students/${student.user_id}`}>View profile<ArrowRight aria-hidden="true" className="size-3.5" /></Link></td>
+              <td className="px-4 py-4"><Link className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-brand-primary-contrast hover:bg-brand-pale" href={`/admin/students/${student.user_id}`}>View profile<ArrowRight aria-hidden="true" className="size-3.5" /></Link></td>
             </tr>)}</tbody>
           </table>
           {!rows.length && !rowsError && <div className="border-t border-slate-100 px-4 py-10 text-center"><p className="font-semibold text-brand-ink">No students match these filters</p><p className="mt-2 text-sm text-slate-600">Try another name, email, institution or status.</p></div>}
@@ -95,7 +95,7 @@ export default async function AdminStudentsPage({ searchParams }: { searchParams
                 <div className="flex flex-wrap items-center justify-between gap-2"><dt className="text-xs font-medium text-slate-600">Profile completion</dt><dd><StatusBadge label={student.profile_complete ? "Complete" : "Incomplete"} tone={student.profile_complete ? "success" : "neutral"} /></dd></div>
                 <div className="flex flex-wrap items-center justify-between gap-2"><dt className="text-xs font-medium text-slate-600">Registered</dt><dd className="text-slate-700">{formatDate(student.registered_at)}</dd></div>
               </dl>
-              <Link className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-violet-200 px-3 text-sm font-semibold text-brand-primary-contrast hover:bg-violet-50" href={`/admin/students/${student.user_id}`}>View profile<ArrowRight aria-hidden="true" className="size-4" /></Link>
+              <Link className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-brand-aqua px-3 text-sm font-semibold text-brand-primary-contrast hover:bg-brand-pale" href={`/admin/students/${student.user_id}`}>View profile<ArrowRight aria-hidden="true" className="size-4" /></Link>
             </Card>
           ))}
           {!rows.length && !rowsError && <div className="rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center"><p className="font-semibold text-brand-ink">No students match these filters</p><p className="mt-2 text-sm text-slate-600">Try another name, email, institution or status.</p></div>}

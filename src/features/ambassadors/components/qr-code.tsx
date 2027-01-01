@@ -6,7 +6,7 @@ export async function AmbassadorQrCode({ url, label }: { url: string; label: str
     errorCorrectionLevel: "M",
     margin: 4,
     width: 384,
-    color: { dark: "#111322", light: "#FFFFFF" },
+    color: { dark: "#05261F", light: "#FFFFFF" },
   });
   return <figure className="mt-4 w-fit rounded-xl border border-slate-200 bg-white p-3">
     <Image src={image} width={192} height={192} unoptimized alt={`QR code for ${label}. Scan it to open the Zevunio tracking link.`} className="size-40 sm:size-48"/>

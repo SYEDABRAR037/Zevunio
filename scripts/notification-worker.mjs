@@ -74,7 +74,7 @@ async function smtpSend({ to, subject, text, html, path }) {
     const absolutePath = new URL(path ?? "/explore", appUrl).toString();
     const safeSubject = String(subject).replace(/[\r\n\u0000-\u001f\u007f]/g, " ").slice(0, 160);
     const plain = html ? text : `${text}\n\nOpen Zevunio: ${absolutePath}`;
-    const htmlContent = html ?? `<!doctype html><html lang="en"><body style="font-family:Arial,sans-serif;color:#111322"><main style="max-width:560px;margin:32px auto;padding:24px"><p style="color:#7165E8;font-weight:700">Zevunio</p><h1>${escapeHtml(safeSubject)}</h1><p>${escapeHtml(text).replaceAll("\n", "<br>")}</p><p><a href="${escapeHtml(absolutePath)}">Open in Zevunio</a></p></main></body></html>`;
+    const htmlContent = html ?? `<!doctype html><html lang="en"><body style="font-family:Arial,sans-serif;color:#05261F"><main style="max-width:560px;margin:32px auto;padding:24px"><p style="color:#0C6B5B;font-weight:700">Zevunio</p><h1>${escapeHtml(safeSubject)}</h1><p>${escapeHtml(text).replaceAll("\n", "<br>")}</p><p><a href="${escapeHtml(absolutePath)}">Open in Zevunio</a></p></main></body></html>`;
     const boundary = `zevunio-${randomUUID()}`;
     const body = [
       "From: Zevunio <notifications@example.invalid>",
@@ -155,7 +155,7 @@ async function processCycle({ reviewOnly = false } = {}) {
       const target = new URL(job.target_path, appUrl);
       if (target.origin !== appUrl.origin) throw new Error("email_target_invalid");
       const rendered = { to: job.recipient_email, subject: job.title, text: `${job.body}\n\nOpen Zevunio: ${target.toString()}`,
-        html: `<!doctype html><html lang="en"><body style="font-family:Arial,sans-serif;color:#111322"><main style="max-width:560px;margin:32px auto;padding:24px"><p style="color:#7165E8;font-weight:700">Zevunio</p><h1>${escapeHtml(job.title)}</h1><p>${escapeHtml(job.body).replaceAll("\n", "<br>")}</p><p><a href="${escapeHtml(target.toString())}">Open in Zevunio</a></p></main></body></html>` };
+        html: `<!doctype html><html lang="en"><body style="font-family:Arial,sans-serif;color:#05261F"><main style="max-width:560px;margin:32px auto;padding:24px"><p style="color:#0C6B5B;font-weight:700">Zevunio</p><h1>${escapeHtml(job.title)}</h1><p>${escapeHtml(job.body).replaceAll("\n", "<br>")}</p><p><a href="${escapeHtml(target.toString())}">Open in Zevunio</a></p></main></body></html>` };
       if (emailMode === "brevo") {
         const reservation = await client.rpc("notification_worker_reserve_email_budget", { p_job_id: job.job_id, p_claim_token: job.claim_token });
         if (reservation.error) throw new Error("email_budget_reservation_failed");

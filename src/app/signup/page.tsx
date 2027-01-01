@@ -11,7 +11,7 @@ const accountTypes = [
     title: "I’m a student",
     description: "Build a profile around your college, studies, and interests.",
     Icon: GraduationCap,
-    background: "bg-violet-100 text-violet-800",
+    background: "bg-brand-pale text-brand-forest",
   },
   {
     href: "/signup/organiser",
@@ -31,7 +31,7 @@ export default function SignupPage() {
     >
       <div className="grid gap-3">
         {accountTypes.map(({ href, title, description, Icon, background }) => (
-          <Link className="group flex min-h-24 items-center gap-4 rounded-2xl border border-slate-200 p-4 transition hover:border-violet-300 hover:bg-violet-50/50" href={href} key={href}>
+          <Link className="group flex min-h-24 items-center gap-4 rounded-2xl border border-slate-200 p-4 transition hover:border-brand-aqua hover:bg-brand-pale/50" href={href} key={href}>
             <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${background}`}><Icon aria-hidden="true" className="size-5" /></span>
             <span className="min-w-0 flex-1">
               <span className="block font-semibold text-brand-ink">{title}</span>
@@ -45,7 +45,7 @@ export default function SignupPage() {
         <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-primary-contrast" />
         Student opportunity access is enabled only after college affiliation review.
       </p>
-      <p className="mt-6 text-center text-sm text-slate-600">Already registered? <Link className="font-semibold text-brand-primary-contrast hover:text-violet-800" href="/login">Log in</Link></p>
+      <p className="mt-6 text-center text-sm text-slate-600">Already registered? <Link className="font-semibold text-brand-primary-contrast hover:text-brand-forest" href="/login">Log in</Link></p>
     </AuthCard>
   );
 }

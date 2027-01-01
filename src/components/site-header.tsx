@@ -32,7 +32,7 @@ export function SiteHeader() {
             Log in
           </Link>
           <Link
-            className="inline-flex items-center gap-2 rounded-xl bg-brand-primary-contrast px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700"
+            className="inline-flex items-center gap-2 rounded-xl bg-brand-primary-contrast px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-primary"
             href="/signup"
           >
             Get started <ArrowUpRight aria-hidden="true" className="size-4" />
