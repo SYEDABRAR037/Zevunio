@@ -16,6 +16,7 @@ import {
   safeNpmAuditDiagnostic,
   safeRecoveryFailureStage,
   safeRecoveryDatabaseReason,
+  safeRecoveryDatabaseDetail,
   sanitizePlaywrightReport,
   summarizeQaChecks,
 } from "./qa-diagnostics.mjs";
@@ -673,6 +674,20 @@ test("hosted workflow remains manual-only, read-only and artifact-free", () => {
   assert.match(workflow, /@249970729cb0ef3589644e2896645e5dc5ba9c38/);
 });
 
+test("Phase 9 recovery-only scope skips browser installation and full regression", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/zevunio-phase-9e1-privacy-qa.yml", import.meta.url), "utf8");
+  const runner = readFileSync(new URL("./qa-isolated.mjs", import.meta.url), "utf8");
+  const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.match(workflow, /workflow_dispatch:[\s\S]*?default: recovery[\s\S]*?- recovery[\s\S]*?- full/);
+  assert.match(workflow, /if: inputs\.scope != 'recovery'[\s\S]*?playwright install --with-deps chromium/);
+  assert.match(workflow, /if: inputs\.scope != 'recovery'[\s\S]*?npm run qa:phase9e1:test/);
+  assert.match(workflow, /if: inputs\.scope == 'recovery'[\s\S]*?npm run qa:phase9e1:recovery/);
+  assert.equal(packageJson.scripts["qa:phase9e1:recovery"], "node scripts/qa-isolated-profile.mjs phase9e1 recovery");
+  assert.match(runner, /async function runRecoveryQa\(\)/);
+  assert.match(runner, /QA scope: synthetic backup\/restore recovery only; browser and unrelated regression suites were not run/);
+  assert.match(runner, /assertIsolatedQaEnvironment\(\{ projectRoot, requireServices: true, env \}\)/);
+});
+
 test("focused Playwright mode selects exact known failures and rejects an incomplete selection", () => {
   const runner = readFileSync(new URL("./qa-isolated.mjs", import.meta.url), "utf8");
   const expectedTitles = [
@@ -727,4 +742,9 @@ test("database restore failure diagnostics retain only allowlisted reason codes"
   assert.equal(safeRecoveryDatabaseReason("private details\nZEVUNIO_RECOVERY_DB_REASON DB-PERMISSION"), "DB-PERMISSION");
   assert.equal(safeRecoveryDatabaseReason("ZEVUNIO_RECOVERY_DB_REASON DB-PERMISSION extra"), undefined);
   assert.equal(safeRecoveryDatabaseReason("ZEVUNIO_RECOVERY_DB_REASON DB-UNAPPROVED"), undefined);
+  assert.deepEqual(safeRecoveryDatabaseDetail("ZEVUNIO_RECOVERY_DB_DETAIL SQLSTATE=23503 TABLE=private.account_erasure_requests CONSTRAINT=subject_fk OPERATION=data-copy"), {
+    sqlstate: "23503", table: "private.account_erasure_requests", constraint: "subject_fk", operation: "data-copy",
+  });
+  assert.equal(safeRecoveryDatabaseDetail("ZEVUNIO_RECOVERY_DB_DETAIL SQLSTATE=23503 TABLE=private.account_erasure_requests DETAIL=private-row"), undefined);
+  assert.equal(safeRecoveryDatabaseDetail("ZEVUNIO_RECOVERY_DB_DETAIL CONSTRAINT=bad-name;raw=unsafe"), undefined);
 });

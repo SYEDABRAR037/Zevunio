@@ -329,6 +329,33 @@ export function safeRecoveryDatabaseReason(output) {
   }
   return undefined;
 }
+export function safeRecoveryDatabaseDetail(output) {
+  const allowedOperations = new Set(["data-copy", "constraint-create", "table-create", "index-create"]);
+  for (const line of String(output ?? "").split(/\r?\n/)) {
+    const match = line.match(/^ZEVUNIO_RECOVERY_DB_DETAIL(?: (.*))?$/);
+    if (!match) continue;
+    const values = Object.create(null);
+    for (const field of (match[1] ?? "").split(/\s+/).filter(Boolean)) {
+      const pair = field.match(/^(SQLSTATE|TABLE|CONSTRAINT|OPERATION)=([A-Za-z0-9_.$-]{1,140})$/);
+      if (!pair || Object.hasOwn(values, pair[1])) { values.invalid = true; break; }
+      values[pair[1]] = pair[2];
+    }
+    if (values.invalid) continue;
+    const tableParts = values.TABLE?.split(".");
+    if (values.SQLSTATE && !/^[0-9A-Z]{5}$/.test(values.SQLSTATE)) continue;
+    if (tableParts && (tableParts.length > 2 || tableParts.some((part) => !/^[A-Za-z_][A-Za-z0-9_$]{0,62}$/.test(part)))) continue;
+    if (values.CONSTRAINT && !/^[A-Za-z_][A-Za-z0-9_$]{0,62}$/.test(values.CONSTRAINT)) continue;
+    if (values.OPERATION && !allowedOperations.has(values.OPERATION)) continue;
+    if (Object.keys(values).length === 0) continue;
+    return {
+      ...(values.SQLSTATE ? { sqlstate: values.SQLSTATE } : {}),
+      ...(values.TABLE ? { table: values.TABLE } : {}),
+      ...(values.CONSTRAINT ? { constraint: values.CONSTRAINT } : {}),
+      ...(values.OPERATION ? { operation: values.OPERATION } : {}),
+    };
+  }
+  return undefined;
+}
 export function parseSafeFailure(output, { exitCode, signal } = {}) {
   const info = failureInfo(output, exitCode ?? 1, signal);
   return validate({ group: "other_check", status: "failed", exitCode, signal, failureCategory: info.failureCategory, sqlstate: info.sqlstate, expectedHttpStatus: info.expectedHttpStatus, actualHttpStatus: info.actualHttpStatus });

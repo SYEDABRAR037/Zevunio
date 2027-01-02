@@ -8,7 +8,7 @@ import { decryptSyntheticBackupArtifact, encryptSyntheticBackupArtifact } from "
 import { verifyEncryptedBackupManifest } from "./verify-encrypted-backup-manifest.mjs";
 import { createSyntheticBackup, downloadStorageSnapshot } from "./create-synthetic-backup.mjs";
 import { restoreStorageObjects, restoreSyntheticBackup } from "./restore-synthetic-backup.mjs";
-import { recoveryApiConfiguration, STORAGE_METADATA_FILE, recoveryDatabaseConnection, isSyntheticRestoreDatabase, classifyRecoveryDatabaseError } from "./synthetic-recovery-config.mjs";
+import { recoveryApiConfiguration, STORAGE_METADATA_FILE, recoveryDatabaseConnection, isSyntheticRestoreDatabase, classifyRecoveryDatabaseError, recoveryDatabaseDiagnostic } from "./synthetic-recovery-config.mjs";
 
 const key = randomBytes(32).toString("base64");
 const backupId = "synthetic-backup-20270103";
@@ -187,4 +187,40 @@ test("database restore commands explicitly target the marked temporary database 
   assert.equal(classifyRecoveryDatabaseError('ERROR: role "root" does not exist'), "DB-AUTHENTICATION_OR_ROLE");
   assert.equal(classifyRecoveryDatabaseError("ERROR: can only create extension in database postgres"), "DB-EXTENSION");
   assert.equal(classifyRecoveryDatabaseError("private raw diagnostic with arbitrary data"), "DB-UNKNOWN");
+});
+
+test("restore diagnostics extract constraint metadata without exposing row values or credentials", () => {
+  const raw = [
+    'pg_restore: processing data for table "private.account_erasure_requests"',
+    'pg_restore: error: COPY failed for table "private.account_erasure_requests": ERROR: 23503: insert or update on table "private.account_erasure_requests" violates foreign key constraint "account_erasure_requests_subject_id_fkey"',
+    'DETAIL: Key (subject_id)=(synthetic-private-row-value) is not present in table "users".',
+    'Command was: COPY private.account_erasure_requests (subject_id) FROM stdin;',
+    'password=synthetic-never-print-this',
+  ].join("\n");
+  const detail = recoveryDatabaseDiagnostic(raw);
+  assert.deepEqual(detail, {
+    sqlstate: "23503",
+    table: "private.account_erasure_requests",
+    constraint: "account_erasure_requests_subject_id_fkey",
+    operation: "data-copy",
+  });
+  const rendered = JSON.stringify(detail);
+  assert.doesNotMatch(rendered, /synthetic-private-row-value|never-print-this|DETAIL|Command was/);
+});
+
+test("restore diagnostics accept psql verbose protocol fields and ignore detail text", () => {
+  const raw = [
+    'pg_restore: processing data for table "account_erasure_requests"',
+    'ERROR: 23503: insert or update violates a foreign key constraint',
+    'DETAIL: synthetic row value must not be included',
+    'SCHEMA NAME: private',
+    'TABLE NAME: account_erasure_requests',
+    'CONSTRAINT NAME: account_erasure_requests_subject_id_fkey',
+  ].join("\n");
+  assert.deepEqual(recoveryDatabaseDiagnostic(raw), {
+    sqlstate: "23503",
+    table: "private.account_erasure_requests",
+    constraint: "account_erasure_requests_subject_id_fkey",
+    operation: "data-copy",
+  });
 });

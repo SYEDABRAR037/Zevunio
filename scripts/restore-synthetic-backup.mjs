@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { QA_CONTAINER, QA_PROFILE_NAME, QA_PROJECT_ROOT, assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 import { decryptSyntheticBackupArtifact } from "./encrypted-backup-artifacts.mjs";
 import { verifyEncryptedBackupManifest } from "./verify-encrypted-backup-manifest.mjs";
-import { recoveryApiConfiguration, STORAGE_METADATA_FILE, validStorageMime, recoveryDatabaseConnection, isSyntheticRestoreDatabase, classifyRecoveryDatabaseError } from "./synthetic-recovery-config.mjs";
+import { recoveryApiConfiguration, STORAGE_METADATA_FILE, validStorageMime, recoveryDatabaseConnection, isSyntheticRestoreDatabase, classifyRecoveryDatabaseError, recoveryDatabaseDiagnostic } from "./synthetic-recovery-config.mjs";
 
 const { loadEnvConfig } = nextEnv;
 const BACKUP_ROOT = resolve(QA_PROJECT_ROOT, "..", "backup-artifacts");
@@ -33,13 +33,14 @@ function configuration() {
 function databaseFailure(message, stderr) {
   const error = new Error(message);
   error.recoveryDatabaseReason = classifyRecoveryDatabaseError(stderr);
+  error.recoveryDatabaseDetail = recoveryDatabaseDiagnostic(stderr);
   throw error;
 }
 
 function runCapture(args, database = "postgres") {
   const connection = recoveryDatabaseConnection(database, { maintenance: database === "postgres" });
   try {
-    return execFileSync("docker", ["exec", QA_CONTAINER, "psql", "--no-psqlrc", "--set=ON_ERROR_STOP=1",
+    return execFileSync("docker", ["exec", QA_CONTAINER, "psql", "--no-psqlrc", "--set=ON_ERROR_STOP=1", "--set=VERBOSITY=verbose",
       ...connection, "--tuples-only", "--no-align", "--command", args], {
       cwd: QA_PROJECT_ROOT, encoding: "utf8", maxBuffer: 2 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, SUPABASE_TELEMETRY_DISABLED: "1" },
@@ -47,19 +48,43 @@ function runCapture(args, database = "postgres") {
   } catch (error) { databaseFailure("Synthetic restore database validation failed.", error?.stderr); }
 }
 
-async function pipeFileToCommand(file, binary, args) {
-  const child = spawn(binary, args, { cwd: QA_PROJECT_ROOT, env: { ...process.env, SUPABASE_TELEMETRY_DISABLED: "1" }, stdio: ["pipe", "ignore", "pipe"] });
-  let spawnFailure = null;
-  let stderr = "";
-  // Only a fixed classification is emitted; raw SQL and row data stay private.
-  child.stderr.setEncoding("utf8");
-  child.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-64 * 1024); });
-  child.once("error", (error) => { spawnFailure = error; });
-  const closed = new Promise((resolveClose) => child.once("close", (code) => resolveClose(code)));
-  let streamFailed = false;
-  try { await pipeline(createReadStream(file), child.stdin); } catch { streamFailed = true; child.kill("SIGTERM"); }
-  const code = await closed;
-  if (spawnFailure || streamFailed || code !== 0) databaseFailure("Synthetic database restore command failed.", stderr);
+async function restoreDatabaseArchive(file, database) {
+  const generator = spawn("docker", ["exec", "-i", QA_CONTAINER, "pg_restore", "--verbose", "--file=-"], {
+    cwd: QA_PROJECT_ROOT, env: { ...process.env, SUPABASE_TELEMETRY_DISABLED: "1" }, stdio: ["pipe", "pipe", "pipe"],
+  });
+  const importer = spawn("docker", ["exec", "-i", QA_CONTAINER, "psql", "--no-psqlrc", "--set=ON_ERROR_STOP=1", "--set=VERBOSITY=verbose",
+    ...recoveryDatabaseConnection(database)], {
+    cwd: QA_PROJECT_ROOT, env: { ...process.env, SUPABASE_TELEMETRY_DISABLED: "1" }, stdio: ["pipe", "ignore", "pipe"],
+  });
+  let generatorStderr = "";
+  let importerStderr = "";
+  let spawnFailure = false;
+  const appendTail = (current, chunk) => (current + chunk).slice(-128 * 1024);
+  generator.stderr.setEncoding("utf8");
+  importer.stderr.setEncoding("utf8");
+  generator.stderr.on("data", (chunk) => { generatorStderr = appendTail(generatorStderr, chunk); });
+  importer.stderr.on("data", (chunk) => { importerStderr = appendTail(importerStderr, chunk); });
+  generator.once("error", () => { spawnFailure = true; });
+  importer.once("error", () => { spawnFailure = true; });
+  const generatorClosed = new Promise((resolveClose) => generator.once("close", (code) => resolveClose(code)));
+  const importerClosed = new Promise((resolveClose) => importer.once("close", (code) => resolveClose(code)));
+  let inputFailed = false;
+  let applyFailed = false;
+  const input = pipeline(createReadStream(file), generator.stdin).catch(() => {
+    inputFailed = true;
+    generator.kill("SIGTERM");
+    importer.kill("SIGTERM");
+  });
+  const apply = pipeline(generator.stdout, importer.stdin).catch(() => {
+    applyFailed = true;
+    generator.kill("SIGTERM");
+    importer.kill("SIGTERM");
+  });
+  const [generatorCode, importerCode] = await Promise.all([generatorClosed, importerClosed]);
+  await Promise.all([input, apply]);
+  if (spawnFailure || inputFailed || applyFailed || generatorCode !== 0 || importerCode !== 0) {
+    databaseFailure("Synthetic database restore command failed.", `${importerStderr}\n${generatorStderr}`);
+  }
 }
 
 function safeManifestDirectories() {
@@ -276,8 +301,11 @@ async function createDatabaseRestore(manifest, databaseArtifact, progress) {
     runCapture(`comment on database ${database} is 'zevunio-synthetic-restore:${manifest.backupId}'`);
     runCapture(`revoke connect on database ${database} from public`);
     progress("DATABASE_IMPORT");
-    // Restore original object owners and grants, including managed event triggers.
-    await pipeFileToCommand(databaseArtifact, "docker", ["exec", "-i", QA_CONTAINER, "pg_restore", "--exit-on-error", ...recoveryDatabaseConnection(database)]);
+    // Generate the equivalent SQL stream with pg_restore and apply it through
+    // psql. psql's verbose diagnostics retain SQLSTATE and object fields while
+    // this adapter emits only allowlisted identifiers to the workflow log.
+    // Original owners and grants remain in the archive and are restored.
+    await restoreDatabaseArchive(databaseArtifact, database);
     progress("DATABASE_VALIDATE");
     const sql = `select json_build_object('migrationCount',(select count(*) from supabase_migrations.schema_migrations),'lastAppliedMigration',(select version::text||'_'||name||'.sql' from supabase_migrations.schema_migrations order by version desc limit 1),'buckets',coalesce((select json_agg(json_build_object('name',id,'public',public) order by id) from storage.buckets),'[]'::json),'tombstones',coalesce((select json_agg(json_build_object('requestId',request_id,'subjectDigest',subject_digest,'completedAt',completed_at,'status','completed') order by completed_at) from private.account_erasure_tombstones),'[]'::json))::text`;
     const restored = JSON.parse(runCapture(sql, database));
@@ -382,6 +410,12 @@ async function main() {
     process.stdout.write(`Synthetic restore verified. Migrations ${result.migrationCount}; private buckets ${result.privateBuckets}; Storage objects ${result.storageObjects}; anonymous read denials ${result.anonymousDenials}; tombstones replayed ${result.tombstonesReplayed}; replay idempotent ${result.replayIdempotent}. Temporary restore data removed.\n`);
   } catch (error) {
     if (error?.recoveryDatabaseReason) process.stderr.write(`ZEVUNIO_RECOVERY_DB_REASON ${error.recoveryDatabaseReason}\n`);
+    if (error?.recoveryDatabaseDetail) {
+      const detail = error.recoveryDatabaseDetail;
+      const fields = [detail.sqlstate && `SQLSTATE=${detail.sqlstate}`, detail.table && `TABLE=${detail.table}`,
+        detail.constraint && `CONSTRAINT=${detail.constraint}`, detail.operation && `OPERATION=${detail.operation}`].filter(Boolean);
+      if (fields.length) process.stderr.write(`ZEVUNIO_RECOVERY_DB_DETAIL ${fields.join(" ")}\n`);
+    }
     process.stderr.write(`ZEVUNIO_RECOVERY_STAGE RESTORE-${stage}\n${error instanceof Error ? error.message : "Synthetic restore failed."}\nOnly uniquely identified synthetic restore data may have been touched.\n`);
     process.exitCode = 1;
   }

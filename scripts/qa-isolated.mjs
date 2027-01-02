@@ -18,7 +18,7 @@ import {
   assertPublicDataOnlyQaRunner,
   shouldExcludePermissionReviewDataset,
 } from "./qa-isolated-env.mjs";
-import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, safeDatabaseLintDiagnostics, safeRecoveryFailureStage, safeRecoveryDatabaseReason, safeNpmAuditDiagnostic, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
+import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, safeDatabaseLintDiagnostics, safeRecoveryFailureStage, safeRecoveryDatabaseReason, safeRecoveryDatabaseDetail, safeNpmAuditDiagnostic, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const projectRoot = QA_PROJECT_ROOT;
@@ -119,6 +119,12 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
       const reason = safeRecoveryDatabaseReason(captured);
       failureDetails.failed_test_ids = reason ? [stage, reason] : [stage];
       say(`[DIAGNOSTIC] synthetic recovery stage=${stage}${reason ? ` reason=${reason}` : ""}`);
+      const detail = safeRecoveryDatabaseDetail(captured);
+      if (detail) {
+        const fields = [detail.sqlstate && `sqlstate=${detail.sqlstate}`, detail.table && `table=${detail.table}`,
+          detail.constraint && `constraint=${detail.constraint}`, detail.operation && `operation=${detail.operation}`].filter(Boolean);
+        say(`[DIAGNOSTIC] synthetic recovery database ${fields.join(" ")}`);
+      }
     }
   }
   if (!passed && label.includes("db-lint")) {
@@ -851,6 +857,41 @@ async function runFullQa() {
   if (failed.length) process.exitCode = 1;
 }
 
+async function runRecoveryQa() {
+  if (QA_PROFILE_NAME !== "phase9e1" || process.env.GITHUB_ACTIONS !== "true") {
+    throw new Error("Recovery-only acceptance is restricted to the Phase 9E.1 disposable hosted QA runner.");
+  }
+  await prepare();
+  const env = loadQaEnv();
+  assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env });
+  const results = [];
+  try {
+    await recordCheck(results, "synthetic encrypted database and Storage backup", () => runPackage("qa:phase9e1:backup", env));
+    if (results.at(-1)?.status === "passed") {
+      await recordCheck(results, "synthetic encrypted database and Storage restore rehearsal", () => runPackage("qa:phase9e1:restore", env));
+    } else {
+      results.push({ group: "synthetic_restore", status: "failed", discovered_tests: 1, executed_tests: 0,
+        passed_tests: 0, failed_tests: 0, not_started_tests: 1, failed_test_ids: ["RESTORE-NOT-RUN-BACKUP-FAILED"],
+        failure_category: "dependency_failed" });
+      say("[BLOCKED] restore not run because the synthetic backup did not pass.");
+    }
+  } finally {
+    await recordCheck(results, "volume-preserving stop of the isolated Supabase project", () => stopIsolatedProject());
+  }
+  const qaRootPath = join(projectRoot, "..", "qa-diagnostics.md");
+  const report = { completedAt: new Date().toISOString(), profile: QA_PROFILE_NAME, scope: "recovery-only",
+    counts: summarizeQaChecks(results), checks: results };
+  writeFileSync(join(projectRoot, "..", "qa-summary.json"), `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
+  chmodSync(join(projectRoot, "..", "qa-summary.json"), 0o600);
+  writeFileSync(qaRootPath, renderQaSummary(report), { mode: 0o600 });
+  chmodSync(qaRootPath, 0o600);
+  const failed = results.filter((item) => !item.substage && item.status === "failed");
+  say("\nQA scope: synthetic backup/restore recovery only; browser and unrelated regression suites were not run.");
+  say("\n" + renderQaSummary(report));
+  say(`Sanitized local summary: ${qaRootPath}`);
+  if (failed.length) process.exitCode = 1;
+}
+
 async function stopIsolatedProject() {
   const marker = readMarker();
   assertIsolatedQaEnvironment({ projectRoot, requireServices: true, env: loadQaEnv() });
@@ -859,7 +900,7 @@ async function stopIsolatedProject() {
 }
 
 function usage() {
-  return "Usage: node scripts/qa-isolated.mjs <start|prepare|browser|test|retention|notifications|notification-performance|performance|stop>";
+  return "Usage: node scripts/qa-isolated.mjs <start|prepare|browser|test|recovery|retention|notifications|notification-performance|performance|stop>";
 }
 
 async function main() {
@@ -891,6 +932,7 @@ async function main() {
     }
   }
   else if (action === "test") await runFullQa();
+  else if (action === "recovery") await runRecoveryQa();
   else if (action === "stop") await stopIsolatedProject();
   else if (action === "retention" || action === "notifications" || action === "notification-performance" || action === "performance") {
     syncIsolatedSources();

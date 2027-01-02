@@ -80,6 +80,7 @@
     "qa:phase9e1:start": "node scripts/qa-isolated-profile.mjs phase9e1 start",
     "qa:phase9e1:prepare": "node scripts/qa-isolated-profile.mjs phase9e1 prepare",
     "qa:phase9e1:test": "node scripts/qa-isolated-profile.mjs phase9e1 test",
+    "qa:phase9e1:recovery": "node scripts/qa-isolated-profile.mjs phase9e1 recovery",
     "qa:phase9e1:stop": "node scripts/qa-isolated-profile.mjs phase9e1 stop",
     "qa:phase9e1:github-preflight": "node scripts/qa-github-preflight.mjs",
     "qa:phase9e1:backup": "node scripts/create-synthetic-backup.mjs",

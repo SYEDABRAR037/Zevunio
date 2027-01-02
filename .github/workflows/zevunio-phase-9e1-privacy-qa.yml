@@ -2,7 +2,22 @@ name: Zevunio Phase 9 synthetic privacy and lifecycle acceptance
 
 on:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: "Run only synthetic backup/restore acceptance, or the full Phase 9E.1 suite"
+        type: choice
+        required: true
+        default: recovery
+        options:
+          - recovery
+          - full
   workflow_call:
+    inputs:
+      scope:
+        description: "QA scope for reusable Phase 9E.1 acceptance"
+        type: string
+        required: false
+        default: full
 
 permissions:
   contents: read
@@ -73,16 +88,25 @@ jobs:
           npm run test:qa-diagnostics
 
       - name: Install Chromium for isolated browser acceptance
+        if: inputs.scope != 'recovery'
         run: npx playwright install --with-deps chromium
 
       - name: Run full isolated Phase 9E.1 regression
+        if: inputs.scope != 'recovery'
         id: qa
         run: npm run qa:phase9e1:test
+
+      - name: Run synthetic backup and restore acceptance only
+        if: inputs.scope == 'recovery'
+        id: recovery
+        run: npm run qa:phase9e1:recovery
 
       - name: Write sanitized workflow summary
         if: always()
         env:
           QA_OUTCOME: ${{ steps.qa.outcome }}
+          RECOVERY_OUTCOME: ${{ steps.recovery.outcome }}
+          QA_SCOPE: ${{ inputs.scope }}
         shell: bash
         run: |
           {
@@ -91,7 +115,9 @@ jobs:
             echo "- Branch: ${GITHUB_REF#refs/heads/}"
             echo "- Commit: $GITHUB_SHA"
             echo "- QA profile: ZevunioPhase9E1QA with dedicated marker, project, network and ports"
-            echo "- QA result: ${QA_OUTCOME:-not-started}"
+            echo "- QA scope: ${QA_SCOPE:-full}"
+            echo "- Full regression result: ${QA_OUTCOME:-not-run}"
+            echo "- Recovery-only result: ${RECOVERY_OUTCOME:-not-run}"
             echo "- The report and credentials remain runner-local. No screenshots, database dumps, credentials or raw traces were uploaded."
           } >> "$GITHUB_STEP_SUMMARY"
           report=".qa/phase-9e1-isolated/qa-diagnostics.md"
