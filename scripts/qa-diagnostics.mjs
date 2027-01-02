@@ -312,6 +312,15 @@ export function aggregatePgTapDiagnostics(records, expectedFiles, expectedAssert
     failedAssertions,
   };
 }
+const RECOVERY_STAGES = new Set(["BACKUP-CONFIGURATION","BACKUP-PRIVATE_OUTPUT","BACKUP-DATABASE_DUMP","BACKUP-STORAGE_SNAPSHOT","BACKUP-METADATA_LEDGER","BACKUP-ARTIFACT_ENCRYPTION","BACKUP-ARTIFACT_AUTHENTICATION","BACKUP-DATABASE_ARCHIVE_VALIDATION","BACKUP-STORAGE_ARCHIVE_VALIDATION","BACKUP-MANIFEST_VERIFICATION","RESTORE-CONFIGURATION","RESTORE-MANIFEST_SELECTION","RESTORE-ARTIFACT_AUTHENTICATION","RESTORE-DATABASE_RESTORE","RESTORE-STORAGE_ARCHIVE_VALIDATION","RESTORE-STORAGE_RESTORE","RESTORE-TOMBSTONE_REPLAY"]);
+export function safeRecoveryFailureStage(output, operation) {
+  if (!["BACKUP","RESTORE"].includes(operation)) return undefined;
+  for (const line of String(output ?? "").split(/\r?\n/)) {
+    const code = line.match(/^ZEVUNIO_RECOVERY_STAGE ([A-Z_-]+)$/)?.[1];
+    if (code?.startsWith(`${operation}-`) && RECOVERY_STAGES.has(code)) return code;
+  }
+  return undefined;
+}
 export function parseSafeFailure(output, { exitCode, signal } = {}) {
   const info = failureInfo(output, exitCode ?? 1, signal);
   return validate({ group: "other_check", status: "failed", exitCode, signal, failureCategory: info.failureCategory, sqlstate: info.sqlstate, expectedHttpStatus: info.expectedHttpStatus, actualHttpStatus: info.actualHttpStatus });

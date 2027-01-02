@@ -18,7 +18,7 @@ import {
   assertPublicDataOnlyQaRunner,
   shouldExcludePermissionReviewDataset,
 } from "./qa-isolated-env.mjs";
-import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, safeDatabaseLintDiagnostics, safeNpmAuditDiagnostic, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
+import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, safeDatabaseLintDiagnostics, safeRecoveryFailureStage, safeNpmAuditDiagnostic, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const projectRoot = QA_PROJECT_ROOT;
@@ -111,6 +111,15 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
   }
   const durationMs = Date.now() - startedAt;
   const failureDetails = passed ? {} : parseSafeFailure(captured, { exitCode, signal });
+  const recoveryOperation = label === "synthetic encrypted database and Storage backup" ? "BACKUP"
+    : label === "synthetic encrypted database and Storage restore rehearsal" ? "RESTORE" : undefined;
+  if (!passed && recoveryOperation) {
+    const stage = safeRecoveryFailureStage(captured, recoveryOperation);
+    if (stage) {
+      failureDetails.failed_test_ids = [stage];
+      say(`[DIAGNOSTIC] synthetic recovery stage=${stage}`);
+    }
+  }
   if (!passed && label.includes("db-lint")) {
     const migrationDirectory = join(projectRoot, "supabase", "migrations");
     const migrationSources = existsSync(migrationDirectory)

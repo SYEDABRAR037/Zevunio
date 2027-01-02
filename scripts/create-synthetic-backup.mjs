@@ -67,8 +67,10 @@ async function pipeFileToCommand(file, binary, args) {
   let spawnFailure = null;
   child.once("error", (error) => { spawnFailure = error; });
   const closed = new Promise((resolveClose) => child.once("close", (code) => resolveClose(code)));
-  try { await pipeline(createReadStream(file), child.stdin); } catch { child.kill("SIGTERM"); }
-  if (spawnFailure || await closed !== 0) fail("Synthetic restore archive validation failed.");
+  let streamFailed = false;
+  try { await pipeline(createReadStream(file), child.stdin); } catch { streamFailed = true; child.kill("SIGTERM"); }
+  const code = await closed;
+  if (spawnFailure || streamFailed || code !== 0) fail("Synthetic restore archive validation failed.");
 }
 
 function validateStorageArchive(path, bucketNames) {
@@ -162,8 +164,10 @@ async function downloadStorageSnapshot(client, stageRoot) {
   return { bucketNames, objectCount, totalBytes };
 }
 
-async function createSyntheticBackup() {
+async function createSyntheticBackup(progress = () => {}) {
+  progress("CONFIGURATION");
   const config = configuration();
+  progress("PRIVATE_OUTPUT");
   const root = resolve(QA_PROJECT_ROOT, "..", "backup-artifacts");
   await mkdir(root, { recursive: true, mode: 0o700 });
   const rootStat = await lstat(root);
@@ -177,33 +181,41 @@ async function createSyntheticBackup() {
     // Use a timestamp before pg_dump's snapshot begins. Tombstones read later
     // than this point are eligible for replay after restoration.
     const createdAt = new Date().toISOString();
+    progress("DATABASE_DUMP");
     const databasePath = join(working, "database.dump");
     await commandToFile("docker", ["exec", QA_CONTAINER, "pg_dump", "--format=custom", "--no-owner", "--no-acl", "--username=postgres", "--dbname=postgres"], databasePath);
     const storageRoot = join(working, "storage");
     await mkdir(storageRoot, { mode: 0o700 });
     const client = createClient(config.url, config.secretKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
+    progress("STORAGE_SNAPSHOT");
     const storage = await downloadStorageSnapshot(client, storageRoot);
     const storagePath = join(working, "storage.tar");
     await commandToFile("tar", ["--create", "--file=-", "--directory", storageRoot, "."], storagePath);
+    progress("METADATA_LEDGER");
     const tombstonePath = join(working, "tombstones.json");
     const tombstones = erasureTombstones();
     await writeFile(tombstonePath, JSON.stringify(tombstones), { flag: "wx", mode: 0o600 });
     const ledger = migrationLedger();
+    progress("ARTIFACT_ENCRYPTION");
     const artifacts = [];
     for (const [kind, sourcePath] of [["database", databasePath], ["storage", storagePath], ["tombstones", tombstonePath]]) {
       const artifact = await encryptSyntheticBackupArtifact({ sourcePath, destinationPath: join(backupDirectory, `${kind}.enc`), keyBase64: config.keyBase64, keyVersion: config.version, backupId, kind });
       artifacts.push(artifact);
     }
+    progress("ARTIFACT_AUTHENTICATION");
     const restoredDatabase = join(working, "restored-database.dump");
     const restoredStorage = join(working, "restored-storage.tar");
     const restoredTombstones = join(working, "restored-tombstones.json");
     for (const [kind, artifact, destinationPath] of [["database", artifacts[0], restoredDatabase], ["storage", artifacts[1], restoredStorage], ["tombstones", artifacts[2], restoredTombstones]]) {
       await decryptSyntheticBackupArtifact({ sourcePath: join(backupDirectory, artifact.file), destinationPath, keyBase64: config.keyBase64, backupId, kind, expected: artifact });
     }
-    await pipeFileToCommand(restoredDatabase, "docker", ["exec", "-i", QA_CONTAINER, "pg_restore", "--list"]);
+    progress("DATABASE_ARCHIVE_VALIDATION");
+    await pipeFileToCommand(restoredDatabase, "docker", ["exec", "-i", QA_CONTAINER, "pg_restore", "--exit-on-error", "--file=/dev/null"]);
+    progress("STORAGE_ARCHIVE_VALIDATION");
     validateStorageArchive(restoredStorage, storage.bucketNames);
     const restoredLedger = JSON.parse(await readFile(restoredTombstones, "utf8"));
     if (JSON.stringify(restoredLedger) !== JSON.stringify(tombstones)) fail("Synthetic tombstone ledger did not survive authenticated restore validation.");
+    progress("MANIFEST_VERIFICATION");
     const manifest = {
       schemaVersion: 2,
       syntheticOnly: true,
@@ -234,11 +246,12 @@ async function createSyntheticBackup() {
 
 async function main() {
   loadEnvConfig(process.cwd());
+  let stage = "CONFIGURATION";
   try {
-    const result = await createSyntheticBackup();
+    const result = await createSyntheticBackup((next) => { stage = next; });
     process.stdout.write(`Synthetic backup encrypted and verified. Backup ${result.backupId}; migrations ${result.migrationCount}; artifacts ${result.artifactCount}; Storage objects ${result.storageObjects}; tombstones ${result.tombstones}.\n`);
   } catch (error) {
-    process.stderr.write(`${error instanceof Error ? error.message : "Synthetic backup failed."}\nNo source database was modified.\n`);
+    process.stderr.write(`ZEVUNIO_RECOVERY_STAGE BACKUP-${stage}\n${error instanceof Error ? error.message : "Synthetic backup failed."}\nNo source database was modified.\n`);
     process.exitCode = 1;
   }
 }

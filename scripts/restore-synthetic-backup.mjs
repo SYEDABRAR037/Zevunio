@@ -45,8 +45,10 @@ async function pipeFileToCommand(file, binary, args) {
   let spawnFailure = null;
   child.once("error", (error) => { spawnFailure = error; });
   const closed = new Promise((resolveClose) => child.once("close", (code) => resolveClose(code)));
-  try { await pipeline(createReadStream(file), child.stdin); } catch { child.kill("SIGTERM"); }
-  if (spawnFailure || await closed !== 0) fail("Synthetic database restore command failed.");
+  let streamFailed = false;
+  try { await pipeline(createReadStream(file), child.stdin); } catch { streamFailed = true; child.kill("SIGTERM"); }
+  const code = await closed;
+  if (spawnFailure || streamFailed || code !== 0) fail("Synthetic database restore command failed.");
 }
 
 function safeManifestDirectories() {
@@ -273,8 +275,10 @@ async function createDatabaseRestore(manifest, databaseArtifact) {
   }
 }
 
-async function restoreSyntheticBackup() {
+async function restoreSyntheticBackup(progress = () => {}) {
+  progress("CONFIGURATION");
   const config = configuration();
+  progress("MANIFEST_SELECTION");
   const selected = await latestManifest();
   const manifest = JSON.parse(await readFile(selected.manifestPath, "utf8"));
   const backupId = manifest.backupId;
@@ -283,6 +287,7 @@ async function restoreSyntheticBackup() {
   await chmod(working, 0o700);
   let restoredDatabase = null;
   try {
+    progress("ARTIFACT_AUTHENTICATION");
     const decrypted = new Map();
     for (const artifact of manifest.artifacts) {
       const destination = join(working, `${artifact.kind}.restored`);
@@ -293,6 +298,7 @@ async function restoreSyntheticBackup() {
     const ledger = JSON.parse(await readFile(decrypted.get("tombstones"), "utf8"));
     validateTombstones(ledger);
     if (ledger.entries.length !== manifest.tombstoneCount) fail("Synthetic tombstone count does not match its backup manifest.");
+    progress("DATABASE_RESTORE");
     restoredDatabase = await createDatabaseRestore(manifest, decrypted.get("database"));
     const archivedTombstones = new Set(ledger.entries.map((entry) => `${entry.requestId}:${entry.subjectDigest}`));
     if (restoredDatabase.tombstones.entries.some((entry) => !archivedTombstones.has(`${entry.requestId}:${entry.subjectDigest}`))) {
@@ -300,6 +306,7 @@ async function restoreSyntheticBackup() {
     }
     const storageRoot = join(working, "storage");
     await mkdir(storageRoot, { mode: 0o700 });
+    progress("STORAGE_ARCHIVE_VALIDATION");
     validateStorageArchive(decrypted.get("storage"), manifest.storage.bucketNames);
     const extraction = spawn("tar", ["--extract", "--no-same-owner", "--no-same-permissions", "--file", decrypted.get("storage"), "--directory", storageRoot], {
       cwd: QA_PROJECT_ROOT, env: { ...process.env, SUPABASE_TELEMETRY_DISABLED: "1" }, stdio: ["ignore", "ignore", "ignore"],
@@ -311,7 +318,10 @@ async function restoreSyntheticBackup() {
     if (extractionCode !== 0) fail("Synthetic Storage archive extraction failed.");
     const service = createClient(config.url, config.secretKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
     const anonymous = createClient(config.url, config.anonKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
+    progress("STORAGE_RESTORE");
     const storageResult = await restoreStorageObjects(service, anonymous, storageRoot, manifest.storage.bucketNames, backupId);
+    if (storageResult.objectCount !== manifest.storage.objectCount || storageResult.privateDenials !== storageResult.objectCount) fail("Synthetic Storage restore inventory does not match the manifest.");
+    progress("TOMBSTONE_REPLAY");
     const replay = replaySyntheticTombstones(restoredDatabase.database, ledger);
     return { backupId, migrationCount: restoredDatabase.migrationCount, privateBuckets: restoredDatabase.bucketCount,
       storageObjects: storageResult.objectCount, anonymousDenials: storageResult.privateDenials, tombstonesReplayed: replay.replayed, replayIdempotent: replay.idempotent };
@@ -335,11 +345,12 @@ function backupIdSafe(backupId) {
 
 async function main() {
   loadEnvConfig(process.cwd());
+  let stage = "CONFIGURATION";
   try {
-    const result = await restoreSyntheticBackup();
+    const result = await restoreSyntheticBackup((next) => { stage = next; });
     process.stdout.write(`Synthetic restore verified. Migrations ${result.migrationCount}; private buckets ${result.privateBuckets}; Storage objects ${result.storageObjects}; anonymous read denials ${result.anonymousDenials}; tombstones replayed ${result.tombstonesReplayed}; replay idempotent ${result.replayIdempotent}. Temporary restore data removed.\n`);
   } catch (error) {
-    process.stderr.write(`${error instanceof Error ? error.message : "Synthetic restore failed."}\nOnly uniquely identified synthetic restore data may have been touched.\n`);
+    process.stderr.write(`ZEVUNIO_RECOVERY_STAGE RESTORE-${stage}\n${error instanceof Error ? error.message : "Synthetic restore failed."}\nOnly uniquely identified synthetic restore data may have been touched.\n`);
     process.exitCode = 1;
   }
 }

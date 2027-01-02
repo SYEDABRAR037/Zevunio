@@ -14,6 +14,7 @@ import {
   safeDatabaseLintDiagnostic,
   safeDatabaseLintDiagnostics,
   safeNpmAuditDiagnostic,
+  safeRecoveryFailureStage,
   sanitizePlaywrightReport,
   summarizeQaChecks,
 } from "./qa-diagnostics.mjs";
@@ -710,4 +711,12 @@ test("REST, notification, and public institution checkpoints are stable and uniq
   assert.match(notificationTest, /hasMailpitReceiptForExactRecipient/);
   assert.match(notificationTest, /previouslySeenMailpitIds/);
   assert.match(notificationTest, /state='accepted'/);
+});
+
+test("recovery diagnostics expose only known static failure stages", () => {
+  assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE BACKUP-DATABASE_DUMP\nprivate data", "BACKUP"), "BACKUP-DATABASE_DUMP");
+  assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE RESTORE-STORAGE_RESTORE", "RESTORE"), "RESTORE-STORAGE_RESTORE");
+  assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE RESTORE-STORAGE_RESTORE", "BACKUP"), undefined);
+  assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE BACKUP-DATABASE_DUMP secret", "BACKUP"), undefined);
+  assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE BACKUP-UNAPPROVED", "BACKUP"), undefined);
 });
