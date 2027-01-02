@@ -40,12 +40,12 @@ test('privacy SQL regression suite is rollback-only and included in exact invent
   assert.match(privacy, /another student cannot cancel the request/);
   assert.match(privacy, /administrator cannot mark a request complete/);
   assert.equal(sqlFiles.length, 15);
-  assert.equal(migrations.length, 77);
+  assert.equal(migrations.length, 78);
   assert.equal(Number(lifecycle.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1]), 95);
   assert.equal(total, 866);
   assert.match(read('scripts/qa-isolated-database.mjs'), /files\.length !== 15 \|\| plannedAssertions !== 866/);
   assert.match(read('scripts/qa-isolated-database.mjs'), /aggregatePgTapDiagnostics\(diagnosticRecords, 15, 866\)/);
-  assert.match(read('scripts/qa-github-preflight.mjs'), /migrationCount, 77/);
+  assert.match(read('scripts/qa-github-preflight.mjs'), /migrationCount, 78/);
   assert.match(read('scripts/qa-github-preflight.mjs'), /plannedAssertions, 866/);
 });
 
