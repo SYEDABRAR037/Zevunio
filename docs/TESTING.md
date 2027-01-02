@@ -1,6 +1,12 @@
 # Testing and validation
 
-## Current acceptance checkpoint — 2027-01-02
+## Current acceptance checkpoint — workflow #32
+
+Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 database assertions (95/95 privacy lifecycle), 68/68 Playwright, 46/46 REST and Storage, 5/5 notification integration, 78 migrations, and encrypted database plus Storage backup/restore. This supersedes prior hosted checkpoints for its exact commit only.
+
+After #32, focused source validation passed 52/52 tests: production maintenance worker 4, administrator MFA assurance 2, production config 7, master privacy lifecycle 20, document quarantine 8, and production-security/ClamAV 11. ClamAV's three loopback mocks required the previously approved loopback-only permission. Type generation/strict TypeScript, ESLint, and webpack production build passed. Compose config passed using synthetic placeholder values. No hosted workflow or database/Storage runtime was run on this source delta. Full account erasure remains unaccepted and production-disabled.
+
+## Historical hosted checkpoint — workflow #23
 
 GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
 

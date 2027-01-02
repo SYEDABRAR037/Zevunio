@@ -2,7 +2,21 @@
 
 Status as of 2027-01-03. Workflow #24 is accepted at its exact commit. This report is not legal approval or public-launch authorization.
 
-## Latest accepted hosted regression
+## Latest accepted hosted regression — workflow #32
+
+Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2` on `feature/phase-9d-campus-ambassador`. Accepted results are **24/24 QA groups**, **866/866 database assertions** (including **95/95 privacy lifecycle assertions**), **68/68 browser tests**, **46/46 REST and Storage tests**, **5/5 notification tests**, **78 migrations**, successful database lint/build/audit, and encrypted database plus Storage backup/restore. No workflow rerun is needed for that unchanged commit. Workflow #32 is synthetic hosted evidence only.
+
+### Source changes after accepted workflow #32
+
+This source batch adds a default-off supervised maintenance worker in the production compose profile. It runs existing verification/quarantine cleanup RPCs only when paired runtime and policy gates are true, calls the existing export-cleanup endpoint only behind its export gates, logs counts/codes without personal data, exposes a container-local health response, and never claims account-erasure jobs. Production configuration requires the new worker and document-retention gates to remain false by default. The compose profile is not enabled and no deployment or service was started.
+
+Administrator pages and server actions that use `requireAdministrator` now require a server-verified Supabase `aal2` claim when `ZEVUNIO_ADMIN_MFA_ENFORCED=true`. A scoped TOTP enrollment and step-up screen was added. This is source and unit-test evidence only. Hosted factor enrollment, session promotion, administrative direct-RPC assurance, and production enforcement have not been validated. The attestation must remain unset until those checks are complete.
+
+The synthetic erasure lifecycle suite now models all ordered dispositions, Auth removal after confirmed Storage cleanup, shared-record anonymization, compensating-only points entries, idempotent retry, a pseudonymous tombstone, and completion notification after tombstone creation. This is in-memory orchestration evidence, not a durable database/Auth execution. No account was erased. `planAccountErasure()` remains fail-closed because the real relational/referral/Auth disposition and completion-notice handlers remain incomplete and policy-dependent.
+
+Focused checks on this source batch: maintenance worker **4/4**, admin MFA assurance **2/2**, production configuration **7/7**, privacy lifecycle **20/20**, document quarantine **8/8**, and ClamAV/security primitives **11/11** after the previously approved loopback-only test permission, for **52/52** targeted tests. Type generation, strict TypeScript, webpack production build, and Compose configuration parsing with synthetic placeholders passed. ESLint passed with zero errors and two pre-existing warnings. `npm audit --audit-level=low` reported zero vulnerabilities. No database, Storage service, hosted workflow, real scanner, production provider, or production account was accessed. The accepted 78-migration/866-assertion result remains specific to workflow #32 until a future manual hosted run covers this source SHA.
+
+## Historical accepted hosted regression — workflow #24
 
 Workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) completed successfully on `feature/phase-9d-campus-ambassador` at `6e2520cd496e9f51da1d33d1b1b804d30c328a51`. The 22/22 QA groups passed, with 866/866 SQL assertions (95/95 privacy lifecycle), 68/68 browser tests, 46/46 REST/Storage checks, 5/5 notification checks, database lint, migration validation, strict typecheck, production build and dependency audit. This supersedes workflow #23 as the latest accepted synthetic web/backend result. The hosted Android evidence remains workflow #18, 7/7 scenarios, at its separate earlier accepted commit.
 

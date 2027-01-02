@@ -78,6 +78,8 @@ jobs:
           npm run test:production-privacy
           npm run test:production-security
           npm run test:production-config
+          npm run test:production-maintenance-worker
+          npm run test:admin-mfa-assurance
           npm run test:master-privacy-lifecycles
           npm run test:document-quarantine
           npm run test:backup-manifest

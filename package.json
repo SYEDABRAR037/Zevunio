@@ -43,6 +43,8 @@
     "test:qa-isolation": "node --test scripts/test-qa-isolated-env.mjs",
     "test:qa-diagnostics": "node --test scripts/test-qa-diagnostics.mjs",
     "test:production-config": "node --test scripts/test-production-config.mjs",
+    "test:production-maintenance-worker": "node --test scripts/test-production-maintenance-worker.mjs",
+    "test:admin-mfa-assurance": "node --test scripts/test-admin-mfa-assurance.mjs",
     "test:production-security": "node --test scripts/test-production-security-primitives.mjs",
     "test:backup-manifest": "node --test scripts/test-encrypted-backup-manifest.mjs",
     "test:backup-artifacts": "node --test scripts/test-encrypted-backup-artifacts.mjs",

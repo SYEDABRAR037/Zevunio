@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { administratorMfaEnforcementEnabled, administratorMfaSatisfied } from "./admin-assurance";
 
 export class AccessDataUnavailableError extends Error {
   constructor() {
@@ -22,6 +23,7 @@ export async function requireAuthenticatedUser(returnPath = "/dashboard") {
     supabase,
     userId,
     email: typeof data?.claims?.email === "string" ? data.claims.email : "",
+    claims: data.claims as Record<string, unknown>,
   };
 }
 
@@ -32,6 +34,7 @@ export async function requireAdministrator(returnPath = "/admin/students") {
   if (restrictions?.some((restriction) => restriction.scope === "account_access")) redirect("/account/restricted");
   const { data: roles, error } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
   if (error || !roles?.some(({ role }) => role === "administrator")) redirect("/dashboard");
+  if (administratorMfaEnforcementEnabled() && !administratorMfaSatisfied(context.claims)) redirect("/admin/security/mfa");
   return context;
 }
 
@@ -57,5 +60,7 @@ export async function requirePlatformReviewer(returnPath = "/admin/opportunity-s
   if (restrictions?.some((restriction) => restriction.scope === "account_access")) redirect("/account/restricted");
   const { data: roles, error } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
   if (error || !roles?.some(({ role }) => role === "administrator" || role === "moderator")) redirect("/dashboard");
+  if (administratorMfaEnforcementEnabled() && roles.some(({ role }) => role === "administrator")
+      && !administratorMfaSatisfied(context.claims)) redirect("/admin/security/mfa");
   return context;
 }

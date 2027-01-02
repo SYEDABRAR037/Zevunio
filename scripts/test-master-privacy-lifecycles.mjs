@@ -294,6 +294,61 @@ test("erasure worker resumes after the approved delay, checkpoints steps, and wr
   assert.equal((await erasure.executeAccountErasure(erasureArgs(store, { now: new Date("2027-01-09T12:00:01.000Z"), actions: stepActions }))).status, "blocked");
 });
 
+test("synthetic erasure disposition executes each ordered handler, preserves append-only ledger history, and sends completion last", async () => {
+  const store = erasureStore(job);
+  const other = "f7be8e0b-8098-4401-a9b1-832211fcaa2e";
+  const synthetic = {
+    authUsers: new Set([subject, other]),
+    personalRows: [{ owner: subject, kind: "profile" }, { owner: subject, kind: "private-preference" }, { owner: other, kind: "profile" }],
+    sharedRows: [{ creator: subject, title: "retained synthetic shared listing" }],
+    objects: new Set([`${subject}/synthetic-photo.jpg`, `${other}/synthetic-photo.jpg`]),
+    ledger: [{ owner: subject, amount: 100, kind: "award" }, { owner: other, amount: 100, kind: "award" }],
+    queued: new Set([subject, other]),
+    notices: [],
+    audit: [],
+    restriction: false,
+  };
+  const calls = [];
+  const stepActions = {
+    verify_recent_auth_and_ownership: async ({ subjectUserId }) => { assert.equal(synthetic.authUsers.has(subjectUserId), true); calls.push("verified"); },
+    cancel_before_irreversible_work: async () => { calls.push("cancellation_window_elapsed"); },
+    mark_processing_and_block_access: async () => { synthetic.restriction = true; calls.push("restricted"); },
+    cancel_queued_jobs_and_revoke_public_tokens: async () => { synthetic.queued.delete(subject); calls.push("queues_revoked"); },
+    delete_private_storage_through_storage_api_and_confirm: async () => { for (const key of [...synthetic.objects]) if (key.startsWith(`${subject}/`)) synthetic.objects.delete(key); calls.push("storage_removed"); },
+    remove_or_anonymize_owned_relational_records: async () => { synthetic.personalRows = synthetic.personalRows.filter((row) => row.owner !== subject); synthetic.sharedRows = synthetic.sharedRows.map((row) => row.creator === subject ? { ...row, creator: null } : row); calls.push("relational_dispositioned"); },
+    reconcile_referrals_and_impact_ledger: async ({ requestId, pointsLedgerDisposition }) => {
+      assert.equal(pointsLedgerDisposition, "append_compensating_entries_only");
+      if (!synthetic.ledger.some((entry) => entry.requestId === requestId && entry.kind === "erasure_reversal")) {
+        const balance = synthetic.ledger.filter((entry) => entry.owner === subject).reduce((sum, entry) => sum + entry.amount, 0);
+        if (balance !== 0) synthetic.ledger.push({ owner: subject, amount: -balance, kind: "erasure_reversal", requestId });
+      }
+      calls.push("ledger_reconciled");
+    },
+    write_minimized_processing_audit: async ({ subjectDigest }) => { synthetic.audit.push({ subjectDigest, event: "synthetic_erasure_processed" }); calls.push("audit_written"); },
+    delete_auth_user_after_storage_cleanup: async ({ subjectUserId }) => { assert.equal([...synthetic.objects].some((key) => key.startsWith(`${subjectUserId}/`)), false); synthetic.authUsers.delete(subjectUserId); calls.push("auth_deleted"); },
+    verify_no_owned_objects_or_actionable_rows: async ({ subjectUserId }) => { assert.equal(synthetic.authUsers.has(subjectUserId), false); assert.equal(synthetic.personalRows.some((row) => row.owner === subjectUserId), false); assert.equal([...synthetic.objects].some((key) => key.startsWith(`${subjectUserId}/`)), false); calls.push("absence_verified"); },
+    create_backup_erasure_tombstone: async () => { calls.push("tombstone_created"); },
+    send_policy_approved_completion_notice: async ({ requestId }) => { assert.equal(store.tombstones.length, 1); synthetic.notices.push({ requestId, to: "synthetic@example.invalid" }); calls.push("completion_notice"); },
+  };
+  const result = await erasure.executeAccountErasure(erasureArgs(store, { now: new Date("2027-01-09T12:00:00.000Z"), actions: stepActions }));
+  assert.equal(result.status, "completed");
+  assert.equal(synthetic.authUsers.has(subject), false);
+  assert.equal(synthetic.authUsers.has(other), true);
+  assert.deepEqual(synthetic.personalRows, [{ owner: other, kind: "profile" }]);
+  assert.deepEqual(synthetic.sharedRows, [{ creator: null, title: "retained synthetic shared listing" }]);
+  assert.deepEqual([...synthetic.objects], [`${other}/synthetic-photo.jpg`]);
+  assert.deepEqual(synthetic.ledger.map(({ amount }) => amount), [100, 100, -100]);
+  assert.equal(synthetic.ledger.filter((entry) => entry.kind === "erasure_reversal").length, 1);
+  assert.equal(synthetic.audit[0].subjectDigest, store.tombstones[0][1]);
+  assert.deepEqual(synthetic.notices, [{ requestId, to: "synthetic@example.invalid" }]);
+  assert.equal(calls.at(-1), "completion_notice");
+  const completedStepCalls = calls.slice();
+  await stepActions.reconcile_referrals_and_impact_ledger({ requestId, subjectUserId: subject, subjectDigest: store.tombstones[0][1], step: "reconcile_referrals_and_impact_ledger", pointsLedgerDisposition: "append_compensating_entries_only" });
+  assert.equal(synthetic.ledger.filter((entry) => entry.kind === "erasure_reversal").length, 1);
+  assert.deepEqual(completedStepCalls, ["verified", "cancellation_window_elapsed", "restricted", "queues_revoked", "storage_removed", "relational_dispositioned", "ledger_reconciled", "audit_written", "auth_deleted", "absence_verified", "tombstone_created", "completion_notice"]);
+  assert.equal(calls.at(-1), "ledger_reconciled");
+});
+
 test("erasure resumes after interruption without replaying completed checkpoints", async () => {
   const store = erasureStore(job);
   const counts = new Map();

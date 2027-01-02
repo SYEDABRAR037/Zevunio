@@ -1,6 +1,12 @@
 # Phase 9E.1 production privacy and account lifecycle report
 
-## Latest accepted hosted regression — workflow #24
+## Latest accepted hosted regression — workflow #32
+
+Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 database assertions (95/95 privacy lifecycle), 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and successful encrypted backup and restoration. This does not validate later uncommitted source changes or production operations.
+
+The current source batch adds a gated production maintenance process and administrator TOTP step-up path. Targeted source validation passed 52/52 tests across six suites. Strict typecheck and production build passed. ClamAV tests needed the previously authorized loopback-only socket permission. No hosted database/Storage, MFA factor, production worker, or live scanner runtime test occurred. The new synthetic erasure disposition test is in-memory only. There is still no concrete durable relational/Auth/referral/points deletion pipeline; production erasure remains fail-closed. Future manual hosted acceptance must run once against the pushed commit.
+
+## Historical accepted hosted regression — workflow #24
 
 Workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) completed successfully at `6e2520cd496e9f51da1d33d1b1b804d30c328a51` on `feature/phase-9d-campus-ambassador`. It passed **22/22 groups**, **866/866 database assertions** including **95/95 privacy lifecycle assertions**, **68/68 Playwright**, **46/46 REST and Storage**, **5/5 notifications**, database lint, migration validation, strict TypeScript, production build and dependency audit. The exact inventory was 77 migrations and 15 SQL test files. The Developer worktree and remote matched before the source changes recorded below.
 

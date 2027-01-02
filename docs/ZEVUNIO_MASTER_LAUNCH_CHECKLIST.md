@@ -1,6 +1,12 @@
 # Zevunio master launch checklist
 
-## Latest accepted hosted checkpoint — workflow #24
+## Latest accepted hosted checkpoint — workflow #32
+
+Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 database assertions, 95/95 privacy assertions, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database plus Storage restoration. This is the accepted synthetic baseline only.
+
+After #32, source work added a default-off maintenance-worker compose profile and verified-claim AAL2 administrator step-up path. Focused source suites, typecheck and build passed. The current source is not hosted-runtime accepted. Full durable account erasure remains blocked by concrete database/Auth/ledger dispositions and policy decisions. No production gates, workers, scanner, providers or deployments were activated.
+
+## Historical accepted checkpoint — workflow #24
 
 Workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) passed at `6e2520cd496e9f51da1d33d1b1b804d30c328a51` on `feature/phase-9d-campus-ambassador`: 22/22 QA groups, 866/866 database assertions (95/95 privacy), 68/68 browser, 46/46 REST/Storage, 5/5 notifications, DB lint, migration validation, strict TypeScript, production build and audit. The exact migration/test inventory was 77/15/866. The Developer worktree matched the remote at that SHA.
 

@@ -29,6 +29,9 @@ RUN groupadd --system --gid 10001 zevunio && useradd --system --uid 10001 --gid 
 COPY --from=builder --chown=10001:10001 /app/.next/standalone ./
 COPY --from=builder --chown=10001:10001 /app/.next/static ./.next/static
 COPY --from=builder --chown=10001:10001 /app/public ./public
+COPY --from=builder --chown=10001:10001 /app/scripts/production-maintenance-worker.mjs ./scripts/production-maintenance-worker.mjs
+COPY --from=builder --chown=10001:10001 /app/scripts/verification-maintenance.mjs ./scripts/verification-maintenance.mjs
+COPY --from=builder --chown=10001:10001 /app/scripts/qa-isolated-env.mjs ./scripts/qa-isolated-env.mjs
 USER 10001:10001
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

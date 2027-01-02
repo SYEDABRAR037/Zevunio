@@ -1,6 +1,18 @@
 # Production infrastructure and operations proposal
 
-## Latest accepted hosted checkpoint — workflow #24
+## Latest accepted hosted checkpoint — workflow #32
+
+Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 SQL assertions, 95/95 privacy assertions, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database plus Storage restore. This remains synthetic hosted acceptance, not production operations proof.
+
+The source now includes `scripts/production-maintenance-worker.mjs` and an opt-in `maintenance-worker` compose profile. The worker requires explicit paired worker/policy gates and valid production-only HTTPS origins, refuses QA markers and loopback Supabase, performs bounded verification/quarantine cleanup through leased RPCs, and invokes export cleanup only when the existing privacy gate and worker token are present. It logs only cycle state and aggregate counts. The local health listener is bound to container loopback and is not published. `ZEVUNIO_MAINTENANCE_WORKER_ENABLED`, `ZEVUNIO_MAINTENANCE_POLICY_APPROVED`, document-retention gates, and privacy gates remain false. No worker was deployed or started. There is no external alert destination or accountable on-call operator; container health and redacted logs are the only implemented observation mechanisms in this source batch.
+
+`requireAdministrator` and administrator server actions require a verified `aal2` claim when the administrator MFA enforcement variable is true. An administrator TOTP enrollment/step-up page is present. No hosted Auth factor setup, production AAL2 acceptance, database direct-RPC MFA enforcement, recovery process, or independent admin-access review was executed. A static attestation is not enough to enable this setting.
+
+The existing verification upload path still checks ClamAV `VERSION` health and signature timestamp and fails closed, with synthetic protocol tests. The new maintenance process cleans expired quarantine objects but does not install, update, or operate ClamAV. No scanner daemon was contacted. Production scanner/media gates remain false.
+
+The durable erasure runner remains unavailable. The new in-memory synthetic test demonstrates ordering and idempotent compensating ledger behavior only. It does not establish database/Auth/Storage end-to-end deletion or restoration replay. Do not represent it as account-erasure acceptance.
+
+## Historical accepted hosted checkpoint — workflow #24
 
 Workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) passed at `6e2520cd496e9f51da1d33d1b1b804d30c328a51`: 22/22 groups, 866/866 SQL assertions, 95/95 privacy lifecycle assertions, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, DB lint, validation, strict typecheck, build and audit. This is synthetic hosted QA, not production operations acceptance.
 

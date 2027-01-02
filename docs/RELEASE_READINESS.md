@@ -1,6 +1,12 @@
 # Zevunio release readiness and growth plan
 
-## Latest accepted hosted checkpoint — workflow #24
+## Latest accepted hosted checkpoint — workflow #32
+
+Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 DB assertions including 95/95 privacy, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database/Storage backup and restoration. This is accepted synthetic hosted QA, not launch approval.
+
+Source changes after #32 add a default-off maintenance worker profile and administrator AAL2/TOTP path. Their targeted suites and build passed, but they are not covered by hosted acceptance. Synthetic erasure orchestration has no durable relational/Auth/referral/points handlers. Website/Android remain release candidates; Android signing and later native/release gates remain open. Public release, production privacy execution, providers and deployments are not approved.
+
+## Historical accepted checkpoint — workflow #24
 
 Workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) passed on `feature/phase-9d-campus-ambassador` at `6e2520cd496e9f51da1d33d1b1b804d30c328a51`: 22/22 groups, 866/866 SQL assertions including 95/95 privacy lifecycle checks, 68/68 Playwright, 46/46 REST/Storage, 5/5 notifications, DB lint, migration validation, strict typecheck, production build and audit. This is accepted synthetic QA only.
 

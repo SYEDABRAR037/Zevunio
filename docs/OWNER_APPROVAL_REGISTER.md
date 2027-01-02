@@ -2,6 +2,8 @@
 
 This register consolidates product-owner choices and unresolved launch decisions. It records no legal approval, signature, entity registration or production authorization. The detailed decision packet is [INITIAL_LAUNCH_OWNER_APPROVALS.md](INITIAL_LAUNCH_OWNER_APPROVALS.md), with the technical privacy items in [PRIVACY_SECURITY_APPROVAL_REGISTER.md](PRIVACY_SECURITY_APPROVAL_REGISTER.md).
 
+Latest hosted synthetic acceptance is workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) at `3aebc3d47dfd2795e2a4893499632727104eb6a2`. The post-acceptance source batch has 52/52 focused tests, successful typecheck/build/Compose parsing, zero-error lint with two existing warnings, and an npm audit reporting zero vulnerabilities. It remains pending hosted validation. This register has not been changed into production approval. Account erasure row disposition, shared-record treatment, append-only ledger handling, notification/contact after deletion, MFA recovery, worker/alert ownership, scanner operations, backup key custody/retention, legal operator identity, support email, hosting region/cost, signing, and launch date remain unresolved.
+
 ## Decisions already supplied for engineering planning
 
 | Item | Recorded choice | Remaining boundary |

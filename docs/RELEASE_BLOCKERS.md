@@ -1,6 +1,14 @@
 # Release blockers and continuation register
 
-## Current acceptance checkpoint — workflow #24
+## Current acceptance checkpoint — workflow #32
+
+GitHub Actions workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 database assertions (95/95 privacy lifecycle), 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, database lint, production build and audit, plus encrypted database and Storage backup/restore. This closes only the hosted synthetic regression at that exact commit.
+
+Post-#32 source changes are not runtime-accepted yet. A default-off maintenance worker and TOTP step-up route have targeted stateless tests, while full durable account erasure remains blocked by missing concrete relational/Auth/referral/points dispositions and approved handling of shared records/ledger/notifications. Production worker schedule, external alerts, scanner hosting, database direct-RPC MFA, legal/hosting/provider approvals and Android signing/runtime release checks remain open. The source migration inventory is unchanged at 78/15/866. Do not claim the current source batch passed the hosted workflow until the owner manually dispatches the prepared full run after review.
+
+The latest local targeted source batch passed 52/52 tests across maintenance worker (4), administrator MFA assurance (2), production configuration (7), privacy lifecycle (20), document quarantine (8), and ClamAV/security primitives (11). Type generation, strict TypeScript, webpack build, Compose config parsing and npm audit (zero vulnerabilities) passed. ESLint had zero errors and two existing warnings. These checks do not close database/Storage integration, direct-RPC MFA or worker operations.
+
+## Historical accepted checkpoint — workflow #24
 
 GitHub Actions workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) completed successfully at commit `6e2520cd496e9f51da1d33d1b1b804d30c328a51` on `feature/phase-9d-campus-ambassador`. It passed **22/22 groups**, **866/866 database assertions** including **95/95 privacy lifecycle assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, **5/5 notification tests**, database lint, migration validation, strict TypeScript, production build and dependency audit. The Developer worktree was clean and matched the remote at this SHA.
 

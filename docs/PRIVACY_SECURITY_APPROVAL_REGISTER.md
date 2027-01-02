@@ -1,6 +1,12 @@
 # Privacy and security approval register
 
-## Latest accepted hosted checkpoint — workflow #24
+## Latest accepted hosted checkpoint — workflow #32
+
+Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 SQL assertions including 95/95 privacy, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database/Storage restoration. This is synthetic hosted acceptance only.
+
+New source after that commit adds an opt-in supervised maintenance worker and server-side administrator AAL2 checks with TOTP setup. Targeted source tests passed, but hosted runtime integration and direct PostgREST/RPC MFA enforcement remain unverified. No production gates were enabled. The synthetic erasure scenario is in-memory orchestration only; durable relational/Auth/referral/points handlers and policy-approved shared-record disposition remain incomplete. The provisional retention values remain proposals.
+
+## Historical accepted checkpoint — workflow #24
 
 Workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) passed at `6e2520cd496e9f51da1d33d1b1b804d30c328a51`: 22/22 groups, 866/866 database assertions (95/95 privacy lifecycle), 68/68 browser, 46/46 REST/Storage, 5/5 notifications, DB lint, migration validation, strict typecheck, build and audit. This confirms synthetic hosted regression only, not policy approval or production controls.
 

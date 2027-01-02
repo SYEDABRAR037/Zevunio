@@ -1,6 +1,12 @@
 # Phase 9A–9C production continuation checklist
 
-## Latest accepted hosted checkpoint — workflow #24
+## Latest accepted hosted checkpoint — workflow #32
+
+Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 SQL assertions including 95/95 privacy, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database plus Storage restoration. This is the latest accepted synthetic hosted baseline only.
+
+The post-#32 source batch adds a default-off supervised maintenance worker and administrator AAL2/TOTP path. Its focused stateless suites, typecheck and production build passed. It has no hosted integration evidence yet. Account-erasure handlers remain incomplete; synthetic in-memory order/retry tests do not prove durable Auth, database, ledger or Storage deletion. Production gates stay closed.
+
+## Historical accepted checkpoint — workflow #24
 
 Workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) passed on `feature/phase-9d-campus-ambassador` at `6e2520cd496e9f51da1d33d1b1b804d30c328a51`: 22/22 groups, 866/866 SQL assertions (95/95 privacy), 68/68 browser, 46/46 REST/Storage, 5/5 notification, DB lint, migration validation, strict TypeScript, build and audit. The inventory at that accepted commit was 77 migrations and 15 SQL files. The remote and Developer worktree matched.
 
