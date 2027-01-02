@@ -128,17 +128,17 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
       {notificationAction === "error" && <p className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900" role="alert">Notifications could not be updated. Please try again.</p>}
 
       <div className="mt-8 grid gap-5">
-        {showStudentSection && verificationNotifications.length > 0 && <Card aria-labelledby="verification-updates-heading" className="rounded-[28px] border-violet-100 p-5 sm:p-7">
+        {showStudentSection && verificationNotifications.length > 0 && <Card aria-labelledby="verification-updates-heading" className="rounded-[28px] border-brand-pale p-5 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="verification-updates-heading" className="font-semibold text-brand-ink">Verification updates</h2><p className="mt-1 text-sm text-slate-600">Private account notifications from trusted review and expiry operations.</p></div>
             {hasUnreadVerificationNotifications && <form action={markMyVerificationNotificationsRead}><button className="min-h-10 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-brand-ink hover:bg-slate-50" type="submit">Mark all as read</button></form>}
           </div>
-          <ul className="mt-4 divide-y divide-slate-100">{verificationNotifications.map((notice) => <li className="py-3" key={notice.id}><p className="font-medium text-brand-ink">{notice.title}{!notice.read_at && <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-900">New</span>}</p><p className="mt-1 text-sm leading-6 text-slate-600">{notice.body}</p><time className="mt-1 block text-xs text-slate-500" dateTime={notice.created_at}>{formatTimestamp(notice.created_at)}</time></li>)}</ul>
+          <ul className="mt-4 divide-y divide-slate-100">{verificationNotifications.map((notice) => <li className="py-3" key={notice.id}><p className="font-medium text-brand-ink">{notice.title}{!notice.read_at && <span className="ml-2 rounded-full bg-brand-pale px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-deep">New</span>}</p><p className="mt-1 text-sm leading-6 text-slate-600">{notice.body}</p><time className="mt-1 block text-xs text-slate-500" dateTime={notice.created_at}>{formatTimestamp(notice.created_at)}</time></li>)}</ul>
         </Card>}
 
         {showStudentSection && <Card className="rounded-[28px] p-5 sm:p-7">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
             <div className="flex items-start gap-4">
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-brand-primary-contrast"><GraduationCap aria-hidden="true" className="size-5" /></span>
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-pale text-brand-primary-contrast"><GraduationCap aria-hidden="true" className="size-5" /></span>
               <div>
                 <h2 className="font-semibold text-brand-ink">Student affiliation</h2>
                 <p className="mt-1 text-sm leading-6 text-slate-600">{statusMessage}</p>
@@ -160,7 +160,7 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
             <h3 className="font-semibold">{profileComplete ? "You’re ready to explore!" : "You’re verified!"}</h3>
             <p className="mt-2 text-sm leading-6">{statusMessage}</p>
             <p className="mt-2 text-xs">Verification is current through {formatDate(verificationResult.data?.expires_at ?? null) ?? "the recorded expiry date"}.</p>
-            <Link className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-primary-contrast px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700" href={profileComplete ? "/dashboard" : "/profile/complete"}>
+            <Link className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-primary-contrast px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary" href={profileComplete ? "/dashboard" : "/profile/complete"}>
               {profileComplete ? "Continue to dashboard" : "Complete your profile"}<ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           </div>}
@@ -172,10 +172,10 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
             submitLabel="Send for manual review"
             successPath="/verification/status?submitted=1"
           />}
-          {studentStatus === "pending_review" && <div className="mt-5"><p className="rounded-xl border border-violet-100 bg-violet-50 px-4 py-3 text-sm leading-6 text-violet-950" role="status">Your request is in the manual review queue. We’ll update this page after a decision. Review times may vary.</p><VerificationStatusRefresh status={studentStatus} version={statusVersion} /></div>}
+          {studentStatus === "pending_review" && <div className="mt-5"><p className="rounded-xl border border-brand-pale bg-brand-pale px-4 py-3 text-sm leading-6 text-brand-deep" role="status">Your request is in the manual review queue. We’ll update this page after a decision. Review times may vary.</p><VerificationStatusRefresh status={studentStatus} version={statusVersion} /></div>}
           {studentStatus === "rejected" && canSubmitStudentEvidence && <p className="mt-3 text-sm text-slate-600">You can submit corrected evidence after reviewing your institution and academic details above.</p>}
           {studentStatus === "expired" && !canSubmitStudentEvidence && <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Updated evidence submission is unavailable until your current academic profile is complete and the local verification service is enabled.</p>}
-          <div className="mt-5"><Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary-contrast hover:text-violet-800" href="/onboarding/student">Review student profile <ArrowRight aria-hidden="true" className="size-4" /></Link></div>
+          <div className="mt-5"><Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary-contrast hover:text-brand-forest" href="/onboarding/student">Review student profile <ArrowRight aria-hidden="true" className="size-4" /></Link></div>
         </Card>}
 
         {organiserSectionVisible && <Card className="rounded-[28px] p-5 sm:p-7">
@@ -189,7 +189,7 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
           {organiserStatuses.length === 0 ? (
             <div className="mt-5 rounded-2xl border border-dashed border-slate-300 px-4 py-5 text-sm text-slate-600">
               <p>No organisation application yet.</p>
-              <Link className="mt-3 inline-flex min-h-10 items-center gap-2 font-semibold text-brand-primary-contrast hover:text-violet-800" href="/onboarding/organiser">Start organiser setup <ArrowRight aria-hidden="true" className="size-4" /></Link>
+              <Link className="mt-3 inline-flex min-h-10 items-center gap-2 font-semibold text-brand-primary-contrast hover:text-brand-forest" href="/onboarding/organiser">Start organiser setup <ArrowRight aria-hidden="true" className="size-4" /></Link>
             </div>
           ) : (
             <ul className="mt-5 divide-y divide-slate-100 border-t border-slate-100">
@@ -207,7 +207,7 @@ export default async function VerificationStatusPage({ searchParams }: { searchP
         </Card>}
       </div>
 
-      {isReviewer && <div className="mt-6"><Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary-contrast hover:text-violet-800" href="/admin/verifications">Open verification review queue <ArrowRight aria-hidden="true" className="size-4" /></Link></div>}
+      {isReviewer && <div className="mt-6"><Link className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary-contrast hover:text-brand-forest" href="/admin/verifications">Open verification review queue <ArrowRight aria-hidden="true" className="size-4" /></Link></div>}
       <p className="mt-6 flex items-start gap-2 text-xs leading-5 text-slate-600"><CircleHelp aria-hidden="true" className="mt-0.5 size-4 shrink-0" />This pilot’s adult-only acknowledgement and document-retention defaults are provisional and require privacy review before production. Local development accepts synthetic test images only; production uploads remain disabled.</p>
     </div>
   );

@@ -72,10 +72,12 @@ void main() {
       final persistedSession = await SecureSessionStorage().accessToken();
       expect(recoverableSessionString(persistedSession), persistedSession);
       final repository = ZevunioRepository(Supabase.instance.client);
+      // Match the seeded fixture used by the hosted REST regression. The
+      // permission-review institution CSV is deliberately excluded in CI.
       for (final search in const [
-        ('Army Institute of Technology', 'Army Institute of Technology'),
-        ('AIT', 'Army Institute of Technology'),
-        ('Pune', 'Army Institute of Technology'),
+        ('Example Fictional Institute', 'Example Fictional Institute'),
+        ('EFI', 'Example Fictional Institute'),
+        ('Bengaluru', 'Example Fictional Institute'),
         ('IIT Bombay', 'Indian Institute of Technology Bombay'),
         ('IIT Madras', 'Indian Institute of Technology Madras'),
         ('IIT Hyderabad', 'Indian Institute of Technology Hyderabad'),
@@ -89,9 +91,12 @@ void main() {
         final results = await repository.searchColleges(search.$1);
         expect(
           results.any(
-            (result) => '${result['name']}'.toLowerCase().contains(
-              search.$2.toLowerCase(),
-            ),
+            (result) =>
+                '${result['name']}'.toLowerCase().contains(
+                  search.$2.toLowerCase(),
+                ) &&
+                (search.$2 != 'Example Fictional Institute' ||
+                    result['id'] == '20000000-0000-4000-8000-000000000001'),
           ),
           isTrue,
           reason: 'Native directory search should resolve ${search.$1}.',

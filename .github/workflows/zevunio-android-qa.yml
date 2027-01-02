@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: Isolate Android emulator infrastructure or run native smoke/focused scenarios
+        description: Run emulator-only, smoke, full focused acceptance, or the student journey diagnostic
         type: choice
         required: true
         default: smoke
@@ -12,6 +12,7 @@ on:
           - emulator-only
           - smoke
           - focused
+          - journey-only
 
 permissions:
   contents: read
@@ -42,8 +43,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" ]]; then
-            echo "Select feature/phase-8-flutter-mobile-app before dispatch." >&2
+          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" \
+             && "$GITHUB_REF" != "refs/heads/feature/phase-9d-campus-ambassador" ]]; then
+            echo "Select the Phase 8 mobile or Phase 9D feature branch before dispatch." >&2
             exit 1
           fi
           if [[ "$GITHUB_REPOSITORY_VISIBILITY" != "public" ]]; then
@@ -79,10 +81,40 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          test -r /dev/kvm && test -w /dev/kvm
+          device=/dev/kvm
+          runner_user="$(id -un)"
+          if [[ ! -c "$device" ]]; then
+            echo 'KVM access setup failed: /dev/kvm is not a character device.' >&2
+            exit 1
+          fi
+          echo "Before scoped permission update: $(stat -c 'owner=%U group=%G mode=%a' "$device")"
+          echo "Runner identity: $(id)"
+          sudo chown "$runner_user" "$device"
+          sudo chmod 0600 "$device"
+          actual_owner="$(stat -c '%U' "$device")"
+          actual_mode="$(stat -c '%a' "$device")"
+          echo "After scoped permission update: $(stat -c 'owner=%U group=%G mode=%a' "$device")"
+          if [[ "$actual_owner" != "$runner_user" || "$actual_mode" != '600' ]] || ! test -r "$device" || ! test -w "$device"; then
+            echo 'KVM access setup failed: owner-only device permissions did not become readable and writable by the workflow user.' >&2
+            exit 1
+          fi
+
+      - name: Install Android emulator host runtime libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The SDK emulator links these host libraries even in headless/no-audio mode.
+          # Install explicitly on the ephemeral Ubuntu runner, not on developer machines.
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 \
+            libpulse0 libasound2t64 libgl1 libegl1 libegl-mesa0 libgl1-mesa-dri \
+            libglu1-mesa libnss3 libx11-xcb1 libxkbcommon0 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-keysyms1 libxcb-xinerama0 libxcb-xkb1
+          python3 - <<'PY'
+          import ctypes
+          ctypes.CDLL("libpulse.so.0")
+          print("Required PulseAudio client library can be loaded.")
+          PY
 
       - name: Install only Android SDK emulator components
         shell: bash
@@ -118,6 +150,19 @@ jobs:
             echo "Emulator tooling failure: emulator executable is unavailable after SDK setup." >&2
             exit 1
           fi
+          qemu="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          if [[ ! -x "$qemu" ]]; then
+            echo 'Android emulator QEMU executable is missing after SDK installation.' >&2
+            exit 1
+          fi
+          # Use the SDK's bundled library paths for diagnostics; the launcher still
+          # performs the authoritative executable and KVM checks below.
+          qemu_libs="$ANDROID_HOME/emulator/lib64:$ANDROID_HOME/emulator/lib64/qt/lib"
+          LD_LIBRARY_PATH="$qemu_libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$qemu" > "$RUNNER_TEMP/zevunio-qemu-ldd.txt"
+          if grep -F 'not found' "$RUNNER_TEMP/zevunio-qemu-ldd.txt"; then
+            echo 'Android emulator host dependency check failed; missing libraries listed above.' >&2
+            exit 1
+          fi
           printf 'Emulator version:\n'
           "$emulator" -version
           printf 'Installed API 36 system-image revision:\n'
@@ -141,13 +186,14 @@ jobs:
           unset XDG_CONFIG_HOME ANDROID_SDK_HOME ANDROID_USER_HOME ANDROID_EMULATOR_HOME ANDROID_SDK_ROOT
           avd_name='zevunio-phase81-android'
           emulator="$ANDROID_HOME/emulator/emulator"
-          if ! "$emulator" -list-avds | grep -Fxq "$avd_name"; then
+          "$emulator" -list-avds > "$RUNNER_TEMP/zevunio-emulator-only-preboot-list.txt"
+          if ! grep -Fxq "$avd_name" "$RUNNER_TEMP/zevunio-emulator-only-preboot-list.txt"; then
             echo 'Missing AVD registration: emulator -list-avds does not list the verified AVD.' >&2
             exit 1
           fi
           emulator_log="$RUNNER_TEMP/zevunio-emulator-only.log"
           emulator_pid_file="$RUNNER_TEMP/zevunio-emulator-only.pid"
-          nohup "$emulator" -avd "$avd_name" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+          nohup "$emulator" -avd "$avd_name" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader \
             > "$emulator_log" 2>&1 </dev/null &
           echo "$!" > "$emulator_pid_file"
           emulator_pid="$(cat "$emulator_pid_file")"
@@ -281,8 +327,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" ]]; then
-            echo "Select feature/phase-8-flutter-mobile-app before dispatch." >&2
+          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" \
+             && "$GITHUB_REF" != "refs/heads/feature/phase-9d-campus-ambassador" ]]; then
+            echo "Select the Phase 8 mobile or Phase 9D feature branch before dispatch." >&2
             exit 1
           fi
           if [[ "$GITHUB_REPOSITORY_VISIBILITY" != "public" ]]; then
@@ -327,10 +374,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          test -r /dev/kvm && test -w /dev/kvm
+          device=/dev/kvm
+          runner_user="$(id -un)"
+          if [[ ! -c "$device" ]]; then
+            echo 'KVM access setup failed: /dev/kvm is not a character device.' >&2
+            exit 1
+          fi
+          echo "Before scoped permission update: $(stat -c 'owner=%U group=%G mode=%a' "$device")"
+          echo "Runner identity: $(id)"
+          sudo chown "$runner_user" "$device"
+          sudo chmod 0600 "$device"
+          actual_owner="$(stat -c '%U' "$device")"
+          actual_mode="$(stat -c '%a' "$device")"
+          echo "After scoped permission update: $(stat -c 'owner=%U group=%G mode=%a' "$device")"
+          if [[ "$actual_owner" != "$runner_user" || "$actual_mode" != '600' ]] || ! test -r "$device" || ! test -w "$device"; then
+            echo 'KVM access setup failed: owner-only device permissions did not become readable and writable by the workflow user.' >&2
+            exit 1
+          fi
 
       - name: Set up Node.js 22
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
@@ -407,8 +467,8 @@ jobs:
             exit 1
           fi
 
-      - name: Install lockfile-matched Chromium for the focused web review
-        if: inputs.scope == 'focused'
+      - name: Install lockfile-matched Chromium for the student journey web review
+        if: inputs.scope == 'focused' || inputs.scope == 'journey-only'
         shell: bash
         run: |
           set -euo pipefail
@@ -422,6 +482,23 @@ jobs:
               sys.exit("Less than 7 GiB remains before the host-side review browser and Android system image. Stopping before browser installation.")
           PY
           npx playwright install --with-deps chromium
+
+      - name: Install Android emulator host runtime libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The SDK emulator links these host libraries even in headless/no-audio mode.
+          # Install explicitly on the ephemeral Ubuntu runner, not on developer machines.
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 \
+            libpulse0 libasound2t64 libgl1 libegl1 libegl-mesa0 libgl1-mesa-dri \
+            libglu1-mesa libnss3 libx11-xcb1 libxkbcommon0 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-keysyms1 libxcb-xinerama0 libxcb-xkb1
+          python3 - <<'PY'
+          import ctypes
+          ctypes.CDLL("libpulse.so.0")
+          print("Required PulseAudio client library can be loaded.")
+          PY
 
       - name: Recheck capacity and install the pinned Android SDK image
         shell: bash
@@ -456,6 +533,20 @@ jobs:
             "platforms;android-36" \
             "build-tools;36.0.0" \
             "system-images;android-36;google_apis;x86_64"
+          qemu="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          if [[ ! -x "$qemu" ]]; then
+            echo 'Android emulator QEMU executable is missing after SDK installation.' >&2
+            exit 1
+          fi
+          # Use the SDK's bundled library paths for diagnostics; the launcher still
+          # performs the authoritative executable and KVM checks below.
+          qemu_libs="$ANDROID_HOME/emulator/lib64:$ANDROID_HOME/emulator/lib64/qt/lib"
+          LD_LIBRARY_PATH="$qemu_libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$qemu" > "$RUNNER_TEMP/zevunio-qemu-ldd.txt"
+          if grep -F 'not found' "$RUNNER_TEMP/zevunio-qemu-ldd.txt"; then
+            echo 'Android emulator host dependency check failed; missing libraries listed above.' >&2
+            exit 1
+          fi
+          "$ANDROID_HOME/emulator/emulator" -version
           "$ANDROID_HOME/emulator/emulator" -accel-check
           test -r /dev/kvm && test -w /dev/kvm
 
@@ -503,7 +594,7 @@ jobs:
           nohup "$emulator" \
             -avd "$avd_name" \
             -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect \
+            -gpu swiftshader \
             > "$emulator_log" 2>&1 </dev/null &
           echo "$!" > "$emulator_pid_file"
           sleep 2
@@ -625,15 +716,27 @@ jobs:
               failures=$((failures + 1))
             fi
           }
-          run_scenario "native-runtime-smoke" npm run mobile:qa:integration -- --only=qa_runtime_test.dart
-          if [[ "$ZEVUNIO_ANDROID_QA_SCOPE" == "focused" ]]; then
-            run_scenario "authentication-callbacks" npm run mobile:qa:integration -- --only=qa_auth_registration_test.dart
-            run_scenario "academic-onboarding" npm run mobile:qa:integration -- --only=qa_onboarding_test.dart
-            run_scenario "bookmarks-and-notifications" npm run mobile:qa:integration -- --only=qa_mutations_test.dart
-            run_scenario "submissions-and-reports" npm run mobile:qa:integration -- --only=qa_submission_report_test.dart
-            run_scenario "access-gates-and-account-isolation" npm run mobile:qa:integration -- --only=qa_access_gate_test.dart
-            run_scenario "verification-profile-and-referral-journey" npm run mobile:qa:student-journey
-          fi
+          case "$ZEVUNIO_ANDROID_QA_SCOPE" in
+            smoke|focused)
+              run_scenario "native-runtime-smoke" npm run mobile:qa:integration -- --only=qa_runtime_test.dart
+              if [[ "$ZEVUNIO_ANDROID_QA_SCOPE" == "focused" ]]; then
+                run_scenario "authentication-callbacks" npm run mobile:qa:integration -- --only=qa_auth_registration_test.dart
+                run_scenario "academic-onboarding" npm run mobile:qa:integration -- --only=qa_onboarding_test.dart
+                run_scenario "bookmarks-and-notifications" npm run mobile:qa:integration -- --only=qa_mutations_test.dart
+                run_scenario "submissions-and-reports" npm run mobile:qa:integration -- --only=qa_submission_report_test.dart
+                run_scenario "access-gates-and-account-isolation" npm run mobile:qa:integration -- --only=qa_access_gate_test.dart
+                run_scenario "verification-profile-and-referral-journey" npm run mobile:qa:student-journey
+              fi
+              ;;
+            journey-only)
+              echo 'Diagnostic scope: only the complete student journey is executed; not full Android acceptance.'
+              run_scenario "verification-profile-and-referral-journey" npm run mobile:qa:student-journey
+              ;;
+            *)
+              echo 'Unknown Android QA scenario scope; refusing to report acceptance.' >&2
+              exit 1
+              ;;
+          esac
           exit "$failures"
 
       - name: Write privacy-safe Android run summary
@@ -653,6 +756,9 @@ jobs:
             echo "- Raw logs, screenshots, traces, accounts and document bytes: not uploaded"
             echo
             echo "### Native installation and scenario results"
+            if [[ "$SELECTED_SCOPE" == "journey-only" ]]; then
+              echo "Diagnostic only: six independent native scenarios are not run in this scope. Full focused acceptance remains separate."
+            fi
             results="$RUNNER_TEMP/zevunio-android-native-results.tsv"
             if [[ -f "$results" ]]; then
               while IFS=$'\t' read -r scenario status; do

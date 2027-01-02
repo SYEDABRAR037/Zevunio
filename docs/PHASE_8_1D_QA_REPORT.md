@@ -30,6 +30,10 @@ The scenario creates a unique student referrer through signup, Mailpit confirmat
 
 The test does not emulate native Android/iOS UI or device synchronization. It verifies real persisted shared-backend behavior through the authenticated contracts used by mobile.
 
+## Later hosted Android runtime acceptance
+
+The owner-dispatched [workflow #18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043) passed on `feature/phase-9d-campus-ambassador` at `66a173f3fc1f09f3166478681b333ac27836c060`. Its hosted Android job passed all seven native scenarios: runtime smoke, authentication callbacks, academic onboarding, bookmarks and notifications, submissions and reports, access gates/account isolation, and verification/profile/referral journey. The final scenario exercised synthetic native image selection/upload and administrator approval/revocation, then verified mobile profile completion, website profile synchronization, and referral qualification. This is separate evidence from the browser/backend assertions documented above. It does not establish iOS or physical-device acceptance.
+
 ## Actual validation results
 
 | Check | Result | Notes |

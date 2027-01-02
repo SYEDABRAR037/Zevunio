@@ -1,0 +1,6 @@
+import Link from "next/link";
+import { noIndexMetadata } from "@/lib/seo/no-index-metadata";
+export const metadata = noIndexMetadata("Account deletion information");
+export default function AccountDeletionPage() {
+  return <main className="mx-auto max-w-2xl px-4 py-16"><p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">Account help</p><h1 className="mt-3 text-3xl font-semibold text-brand-ink">Request account deletion</h1><p className="mt-4 text-sm leading-7 text-slate-600">Sign in to Zevunio and open Privacy and account settings to submit an authenticated deletion request. A recent sign-in is required.</p><p className="mt-3 text-sm leading-7 text-slate-600">The current request flow records a private request for administrator review. It does not yet delete an account or associated data. Do not treat this page as confirmation that account deletion is complete or that store-policy requirements are satisfied.</p><Link className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-brand-ink px-5 text-sm font-semibold text-white" href="/login?next=%2Fsettings%2Fprivacy">Sign in to request deletion</Link><p className="mt-5 text-xs leading-5 text-slate-500">A public privacy contact has not been supplied or configured.</p></main>;
+}

@@ -75,13 +75,13 @@ export default async function OrganiserDashboardPage({ searchParams }: { searchP
           <h1 className="text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">Your organisation workspace.</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Manage your organisation, team and opportunity listings. Publishing is checked against current organisation verification and membership permissions.</p>
         </div>
-        <Link className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl bg-brand-primary-contrast px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 sm:self-auto" href="/onboarding/organiser">New application <ArrowRight aria-hidden="true" className="size-4" /></Link>
+        <Link className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl bg-brand-primary-contrast px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary sm:self-auto" href="/onboarding/organiser">New application <ArrowRight aria-hidden="true" className="size-4" /></Link>
       </div>
       {evidenceSubmitted === "1" && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">Organisation evidence is awaiting review.</p>}
 
       {ownApplications.length === 0 ? (
         <Card className="mt-8 rounded-[28px] border-dashed p-7 sm:p-10">
-          <span className="grid size-12 place-items-center rounded-2xl bg-violet-100 text-brand-primary-contrast"><Building2 aria-hidden="true" className="size-6" /></span>
+          <span className="grid size-12 place-items-center rounded-2xl bg-brand-pale text-brand-primary-contrast"><Building2 aria-hidden="true" className="size-6" /></span>
           <h2 className="mt-5 text-xl font-semibold text-brand-ink">No organisation applications yet</h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">Create a workspace for a college, student club or organisation. You’ll remain a student account until an authorised review is complete.</p>
           <Link className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-brand-ink hover:bg-slate-50" href="/onboarding/organiser">Start an application <ArrowRight aria-hidden="true" className="size-4" /></Link>
@@ -97,7 +97,7 @@ export default async function OrganiserDashboardPage({ searchParams }: { searchP
                 <Card className="rounded-[28px] p-5 sm:p-7">
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                     <div className="flex items-start gap-4">
-                      <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-brand-primary-contrast"><Building2 aria-hidden="true" className="size-5" /></span>
+                      <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-pale text-brand-primary-contrast"><Building2 aria-hidden="true" className="size-5" /></span>
                       <div><h2 className="font-semibold text-brand-ink">{organisation.name}</h2><p className="mt-1 break-all text-sm text-slate-500">{organisation.website_url ?? "No website provided"}</p></div>
                     </div>
                     <StatusBadge label={statusLabel[status] ?? "Not submitted"} tone={tone(status)} />

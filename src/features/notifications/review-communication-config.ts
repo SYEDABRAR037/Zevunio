@@ -2,6 +2,7 @@ function selectedQaPorts(env: NodeJS.ProcessEnv = process.env) {
   const profile = env.ZEVUNIO_QA_PROFILE ?? "phase41";
   if (profile === "phase41") return { api: "56321", app: "3300" };
   if (profile === "phase81") return { api: "57321", app: "3400" };
+  if (profile === "phase9e1") return { api: "58321", app: "3500" };
   return null;
 }
 

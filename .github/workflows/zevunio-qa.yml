@@ -4,13 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: "Focused known failures or the complete release-acceptance suite"
+        description: "Focused, full release acceptance, or Phase 9E.1 privacy acceptance"
         type: choice
         required: true
         default: focused
         options:
           - focused
           - full
+          - phase9e1
 
 permissions:
   contents: read
@@ -21,6 +22,7 @@ concurrency:
 
 jobs:
   qa:
+    if: inputs.scope != 'phase9e1'
     name: Isolated web, database and security regression
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -51,8 +53,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" ]]; then
-            echo "Select the reviewed feature/phase-8-flutter-mobile-app branch." >&2
+          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-8-flutter-mobile-app" \
+             && "$GITHUB_REF" != "refs/heads/feature/phase-9d-campus-ambassador" ]]; then
+            echo "Select the reviewed Phase 8 or Phase 9D feature branch." >&2
             exit 1
           fi
           echo "Commit: $GITHUB_SHA"
@@ -89,7 +92,7 @@ jobs:
           {
             echo "## Zevunio Phase 8.1E"
             echo
-            echo "- Branch: feature/phase-8-flutter-mobile-app"
+            echo "- Branch: ${GITHUB_REF#refs/heads/}"
             echo "- QA scope: ${ZEVUNIO_QA_SCOPE:-full}"
             echo "- Commit: $GITHUB_SHA"
             echo "- Isolated QA outcome: ${QA_OUTCOME:-not-started}"
@@ -102,3 +105,10 @@ jobs:
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "Structured regression details were not produced before the QA step ended." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  phase9e1:
+    if: inputs.scope == 'phase9e1'
+    name: Phase 9E.1 synthetic privacy acceptance
+    permissions:
+      contents: read
+    uses: ./.github/workflows/zevunio-phase-9e1-privacy-qa.yml

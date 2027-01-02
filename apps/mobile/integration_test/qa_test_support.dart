@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -27,6 +28,57 @@ Future<void> settleQaUi(WidgetTester tester, [int seconds = 60]) async {
     const Duration(milliseconds: 100),
     EnginePhase.sendSemanticsUpdate,
     Duration(seconds: seconds),
+  );
+}
+
+// Real Android IME animations can outlive a frame-settled Flutter tree.
+Future<void> dismissQaKeyboard(WidgetTester tester) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  // Apply the focus change before asking the platform to hide the IME.
+  await tester.pump();
+  await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+  final deadline = DateTime.now().add(const Duration(seconds: 5));
+  do {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (tester.view.viewInsets.bottom == 0) break;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+  } while (DateTime.now().isBefore(deadline));
+  // A visible keyboard is not itself a test failure: the next interaction
+  // must still be reachable above it. Do not require zero platform insets.
+  await tester.pump();
+}
+
+/// Scroll to the actual widget and reject missed taps instead of ignoring
+/// Flutter's nonfatal hit-test warning.
+Future<void> tapVisibleQa(WidgetTester tester, Finder target) async {
+  await dismissQaKeyboard(tester);
+  final deadline = DateTime.now().add(const Duration(seconds: 15));
+  do {
+    if (target.evaluate().length == 1) {
+      await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+      await tester.pump(const Duration(milliseconds: 100));
+      if (target.hitTestable().evaluate().length == 1) {
+        final view = tester.view;
+        final center = tester.getCenter(target);
+        final availableHeight =
+            (view.physicalSize.height - view.viewInsets.bottom) /
+            view.devicePixelRatio;
+        if (center.dy >= 0 && center.dy < availableHeight) {
+          await tester.tap(target);
+          return;
+        }
+      }
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+  } while (DateTime.now().isBefore(deadline));
+  throw TestFailure(
+    'QA target did not become reachable above the keyboard: '
+    '${target.describeMatch(Plurality.one)}',
   );
 }
 

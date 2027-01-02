@@ -264,10 +264,10 @@ function prepareJourneyFlutterWorkspace(integrationTarget = 'qa_student_journey_
 async function writeSyntheticImage(filePath, label, profile = false) {
   const sharpModule = await import('sharp');
   const sharp = sharpModule.default;
-  const background = profile ? '#7165E8' : '#F7F8FC';
-  const foreground = profile ? '#FFFFFF' : '#111322';
+  const background = profile ? '#0C6B5B' : '#F5FAF8';
+  const foreground = profile ? '#FFFFFF' : '#05261F';
   const caption = profile ? 'ZEVUNIO QA' : 'SYNTHETIC TEST DOCUMENT';
-  const svg = Buffer.from(`<svg width="640" height="420" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="420" rx="24" fill="${background}"/><rect x="28" y="28" width="584" height="364" rx="16" fill="${profile ? '#594EC1' : '#FFFFFF'}" stroke="${profile ? '#FFFFFF' : '#7165E8'}" stroke-width="4"/><circle cx="120" cy="120" r="44" fill="#21B889"/><path d="M110 120l9 9 20-25" fill="none" stroke="#111322" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><text x="320" y="230" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="${foreground}">${caption}</text><text x="320" y="280" text-anchor="middle" font-family="Arial,sans-serif" font-size="20" fill="${foreground}">${label}</text></svg>`);
+  const svg = Buffer.from(`<svg width="640" height="420" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="420" rx="24" fill="${background}"/><rect x="28" y="28" width="584" height="364" rx="16" fill="${profile ? '#08453A' : '#FFFFFF'}" stroke="${profile ? '#FFFFFF' : '#0C6B5B'}" stroke-width="4"/><circle cx="120" cy="120" r="44" fill="#21B889"/><path d="M110 120l9 9 20-25" fill="none" stroke="#05261F" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><text x="320" y="230" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="${foreground}">${caption}</text><text x="320" y="280" text-anchor="middle" font-family="Arial,sans-serif" font-size="20" fill="${foreground}">${label}</text></svg>`);
   await sharp(svg).png().toFile(filePath);
 }
 
@@ -291,6 +291,8 @@ function parsePickerNodes(xml) {
       text: attributes.text ?? '',
       description: attributes['content-desc'] ?? '',
       className: attributes.class ?? '',
+      resourceId: attributes['resource-id'] ?? '',
+      packageName: attributes.package ?? '',
       clickable: attributes.clickable === 'true',
       bounds: bounds ? bounds.slice(1).map(Number) : null,
     };
@@ -313,6 +315,33 @@ function uniqueNode(nodes, predicate, label) {
     fail(`The Android picker did not expose one unique accessible ${label} target.`);
   }
   return [...byBounds.values()][0];
+}
+
+// AOSP CTS uses icon_thumbnail resource IDs on the classic picker and
+// Media/Photo accessibility descriptions on the Compose picker. A thumbnail
+// need not itself be clickable: its parent handles the pointer event.
+function findSingleMediaTile(nodes, fileName) {
+  const isPickerNode = (node) =>
+    /^(?:com\.google\.android\.photopicker|com\.(?:google\.)?android\.providers\.media(?:\.module)?)$/.test(node.packageName);
+  const eligible = nodes.filter((node) => isPickerNode(node) && nodeCenter(node));
+  const candidates = [
+    eligible.filter((node) => node.text === fileName || node.description === fileName),
+    eligible.filter((node) => /:id\/icon_thumbnail$/.test(node.resourceId)),
+    eligible.filter((node) => /^(?:Media|Photo)(?:$|[\s,:;])/i.test(node.description)),
+  ];
+  for (const group of candidates) {
+    if (group.length === 0) continue;
+    const unique = [...new Map(group.map((node) => [node.bounds.join(','), node])).values()];
+    if (unique.length === 1) return unique[0];
+    // Accessibility may expose a labelled parent and a nested thumbnail
+    // for the same media cell. Only collapse them if one contains all others.
+    const contains = (outer, inner) =>
+      outer.bounds[0] <= inner.bounds[0] && outer.bounds[1] <= inner.bounds[1] &&
+      outer.bounds[2] >= inner.bounds[2] && outer.bounds[3] >= inner.bounds[3];
+    const innermost = unique.filter((node) => unique.every((other) => contains(other, node)));
+    return innermost.length === 1 ? innermost[0] : null;
+  }
+  return null;
 }
 
 async function currentForeground(deviceId, signal) {
@@ -373,8 +402,23 @@ async function tapAccessibleNode(deviceId, node, signal) {
   });
 }
 
+// Android Photo Picker exposes system categories, not arbitrary folder names.
+// Keep each generated image in a distinct supported category.
+const pickerCategories = Object.freeze({
+  Camera: 'DCIM/Camera/',
+  Screenshots: 'Pictures/Screenshots/',
+  Downloads: 'Download/',
+});
+
+function pickerFixturePath(albumName, fileName) {
+  if (!Object.hasOwn(pickerCategories, albumName) || !/^zevunio-[A-Za-z0-9_-]+\.png$/.test(fileName)) {
+    fail('Synthetic picker category or fixture name is not allowlisted.');
+  }
+  return `/sdcard/${pickerCategories[albumName]}${fileName}`;
+}
+
 async function waitForIndexedFixture(deviceId, albumName, fileName, signal) {
-  const relativePath = `Pictures/${albumName}/`;
+  const relativePath = pickerCategories[albumName];
   const where = `_display_name='${fileName}'`;
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
@@ -391,17 +435,49 @@ async function waitForIndexedFixture(deviceId, albumName, fileName, signal) {
 }
 
 async function makeImageAvailable(deviceId, imagePath, albumName, fileName, signal) {
-  if (!/^[A-Za-z0-9_-]+$/.test(albumName) || !/^zevunio-[A-Za-z0-9_-]+\.png$/.test(fileName)) {
-    fail('Synthetic picker fixture names did not match the safe naming rules.');
-  }
-  const destination = `/sdcard/Pictures/${albumName}/${fileName}`;
-  await runAdb(deviceId, ['shell', 'mkdir', '-p', `/sdcard/Pictures/${albumName}`], { timeoutMs: 8_000, signal });
+  const destination = pickerFixturePath(albumName, fileName);
+  await runAdb(deviceId, ['shell', 'mkdir', '-p', `/sdcard/${pickerCategories[albumName]}`], { timeoutMs: 8_000, signal });
   await runAdb(deviceId, ['push', imagePath, destination], { timeoutMs: 15_000, signal });
   await runAdb(deviceId, [
     'shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
     '-d', `file://${destination}`,
   ], { timeoutMs: 12_000, signal });
   await waitForIndexedFixture(deviceId, albumName, fileName, signal);
+}
+
+// Only use a thumbnail fallback if MediaStore proves that the entire system
+// category contains precisely the intended fixture. Never pick an arbitrary
+// image, even if a local emulator contains unrelated photos.
+async function assertSingleCategoryFixture(deviceId, albumName, fileName, signal) {
+  pickerFixturePath(albumName, fileName);
+  const rows = await runAdb(deviceId, [
+    'shell', 'content', 'query', '--uri', 'content://media/external/images/media',
+    '--projection', '_id:_display_name:relative_path:is_download',
+  ], { timeoutMs: 12_000, signal });
+  const media = rows.split(/\r?\n/).filter((row) => row.startsWith('Row:')).map((row) => {
+    const match = row.match(/_display_name=(.*?), relative_path=(.*?), is_download=(\d+|NULL|null)$/i);
+    if (!match) fail('Unable to verify MediaStore category membership safely.');
+    return { name: match[1], path: match[2], downloaded: match[3] === '1' };
+  });
+  const members = media.filter((item) => {
+    const path = item.path.toLowerCase();
+    if (albumName === 'Camera') return path.startsWith('dcim/camera/');
+    if (albumName === 'Screenshots') return path.split('/').includes('screenshots');
+    return item.downloaded || path.startsWith('download/');
+  });
+  if (members.length !== 1 || members[0].name !== fileName ||
+      members[0].path !== pickerCategories[albumName]) {
+    fail(`The ${albumName} picker category does not contain exactly the one expected synthetic image; use a clean QA emulator.`);
+  }
+}
+
+async function removeSyntheticPickerFixture(deviceId, albumName, fileName) {
+  const path = pickerFixturePath(albumName, fileName);
+  await runAdb(deviceId, ['shell', 'rm', '-f', path], { timeoutMs: 8_000 });
+  await runAdb(deviceId, [
+    'shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+    '-d', `file://${path}`,
+  ], { timeoutMs: 12_000 });
 }
 
 async function capturePickerDiagnostics(deviceId, label) {
@@ -445,12 +521,13 @@ async function waitForPickerForeground(deviceId, signal, timeoutMs = 90_000) {
 async function selectSyntheticPickerItem(deviceId, albumName, fileName, signal) {
   try {
     await waitForPickerForeground(deviceId, signal);
+    await assertSingleCategoryFixture(deviceId, albumName, fileName, signal);
     let nodes = await readPickerNodes(deviceId, signal);
     const albumVisible = () => nodes.some((node) => node.text === albumName || node.description === albumName);
     if (!albumVisible()) {
       const albumsTab = uniqueNode(nodes, (node) => node.text === 'Albums' || node.description === 'Albums', 'Albums tab');
       await tapAccessibleNode(deviceId, albumsTab, signal);
-      const albumDeadline = Date.now() + 20_000;
+      const albumDeadline = Date.now() + 45_000;
       while (Date.now() < albumDeadline) {
         const foreground = await currentForeground(deviceId, signal);
         if (!isPickerComponent(foreground.component)) fail('The Android photo picker closed before the synthetic album appeared.');
@@ -458,38 +535,35 @@ async function selectSyntheticPickerItem(deviceId, albumName, fileName, signal) 
         if (albumVisible()) break;
         await sleep(300, signal);
       }
-      if (!albumVisible()) fail('The indexed synthetic album did not appear in the Android picker Albums view.');
+      if (!albumVisible()) {
+        const visibleCategories = Object.keys(pickerCategories).filter((label) =>
+          nodes.some((node) => node.text === label || node.description === label));
+        fail(`The indexed ${albumName} category did not appear in Albums (recognized categories: ${visibleCategories.join(', ') || 'none'}).`);
+      }
     }
     const albumNode = uniqueNode(nodes, (node) => node.text === albumName || node.description === albumName, 'synthetic album');
     await tapAccessibleNode(deviceId, albumNode, signal);
 
-    const mediaDeadline = Date.now() + 20_000;
+    const mediaDeadline = Date.now() + 45_000;
     let imageTarget;
     while (Date.now() < mediaDeadline) {
       const foreground = await currentForeground(deviceId, signal);
       if (!isPickerComponent(foreground.component)) fail('The Android photo picker closed before its synthetic image was selected.');
       nodes = await readPickerNodes(deviceId, signal);
-      const exactName = nodes.filter((node) => node.text === fileName || node.description === fileName);
-      if (exactName.length > 0) {
-        imageTarget = uniqueNode(nodes, (node) => node.text === fileName || node.description === fileName, 'named synthetic image');
-        break;
-      }
-      const thumbnails = nodes.filter((node) => {
-        if (!node.clickable || !nodeCenter(node) || !node.bounds) return false;
-        const [left, top, right, bottom] = node.bounds;
-        const width = right - left;
-        const height = bottom - top;
-        return width >= 100 && height >= 100 && width <= 900 && height <= 900 &&
-          /imageview|thumbnail|photo/i.test(`${node.className} ${node.description}`);
-      });
-      const byBounds = new Map(thumbnails.map((node) => [node.bounds.join(','), node]));
-      if (byBounds.size === 1) {
-        imageTarget = [...byBounds.values()][0];
-        break;
-      }
+      imageTarget = findSingleMediaTile(nodes, fileName);
+      if (imageTarget) break;
       await sleep(300, signal);
     }
-    if (!imageTarget) fail('The picker did not expose one verified accessible target for the sole image in the synthetic album.');
+    if (!imageTarget) {
+      // Emit only allowlisted structural counts; never raw UI labels or XML.
+      const counts = {
+        nodes: nodes.length,
+        thumbnailIds: nodes.filter((node) => /:id\/icon_thumbnail$/.test(node.resourceId)).length,
+        mediaDescriptions: nodes.filter((node) => /^(?:Media|Photo)(?:$|[\s,:;])/i.test(node.description)).length,
+      };
+      fail(`No unique verified media tile in ${albumName}; structural counts: ${JSON.stringify(counts)}.`);
+    }
+    await assertSingleCategoryFixture(deviceId, albumName, fileName, signal);
     await tapAccessibleNode(deviceId, imageTarget, signal);
 
     const returnDeadline = Date.now() + 20_000;
@@ -624,8 +698,8 @@ export async function runStudentJourney({ deviceId }) {
   const coordinator = await startCoordinator(coordinatorToken, new Map());
   const verificationImage = resolve(evidenceRoot, `journey-document-${runId}.png`);
   const profileImage = resolve(evidenceRoot, `journey-avatar-${runId}.png`);
-  const verificationAlbum = `ZevunioQA-${runId}-verification`;
-  const profileAlbum = `ZevunioQA-${runId}-profile`;
+  const verificationAlbum = 'Camera';
+  const profileAlbum = 'Screenshots';
   const verificationFileName = `zevunio-verification-${runId}.png`;
   const profileFileName = `zevunio-profile-${runId}.png`;
   await writeSyntheticImage(verificationImage, 'FICTIONAL / NO PERSONAL DATA');
@@ -636,6 +710,7 @@ export async function runStudentJourney({ deviceId }) {
     QA_JOURNEY_EMAIL: journeyEmail,
     QA_JOURNEY_PASSWORD: journeyPassword,
     QA_JOURNEY_NAME: journeyName,
+    QA_JOURNEY_VERIFICATION_FILENAME: verificationFileName,
     QA_JOURNEY_COORDINATOR_URL: coordinator.url,
     QA_JOURNEY_COORDINATOR_TOKEN: coordinatorToken,
   });
@@ -692,7 +767,7 @@ export async function runStudentJourney({ deviceId }) {
       await adminPage.goto(`${baseUrl}/admin/verifications`, { waitUntil: 'domcontentloaded' });
       const application = adminPage.locator('li').filter({ has: adminPage.getByRole('heading', { name: journeyName, exact: true }) }).first();
       await expect(application.getByRole('heading', { name: journeyName, exact: true })).toBeVisible({ timeout: 90_000 });
-      await expect(application.getByText('Army Institute of Technology', { exact: false })).toBeVisible();
+      await expect(application.getByText('Example Fictional Institute', { exact: false })).toBeVisible();
       await expect(application.getByText('Computer Engineering', { exact: true })).toBeVisible();
       const documentImage = application.locator('img');
       await expect.poll(() => documentImage.evaluate((image) => image.naturalWidth), { timeout: 30_000 }).toBeGreaterThan(0);
@@ -774,9 +849,19 @@ export async function runStudentJourney({ deviceId }) {
       await expect(adminPage.getByText('The verification decision was saved.', { exact: true })).toBeVisible();
       await studentPage.goto(`${baseUrl}/dashboard`, { waitUntil: 'domcontentloaded' });
       await expect(studentPage).toHaveURL(/\/verification\/status$/);
-      await expect(studentPage.getByText('Revoked', { exact: true }).first()).toBeVisible();
+      // The student-facing page intentionally calls revoked verification
+      // "Access restricted", rather than rendering the raw database enum.
+      await expect(studentPage.getByRole('heading', {
+        name: 'Your verification access is revoked.',
+        exact: true,
+      })).toBeVisible({ timeout: 30_000 });
+      await expect(studentPage.getByText('Access restricted', { exact: true }).first()).toBeVisible();
+      await expect(studentPage.getByRole('link', { name: 'Continue to dashboard', exact: true })).toHaveCount(0);
+      // Reload before checking the ledger: do not assert stale pre-revocation metrics.
+      await referrerPage.goto(`${baseUrl}/referrals`, { waitUntil: 'domcontentloaded' });
       expect(await readMetric(referrerPage, 'Available balance')).toBe(baseline.points + 100);
       expect(await readMetric(referrerPage, 'Successful referrals')).toBe(baseline.successful + 1);
+      expect(await referrerPage.getByRole('row').filter({ hasText: 'Reward reversed' }).count()).toBe(baseline.reversed);
       await studentPage.screenshot({
         path: resolve(webEvidenceRoot, 'journey-web-revoked-access.png'),
         fullPage: true,
@@ -824,6 +909,11 @@ export async function runStudentJourney({ deviceId }) {
     coordinator.server.close();
     if (browser) await browser.close().catch(() => {});
     if (existsSync(definesPath)) unlinkSync(definesPath);
+    for (const [album, name] of [[verificationAlbum, verificationFileName], [profileAlbum, profileFileName]]) {
+      await removeSyntheticPickerFixture(deviceId, album, name).catch(() => {
+        process.stderr.write('Could not remove an exact generated picker fixture from the QA emulator.\n');
+      });
+    }
   }
 }
 
@@ -837,7 +927,7 @@ export async function runPhotoPickerSmoke({ deviceId, repetitions = 3 }) {
   const runId = `${Date.now()}-${randomBytes(3).toString('hex')}`;
   const fixtures = [];
   for (let index = 1; index <= repetitions; index++) {
-    const albumName = `ZevunioPickerSmoke-${runId}-${index}`;
+    const albumName = ['Camera', 'Screenshots', 'Downloads'][index - 1];
     const fileName = `zevunio-picker-${runId}-${index}.png`;
     const imagePath = resolve(evidenceRoot, `${fileName}`);
     await writeSyntheticImage(imagePath, `FICTIONAL / PICKER SMOKE ${index}`);
@@ -874,5 +964,10 @@ export async function runPhotoPickerSmoke({ deviceId, repetitions = 3 }) {
   } finally {
     cancellation.abort();
     mobileRun.stop();
+    for (const fixture of fixtures) {
+      await removeSyntheticPickerFixture(deviceId, fixture.albumName, fixture.fileName).catch(() => {
+        process.stderr.write('Could not remove an exact generated picker fixture from the QA emulator.\n');
+      });
+    }
   }
 }

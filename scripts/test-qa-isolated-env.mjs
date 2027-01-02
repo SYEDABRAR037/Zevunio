@@ -7,8 +7,11 @@ import {
   QA_PROFILE,
   QA_REPOSITORY_ROOT,
   assertIsolatedQaEnvironment,
+  assertDefaultLoopbackBindingEvidence,
   assertLoopbackPublishedBindings,
   assertLoopbackProbeEvidence,
+  normalizeDarwinListenerEvidence,
+  parseDarwinDefaultRouteIPv4,
   assertPublicDataOnlyQaRunner,
   assertQaProfileIdentity,
   configuredServicePorts,
@@ -73,6 +76,29 @@ test("the second QA profile is explicitly allowlisted and has an independent ide
   assert.throws(() => resolveQaProfile("production"), /not allowlisted/);
 });
 
+test("Phase 9E.1 has a unique project, marker root, loopback network and non-overlapping ports", () => {
+  const profile = resolveQaProfile("phase9e1");
+  const phase81 = resolveQaProfile("phase81");
+  assert.equal(profile.projectId, "ZevunioPhase9E1QA");
+  assert.equal(profile.rootName, "phase-9e1-isolated");
+  assert.equal(profile.networkName, "zevunio_phase9e1_qa_loopback");
+  assert.equal(profile.loopbackOnly, true);
+  assert.equal(profile.ports.api, 58321);
+  assert.equal(profile.ports.database, 58322);
+  assert.equal(profile.ports.app, 3500);
+  assert.notEqual(profile.projectId, phase81.projectId);
+  assert.notEqual(profile.networkName, phase81.networkName);
+  assert.ok(Object.values(profile.ports).every((port) => !Object.values(phase81.ports).includes(port)));
+  const marker = { disposable: true, markerVersion: profile.markerVersion, profile: profile.name, markerId: "d".repeat(48), projectId: profile.projectId,
+    databaseContainer: `supabase_db_${profile.projectId}`, networkName: profile.networkName, networkId: "e".repeat(64),
+    excludedServices: [...profile.excludeServices], ports: { ...profile.ports } };
+  const env = { ZEVUNIO_QA_PROFILE: profile.name, ZEVUNIO_QA_MODE: "1", ZEVUNIO_QA_PROJECT_ID: profile.projectId,
+    ZEVUNIO_QA_MARKER_ID: marker.markerId, ZEVUNIO_LOCAL_DB_CONTAINER: marker.databaseContainer,
+    NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${profile.ports.api}`, NEXT_PUBLIC_APP_URL: `http://127.0.0.1:${profile.ports.app}` };
+  assert.doesNotThrow(() => assertQaProfileIdentity({ marker, env, profileName: "phase9e1" }));
+  assert.throws(() => resolveQaProfile("phase9e2"), /not allowlisted/);
+});
+
 test("QA service-port parsing includes the shadow database port", () => {
   const ports = configuredServicePorts(readFileSync(resolve(QA_REPOSITORY_ROOT, "supabase/config.jsonc"), "utf8"));
   assert.ok(ports.includes(54320));
@@ -115,6 +141,35 @@ test("loopback QA refuses wildcard and IPv6 published bindings", () => {
   }
 });
 
+test("Docker default published-port behavior must resolve to IPv4 loopback before Supabase startup", () => {
+  const safe = {
+    expectedPort: 57982,
+    dockerPortOutput: "8080/tcp -> 127.0.0.1:57982",
+    hostConfigBindings: { "8080/tcp": [{ HostIp: "", HostPort: "57982" }] },
+    effectiveBindings: { "8080/tcp": [{ HostIp: "127.0.0.1", HostPort: "57982" }] },
+  };
+  assert.equal(assertDefaultLoopbackBindingEvidence(safe), true);
+  for (const dockerPortOutput of ["8080/tcp -> 0.0.0.0:57982", "8080/tcp -> [::]:57982", "8080/tcp -> ::1:57982"]) {
+    assert.throws(() => assertDefaultLoopbackBindingEvidence({ ...safe, dockerPortOutput }), /default published-port binding is not IPv4 loopback only/);
+  }
+  for (const hostAddress of ["0.0.0.0", "::", "::1"]) {
+    assert.throws(() => assertDefaultLoopbackBindingEvidence({
+      ...safe,
+      effectiveBindings: { "8080/tcp": [{ HostIp: hostAddress, HostPort: "57982" }] },
+    }), /default published-port binding is not IPv4 loopback only/);
+  }
+  assert.throws(() => assertDefaultLoopbackBindingEvidence({
+    ...safe,
+    hostConfigBindings: { "8080/tcp": [{ HostIp: "127.0.0.1", HostPort: "57982" }] },
+  }), /did not omit an explicit Docker host address/);
+});
+
+test("Phase 9E.1 default-binding preflight precedes any Supabase service start", () => {
+  const source = readFileSync(resolve(QA_REPOSITORY_ROOT, "scripts/qa-isolated.mjs"), "utf8");
+  const startBody = source.slice(source.indexOf("function startSupabase(marker)"), source.indexOf("async function prepare()"));
+  assert.ok(startBody.indexOf("verifyDefaultLoopbackPublishing(marker)") < startBody.indexOf('run("npx", args, { quiet: true })'));
+});
+
 test("the fresh-runner loopback probe accepts both Docker port formats and rejects unsafe mappings", () => {
   const base = {
     expectedPort: 57981,
@@ -124,6 +179,10 @@ test("the fresh-runner loopback probe accepts both Docker port formats and rejec
     listenerOutput: "LISTEN 0 4096 127.0.0.1:57981 0.0.0.0:*",
   };
   assert.deepEqual(assertLoopbackProbeEvidence(base), { listenerCount: 1 });
+  assert.deepEqual(assertLoopbackProbeEvidence({
+    ...base,
+    hostConfigBindings: { "8080/tcp": [{ HostIp: "127.0.0.1", HostPort: "57981" }] },
+  }), { listenerCount: 1 });
   // Docker prints HOST_IP:HOST_PORT when PRIVATE_PORT is supplied, and
   // PRIVATE_PORT -> HOST_IP:HOST_PORT when listing all published ports.
   assert.deepEqual(assertLoopbackProbeEvidence({
@@ -152,6 +211,30 @@ test("the fresh-runner loopback probe accepts both Docker port formats and rejec
     ...base,
     listenerOutput: "LISTEN 0 4096 [::]:57981 [::]:*",
   }), /wildcard, IPv6 or unexpected host listener/);
+});
+
+test("Darwin lsof listener evidence is normalized without accepting wildcard or IPv6 listeners", () => {
+  assert.equal(normalizeDarwinListenerEvidence("p1234\nf12\nn127.0.0.1:57981\n", 57981),
+    "LISTEN 0 0 127.0.0.1:57981 *:*");
+  assert.equal(normalizeDarwinListenerEvidence("", 57981), "");
+  for (const evidence of ["p1234\nn127.0.0.1:57982", "unexpected"]) {
+    assert.throws(() => normalizeDarwinListenerEvidence(evidence, 57981));
+  }
+  for (const address of ["*", "0.0.0.0", "[::]", "[::1]"]) {
+    assert.throws(() => assertLoopbackProbeEvidence({
+      expectedPort: 57981,
+      dockerPortOutput: "8080/tcp -> 127.0.0.1:57981",
+      hostConfigBindings: { "8080/tcp": [{ HostIp: "127.0.0.1", HostPort: "57981" }] },
+      effectiveBindings: { "8080/tcp": [{ HostIp: "127.0.0.1", HostPort: "57981" }] },
+      listenerOutput: normalizeDarwinListenerEvidence(`p1234\nn${address}:57981`, 57981),
+    }), /wildcard, IPv6 or unexpected host listener/);
+  }
+});
+
+test("Darwin loopback probe selects only a usable address on the default-route interface", () => {
+  assert.equal(parseDarwinDefaultRouteIPv4("destination: default\ninterface: en0\n", "lo0: flags=8049\n inet 127.0.0.1\n en0: flags=8863\n inet 192.168.5.8 netmask 0xffffff00\n"), "192.168.5.8");
+  assert.equal(parseDarwinDefaultRouteIPv4("destination: default\ninterface: en0\n", "en0: flags=8863\n inet 169.254.1.2\n"), null);
+  assert.equal(parseDarwinDefaultRouteIPv4("destination: default\n", "en0: flags=8863\n inet 192.168.5.8\n"), null);
 });
 
 test("public-data-only QA mode is GitHub-runner-only and excludes the permission-review CSV", () => {

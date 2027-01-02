@@ -62,12 +62,7 @@ void main() {
         '3rd Year',
         '4th Year',
       ]);
-      if (tester.testTextInput.isRegistered) {
-        tester.testTextInput.hide();
-        await tester.pumpAndSettle();
-      }
-      await tester.ensureVisible(yearField);
-      await tester.tap(yearField);
+      await tapVisibleQa(tester, yearField);
       await settleQaUi(tester, 15);
       await captureQaScreen(tester, 'onboarding-academic-year-options');
       await tester.tap(find.text('Class 11').last);
@@ -109,11 +104,19 @@ void main() {
       await tester.enterText(streamField, 'Science');
       await tester.pump(const Duration(milliseconds: 350));
       await settleQaUi(tester, 45);
+      final scienceRows = await repository.searchCourses(
+        'Science',
+        streamsOnly: true,
+      );
+      final scienceId = scienceRows.singleWhere(
+        (row) => row['name'] == 'Science',
+      )['id'];
       final scienceOption = find.widgetWithText(ListTile, 'Science');
       expect(scienceOption, findsWidgets);
-      await tester.ensureVisible(scienceOption.first);
-      await tester.tap(scienceOption.first);
+      await tapVisibleQa(tester, scienceOption.first);
       await settleQaUi(tester, 15);
+      // Selecting a result removes its tile and may unmount the search
+      // field. The persisted course ID below proves the actual selection.
       await tester.scrollUntilVisible(
         find.text('Expected completion year *'),
         300,
@@ -130,7 +133,9 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(exploreEverything);
+      await tapVisibleQa(tester, exploreEverything);
+      await settleQaUi(tester, 15);
+      expect(tester.widget<SwitchListTile>(exploreEverything).value, isTrue);
       final adultAttestation = find.widgetWithText(
         CheckboxListTile,
         'I confirm that I am 18 or older for this provisional local pilot. *',
@@ -140,14 +145,16 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(adultAttestation);
+      await tapVisibleQa(tester, adultAttestation);
+      await settleQaUi(tester, 15);
+      expect(tester.widget<CheckboxListTile>(adultAttestation).value, isTrue);
       final saveButton = find.text('Save onboarding and continue');
       await tester.scrollUntilVisible(
         saveButton,
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(saveButton);
+      await tapVisibleQa(tester, saveButton);
       await settleQaUi(tester, 90);
 
       expect(find.text('Student verification'), findsOneWidget);
@@ -159,7 +166,7 @@ void main() {
       final profile = await Supabase.instance.client
           .from('student_profiles')
           .select(
-            'custom_institution_name,custom_institution_type,custom_institution_state,custom_institution_city,college_id,verified_college_id,education_level,academic_year',
+            'custom_institution_name,custom_institution_type,custom_institution_state,custom_institution_city,college_id,verified_college_id,education_level,academic_year,course_id',
           )
           .eq('user_id', Supabase.instance.client.auth.currentUser!.id)
           .single();
@@ -173,6 +180,7 @@ void main() {
       expect(profile['college_id'], isNull);
       expect(profile['verified_college_id'], isNull);
       expect(profile['education_level'], 'higher_secondary');
+      expect(profile['course_id'], scienceId);
       expect(profile['academic_year'], 1);
     },
   );

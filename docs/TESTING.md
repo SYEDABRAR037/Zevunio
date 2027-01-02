@@ -1,5 +1,16 @@
 # Testing and validation
 
+## Current acceptance checkpoint — 2027-01-02
+
+GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
+
+The separately accepted hosted Android baseline remains workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043), 7/7 scenarios at `66a173f3fc1f09f3166478681b333ac27836c060`. Workflow #23 did not replace or expand that native scope.
+
+Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
+
+The source after #23 now includes `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and `20270102030000_phase_9e1_erasure_tombstone_order.sql`, with 75 migrations, 15 SQL files and 836 planned pgTAP assertions. This source delta is not database-runtime accepted. Stateless results and the exact dedicated workflow to validate it are recorded in `PHASE_9_FINAL_ACCEPTANCE_REPORT.md`.
+
+
 ## Commands
 
 ```sh
@@ -407,7 +418,7 @@ The full workflow runs DB lint, migration inventory, all current pgTAP tests, RE
 
 To dispatch after the workflow file is present on the default branch, open the repository's **Actions** tab, select **Zevunio Phase 8.1E QA**, choose `feature/phase-8-flutter-mobile-app` in **Run workflow**, and start it. GitHub documents that a `workflow_dispatch` workflow must exist on the default branch to expose the UI dispatch control. This repository currently reports public visibility, so GitHub documents standard hosted Linux runner use as free. The repository Actions setting itself must still be confirmed in GitHub UI.
 
-No hosted workflow has been dispatched from this work session. Database, API, worker, browser, CSP and accessibility results remain pending until a run completes. Do not treat pre-existing QA results as this workflow's result. No local Docker or database command is authorized by this workflow task.
+At that earlier source-only checkpoint no hosted workflow had been dispatched from that work session, so database, API, worker, browser, CSP and accessibility results were pending there. Workflow #17, recorded below, later passed the Phase 9D hosted SQL/API/browser suite. No local Docker or database command was authorized by that historical workflow task.
 
 ## Hosted Phase 8.1 diagnostic correction follow-up
 
@@ -431,3 +442,47 @@ Notification email integration validates a newly arrived Mailpit message for the
 Workflow [#9](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52667396623) passed on commit `770b6d44889b10867b2e11d563073bf17256458c` on `feature/phase-8-flutter-mobile-app`: 20/20 QA groups and 60/60 Playwright tests. The ten SQL files passed 510/510 pgTAP assertions. The diagnostics table separately reports 513/513 aggregate database records. Institution import passed 3/3, REST/Storage 46/46, notifications 5/5, review communication 14/14, authorization-header 5/5, and QA isolation 11/11. Database lint, type generation, retention, academic/catalog/search checks, lint, strict typecheck, webpack build and npm audit passed. This is hosted synthetic web/backend evidence only. The complete hosted result does not substitute for native Android/iOS acceptance.
 
 On the preferred development checkout, Flutter 3.44.2/Dart 3.12.2 analysis passed and all 36 Flutter unit/widget/contract tests passed with `--no-pub`. A debug APK build passed at `apps/mobile/build/app/outputs/flutter-apk/app-debug.apk`. No emulator was attached, installed or launched, and no stateful mobile integration test ran because the preserved local QA stacks remain unavailable under their fail-closed binding checks. No database or account state was touched.
+
+
+## Phase 9A–9C production-readiness source tests
+
+Run `npm run test:production-config` and `npm run test:production-privacy` for stateless validator and source-boundary tests. Flutter privacy UI tests are in `apps/mobile/test/privacy_screen_test.dart`. The earlier source-only checkpoint reported 70 migrations and 767 planned assertions; it is superseded by hosted workflow #17 below, which passed the current 71-migration / 771-assertion chain in an isolated hosted environment.
+
+## Final hosted Phase 9D acceptance — workflow #17
+
+Workflow [#17](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53072730755) completed successfully against commit `a4b81ed89dd675bfba33d53030953d17fc6fa7be` on `feature/phase-9d-campus-ambassador`. The complete hosted QA runner passed **21/21 groups**, **771/771 pgTAP assertions**, and **67/67 Playwright tests**. The assertion subsets were Phase 9D foundation **129/129**, recognition **56/56**, and account privacy **37/37**. REST/Storage passed **46/46**, notifications passed **5/5**, and database lint, strict TypeScript, production build, and dependency audit passed. Zero SQL assertions failed or remained unexecuted.
+
+This result closes the Phase 9D hosted SQL, API/Storage, notification and browser QA defects, including the leaderboard alias/runtime issue, the referral fixture role issue, and the two stale leaderboard function-definition formatting checks. It is hosted synthetic web/backend evidence. It does not establish Android/iOS native acceptance, TalkBack/VoiceOver sign-off, production security/privacy/operational readiness, or public-launch authorization. No repeat run was performed for this documentation update.
+
+## Production privacy/security source-only validation checkpoint
+
+Use `npm run test:production-security` for trusted-proxy signatures, privacy gates, recent-auth/ownership, export allowlisting/encryption, erasure order, safe log-context filtering, report-only CSP candidate properties and synthetic ClamAV protocol behavior. The ClamAV test starts an ephemeral loopback fake daemon and sends synthetic bytes only; it does not contact a real scanner.
+
+Use `npm run test:backup-manifest` and `npm run test:erasure-replay` for synthetic files in operating-system temporary directories. These tools validate checksum/metadata/path/expiry and count eligible replay tombstones. They do not prove artifacts are actually encrypted, decrypt data, restore a database or Storage, delete backups, or replay erasure.
+
+This checkpoint did not add migrations or change the accepted inventory of 71 migrations, 14 SQL files and 771 assertions. It did not run SQL, REST/Storage, retention, browser integration, hosted workflows, Docker/Supabase, a production proxy, a real scanner or restore. These new stateless tests do not replace workflow #17 and do not establish production, Android or iOS acceptance. The exact results from the current run should be added below only after commands complete.
+
+### Executed source validation — 2027-01-01
+
+The six focused Node files passed **37/37 tests**. The first invocation in the default sandbox had 35 passes and two loopback-listen `EPERM` failures in the synthetic ClamAV mock; a permissioned retry of the same command passed all 37. ESLint passed with two existing warnings, and `git diff --check` passed. Strict TypeScript and the webpack production build passed. To compensate for the shared linked `node_modules` tree missing locked QR packages, a temporary source-local overlay used only local npm-cache contents matching the lockfile's versions and SHA-512 values. It was removed after the run. The build completed with 21 static pages and emitted a Tailwind content-glob warning while the temporary overlay was nested under `src`. Dependencies and lockfile were unchanged. No database/API/browser/native suites or `npm audit` were rerun.
+
+
+## Master launch synthetic privacy checkpoint
+
+After the accepted hosted workflow #19, the following local stateless suites were actually run in a temporary source worktree: `npm run test:master-privacy-lifecycles` 14/14, `npm run test:production-security` 10/10, `npm run test:production-privacy` 3/3, `npm run test:backup-manifest` 3/3, `npm run test:erasure-replay` 2/2, and `npm run test:jade-design-system` 7/7. `npm run qa:phase81:android-avd-path-test` also passed its source regression. These do not execute database, Storage, browser, scanner daemon, backup restore or Android device operations. The security-primitives test needs permission to open ephemeral loopback sockets for synthetic ClamAV mocks.
+
+Workflow #19 [passed](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53099311706) on `eaf1578e5d2bd6d69c5fde054e39fde66c0c676a` with 21/21 groups, 771/771 database diagnostics, 67/67 browser tests, 46/46 REST/Storage, 5/5 notifications, database lint, migration validation, strict TypeScript, production build and dependency audit. Later source/workflow changes are not covered by that result. A new full hosted regression is required once the coherent batch is pushed.
+
+### Phase 9E.1 lifecycle concurrency follow-up
+
+On the synchronized Phase 9D branch, `npm run test:master-privacy-lifecycles` passed **16/16** after adding deterministic concurrent one-time export consumption and concurrent erasure-worker lock/checkpoint regressions. `npm run test:production-privacy` passed **3/3**, `npm run test:erasure-replay` passed **2/2**, and `npm run test:production-config` passed **7/7**. These focused Node suites total **28/28**. `flutter test test/privacy_screen_test.dart` passed **3/3** after a narrowly scoped Flutter SDK cache permission retry. `npm run lint` passed with 0 errors and two existing warnings; strict typecheck and the webpack production build passed.
+
+The preferred worktree initially did not contain a local `.qa` disposable project or marker/configuration. A guarded Phase81 start created a fresh marker/source copy but refused to continue because a pre-existing same-name Docker network had a different marker identity. The guard verified the network’s IPv4 loopback option and Phase81 label but found a mismatched marker label. Read-only Docker inspection found stopped Phase81 containers and their database/Storage volumes. No container/volume started, reset, removed or changed, so this checkpoint ran no SQL, RLS, REST/Storage, retention or browser tests. It added no migration and did not change the 71-migration / 14-file / 771-assertion source inventory. Workflow #18 is separate hosted Android evidence for its exact commit, not database acceptance for this checkpoint. Do not claim durable export, account deletion, quarantine or backup restore acceptance from these unit tests.
+
+### Earlier Phase 9E.1 durable privacy source checkpoint — superseded by workflow #23 and current source delta
+
+Eight focused Node suites passed **103/103**: lifecycle 19, privacy source boundaries 4, QA diagnostics 42, production security primitives 10, QA isolation 16, encrypted backup manifest 3, erasure replay plan 2, and production config 7. The ClamAV mock suite required local loopback permission. ESLint passed with no errors and two existing warnings. Strict TypeScript, webpack production build, `git diff --check`, and `npm audit --audit-level=moderate` passed; audit found zero vulnerabilities.
+
+At the earlier checkpoint, source inventory was **72 migrations, 15 database test files, 821 planned pgTAP assertions**. The migration was not applied to local PostgreSQL. A separate Phase9E1 marker/project/network/ports was created. Docker Desktop resolved Supabase CLI's default-published ports to wildcard binding. The guarded first start stopped the new Phase9E1 services before explicit reset, fixture import or account bootstrap. A new real default-binding probe failed before Supabase startup on that host. Existing Phase81/shared services were not changed. Workflow #23 later accepted 73 migrations and 821 assertions at its exact SHA. Current inventory is recorded at the top of this document.
+
+Not run for this source batch: database lint or pgTAP, REST/Storage, actual schema catalog, retention/notification integration, browser export/download/cleanup, full hosted QA, backup restore, account erasure, scanner daemon or native mobile tests. The manual workflow `.github/workflows/zevunio-phase-9e1-privacy-qa.yml` has been prepared for owner dispatch. Do not infer runtime acceptance from this source-only result.

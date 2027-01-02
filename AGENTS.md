@@ -1,5 +1,16 @@
 # Zevunio project instructions
 
+## Current acceptance checkpoint — workflow #24
+
+GitHub Actions workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) completed successfully on `feature/phase-9d-campus-ambassador` at `6e2520cd496e9f51da1d33d1b1b804d30c328a51`. The run passed **22/22 QA groups**, **866/866 database assertions**, including **95/95 privacy lifecycle assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration validation, strict TypeScript, production build and dependency audit passed. No SQL assertions failed or remained unexecuted.
+
+The Developer worktree was verified clean at the same SHA as the GitHub branch. The separate accepted hosted Android baseline remains workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043), 7/7 scenarios at `66a173f3fc1f09f3166478681b333ac27836c060`. Workflow #24 does not expand native acceptance.
+
+Workflow #24 is synthetic hosted evidence at its exact commit. It does not establish policy-approved account erasure, a production scanner, a complete backup restoration, administrator MFA enforcement, production monitoring/scheduling, legal approval, or public-launch readiness. Production privacy, media and provider gates remain disabled. Historical checkpoints below are retained as history and are superseded by this status.
+
+Source work after #24 adds streaming AES-256-GCM synthetic backup and restore rehearsal commands. The artifact suite passed 9/9 and manifest checks 3/3. Neither command has run against a QA database or Storage service. Local startup stopped at the IPv4-only Docker default-binding probe before services started, and the owner declined changing Docker Desktop defaults. Preserve the probe. Inventory remains 77 migrations, 15 SQL files and 866 assertions. A full hosted workflow is prepared for owner dispatch only.
+
+
 ## Product context
 
 Zevunio helps verified college students in India discover events, competitions, internships, scholarships, workshops and other opportunities. Students must complete college affiliation verification before protected platform access. Verified organisations and authorised members may publish opportunities. Verified students can submit opportunities for moderation.
@@ -18,6 +29,15 @@ Zevunio helps verified college students in India discover events, competitions, 
 - Use local Mailpit for auth email tests. Do not add production SMTP credentials.
 - Use semantic labels, keyboard access, contrast, clear errors and reduced-motion support.
 - Keep `.env.local`, Docker/Supabase state, build output, student documents and database dumps out of Git.
+
+## Production privacy/security preparation
+
+- For public credential verification, never derive rate-limit identity from raw `x-real-ip` or `x-forwarded-for`. Use `src/lib/security/trusted-proxy.ts` and accept only a canonical IP signed by the trusted ingress with the short-lived timestamp contract. Keep proxy-signing and database-rate-limit HMAC keys distinct. Block direct-origin bypass in the eventual deployment.
+- Personal-data export, account erasure, production media intake and malware scanning remain disabled. Export and erasure helpers are policy-gated. Do not add a public route or call a privileged database/Storage/Auth operation until ownership/recent-auth, a reviewed field-level policy, durable cleanup/audit and synthetic isolated acceptance exist.
+- Supabase Storage object deletion must use the Storage API and must be confirmed before clearing references or deleting the Auth user. Already-issued JWTs may remain usable until expiry unless sensitive operations recheck live session/account status. Preserve a backup erasure tombstone and replay it before restored service is made available.
+- Malware-scanner failures are denials. When explicitly enabled, verification upload routes now persist sanitized JPEG bytes in a private quarantine bucket, require fresh ClamAV health and a clean scan before private promotion, and enqueue cleanup through the lease-backed maintenance worker. This source path still requires hosted database/Storage validation, live scanner operations and privacy/retention approval before any real document/photo intake.
+- Use `safeOperationalContext` as an allowlist for operational metadata. Never log raw user/provider records, credentials, identity data, signed URLs or object paths. The helper does not replace reviewing existing log call sites.
+- Keep the CSP candidate in report-only QA until production-like flows are observed and reviewed. Do not add an enforced policy or widen sources to suppress violations without a separate compatibility review.
 
 ## Repository conventions
 
@@ -134,6 +154,24 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
+## Phase 9D continuation checkpoint
+
+- Resume Campus Ambassador work from `docs/PHASE_9D_CONTINUATION_CHECKLIST.md` in the dedicated `feature/phase-9d-campus-ambassador` worktree. Do not alter the Phase 8 checkout or another active worktree.
+- Phase 9D.1 source includes migration `20261230000000_campus_ambassador_programme_foundation.sql`, public/student/admin routes, restricted RPC wrappers and 54 planned rollback-only pgTAP assertions. The migration and stateful tests are not validated until applied to the independent marker-verified disposable QA project. Never point these checks at the regular database, reset a preserved QA database or infer permissions from localhost alone.
+- Campus Ambassador application intake defaults to false in a non-exposed private flag. Do not add a client/API flag writer or use a service-role secret from route code. Current reviewer-approved student affiliation is authoritative; never accept an institution ID from the student as eligibility evidence.
+- Membership grants only its allowlisted programme-scoped permissions. It must never create or modify global `user_roles`, organisation membership, moderator/administrator privileges or verification capability.
+- Hosted Android emulator troubleshooting remains deferred by owner instruction. Do not dispatch another emulator workflow. Physical-device testing later requires a synthetic backend and owner-authorized setup. Do not claim Android or iOS native acceptance from Flutter tests or a debug APK build.
+- At the start of each continuation, read the latest checkpoint in `docs/PHASE_9D_CONTINUATION_CHECKLIST.md`. The Phase 9D.4 request and source requirements are now recorded in `docs/CAMPUS_AMBASSADOR_RECOGNITION.md`. Requirements for later phases must come from their owner-approved scope rather than assumptions. Keep Campus Ambassador work separate from initial release blockers.
+
+## Phase 9D.4 recognition source checkpoint
+
+- The current Phase 9D.4 source checkpoint is recorded at the top of `docs/PHASE_9D_CONTINUATION_CHECKLIST.md`. It adds forward-only migration `20261230050000_campus_ambassador_recognition.sql`, bringing the source inventory to 68 migrations, 13 SQL test files and 714 planned pgTAP assertions. The new 56 assertions and focused browser scenarios are authored, not executed.
+- Recognition, certificate, public credential, leaderboard, resource, partnership and programme-completion feature gates default to false. Application roles cannot enable them. Do not activate them or issue public claims before hosted acceptance and separate policy/operational approval.
+- Certificate verification is server-mediated and minimal. Production ingress must overwrite `x-real-ip`, block direct-origin bypass and avoid logging verification tokens. If the trusted address is unavailable, fail closed. Certificate PDFs do not embed QR codes while reusable plaintext tokens are not retained.
+- Keep achievement evidence tied to reviewed programme records. Leaderboard aliases are opt-in, small cohorts are suppressed, withdrawn consent takes effect on reads, and reversed award entries do not count. Keep Z Points separate from recognition and impact scoring.
+- Marketing resources require provenance/rights review and approved campus/campaign scope. A partnership proposal approval is not a public partnership claim. Keep third-party contacts, logos and real outreach out of synthetic QA.
+- After source changes are committed and pushed, the next acceptance step is one owner-dispatched, marker-verified full hosted QA workflow. Do not run migrations, database tests, authenticated browser tests, Docker, or the hosted workflow from this source-only continuation. Do not start Phase 9D.5 until the full workflow is reviewed.
+
 ## Phase 4 opportunity discovery implementation
 
 - Student opportunity access requires current verification, complete mandatory profile data and the reviewer-approved academic snapshot. Preserve those gates in route checks, invoker RPCs, views and RLS.
@@ -144,6 +182,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Student-created listings always enter moderation. Never trust an official URL as host verification. Keep student review decisions current-role checked and row-locked.
 - Keep poster objects private, server-validated and owner/reviewer/eligible-reader scoped. Do not log signed URLs or introduce direct student Storage writes. No malware scanner or poster orphan-cleanup worker is integrated yet.
 - Keep external registration HTTPS-only, credential-free and gated by current status. Synthetic `.invalid` links must remain disabled.
+
+- Verification uploads use the private quarantine bucket only when `ZEVUNIO_MALWARE_SCAN_ENABLED=true`. A server-only durable job is recorded before the sanitized JPEG is stored, scanner health/signature freshness and a clean ClamAV result are required before moving to the existing private review bucket, and `npm run db:maintenance` claims/removes quarantined objects through a bounded lease RPC and confirms absence. Scanner configuration, migration/runtime acceptance, monitoring and production media intake remain disabled/unaccepted until the dedicated synthetic hosted workflow and operational/privacy review pass. The 24-hour abandoned-quarantine cleanup deadline is a proposed engineering default, not a legal retention policy.
 - Keep Phase 7.1 referral tables inaccessible to ordinary direct API operations; use narrowly granted RPCs with current role and eligibility checks. Awards and reversals must be idempotent and transactional, and corrections must use compensating ledger entries. Do not promise cash value, redemption or provisional milestone prizes. Keep referral abuse operations, retention and erasure policy review documented.
 - Validate Phase 7.1 only in the marker-protected synthetic QA project using `npm run qa:isolated:prepare` and `npm run qa:isolated:test`. Never run `db:reset`, generate types from, or apply the referral migration to the shared local database without explicit owner authorization. Keep referral fixtures, credentials and screenshots ignored.
 - Keep Open Source Collaboration and Project Ideas documented for Phase 10 only. Do not add their tables or application routes during Phase 4.
@@ -283,7 +323,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Phase 8.1E GitHub-hosted QA
 
-- `.github/workflows/zevunio-qa.yml` is manual-only (`workflow_dispatch`) and targets the default feature branch `feature/phase-8-flutter-mobile-app`. It uses a standard GitHub-hosted Ubuntu runner, a 120-minute job bound, read-only repository permissions, no production credentials and no artifact upload.
+- `.github/workflows/zevunio-qa.yml` is manual-only (`workflow_dispatch`) and explicitly permits the reviewed `feature/phase-8-flutter-mobile-app` and `feature/phase-9d-campus-ambassador` branches. It uses a standard GitHub-hosted Ubuntu runner, a 120-minute job bound, read-only repository permissions, no production credentials and no artifact upload. Do not dispatch automatically as part of development.
 - `ZEVUNIO_QA_PUBLIC_DATA_ONLY=1` is allowed only when both `CI=true` and `GITHUB_ACTIONS=true`. The runner excludes `supabase/reference-data/institutions.csv`, whose redistribution status remains unresolved, and retains the documented CC0 Wikidata snapshot plus synthetic fixtures. Do not copy that permission-review CSV into the CI source snapshot or claim its data is cleared for redistribution.
 - The fresh-runner preflight checks Linux, Node 22, npm 10, locked Supabase CLI version, available disk/RAM, reserved ports, empty project-specific Docker names, and the current migration/pgTAP inventories before project startup. It does not contact local or hosted Supabase endpoints.
 - The Phase 8.1 profile creates a runner-temporary independent marker, checks a harmless Docker published-port probe is effectively IPv4 loopback-only, and revalidates service mappings before test access. A failed network check must stop the run before database preparation. Do not weaken the check to accommodate runner behavior.
@@ -304,3 +344,49 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## Offline production-readiness preparation
 
 - During hosted Android QA, offline planning is permitted for deletion scope, privacy/age policy, document-safety decisions, retention and backup recovery, production configuration review, deployment controls, monitoring and incident operations. Do not deploy, activate production providers, enable real document intake, modify owner data, or implement irreversible erasure until policy and recovery rules are approved.
+
+## Phase 9D Campus Ambassador workspace
+
+- Continue only in the dedicated `feature/phase-9d-campus-ambassador` worktree. Preserve the Phase 8 branch and original Desktop checkout. The manual workflow must remain manual-only and hosted synthetic QA only; never dispatch Android or use regular DB port `54322`.
+- Phase 9D migrations are forward-only. The programme foundation and workspace migrations are not accepted until the manual owner-dispatched isolated QA reports actual migration lint, all planned pgTAP assertions, REST/Storage and browser results. Keep public application intake and campaign/task flags disabled by default.
+- Training answer keys stay private. Membership activation requires reviewed required modules, current verified-student eligibility and programme dates. Task evidence accepts privacy-safe text, aggregate counts and credential-free HTTPS strings only. Do not create evidence buckets or fetch submitted URLs.
+- Campaign/task RPCs must retain current authorization checks, row locks, stale revision prevention, bounded lists and source-event notification deduplication. Existing in-app preferences are user-owned. Real email, Telegram, WhatsApp, paid services and production recruitment remain disabled.
+- Current campaign administration requires global platform-administrator authority. Do not treat organisation or ambassador membership as admin. Do not grant programme staff global roles. Delegated programme-scoped staff permissions, task deadline scheduling and programme announcements remain explicit blockers before pilot enablement.
+- Phase 9D.3 growth, Phase 9D.4 recognition and Phase 9D.5 Flutter source are present in this worktree. Their source existence does not satisfy database, browser, native or cross-platform acceptance. Keep every default-off gate disabled until those acceptance requirements and programme authorization are complete. Phase 9D.7 pilot operations remain blocked by delegated-staff, reminder, announcement, policy and safety requirements.
+
+
+## Phase 9A–9C production readiness
+
+- Treat `docs/PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md` as the active evidence ledger. Authored source, compile success and previous hosted tests do not establish runtime, legal, store or public-launch acceptance.
+- `20261231000000_account_privacy_requests.sql` is forward-only, authored for the marker-protected disposable QA database, and not applied. Never run it against shared local databases without separate explicit authorization. The privacy RPCs only create, list, cancel or review requests. They do not erase accounts, export full data, lock users, delete Storage, alter referrals/ledger history, or send completion notices.
+- The adult-only pilot acknowledgement remains provisional and is not age verification. Do not enable real minors or collect DOB/identity evidence without qualified privacy/legal and safety approval.
+- Keep production media intake, erasure execution, Brevo, Telegram, WhatsApp, and Campus Ambassador gates disabled. Never embed server secrets in browser/mobile code.
+- `npm run production:config:check` is a stateless fail-closed configuration preflight only. It never reads local private env files automatically and does not verify remote systems. Do not call a pass production readiness without separate deployment, storage, Auth, proxy, monitoring and restore evidence.
+- `/api/health` is process liveness. `/api/ready` reports only required public application configuration presence. Neither confirms database, Storage, worker or provider health.
+- Public `/legal/*` pages are drafts and `/support` has no configured contact. Do not present these as legally approved policies or staffed support.
+- Keep SQL inventory counts synchronized in `scripts/qa-isolated-database.mjs`, `scripts/qa-github-preflight.mjs` and `scripts/test-qa-diagnostics.mjs`. Historical source inventory at the final fixture checkpoint was 70 migrations, 14 SQL files and 767 planned assertions. The current Phase 9E.1 inventory is recorded in the latest section at the end of this file and remains source-only until marker-verified QA executes every assertion.
+
+
+## Master launch privacy and Android continuation
+
+- Workflow #19 is the accepted hosted web/backend baseline only for commit `eaf1578e5d2bd6d69c5fde054e39fde66c0c676a`. It passed 21/21 groups, 771/771 SQL diagnostics, 67/67 browser tests, 46/46 REST/Storage, 5/5 notifications, lint, migration validation, strict TypeScript, webpack build and dependency audit. Do not attribute later source changes to that run.
+- The product owner selected individual-founder planning, hosted Android emulator testing, free-first resources, synthetic-only engineering defaults, website and Android before a separate iOS milestone, and preservation of Jade. Support email remains undecided. These decisions are not legal approval or public-launch authorization.
+- `export-lifecycle.ts`, `erasure-executor.ts`, `document-quarantine.ts`, and `synthetic-recovery.ts` are server-only synthetic orchestration contracts. Do not wire production routes, workers, real identity intake, Storage buckets, or deletion operations without durable isolated adapters, independent marker verification, explicit policy/operations acceptance, and tests. Their production gates remain closed.
+- The Android workflow's `/dev/kvm` correction is limited to owner-only mode on an ephemeral GitHub runner. Test `emulator-only` first. The prior KVM failure happened before emulator boot and is not application acceptance.
+
+## Verified hosted Android acceptance and Phase 9E.1 — historical source-only checkpoint
+
+The source-only limitation bullets below describe the earlier state and are superseded by the current durable privacy implementation update at the end of this file.
+
+- Hosted Android workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043) completed successfully on `feature/phase-9d-campus-ambassador` at `66a173f3fc1f09f3166478681b333ac27836c060`. All 7/7 named native scenarios passed, including the integrated verification/profile/referral journey. This is hosted synthetic Android evidence for that exact commit; it does not establish iOS, physical-device, assistive-technology, signed-release, production or public-launch acceptance. Do not rerun the unchanged workflow.
+- The current privacy lifecycle has durable export request/artifact storage, owner-authenticated export routes, cleanup, erasure request leases/checkpoints, access restrictions, a tombstone ledger, private Storage inventory/removal, and source-integrated quarantine/scan/promotion/cleanup. The synthetic backup/restore rehearsal is also source implemented, but not service-run. Account-erasure disposition handlers for relational rows, Auth deletion and referral/points policy remain incomplete; `planAccountErasure()` deliberately fails closed. Keep all production gates false and do not imply account erasure is fulfilled.
+- Database, Storage, quarantine, erasure, and backup/restore integration tests may run only against the independently marker-verified disposable synthetic project. Do not query, reset, migrate, or export preserved shared databases or the owner account. If the unchanged IPv4-only Docker preflight fails, stop before service start; do not weaken the check or alter global Docker defaults without owner authorization.
+- Phase 9E.1 must not treat owner preferences or synthetic defaults as legal approval. Export field scope, retention/anonymization exceptions, deletion delay/legal holds, identity evidence processing, operational key custody, backup purge/replay and completion messaging require explicit owner and qualified legal/operations review before production activation. Do not start Phase 9E.2.
+
+## Earlier Phase 9E.1 durable privacy implementation update — superseded by the current acceptance checkpoint above
+
+- Source adds migration `20270101190000_phase_9e1_privacy_lifecycle.sql`, private export and erasure control-plane tables/RPCs, authenticated export routes, AES-256-GCM private export artifact adapter, one-use capability, maximum 24-hour artifact TTL, cleanup endpoint, erasure leases/checkpoints/access restrictions/tombstones, and subject-scoped Storage inventory/deletion confirmation. Production gates remain disabled. Do not claim account erasure. Policy-approved relational/ledger/Auth/backup disposition and destructive action handlers remain incomplete.
+- At that earlier checkpoint the source inventory was 72 migrations, 15 rollback-only SQL files and 821 planned assertions. Workflow #23 later accepted the 73-migration/821-assertion chain at its exact SHA. Current source is 74 migrations and 830 planned assertions, pending isolated hosted execution. Those earlier test results do not substitute for runtime acceptance of the current delta.
+- The new Phase9E1 QA identity is separate from Phase81 and shared projects. Local Docker Desktop resolved Supabase CLI default-published ports to wildcard bindings. A mandatory no-explicit-HostIp probe now refuses that behavior before Supabase startup. Do not weaken this guard or change a global Docker binding to bypass it. The hosted manual workflow has not been dispatched.
+- Keep actual legal identity/contact, export scope, deletion disposition/cancellation/legal holds, evidence scanning/retention, backup/key custody, administrator operation and notice decisions pending in `docs/INITIAL_LAUNCH_OWNER_APPROVALS.md`. Proposed time periods are synthetic engineering values only.
+- Keep all production export, erasure, media and provider gates off. Do not apply privacy migrations to shared databases. The next acceptance step is one manual `.github/workflows/zevunio-phase-9e1-privacy-qa.yml` run on `feature/phase-9d-campus-ambassador` after the validated source is pushed.

@@ -29,7 +29,7 @@ export function InvitationForm({ organisationId }: { organisationId: string }) {
     <p className="text-xs leading-5 text-slate-500">The invite link is single-use, tied to this exact confirmed email and expires in seven days. In local development, invitations are delivered only to Mailpit.</p>
     {state.error && <p role="alert" className="text-sm text-rose-800">{state.error}</p>}
     {state.message && <p role="status" className="text-sm text-emerald-900">{state.message}</p>}
-    {state.invitationUrl && <div className="rounded-xl bg-violet-50 p-3"><label className="block text-xs font-semibold text-violet-950" htmlFor="invitation-url">One-time invitation link</label><input className="mt-2 w-full rounded-lg border border-violet-200 bg-white px-3 py-2 text-xs" id="invitation-url" readOnly value={state.invitationUrl} /><Button className="mt-2 min-h-9 px-3" onClick={copyLink} type="button" variant="secondary"><Copy aria-hidden="true" className="size-4" />{copied ? "Copied" : "Copy link"}</Button></div>}
+    {state.invitationUrl && <div className="rounded-xl bg-brand-pale p-3"><label className="block text-xs font-semibold text-brand-deep" htmlFor="invitation-url">One-time invitation link</label><input className="mt-2 w-full rounded-lg border border-brand-aqua bg-white px-3 py-2 text-xs" id="invitation-url" readOnly value={state.invitationUrl} /><Button className="mt-2 min-h-9 px-3" onClick={copyLink} type="button" variant="secondary"><Copy aria-hidden="true" className="size-4" />{copied ? "Copied" : "Copy link"}</Button></div>}
     <Button disabled={pending} type="submit">{pending ? "Creating…" : "Create invitation"}</Button>
   </form>;
 }

@@ -1,0 +1,102 @@
+name: Zevunio Phase 9 synthetic privacy and lifecycle acceptance
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zevunio-phase9e1-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  isolated-privacy-qa:
+    name: Isolated database, Storage, privacy lifecycle and browser regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      CI: "true"
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+      ZEVUNIO_QA_PROFILE: phase9e1
+      ZEVUNIO_QA_PUBLIC_DATA_ONLY: "1"
+    steps:
+      - name: Check out the reviewed Phase 9D branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Verify branch and runner capacity
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/feature/phase-9d-campus-ambassador" ]]; then
+            echo "This workflow is restricted to the reviewed Phase 9D feature branch." >&2
+            exit 1
+          fi
+          echo "Commit: $GITHUB_SHA"
+          df -h /
+          free -h
+          docker version --format 'Docker client {{.Client.Version}}, server {{.Server.Version}}, {{.Server.Os}}/{{.Server.Arch}}'
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify fresh-runner capacity, profile ports and migration inventory
+        run: npm run qa:phase9e1:github-preflight
+
+      - name: Run source and isolation guards
+        run: |
+          npm run test:qa-isolation
+          npm run test:production-privacy
+          npm run test:production-security
+          npm run test:production-config
+          npm run test:master-privacy-lifecycles
+          npm run test:document-quarantine
+          npm run test:backup-manifest
+          npm run test:backup-artifacts
+          node --check scripts/restore-synthetic-backup.mjs
+          npm run test:erasure-replay
+          npm run test:android-release-config
+          npm run test:qa-diagnostics
+
+      - name: Install Chromium for isolated browser acceptance
+        run: npx playwright install --with-deps chromium
+
+      - name: Run full isolated Phase 9E.1 regression
+        id: qa
+        run: npm run qa:phase9e1:test
+
+      - name: Write sanitized workflow summary
+        if: always()
+        env:
+          QA_OUTCOME: ${{ steps.qa.outcome }}
+        shell: bash
+        run: |
+          {
+            echo "## Zevunio Phase 9 synthetic privacy and lifecycle acceptance"
+            echo
+            echo "- Branch: ${GITHUB_REF#refs/heads/}"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- QA profile: ZevunioPhase9E1QA with dedicated marker, project, network and ports"
+            echo "- QA result: ${QA_OUTCOME:-not-started}"
+            echo "- The report and credentials remain runner-local. No screenshots, database dumps, credentials or raw traces were uploaded."
+          } >> "$GITHUB_STEP_SUMMARY"
+          report=".qa/phase-9e1-isolated/qa-diagnostics.md"
+          if [[ -f "$report" && ! -L "$report" ]]; then
+            cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Structured regression details were not produced before the QA step ended." >> "$GITHUB_STEP_SUMMARY"
+          fi

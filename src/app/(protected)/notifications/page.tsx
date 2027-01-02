@@ -39,8 +39,8 @@ export default async function NotificationsPage({ searchParams }: { searchParams
     {params.error && <p className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">We couldn’t update notifications. Please retry.</p>}
     {params.updated && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">Notification status updated.</p>}
     <div className="mt-7 flex flex-wrap gap-2" aria-label="Notification filters">
-      <Link href="/notifications" aria-current={!unreadOnly && !kind ? "page" : undefined} className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 aria-[current=page]:border-brand-primary aria-[current=page]:bg-violet-50">All</Link>
-      <Link href="/notifications?filter=unread" aria-current={unreadOnly ? "page" : undefined} className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 aria-[current=page]:border-brand-primary aria-[current=page]:bg-violet-50">Unread</Link>
+      <Link href="/notifications" aria-current={!unreadOnly && !kind ? "page" : undefined} className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 aria-[current=page]:border-brand-primary aria-[current=page]:bg-brand-pale">All</Link>
+      <Link href="/notifications?filter=unread" aria-current={unreadOnly ? "page" : undefined} className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 aria-[current=page]:border-brand-primary aria-[current=page]:bg-brand-pale">Unread</Link>
       <form method="get" className="flex gap-2">
         {unreadOnly && <input type="hidden" name="filter" value="unread" />}
         <label className="sr-only" htmlFor="notification-category">Filter category</label>
@@ -51,7 +51,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       </form>
     </div>
     <ul className="mt-5 space-y-3">
-      {data.length ? data.map((item) => <li key={item.id} className={item.read_at ? "rounded-2xl border border-slate-200 bg-white p-5" : "rounded-2xl border border-violet-200 bg-white p-5 shadow-sm"}>
+      {data.length ? data.map((item) => <li key={item.id} className={item.read_at ? "rounded-2xl border border-slate-200 bg-white p-5" : "rounded-2xl border border-brand-aqua bg-white p-5 shadow-sm"}>
         <div className="flex gap-3"><span aria-hidden="true" className={item.read_at ? "mt-1.5 size-2.5 shrink-0 rounded-full bg-slate-300" : "mt-1.5 size-2.5 shrink-0 rounded-full bg-brand-primary"} />
           <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{labels[item.kind as (typeof kinds)[number]] ?? "Account update"}</span><time className="text-xs text-slate-500">{timeLabel(item.created_at)}</time></div>
             <h2 className="mt-2 font-semibold text-brand-ink">{item.title}</h2><p className="mt-1 text-sm leading-6 text-slate-600">{item.body}</p>

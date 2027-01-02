@@ -18,7 +18,7 @@ export function OpportunityCard({ opportunity, saved = false }: { opportunity: O
 
   return (
     <Card className="flex h-full flex-col overflow-hidden rounded-2xl transition-shadow hover:shadow-md">
-      <div className="relative grid min-h-36 place-items-center overflow-hidden bg-[radial-gradient(ellipse_at_top_left,_#eeeaff,_#f7f8fc_60%,_#e9e7ff)] px-5 py-6">
+      <div className="relative grid min-h-36 place-items-center overflow-hidden bg-[radial-gradient(ellipse_at_top_left,_#DDF4ED,_#F5FAF8_60%,_#E9F7F3)] px-5 py-6">
         {opportunity.banner_url ? <Image src={opportunity.banner_url} unoptimized fill sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw" className="object-cover" alt={opportunity.banner_alt_text || `Event poster for ${opportunity.title}`} />
           : <><span aria-hidden="true" className="absolute -right-5 -top-12 size-36 rounded-full border-[18px] border-white/60" />
             <div className="relative z-10 max-w-full text-center"><p className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">{opportunity.category_name}</p><p className="mt-2 line-clamp-1 text-sm font-semibold text-brand-ink">{opportunity.opportunity_type_name}</p></div></>}

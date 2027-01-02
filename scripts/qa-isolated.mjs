@@ -8,17 +8,21 @@ import {
   QA_PORTS,
   QA_PROFILE,
   QA_PROFILE_NAME,
+  QA_PROJECT_ROOT,
   QA_PROJECT_ID,
   assertIsolatedQaEnvironment,
+  assertDefaultLoopbackBindingEvidence,
   assertLoopbackProbeEvidence,
+  normalizeDarwinListenerEvidence,
+  parseDarwinDefaultRouteIPv4,
   assertPublicDataOnlyQaRunner,
   shouldExcludePermissionReviewDataset,
 } from "./qa-isolated-env.mjs";
-import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
+import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, safeDatabaseLintDiagnostics, safeRecoveryFailureStage, safeNpmAuditDiagnostic, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const qaRoot = join(repositoryRoot, ".qa", QA_PROFILE.rootName);
-const projectRoot = join(qaRoot, "project");
+const projectRoot = QA_PROJECT_ROOT;
+const qaRoot = resolve(projectRoot, "..");
 const markerPath = join(qaRoot, ".zevunio-disposable.json");
 const publicDataOnly = process.env.ZEVUNIO_QA_PUBLIC_DATA_ONLY === "1";
 let captureChildOutput = false;
@@ -63,6 +67,18 @@ function run(binary, args, { cwd = projectRoot, env = process.env, quiet = false
   return result;
 }
 
+function hostListenerEvidence(port) {
+  if (process.platform !== "darwin") return run("ss", ["-ltnH", "sport = :" + port], { quiet: true }).trim();
+  try {
+    const output = run("lsof", ["-nP", "-a", "-iTCP:" + port, "-sTCP:LISTEN", "-F", "n"], { quiet: true });
+    return normalizeDarwinListenerEvidence(output, port);
+  } catch (error) {
+    // lsof exits with status 1, and no stderr, when the selected port has no listener.
+    if (error?.status === 1 && !String(error?.stderr ?? "").trim() && !String(error?.stdout ?? "").trim()) return "";
+    throw error;
+  }
+}
+
 function runPackage(script, env = loadQaEnv(), args = []) {
   say(`\n$ npm run ${script}`);
   return run("npm", ["run", script, ...(args.length ? ["--", ...args] : [])], { cwd: projectRoot, env });
@@ -95,25 +111,63 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
   }
   const durationMs = Date.now() - startedAt;
   const failureDetails = passed ? {} : parseSafeFailure(captured, { exitCode, signal });
+  const recoveryOperation = label === "synthetic encrypted database and Storage backup" ? "BACKUP"
+    : label === "synthetic encrypted database and Storage restore rehearsal" ? "RESTORE" : undefined;
+  if (!passed && recoveryOperation) {
+    const stage = safeRecoveryFailureStage(captured, recoveryOperation);
+    if (stage) {
+      failureDetails.failed_test_ids = [stage];
+      say(`[DIAGNOSTIC] synthetic recovery stage=${stage}`);
+    }
+  }
+  if (!passed && label.includes("db-lint")) {
+    const migrationDirectory = join(projectRoot, "supabase", "migrations");
+    const migrationSources = existsSync(migrationDirectory)
+      ? readdirSync(migrationDirectory).filter((name) => /^\d{14}_[A-Za-z0-9_-]+\.sql$/.test(name)).sort().map((name) => ({
+        path: "supabase/migrations/" + name,
+        content: readFileSync(join(migrationDirectory, name), "utf8"),
+      })) : [];
+    for (const diagnostic of safeDatabaseLintDiagnostics(captured, migrationSources)) {
+      const fields = [diagnostic.migration, diagnostic.routine,
+        diagnostic.functionLine ? "function line " + diagnostic.functionLine : undefined,
+        diagnostic.line ? "statement line " + diagnostic.line : undefined,
+        diagnostic.sqlstate ? "SQLSTATE " + diagnostic.sqlstate : undefined, diagnostic.category].filter(Boolean);
+      say("[DIAGNOSTIC] database_lint " + fields.join("; "));
+    }
+  }
+  if (!passed && label === "npm audit") {
+    const diagnostic = safeNpmAuditDiagnostic(captured);
+    if (diagnostic.kind === "vulnerability_report") {
+      say(`[DIAGNOSTIC] npm_audit total=${diagnostic.total}`);
+      for (const item of diagnostic.items) say(`[DIAGNOSTIC] npm_advisory package=${item.name} severity=${item.severity} range=${item.range} id=${item.advisories.join(",") || "not-included"}`);
+    } else {
+      say(`[DIAGNOSTIC] npm_audit kind=${diagnostic.kind}${diagnostic.code ? ` code=${diagnostic.code}` : ""}${diagnostic.category ? ` category=${diagnostic.category}` : ""}`);
+    }
+  }
   let records = [];
   if (diagnosticGroup === "rest_storage" || diagnosticGroup === "notifications" || diagnosticGroup === "institution_importer") {
     const parsed = parseCheckpointResults(diagnosticGroup, captured, passed ? 0 : exitCode, signal);
     records = [{ ...parsed, duration_ms: durationMs }];
   } else if (diagnosticGroup === "database") {
-    records = parseStructuredDiagnostics(captured);
+    const allRecords = parseStructuredDiagnostics(captured);
+    const importerRecords = allRecords.filter((item) => item.group === "institution_importer")
+      .map(({ substage: _substage, ...item }) => item);
+    const pgtapRecords = allRecords.filter((item) => item.group === "database_pgtap");
+    records = [...importerRecords, ...pgtapRecords,
+      ...allRecords.filter((item) => item.group !== "institution_importer" && item.group !== "database_pgtap")];
     if (records.length === 0 && !passed) {
       const runnerFailure = parseSafeFailure(captured, { exitCode, signal });
       records = [{ ...runnerFailure, group: "database_pgtap", substage: "not_run", name: "database test runner", status: "failed", failedTests: 1 }];
     }
-    const failures = records.filter((item) => item.status !== "passed");
-    const groupStatus = passed && records.length > 0 && failures.length === 0 ? "passed" : "failed";
-    const executedTests = records.reduce((sum, item) => sum + (item.executed_tests ?? 0), 0);
-    const passedTests = records.reduce((sum, item) => sum + (item.passed_tests ?? 0), 0);
-    const failedTests = records.reduce((sum, item) => sum + (item.failed_tests ?? 0), 0);
-    const discoveredTests = records.reduce((sum, item) => sum + (item.discovered_tests ?? 0), 0);
-    const skippedTests = records.reduce((sum, item) => sum + (item.skipped_tests ?? 0), 0);
-    const notStartedTests = records.reduce((sum, item) => sum + (item.not_started_tests ?? 0), 0);
-    const failedTestIds = records.flatMap((item) => item.failed_test_ids ?? []);
+    const failures = pgtapRecords.filter((item) => item.status !== "passed");
+    const groupStatus = passed && pgtapRecords.length > 0 && failures.length === 0 ? "passed" : "failed";
+    const executedTests = pgtapRecords.reduce((sum, item) => sum + (item.executed_tests ?? 0), 0);
+    const passedTests = pgtapRecords.reduce((sum, item) => sum + (item.passed_tests ?? 0), 0);
+    const failedTests = pgtapRecords.reduce((sum, item) => sum + (item.failed_tests ?? 0), 0);
+    const discoveredTests = pgtapRecords.reduce((sum, item) => sum + (item.discovered_tests ?? 0), 0);
+    const skippedTests = pgtapRecords.reduce((sum, item) => sum + (item.skipped_tests ?? 0), 0);
+    const notStartedTests = pgtapRecords.reduce((sum, item) => sum + (item.not_started_tests ?? 0), 0);
+    const failedTestIds = failures.flatMap((item) => item.failed_test_ids ?? []);
     const failureCategory = failures.find((item) => item.failure_category)?.failure_category ?? (groupStatus === "failed" ? failureDetails.failure_category : undefined);
     records.unshift({ group: "database", status: groupStatus, exit_code: passed ? 0 : exitCode, duration_ms: durationMs,
       discovered_tests: discoveredTests, executed_tests: executedTests, passed_tests: passedTests,
@@ -121,7 +175,7 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
       ...(failedTestIds.length ? { failed_test_ids: failedTestIds } : {}),
       ...(failureCategory ? { failure_category: failureCategory } : {}),
       failures: failures.flatMap((item) => item.failures ?? []),
-      source_files: [...new Set(records.flatMap((item) => item.source_files ?? []))] });
+      source_files: [...new Set(pgtapRecords.flatMap((item) => item.source_files ?? []))] });
   } else if (diagnosticGroup === "playwright") {
     const reportPath = join(projectRoot, ".qa", "playwright-diagnostics.json");
     let report;
@@ -131,23 +185,37 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
       records = reconciled ? [{ ...reconciled, duration_ms: durationMs }] : [];
     }
     else records = [{ ...failureDetails, group: "playwright", status: passed ? "passed" : "failed", duration_ms: durationMs }];
-    if (process.env.ZEVUNIO_QA_SCOPE === "focused" && report?.discovered_tests !== 5) {
+    if (process.env.ZEVUNIO_QA_SCOPE === "focused" && report?.discovered_tests !== 10) {
       records = [{ group: "playwright", status: "failed", discovered_tests: report?.discovered_tests ?? 0,
         executed_tests: report?.executed_tests ?? 0, passed_tests: report?.passed_tests ?? 0,
-        failed_tests: 1, not_started_tests: Math.max(0, 5 - (report?.discovered_tests ?? 0)),
+        failed_tests: 1, not_started_tests: Math.max(0, 10 - (report?.discovered_tests ?? 0)),
         failed_test_ids: ["PLAYWRIGHT-FOCUSED-INVENTORY"], failure_category: "setup_error",
         failures: [{ id: "PLAYWRIGHT-FOCUSED-INVENTORY", category: "setup_error" }], duration_ms: durationMs }];
     }
   } else {
     const nodeSummary = parseNodeTestSummary(captured);
-    const safeGroup = label.includes("db-lint") ? "database_lint" : label.includes("db-migration-list") ? "migration_list" : label.includes("db-types") ? "database_types"
+    const safeGroup = label === "synthetic encrypted database and Storage backup" ? "synthetic_backup"
+      : label === "synthetic encrypted database and Storage restore rehearsal" ? "synthetic_restore"
+      : label.includes("db-lint") ? "database_lint" : label.includes("db-migration-list") ? "migration_list" : label.includes("db-types") ? "database_types"
       : label.includes("npm audit") ? "dependency_audit" : label.includes("institution-search") ? "institution_search"
         : label.includes("academic-catalog") ? "academic_catalog" : label.includes("search-matrix") ? "search_matrix"
           : label.includes("retention") ? "retention" : label.includes("typecheck") ? "typecheck"
             : label.includes("build") ? "build" : label.includes("review-communications") ? "review_communications"
               : label.includes("request-auth-header") ? "request_auth_header" : label.includes("qa-isolation") ? "qa_isolation"
                 : label.includes("performance") ? "performance" : label.endsWith(" lint") ? "lint" : "other_check";
-    records = [{ ...failureDetails, group: safeGroup, status: passed ? "passed" : "failed", duration_ms: durationMs, ...(nodeSummary ?? {}) }];
+    if (safeGroup === "database_lint" && !passed) {
+      const migrationDirectory = join(projectRoot, "supabase", "migrations");
+      const migrationSources = existsSync(migrationDirectory)
+        ? readdirSync(migrationDirectory).filter((name) => /^\d{14}_[A-Za-z0-9_-]+\.sql$/.test(name)).sort().map((name) => ({
+          path: "supabase/migrations/" + name,
+          content: readFileSync(join(migrationDirectory, name), "utf8"),
+        })) : [];
+      const findings = safeDatabaseLintDiagnostics(captured, migrationSources);
+      records = [{ group: safeGroup, status: "failed", exit_code: exitCode, duration_ms: durationMs,
+        discovered_tests: findings.length, executed_tests: findings.length, passed_tests: 0, failed_tests: findings.length,
+        not_started_tests: 0, failure_category: findings[0]?.category ?? failureDetails.failure_category ?? "unknown_failure",
+        failures: findings }];
+    } else records = [{ ...failureDetails, group: safeGroup, status: passed ? "passed" : "failed", duration_ms: durationMs, ...(nodeSummary ?? {}) }];
   }
   const primary = records[0];
   results.push(...records);
@@ -168,7 +236,31 @@ function parseEnvFile(contents) {
 function loadQaEnv() {
   const envPath = join(projectRoot, ".env.local");
   if (!existsSync(envPath)) throw new Error("The isolated QA environment has not been started.");
-  return { ...process.env, ...parseEnvFile(readFileSync(envPath, "utf8")), SUPABASE_TELEMETRY_DISABLED: "1" };
+  const env = { ...process.env, ...parseEnvFile(readFileSync(envPath, "utf8")), SUPABASE_TELEMETRY_DISABLED: "1" };
+  if (QA_PROFILE_NAME === "phase9e1" && process.env.GITHUB_ACTIONS === "true") {
+    // This key and policy scope exist only in the marker-verified disposable
+    // hosted profile. Production remains disabled unless its own configuration
+    // and legal/policy review are separately approved.
+    const syntheticKey = randomBytes(32).toString("base64");
+    const syntheticBackupKey = randomBytes(32).toString("base64");
+    const syntheticWorkerToken = randomBytes(32).toString("base64url");
+    maskGithubValue(syntheticKey);
+    maskGithubValue(syntheticBackupKey);
+    maskGithubValue(syntheticWorkerToken);
+    Object.assign(env, {
+      ZEVUNIO_PERSONAL_DATA_EXPORT_ENABLED: "true",
+      ZEVUNIO_PERSONAL_DATA_EXPORT_SCOPE_APPROVED: "true",
+      ZEVUNIO_PERSONAL_DATA_EXPORT_SCOPE_VERSION: "synthetic_qa_v1",
+      ZEVUNIO_EXPORT_ACTIVE_KEY_VERSION: "synthetic_qa_v1",
+      ZEVUNIO_EXPORT_KEY_SYNTHETIC_QA_V1_BASE64: syntheticKey,
+      ZEVUNIO_SYNTHETIC_BACKUP_CREATE: "1",
+      ZEVUNIO_SYNTHETIC_BACKUP_RESTORE: "1",
+      ZEVUNIO_BACKUP_ACTIVE_KEY_VERSION: "synthetic_qa_v1",
+      ZEVUNIO_BACKUP_KEY_SYNTHETIC_QA_V1_BASE64: syntheticBackupKey,
+      ZEVUNIO_PRIVACY_WORKER_TOKEN: syntheticWorkerToken,
+    });
+  }
+  return env;
 }
 
 function environmentFromSupabaseStatus() {
@@ -380,13 +472,13 @@ function verifyLoopbackNetworkPublishing(marker) {
 
   const port = 57981;
   const probeName = "zevunio-" + QA_PROFILE_NAME + "-binding-" + marker.markerId.slice(0, 10);
-  const priorListener = run("ss", ["-ltnH", "sport = :" + port], { quiet: true }).trim();
+  const priorListener = hostListenerEvidence(port);
   if (priorListener) throw new Error("The reserved loopback probe port is already in use on the GitHub runner.");
   let evidence;
   try {
     run("docker", [
       "run", "--detach", "--name", probeName, "--network", QA_PROFILE.networkName,
-      "--publish", port + ":8080", "node:22-alpine", "node", "-e",
+      "--publish", "127.0.0.1:" + port + ":8080", "node:22-alpine", "node", "-e",
       "require('http').createServer((_req,res)=>{res.writeHead(200,{'content-type':'text/plain'});res.end('zevunio-loopback-probe-ready')}).listen(8080,'0.0.0.0')",
     ], { quiet: true });
 
@@ -421,7 +513,7 @@ function verifyLoopbackNetworkPublishing(marker) {
       throw new Error("Docker returned malformed loopback probe binding evidence.");
     }
     const dockerPortOutput = run("docker", ["port", probeName, "8080/tcp"], { quiet: true });
-    const listenerOutput = run("ss", ["-ltnH", "sport = :" + port], { quiet: true });
+    const listenerOutput = hostListenerEvidence(port);
     evidence = assertLoopbackProbeEvidence({
       expectedPort: port,
       dockerPortOutput,
@@ -430,8 +522,16 @@ function verifyLoopbackNetworkPublishing(marker) {
       listenerOutput,
     });
 
-    const route = run("ip", ["-4", "route", "get", "1.1.1.1"], { quiet: true });
-    const sourceAddress = route.match(/\bsrc\s+([0-9.]+)/)?.[1];
+    let sourceAddress;
+    if (process.platform === "darwin") {
+      const route = run("route", ["-n", "get", "default"], { quiet: true });
+      const interfaceName = route.match(/^\s*interface:\s*([A-Za-z0-9._-]{1,32})\s*$/m)?.[1];
+      const interfaceOutput = interfaceName ? run("ifconfig", [interfaceName], { quiet: true }) : "";
+      sourceAddress = parseDarwinDefaultRouteIPv4(route, interfaceOutput) ?? undefined;
+    } else {
+      const route = run("ip", ["-4", "route", "get", "1.1.1.1"], { quiet: true });
+      sourceAddress = route.match(/\bsrc\s+([0-9.]+)/)?.[1];
+    }
     if (!sourceAddress || sourceAddress.startsWith("127.")) {
       throw new Error("The GitHub runner did not expose a usable non-loopback IPv4 address for the binding probe.");
     }
@@ -470,6 +570,64 @@ function verifyLoopbackNetworkPublishing(marker) {
   say("Docker loopback probe passed: effective 127.0.0.1:" + port
     + " mapping, loopback HTTP response, non-loopback connection refused, "
     + evidence.listenerCount + " host socket listener(s) observed.");
+  return marker;
+}
+
+/** Supabase CLI omits HostIp on its published ports, so verify Docker's default before starting any service. */
+function verifyDefaultLoopbackPublishing(marker) {
+  if (!QA_PROFILE.loopbackOnly) return marker;
+  const port = 57982;
+  const probeName = "zevunio-" + QA_PROFILE_NAME + "-default-binding-" + marker.markerId.slice(0, 10);
+  if (hostListenerEvidence(port)) throw new Error("The reserved Docker default-binding probe port is already in use.");
+  try {
+    run("docker", [
+      "run", "--detach", "--name", probeName, "--network", QA_PROFILE.networkName,
+      "--label", `com.zevunio.qa.profile=${QA_PROFILE_NAME}`,
+      "--label", `com.zevunio.qa.marker-id=${marker.markerId}`,
+      "--publish", `${port}:8080`, "node:22-alpine", "node", "-e",
+      "require('http').createServer((_req,res)=>{res.writeHead(200,{'content-type':'text/plain'});res.end('zevunio-default-binding-probe-ready')}).listen(8080,'0.0.0.0')",
+    ], { quiet: true });
+    let responseBody = "";
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      try {
+        responseBody = run("curl", ["--fail", "--silent", "--show-error", "--max-time", "2",
+          `http://127.0.0.1:${port}/`], { quiet: true }).trim();
+        if (responseBody) break;
+      } catch {
+        // Bounded readiness probe for this short-lived synthetic listener.
+      }
+      execFileSync("sleep", ["0.25"], { stdio: "ignore" });
+    }
+    if (responseBody !== "zevunio-default-binding-probe-ready") {
+      throw new Error("Docker's default-binding probe did not answer on 127.0.0.1.");
+    }
+    const inspected = run("docker", ["inspect", "--format", "{{json .HostConfig.PortBindings}}|{{json .NetworkSettings.Ports}}", probeName], { quiet: true }).trim();
+    const delimiter = inspected.indexOf("|");
+    if (delimiter < 1) throw new Error("Docker returned malformed default-binding evidence.");
+    let hostConfigBindings;
+    let effectiveBindings;
+    try {
+      hostConfigBindings = JSON.parse(inspected.slice(0, delimiter));
+      effectiveBindings = JSON.parse(inspected.slice(delimiter + 1));
+    } catch {
+      throw new Error("Docker returned malformed default-binding evidence.");
+    }
+    const dockerPortOutput = run("docker", ["port", probeName, "8080/tcp"], { quiet: true });
+    assertDefaultLoopbackBindingEvidence({ expectedPort: port, dockerPortOutput, hostConfigBindings, effectiveBindings });
+    const listeners = hostListenerEvidence(port);
+    if (!listeners || listeners.split(/\r?\n/).some((line) => !new RegExp(`(?:^|\\s)127\\.0\\.0\\.1:${port}(?:\\s|$)`).test(line))) {
+      throw new Error("Docker's default binding created a wildcard, IPv6, or missing host listener.");
+    }
+  } finally {
+    try {
+      run("docker", ["rm", "--force", probeName], { quiet: true });
+    } catch {
+      // Cleanup is limited to this marker-derived, short-lived probe container.
+    }
+  }
+  marker.defaultBindingProbe = { passed: true, networkId: marker.networkId, port, hostAddress: "127.0.0.1", testedAt: new Date().toISOString() };
+  writeMarker(marker);
+  say("Docker default published-port probe passed on 127.0.0.1 before Supabase startup.");
   return marker;
 }
 
@@ -513,6 +671,7 @@ function writeEnvironmentFromStatus(marker) {
 function startSupabase(marker) {
   marker = ensureQaNetwork(marker);
   marker = verifyLoopbackNetworkPublishing(marker);
+  marker = verifyDefaultLoopbackPublishing(marker);
   if (!statusIsRunning()) {
     say(`Starting isolated Supabase project ${QA_PROJECT_ID} on its reserved QA ports.`);
     const args = ["supabase", "start", "--workdir", projectRoot, "--log-level", "error"];
@@ -580,7 +739,7 @@ async function prepare() {
 async function runFullQa() {
   const qaScope = process.env.ZEVUNIO_QA_SCOPE ?? "full";
   if (!["focused", "full"].includes(qaScope)) throw new Error("QA scope must be focused or full.");
-  const focusedPlaywrightGrep = "student confirms email, logs in, gets protected access, and recovers a password|live web and authenticated mobile API student journey qualifies and reverses one referral reward|web and mobile bookmark and notification preference changes share persisted state|student upload distinguishes cookie, empty/malformed Authorization, invalid bearer, and valid bearer modes|authorised organiser cookie uploads require the trusted origin and do not mutate evidence on rejection";
+  const focusedPlaywrightGrep = "student confirms email, logs in, gets protected access, and recovers a password|live web and authenticated mobile API student journey qualifies and reverses one referral reward|web and mobile bookmark and notification preference changes share persisted state|student upload distinguishes cookie, empty/malformed Authorization, invalid bearer, and valid bearer modes|authorised organiser cookie uploads require the trusted origin and do not mutate evidence on rejection|ambassador intake remains disabled and the public page clearly shows its unavailable state|ambassador dashboard is student-gated and administrator settings keep campaign publishing disabled|administrator ambassador work queues render while ordinary students cannot open them|axe scans representative public, student and administrator screens for WCAG 2.2 A/AA issues|malformed ambassador tracking links fail closed without caching";
   // Every run starts from a known marker-verified disposable database. Browser and
   // retention scenarios intentionally create persistent history, so merely
   // reusing the marked project's current database makes later runs depend on
@@ -609,6 +768,7 @@ async function runFullQa() {
     "db:test:notifications",
     "lint",
     "typecheck",
+    "test:campus-ambassador-growth",
   ];
   const fullChecks = [
     "qa:isolated:db-lint",
@@ -621,6 +781,7 @@ async function runFullQa() {
     "test:review-communications",
     "test:request-auth-header",
     "test:qa-isolation",
+    "test:campus-ambassador-growth",
     "qa:isolated:academic-catalog",
     "qa:isolated:search-matrix",
     "qa:isolated:db-types",
@@ -629,6 +790,9 @@ async function runFullQa() {
     "typecheck",
   ];
   const checks = qaScope === "focused" ? focusedChecks : fullChecks;
+  if (qaScope === "full" && QA_PROFILE_NAME === "phase9e1") {
+    checks.splice(2, 0, "qa:isolated:erasure-catalog");
+  }
   if (!QA_PROFILE.loopbackOnly) checks.splice(4, 0, "db:benchmark:notifications");
   for (const check of checks) {
     if (check === "REST and Storage authorization (public-data-only)") {
@@ -642,17 +806,25 @@ async function runFullQa() {
   }
   await recordCheck(results, "npm run build", () => runPackage("build", env));
   await recordCheck(results, "npm audit", () => {
-    say("$ npm audit");
-    run("npm", ["audit"], { cwd: projectRoot, env });
+    say("$ npm audit --json");
+    run("npm", ["audit", "--json"], { cwd: projectRoot, env });
   });
   const playwrightArgs = ["playwright", "test"];
   if (qaScope === "focused") playwrightArgs.push(
     "tests/e2e/auth.spec.ts",
     "tests/e2e/phase81d-live-student-journey.spec.ts",
     "tests/e2e/phase81e-security.spec.ts",
+    "tests/e2e/phase42-closure.spec.ts",
+    "tests/e2e/phase9d-ambassadors.spec.ts",
+    "tests/e2e/phase9d3-growth.spec.ts",
     "--grep", focusedPlaywrightGrep,
   );
   await recordCheck(results, qaScope === "focused" ? "Focused Playwright failures" : "Playwright browser suite", () => runNpx(playwrightArgs, env), "playwright");
+  if (qaScope === "full" && QA_PROFILE_NAME === "phase9e1"
+      && env.ZEVUNIO_SYNTHETIC_BACKUP_CREATE === "1" && env.ZEVUNIO_SYNTHETIC_BACKUP_RESTORE === "1") {
+    await recordCheck(results, "synthetic encrypted database and Storage backup", () => runPackage("qa:phase9e1:backup", env));
+    await recordCheck(results, "synthetic encrypted database and Storage restore rehearsal", () => runPackage("qa:phase9e1:restore", env));
+  }
   if (!QA_PROFILE.loopbackOnly) {
     await recordCheck(results, "authenticated opportunity performance suite", () => runPackage("qa:performance", env));
   } else {

@@ -86,9 +86,15 @@ class BrandHero extends StatelessWidget {
 }
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({required this.mode, this.referralCode, super.key});
+  const AuthScreen({
+    required this.mode,
+    this.referralCode,
+    this.trackingCode,
+    super.key,
+  });
   final AuthMode mode;
   final String? referralCode;
+  final String? trackingCode;
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
@@ -101,10 +107,19 @@ class _AuthScreenState extends State<AuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  final _referral = TextEditingController();
+  final _ambassadorTracking = TextEditingController();
   bool _pending = false;
   bool _hidePassword = true;
   String? _error;
   String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    _referral.text = widget.referralCode ?? '';
+    _ambassadorTracking.text = widget.trackingCode ?? '';
+  }
 
   @override
   void dispose() {
@@ -112,6 +127,8 @@ class _AuthScreenState extends State<AuthScreen> {
     _email.dispose();
     _password.dispose();
     _confirm.dispose();
+    _referral.dispose();
+    _ambassadorTracking.dispose();
     super.dispose();
   }
 
@@ -129,7 +146,10 @@ class _AuthScreenState extends State<AuthScreen> {
         await auth.signInWithPassword(email: email, password: _password.text);
         if (mounted) context.go('/gate');
       } else if (widget.mode == AuthMode.signup) {
-        final referral = (widget.referralCode ?? '').trim().toUpperCase();
+        final referral = _referral.text.trim().toUpperCase();
+        final ambassadorTracking = _ambassadorTracking.text
+            .trim()
+            .toLowerCase();
         await auth.signUp(
           email: email,
           password: _password.text,
@@ -137,6 +157,8 @@ class _AuthScreenState extends State<AuthScreen> {
             'display_name': _name.text.trim(),
             if (RegExp(r'^ZEV-[A-F0-9]{16}$').hasMatch(referral))
               'zevunio_referral_code': referral,
+            if (RegExp(r'^[a-f0-9]{36}$').hasMatch(ambassadorTracking))
+              'zevunio_ambassador_tracking_code': ambassadorTracking,
           },
           emailRedirectTo: AppConfig.fromBuild.authCallback,
         );
@@ -299,6 +321,49 @@ class _AuthScreenState extends State<AuthScreen> {
                               : null,
                         ),
                         const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _referral,
+                          textCapitalization: TextCapitalization.characters,
+                          maxLength: 20,
+                          decoration: const InputDecoration(
+                            labelText: 'Student referral code (optional)',
+                            helperText:
+                                'The server checks this code during signup.',
+                            prefixIcon: Icon(Icons.group_add_outlined),
+                          ),
+                          validator: (value) {
+                            final code = (value ?? '').trim();
+                            return code.isNotEmpty &&
+                                    !RegExp(
+                                      r'^ZEV-[A-F0-9]{16}$',
+                                      caseSensitive: false,
+                                    ).hasMatch(code)
+                                ? 'Enter a valid Zevunio referral code or clear this field.'
+                                : null;
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _ambassadorTracking,
+                          maxLength: 36,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          decoration: const InputDecoration(
+                            labelText:
+                                'Campus Ambassador invitation (optional)',
+                            helperText:
+                                'Use the code from a Zevunio invitation link. It is revalidated by the server.',
+                            prefixIcon: Icon(Icons.campaign_outlined),
+                          ),
+                          validator: (value) {
+                            final code = (value ?? '').trim();
+                            return code.isNotEmpty &&
+                                    !RegExp(r'^[a-f0-9]{36}$').hasMatch(code)
+                                ? 'Enter a valid invitation code or clear this field.'
+                                : null;
+                          },
+                        ),
+                        const SizedBox(height: 14),
                         const _TrustNote(),
                       ],
                       if (widget.mode == AuthMode.login)
@@ -448,12 +513,12 @@ class _EmailConfirmationScreenState extends State<EmailConfirmationScreen> {
                     width: 66,
                     height: 66,
                     decoration: BoxDecoration(
-                      color: ZevunioColors.violet.withValues(alpha: .12),
+                      color: ZevunioColors.richJade.withValues(alpha: .12),
                       borderRadius: BorderRadius.circular(22),
                     ),
                     child: const Icon(
                       Icons.mark_email_read_outlined,
-                      color: ZevunioColors.violet,
+                      color: ZevunioColors.richJade,
                       size: 34,
                     ),
                   ),
@@ -698,7 +763,11 @@ class _TrustNote extends StatelessWidget {
   Widget build(BuildContext context) => const Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Icon(Icons.verified_user_outlined, size: 18, color: ZevunioColors.violet),
+      Icon(
+        Icons.verified_user_outlined,
+        size: 18,
+        color: ZevunioColors.richJade,
+      ),
       SizedBox(width: 8),
       Expanded(
         child: Text(

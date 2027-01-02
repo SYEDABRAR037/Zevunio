@@ -267,3 +267,8 @@ The Flutter app lives in `apps/mobile` and uses the same Supabase project, Auth 
 ## Phase 8.2 organiser review communication architecture
 
 Submission and revision transitions plus reviewer decisions write in-app notices and optional external delivery jobs in the same database transaction. The existing private outbox is extended with review audience scope, template key, provider acknowledgement/status fields and a service-only worker claim path. Review messages cannot enter the student eligibility-gated opportunity-alert lane. Reviewer and organisation contact rows are selected from current role/membership records and individual preferences. No client-supplied role or destination is trusted. A separately gated webhook accepts raw-body HMAC-SHA256 signatures and stores only deduplicated provider status identifiers. The WhatsApp provider remains mock-only in isolated QA and disabled otherwise. The migration is not approved for shared-local application yet; see ORGANISER_REVIEW_COMMUNICATIONS.md.
+
+
+## Privacy request boundary
+
+The privacy center uses user-scoped, authenticated RPCs and shares status across web and Flutter. An administrator-only RPC presents a minimal review queue. Recent authentication is read from the signed Supabase JWT `amr` timestamp. Request transitions do not invoke Auth Admin, Storage deletion, notification delivery, or data anonymization. This is a safe intake boundary while an approved retention/erasure workflow is absent, not a completed account lifecycle.

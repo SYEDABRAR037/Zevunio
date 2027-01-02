@@ -182,4 +182,5 @@ update private.notification_jobs set state='failed',attempts=6 where id='7200000
 select is((select count(*)::integer from public.notifications where user_id='10000000-0000-4000-8000-000000000007'
   and dedupe_key='notification-delivery-failed:72000000-0000-4000-8000-000000000002:10000000-0000-4000-8000-000000000007'),1,
  'permanently failed notification delivery creates a redacted administrator alert');
+select * from finish();
 rollback;

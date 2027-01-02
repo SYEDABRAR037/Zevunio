@@ -7,6 +7,27 @@ import 'package:zevunio_mobile/features/dashboard/dashboard_screen.dart';
 import 'qa_credentials.dart';
 import 'qa_test_support.dart';
 
+Future<void> _enterSubmissionField(
+  WidgetTester tester,
+  String label,
+  String value,
+) async {
+  final field = find.byWidgetPredicate(
+    (widget) => widget is TextField && widget.decoration?.labelText == label,
+  );
+  if (field.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      field,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await tester.ensureVisible(field);
+  await tester.enterText(field, value);
+  expect(tester.widget<TextField>(field).controller?.text, value);
+  await dismissQaKeyboard(tester);
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -49,27 +70,53 @@ void main() {
 
       final title =
           '[SYNTHETIC MOBILE QA] ${DateTime.now().microsecondsSinceEpoch}';
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), title);
-      await tester.enterText(
-        fields.at(1),
+      // ListView recycles off-screen fields. Select by the actual label,
+      // not a changing index into the currently mounted text fields.
+      await _enterSubmissionField(tester, 'Opportunity title *', title);
+      await _enterSubmissionField(
+        tester,
+        'Description *',
         'Fictional mobile integration fixture for moderation testing.',
       );
-      await tester.enterText(fields.at(2), 'https://example.invalid/source');
-      await tester.enterText(fields.at(3), 'https://example.invalid/register');
+      await _enterSubmissionField(
+        tester,
+        'Official source URL *',
+        'https://example.invalid/source',
+      );
+      await _enterSubmissionField(
+        tester,
+        'External registration URL *',
+        'https://example.invalid/register',
+      );
       await tester.scrollUntilVisible(
         find.text('Submit for review'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.text('Submit for review'));
+      await tapVisibleQa(tester, find.text('Submit for review'));
       await settleQaUi(tester, 90);
-      expect(find.textContaining('is pending review'), findsOneWidget);
-      await captureQaScreen(tester, 'submission-pending-review');
 
-      final submission = (await repository.mySubmissions()).firstWhere(
-        (row) => row['title'] == title,
+      final submissions = await repository.mySubmissions();
+      final matching = submissions.where((row) => row['title'] == title);
+      expect(
+        matching,
+        hasLength(1),
+        reason: 'The UI submission must persist exactly one owned record. '
+            'Server rejection displayed: '
+            '${find.text('The submission could not be saved. Review the details and try again.').evaluate().isNotEmpty}.',
       );
+      final submission = matching.single;
+      final confirmation = find.textContaining('is pending review');
+      if (confirmation.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          confirmation,
+          -180,
+          scrollable: find.byType(Scrollable).first,
+        );
+      }
+      await tester.ensureVisible(confirmation);
+      expect(confirmation, findsOneWidget);
+      await captureQaScreen(tester, 'submission-pending-review');
       expect(submission['status'], 'pending_review');
       final visible = await repository.search(query: title, pageSize: 10);
       expect(visible.any((item) => item.id == submission['id']), isFalse);

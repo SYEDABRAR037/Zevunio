@@ -102,10 +102,10 @@ export function InterestPreferenceSelector({
           <div className="flex flex-wrap gap-2" aria-label="Selected interests">
             {value.interestIds.map((id) => {
               const item = interests.find((interest) => interest.id === id);
-              return item ? <button aria-label={`Remove ${item.name}`} aria-pressed="true" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1.5 text-sm font-medium text-violet-950" key={id} onClick={() => toggleInterest(id)} type="button">{item.name}<X aria-hidden="true" className="size-3.5" /></button> : null;
+              return item ? <button aria-label={`Remove ${item.name}`} aria-pressed="true" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-pale px-3 py-1.5 text-sm font-medium text-brand-deep" key={id} onClick={() => toggleInterest(id)} type="button">{item.name}<X aria-hidden="true" className="size-3.5" /></button> : null;
             })}
             {value.customInterests.map((name) => <button aria-label={`Remove custom interest ${name}`} aria-pressed="true" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1.5 text-sm font-medium text-emerald-950" key={name} onClick={() => onChange({ ...value, customInterests: value.customInterests.filter((item) => item !== name) })} type="button">{name}<X aria-hidden="true" className="size-3.5" /></button>)}
-            {value.exploreEverything && <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1.5 text-sm font-medium text-violet-950"><Check aria-hidden="true" className="size-3.5" />Explore Everything</span>}
+            {value.exploreEverything && <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-pale px-3 py-1.5 text-sm font-medium text-brand-deep"><Check aria-hidden="true" className="size-3.5" />Explore Everything</span>}
           </div>
         ) : null}
 
@@ -113,13 +113,13 @@ export function InterestPreferenceSelector({
           {visibleCategories.map((category) => {
             const selectedInCategory = category.interests.filter((interest) => value.interestIds.includes(interest.id)).length;
             return <details className="group rounded-2xl border border-slate-200 bg-white" key={category.id} open={Boolean(normalizedQuery)}>
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-brand-ink marker:hidden focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-brand-ink marker:hidden focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-pale">
                 <span>{category.name}</span><span className="text-xs font-medium text-slate-500">{selectedInCategory ? `${selectedInCategory} selected` : `${category.interests.length} options`}</span>
               </summary>
               <div className="flex flex-wrap gap-2 border-t border-slate-100 p-4">
                 {category.interests.map((interest) => {
                   const selected = value.interestIds.includes(interest.id);
-                  return <button aria-pressed={selected} className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 ${selected ? "border-violet-300 bg-violet-50 text-violet-950" : "border-slate-200 bg-white text-slate-700 hover:border-violet-200 hover:bg-violet-50/50"}`} disabled={!selected && selectedCount >= maxInterests} key={interest.id} onClick={() => toggleInterest(interest.id)} type="button">{selected && <Check aria-hidden="true" className="size-4" />}{interest.name}</button>;
+                  return <button aria-pressed={selected} className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-pale ${selected ? "border-brand-aqua bg-brand-pale text-brand-deep" : "border-slate-200 bg-white text-slate-700 hover:border-brand-aqua hover:bg-brand-pale/50"}`} disabled={!selected && selectedCount >= maxInterests} key={interest.id} onClick={() => toggleInterest(interest.id)} type="button">{selected && <Check aria-hidden="true" className="size-4" />}{interest.name}</button>;
                 })}
               </div>
             </details>;
@@ -136,9 +136,9 @@ export function InterestPreferenceSelector({
           </div>
         </div>
 
-        <label className="flex min-h-14 items-start gap-3 rounded-2xl border border-violet-200 bg-violet-50/70 p-4 text-sm text-violet-950">
-          <input checked={value.exploreEverything} className="mt-0.5 size-4 accent-violet-600" onChange={(event) => onChange({ ...value, exploreEverything: event.target.checked })} type="checkbox" />
-          <span><span className="block font-semibold">Explore Everything</span><span className="mt-1 block text-xs leading-5 text-violet-900">Show me opportunities across subjects. Eligibility checks still apply to every opportunity.</span></span>
+        <label className="flex min-h-14 items-start gap-3 rounded-2xl border border-brand-aqua bg-brand-pale/70 p-4 text-sm text-brand-deep">
+          <input checked={value.exploreEverything} className="mt-0.5 size-4 accent-brand-primary" onChange={(event) => onChange({ ...value, exploreEverything: event.target.checked })} type="checkbox" />
+          <span><span className="block font-semibold">Explore Everything</span><span className="mt-1 block text-xs leading-5 text-brand-deep">Show me opportunities across subjects. Eligibility checks still apply to every opportunity.</span></span>
         </label>
         {error && <p className="text-sm text-rose-700" id="interest-preference-error" role="alert">{error}</p>}
         <Button className="justify-self-start" onClick={() => { onChange({ interestIds: [], customInterests: [], exploreEverything: false, opportunityTypeIds: [] }); setQuery(""); }} type="button" variant="quiet">Clear all</Button>
@@ -151,10 +151,10 @@ export function InterestPreferenceSelector({
         </div>
         <div className="grid gap-2">
           {typeGroups.map((group) => <details className="group rounded-2xl border border-slate-200 bg-white" key={group.id}>
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-brand-ink marker:hidden focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100"><span>{group.name}</span><span className="text-xs font-medium text-slate-500">{group.items.filter((item) => value.opportunityTypeIds.includes(item.id)).length || `${group.items.length} options`}</span></summary>
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-brand-ink marker:hidden focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-pale"><span>{group.name}</span><span className="text-xs font-medium text-slate-500">{group.items.filter((item) => value.opportunityTypeIds.includes(item.id)).length || `${group.items.length} options`}</span></summary>
             <div className="flex flex-wrap gap-2 border-t border-slate-100 p-4">{group.items.map((type) => {
               const selected = value.opportunityTypeIds.includes(type.id);
-              return <button aria-pressed={selected} className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 ${selected ? "border-violet-300 bg-violet-50 text-violet-950" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`} key={type.id} onClick={() => toggleOpportunityType(type.id)} type="button">{selected && <Check aria-hidden="true" className="size-4" />}{type.name}</button>;
+              return <button aria-pressed={selected} className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-pale ${selected ? "border-brand-aqua bg-brand-pale text-brand-deep" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`} key={type.id} onClick={() => toggleOpportunityType(type.id)} type="button">{selected && <Check aria-hidden="true" className="size-4" />}{type.name}</button>;
             })}</div>
           </details>)}
         </div>

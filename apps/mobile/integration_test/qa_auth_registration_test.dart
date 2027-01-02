@@ -174,6 +174,25 @@ extension on String? {
   bool get isNullOrEmpty => this == null || this!.isEmpty;
 }
 
+// Await the observable outcome of an actual Auth request, rather than
+// treating an idle rendering pipeline as evidence that network I/O finished.
+Future<void> _waitForAuthState(
+  WidgetTester tester,
+  bool Function() ready, {
+  required String reason,
+  Duration timeout = const Duration(seconds: 60),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  do {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (ready()) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+  } while (DateTime.now().isBefore(deadline));
+  fail(reason);
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -205,7 +224,10 @@ void main() {
       await tester.enterText(fields.at(1), 'not-an-email');
       await tester.enterText(fields.at(2), 'short');
       await tester.enterText(fields.at(3), 'different');
-      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tapVisibleQa(
+        tester,
+        find.widgetWithText(FilledButton, 'Create account'),
+      );
       await tester.pumpAndSettle();
       expect(
         find.text('Enter your name using at least two characters.'),
@@ -223,7 +245,10 @@ void main() {
       await tester.enterText(fields.at(1), qaStudentEmail);
       await tester.enterText(fields.at(2), qaStudentPassword);
       await tester.enterText(fields.at(3), qaStudentPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tapVisibleQa(
+        tester,
+        find.widgetWithText(FilledButton, 'Create account'),
+      );
       await settleQaUi(tester, 90);
       expect(Supabase.instance.client.auth.currentSession, isNull);
       expect(find.textContaining('already registered'), findsNothing);
@@ -249,7 +274,10 @@ void main() {
       await tester.enterText(fields.at(1), email);
       await tester.enterText(fields.at(2), qaStudentPassword);
       await tester.enterText(fields.at(3), qaStudentPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tapVisibleQa(
+        tester,
+        find.widgetWithText(FilledButton, 'Create account'),
+      );
       await settleQaUi(tester, 90);
 
       if (find.text('Check your email.').evaluate().isEmpty) {
@@ -378,7 +406,7 @@ void main() {
       await settleQaUi(tester, 15);
       fields = find.byType(TextFormField);
       await tester.enterText(fields.first, email);
-      await tester.tap(find.text('Send reset instructions'));
+      await tapVisibleQa(tester, find.text('Send reset instructions'));
       await settleQaUi(tester, 30);
       expect(
         find.text(
@@ -406,23 +434,40 @@ void main() {
       final resetFields = find.byType(TextField);
       await tester.enterText(resetFields.at(0), updatedPassword);
       await tester.enterText(resetFields.at(1), updatedPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Update password'));
-      await settleQaUi(tester, 60);
-      final resetLabels = tester
-          .widgetList<Text>(find.byType(Text))
-          .map((widget) => widget.data?.trim() ?? '')
-          .where((label) => label.isNotEmpty && !label.contains('@'))
-          .take(24)
-          .join(' | ');
-      debugPrint(
-        'Password reset outcome: session=${Supabase.instance.client.auth.currentSession != null}; labels=$resetLabels',
+      await tapVisibleQa(
+        tester,
+        find.widgetWithText(FilledButton, 'Update password'),
       );
-      expect(find.text('Welcome back'), findsOneWidget);
+      final resetError = find.textContaining('This reset link is invalid or expired');
+      final updateError = find.textContaining('Password update failed.');
+      final loginScreen = find.text('Welcome back');
+      await _waitForAuthState(
+        tester,
+        () =>
+            (loginScreen.evaluate().isNotEmpty &&
+                Supabase.instance.client.auth.currentSession == null) ||
+            resetError.evaluate().isNotEmpty ||
+            updateError.evaluate().isNotEmpty,
+        reason: 'Password update did not return to signed-out login within 60 seconds.',
+      );
+      expect(resetError, findsNothing);
+      expect(updateError, findsNothing);
+      expect(loginScreen, findsOneWidget);
+      expect(Supabase.instance.client.auth.currentSession, isNull);
       fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), email);
       await tester.enterText(fields.at(1), updatedPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-      await settleQaUi(tester, 60);
+      await tapVisibleQa(tester, find.widgetWithText(FilledButton, 'Sign in'));
+      final newPasswordError = find.textContaining('We couldn’t sign you in.');
+      await _waitForAuthState(
+        tester,
+        () =>
+            (Supabase.instance.client.auth.currentUser?.email == email &&
+                find.text('Build your student profile').evaluate().isNotEmpty) ||
+            newPasswordError.evaluate().isNotEmpty,
+        reason: 'Sign-in with the updated password did not reach onboarding.',
+      );
+      expect(newPasswordError, findsNothing);
       expect(Supabase.instance.client.auth.currentUser?.email, email);
       expect(find.text('Build your student profile'), findsOneWidget);
     },

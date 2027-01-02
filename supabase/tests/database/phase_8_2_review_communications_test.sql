@@ -63,4 +63,5 @@ select ok(position('provider_configuration_required' in pg_get_functiondef('publ
   and position('provider_accepted_at' in pg_get_functiondef('public.notification_worker_finish_review_communication(uuid,uuid,text,text,text)'::regprocedure))>0,
   'accepted provider state is distinct from confirmed delivery and disabled configuration is suppressed');
 
+select * from finish();
 rollback;

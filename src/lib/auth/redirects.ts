@@ -2,6 +2,7 @@ const safePaths = new Set([
   "/",
   "/dashboard",
   "/settings",
+  "/settings/privacy",
   "/onboarding/student",
   "/onboarding/organiser",
   "/organiser/dashboard",
@@ -9,6 +10,8 @@ const safePaths = new Set([
   "/verification/status",
   "/admin/verifications",
   "/admin/organiser-opportunities",
+  "/admin/ambassadors/recognition",
+  "/ambassadors/achievements",
   "/reset-password",
 ]);
 

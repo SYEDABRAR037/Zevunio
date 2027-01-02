@@ -26,6 +26,16 @@ Phase 3.3B expands the database-managed interest catalog and adds separate oppor
 
 Interests represent subjects and activities a student wants to explore. Skills represent self-reported abilities and remain a separate profile field. Custom interest labels are private to the student and do not automatically enter Zevunio's shared catalog. `Explore Everything` is an explicit discovery preference that still applies current verification, profile-completion and opportunity eligibility checks. Opportunity-type preferences are independently selected from the opportunity category taxonomy and an empty selection means all opportunity types.
 
+## Campus Ambassador programme (Phase 9D foundation)
+
+Campus Ambassadors are programme-scoped student members who help classmates discover opportunities. The programme reuses the student account, current student verification and reviewer-approved institution affiliation. It does not require another student ID upload. Eligibility is checked from live server/database state, including the current student role, confirmed account, current approved verification, reviewer-approved academic attributes, the provisional adult-pilot attestation and active account/student restrictions. Academic-year selection is not treated as age evidence.
+
+Programme intake is disabled by a private server-enforced flag by default. Public programme listings and applications remain unavailable while disabled. Administrators may configure draft programmes, cohorts, dates, eligibility copy, immutable versioned terms/conduct policies and global/per-campus capacities, but no administrator UI or ordinary API can enable intake. Applications collect motivation, leadership experience and campus outreach proposals, preserve drafts, require acceptance of current policy versions before submission, prevent duplicate cohort applications and provide status, feedback and withdrawal controls.
+
+Review decisions are administrator-only, row-locked and audited. Selection requires current eligibility and capacity, creates one `training_pending` membership, and does not grant a platform role. Activation additionally requires training completion, active programme/cohort dates and current eligibility. Membership capabilities are scoped to the ambassador programme. A member never receives administrator, moderator, organiser or verification-reviewer privileges from this programme.
+
+Phase 9D.1 is implemented in source but awaits migration, authorization and browser validation in the independent marker-verified test environment. Later dashboard/training/campaign, referral integration, recognition, mobile integration and pilot modules remain gated in [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md). No live programme is enabled and Campus Ambassador work is not an initial website/Android launch prerequisite.
+
 ## Opportunity types
 The database-managed taxonomy includes hackathons, ideathons, coding and robotics competitions, technical and cultural fests, internships, workshops, bootcamps, scholarships, fellowships, research, conferences, seminars, entrepreneurship and case competitions, sports, gaming and esports, networking, volunteering, career development and other student opportunities.
 
@@ -59,7 +69,7 @@ The database-managed taxonomy includes hackathons, ideathons, coding and robotic
 - No hardcoded secrets. Separate development, preview and production configuration.
 - Automated checks for authorization, validation and critical user journeys.
 - Clear product, architecture, operations and API documentation.
-- Use the brand palette with primary `#7165E8` and secondary `#111322`.
+- Use the current jade palette from `docs/ZEVUNIO_JADE_DESIGN_SYSTEM.md`, with Rich Jade `#0C6B5B`, Deep Jade `#05261F`, and Pale Mint `#DDF4ED` as the core light-theme anchors.
 
 ## Initial success signals
 Instrument these only after privacy review and consent requirements are defined.
@@ -112,3 +122,9 @@ Local email is development-only through Mailpit with synthetic recipient safegua
 # Phase 8 — Flutter student mobile client
 
 The native Flutter student client reuses existing Supabase Auth and the shared PostgreSQL/RLS backend. It provides student authentication, onboarding, verification status and locally gated image submission, mandatory profile completion, dashboard and opportunity discovery, opportunity details, bookmarks, moderated submissions, reports, notification preferences, referral and points views, profile and settings. It does not add a mobile database, organiser publishing console, administrator moderation console, real identity collection or production push channel. Current verification, profile and academic eligibility remain backend-authoritative. Android development build is validated; iOS and device runtime validation remain blocked on simulator/tool availability. See [MOBILE_ARCHITECTURE.md](MOBILE_ARCHITECTURE.md) and [PHASE_8_QA_REPORT.md](PHASE_8_QA_REPORT.md).
+
+# Phase 9D — Campus Ambassador and Campus Growth Program
+
+Phase 9D.1 defines private programmes, versioned policies, cohorts, canonical-campus capacity, eligible student applications, administrator decisions and training-pending memberships. Intake remains closed until owner-approved operations.
+
+Phase 9D.2 source adds required versioned training/knowledge checks and administrator review before activation, a responsive student workspace, scoped campaign discovery, administrator campaign drafts and lifecycle controls, approved HTTPS resources, task assignments, privacy-safe evidence drafts/submissions, transactional review decisions and history, and in-app notifications. The default-off campaign/task gate is not exposed to application clients. Training/campaign/task source is pending hosted SQL/API/browser validation. Current management is platform-administrator-only; a delegated programme-staff permission model is not implemented. Deadline notification scheduling and programme-wide announcements remain pending. No evidence files, classmates’ private data, public recruitment, referral analytics, Impact Score or Flutter ambassador screens are in this phase. See [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md).

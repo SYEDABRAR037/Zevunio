@@ -64,7 +64,7 @@ function estimateCompletionYear(currentYear: number, stage: string, duration: nu
 }
 
 function SelectClassName() {
-  return "min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-brand-ink outline-none focus:border-brand-primary focus:ring-4 focus:ring-violet-100";
+  return "min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-brand-ink outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-pale";
 }
 
 export function StudentOnboardingForm(props: StudentOnboardingFormProps) {
@@ -210,7 +210,7 @@ export function StudentOnboardingForm(props: StudentOnboardingFormProps) {
           const number = index + 1;
           const active = number === step;
           const complete = number < step;
-          return <li aria-current={active ? "step" : undefined} className={`rounded-xl px-2 py-3 text-center text-xs font-semibold sm:px-3 sm:text-sm ${active ? "bg-brand-ink text-white" : complete ? "bg-violet-100 text-violet-900" : "bg-white text-slate-500"}`} key={label}><span className="mr-1.5 inline-flex size-5 items-center justify-center rounded-full bg-white/15 align-middle">{complete ? <Check aria-hidden="true" className="size-3.5" /> : number}</span>{label}</li>;
+          return <li aria-current={active ? "step" : undefined} className={`rounded-xl px-2 py-3 text-center text-xs font-semibold sm:px-3 sm:text-sm ${active ? "bg-brand-ink text-white" : complete ? "bg-brand-pale text-brand-deep" : "bg-white text-slate-500"}`} key={label}><span className="mr-1.5 inline-flex size-5 items-center justify-center rounded-full bg-white/15 align-middle">{complete ? <Check aria-hidden="true" className="size-3.5" /> : number}</span>{label}</li>;
         })}
       </ol>
 
@@ -245,7 +245,7 @@ export function StudentOnboardingForm(props: StudentOnboardingFormProps) {
           />
           <input name="college_id" type="hidden" value={selectedCollegeId} />
           {college && <p className="mt-2 flex items-start gap-2 text-xs leading-5 text-slate-600" role="status"><MapPin aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-brand-primary-contrast" /><span>Selected: <strong className="text-brand-ink">{college.name}</strong>{locationLabel(college) ? ` · ${locationLabel(college)}` : ""}{college.provenance_status === "supplementary_unverified" ? " · supplementary reference, please confirm during verification" : ""}</span></p>}
-          {customInstitution && <Card className="mt-3 rounded-2xl border-violet-100 bg-violet-50/50 p-4 sm:p-5">
+          {customInstitution && <Card className="mt-3 rounded-2xl border-brand-pale bg-brand-pale/50 p-4 sm:p-5">
             <p className="mb-4 text-sm leading-6 text-slate-700">These details are saved only on your unverified profile. They will not be added to the shared directory automatically. A reviewer will check them with your student ID.</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField htmlFor="custom_institution_name" label="Institution name (required)"><Input autoComplete="organization" id="custom_institution_name" maxLength={200} minLength={3} onChange={(event) => setCustomInstitutionName(event.target.value)} required value={customInstitutionName} /></FormField>
@@ -343,7 +343,7 @@ export function StudentOnboardingForm(props: StudentOnboardingFormProps) {
 
       <fieldset data-step="3" hidden={step !== 3} className="space-y-5 border-0 p-0">
         <legend className="text-lg font-semibold text-brand-ink">A note about this local pilot</legend>
-        <Card className="rounded-2xl border-violet-100 bg-violet-50/60 p-5"><p className="text-sm font-semibold text-brand-ink">Provisional adult-only pilot</p><p className="mt-2 text-sm leading-6 text-slate-600">This local pilot is restricted to people aged 18 or older while the under-18 policy is reviewed. Class or academic year is not used as age proof. Zevunio stores this acknowledgement and its policy version, not your date of birth.</p></Card>
+        <Card className="rounded-2xl border-brand-pale bg-brand-pale/60 p-5"><p className="text-sm font-semibold text-brand-ink">Provisional adult-only pilot</p><p className="mt-2 text-sm leading-6 text-slate-600">This local pilot is restricted to people aged 18 or older while the under-18 policy is reviewed. Class or academic year is not used as age proof. Zevunio stores this acknowledgement and its policy version, not your date of birth.</p></Card>
         <label className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700"><input className="mt-1 size-4 accent-brand-primary" name="adult_pilot_attested" required type="checkbox" /><span>I confirm that I am 18 or older and understand that this is a provisional pilot requirement. <span aria-label="required">(required)</span></span></label>
       </fieldset>
 

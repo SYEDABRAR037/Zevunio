@@ -22,6 +22,17 @@ function safeLocation(test, error) {
 }
 export function safeFailureDetail(error) {
   const message = typeof error?.message === "string" ? error.message : "";
+  const axe = message.match(/ZEVUNIO_A11Y_DIAGNOSTIC\s+([^\r\n]+)/);
+  if (axe) {
+    const rows = axe[1].split(",").slice(0, 12).flatMap((value) => {
+      const [route, id, impact] = value.split("|");
+      if (!/^\/[A-Za-z0-9/._\-[\]]{1,120}$/.test(route ?? "")
+        || !/^[a-z][a-z0-9-]{1,79}$/.test(id ?? "")
+        || !["critical", "serious", "moderate", "minor", "unknown"].includes(impact ?? "")) return [];
+      return [`${route} ${id} ${impact}`];
+    });
+    if (rows.length) return `Axe ${rows.join("; ")}`;
+  }
   const detail = message.split(/\r?\n/).flatMap((line) => {
     const match = line.trim().match(/^(Expected|Received):\s*(\d{1,8}|true|false|null|undefined|approved|pending|rejected|expired|revoked|incomplete|complete|accepted|delivered|published|cancelled|draft|open|closed)\s*$/i);
     return match ? [`${match[1]}: ${match[2]}`] : [];
@@ -37,6 +48,11 @@ export default class ZevunioSafeQaReporter {
     const state = result.status === "passed" ? "passed" : result.status === "skipped" ? "skipped" : "failed";
     const error = result.error ?? result.errors?.[0];
     const row = { status: state, title: test.title, ...safeLocation(test, error) };
+    for (const annotation of test.annotations ?? []) {
+      if (annotation.type === "zevunio-route" && typeof annotation.description === "string") row.route = annotation.description;
+      if (annotation.type === "zevunio-expected-page-state" && typeof annotation.description === "string") row.expectedState = annotation.description;
+      if (annotation.type === "zevunio-actual-page-state" && typeof annotation.description === "string") row.actualState = annotation.description;
+    }
     if (state === "failed") {
       row.category = categoryFor(error);
       const detail = safeFailureDetail(error);

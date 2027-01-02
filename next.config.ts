@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   distDir:
     process.env.ZEVUNIO_NEXT_DIST_DIR === "phase81-validation"
       ? ".next-phase81-validation"

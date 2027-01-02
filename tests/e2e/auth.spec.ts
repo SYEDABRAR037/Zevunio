@@ -8,9 +8,9 @@ const syntheticEmail = () => `zevunio-${Date.now()}-${Math.floor(Math.random() *
 
 async function createSyntheticEvidence(label: string) {
   const image = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
-    <rect width="640" height="400" rx="24" fill="#f7f8fc"/>
-    <rect x="22" y="22" width="596" height="356" rx="18" fill="none" stroke="#7165e8" stroke-width="4"/>
-    <text x="320" y="174" text-anchor="middle" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="#111322">${label}</text>
+    <rect width="640" height="400" rx="24" fill="#F5FAF8"/>
+    <rect x="22" y="22" width="596" height="356" rx="18" fill="none" stroke="#0C6B5B" stroke-width="4"/>
+    <text x="320" y="174" text-anchor="middle" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="#05261F">${label}</text>
     <text x="320" y="226" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#475569">SYNTHETIC TEST IMAGE · NOT A REAL ID</text>
   </svg>`);
   return sharp(image).png().toBuffer();
@@ -18,9 +18,9 @@ async function createSyntheticEvidence(label: string) {
 
 async function createSyntheticAvatar() {
   return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
-    <rect width="640" height="640" rx="320" fill="#ece9ff"/><circle cx="320" cy="320" r="235" fill="#7165e8"/>
+    <rect width="640" height="640" rx="320" fill="#DDF4ED"/><circle cx="320" cy="320" r="235" fill="#0C6B5B"/>
     <path d="M200 432c18-79 61-118 120-118s102 39 120 118" fill="#fff"/><circle cx="320" cy="236" r="70" fill="#fff"/>
-    <text x="320" y="555" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="700" fill="#111322">TEST</text>
+    <text x="320" y="555" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="700" fill="#05261F">TEST</text>
   </svg>`)).png().toBuffer();
 }
 

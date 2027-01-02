@@ -6,6 +6,7 @@ import { resolve, sep } from "node:path";
 const QA_PROFILES = {
   phase41: { projectId: "ZevunioPhase41QA", markerVersion: 1, api: 56321, database: 56322, app: 3300, rootName: "phase-4.1-isolated" },
   phase81: { projectId: "ZevunioPhase81QA", markerVersion: 2, api: 57321, database: 57322, app: 3400, rootName: "phase-8.1-isolated" },
+  phase9e1: { projectId: "ZevunioPhase9E1QA", markerVersion: 1, api: 58321, database: 58322, app: 3500, rootName: "phase-9e1-isolated" },
 } as const;
 
 function selectedQaProfile() {

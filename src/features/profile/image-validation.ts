@@ -29,7 +29,7 @@ export async function sanitizeProfilePhoto(input: Uint8Array) {
   }
   try {
     const { data, info } = await image.rotate().resize(512, 512, { fit: "cover", position: "attention" })
-      .flatten({ background: "#f7f8fc" }).jpeg({ quality: 88, mozjpeg: true }).toBuffer({ resolveWithObject: true });
+      .flatten({ background: "#F5FAF8" }).jpeg({ quality: 88, mozjpeg: true }).toBuffer({ resolveWithObject: true });
     if (info.width !== 512 || info.height !== 512 || data.byteLength > 2 * 1024 * 1024) {
       throw new ProfilePhotoError("The processed image is outside the supported limits.");
     }

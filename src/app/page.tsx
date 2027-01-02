@@ -20,9 +20,32 @@ import {
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ButtonLink } from "@/components/ui/button-link";
+import type { Metadata } from "next";
+import { getPublicIndexingOrigin } from "@/lib/seo/public-indexing.mjs";
+
+export function generateMetadata(): Metadata {
+  const origin = getPublicIndexingOrigin();
+  return {
+    title: "Discover student opportunities beyond your campus",
+    description: "Explore hackathons, internships, scholarships, workshops and competitions with Zevunio.",
+    ...(origin ? { alternates: { canonical: origin } } : {}),
+    openGraph: {
+      type: "website",
+      locale: "en_IN",
+      siteName: "Zevunio",
+      title: "Discover student opportunities beyond your campus",
+      description: "Explore hackathons, internships, scholarships, workshops and competitions with Zevunio.",
+    },
+    twitter: {
+      card: "summary",
+      title: "Discover student opportunities beyond your campus",
+      description: "Explore hackathons, internships, scholarships, workshops and competitions with Zevunio.",
+    },
+  };
+}
 
 const opportunityTypes = [
-  { label: "Hackathons", detail: "Build with a team", Icon: CodeXml, tint: "bg-violet-100 text-violet-700" },
+  { label: "Hackathons", detail: "Build with a team", Icon: CodeXml, tint: "bg-brand-pale text-brand-forest" },
   { label: "Campus fests", detail: "Find your next stage", Icon: Sparkles, tint: "bg-amber-100 text-amber-700" },
   { label: "Internships", detail: "Start with real work", Icon: BriefcaseBusiness, tint: "bg-sky-100 text-sky-700" },
   { label: "Scholarships", detail: "Back your ambition", Icon: Award, tint: "bg-emerald-100 text-emerald-700" },
@@ -52,19 +75,28 @@ const howItWorks = [
 ];
 
 export default function Home() {
+  const origin = getPublicIndexingOrigin();
+  const websiteJsonLd = origin ? JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Zevunio",
+    url: origin,
+    description: "Explore student opportunities beyond your campus.",
+  }).replace(/</g, "\\u003c") : null;
   return (
     <main className="overflow-hidden bg-brand-background">
+      {websiteJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: websiteJsonLd }} />}
       <SiteHeader />
 
-      <section className="relative isolate border-b border-violet-100 bg-[#f2f0ff]">
+      <section className="relative isolate border-b border-brand-pale bg-[linear-gradient(135deg,#DDF4ED_0%,#F5FAF8_48%,#E9F7F3_100%)]">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-          <div className="absolute -right-48 -top-52 size-[34rem] rounded-full border border-violet-200/70" />
-          <div className="absolute -right-20 -top-24 size-[24rem] rounded-full border border-violet-200/60" />
-          <div className="absolute bottom-0 left-1/3 h-px w-1/2 bg-gradient-to-r from-transparent via-violet-200 to-transparent" />
+          <div className="absolute -right-48 -top-52 size-[34rem] rounded-full border border-brand-aqua/70" />
+          <div className="absolute -right-20 -top-24 size-[24rem] rounded-full border border-brand-aqua/60" />
+          <div className="absolute bottom-0 left-1/3 h-px w-1/2 bg-gradient-to-r from-transparent via-brand-aqua to-transparent" />
         </div>
         <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-16 sm:px-8 sm:pb-24 sm:pt-20 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16 lg:px-12 lg:pb-28 lg:pt-24">
           <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-white/75 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-violet-800">
+            <p className="inline-flex items-center gap-2 rounded-full border border-brand-aqua bg-white/75 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-brand-forest">
               <span className="size-1.5 rounded-full bg-brand-success" />
               A clearer way to find what’s next
             </p>
@@ -88,13 +120,13 @@ export default function Home() {
           </div>
 
           <div aria-label="Illustrative opportunity preview" className="relative mx-auto w-full max-w-[520px]">
-            <div aria-hidden="true" className="absolute -left-9 top-12 hidden size-20 rounded-[28px] border border-violet-200 bg-white/60 shadow-sm md:block" />
+            <div aria-hidden="true" className="absolute -left-9 top-12 hidden size-20 rounded-[28px] border border-brand-aqua bg-white/60 shadow-sm md:block" />
             <div aria-hidden="true" className="absolute -right-4 bottom-16 hidden size-14 rotate-12 rounded-2xl bg-amber-200/80 md:block" />
-            <div className="relative rounded-[30px] border border-white bg-white p-4 shadow-[0_28px_90px_rgb(44_37_112_/_0.14)] sm:p-6">
+            <div className="relative rounded-[30px] border border-white bg-white p-4 shadow-[0_28px_90px_rgb(5_38_31_/_0.14)] sm:p-6">
               <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-5">
                 <div>
                   <div className="flex items-center gap-2 text-sm font-semibold text-brand-ink">
-                    <span className="grid size-8 place-items-center rounded-xl bg-violet-100 text-brand-primary-contrast">
+                    <span className="grid size-8 place-items-center rounded-xl bg-brand-pale text-brand-primary-contrast">
                       <Compass aria-hidden="true" className="size-4" />
                     </span>
                     Your opportunity radar
@@ -104,9 +136,9 @@ export default function Home() {
                 <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">Illustration</span>
               </div>
 
-              <div className="mt-4 rounded-2xl border border-violet-100 bg-violet-50/70 p-4 sm:p-5">
+              <div className="mt-4 rounded-2xl border border-brand-pale bg-brand-pale/70 p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-4">
-                  <span className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-violet-800">HACKATHON</span>
+                  <span className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-forest">HACKATHON</span>
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600"><CalendarDays aria-hidden="true" className="size-3.5" /> 12 days left</span>
                 </div>
                 <h2 className="mt-4 text-lg font-semibold tracking-tight text-brand-ink sm:text-xl">Build for a better tomorrow</h2>
@@ -150,7 +182,7 @@ export default function Home() {
         </div>
         <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {opportunityTypes.map(({ label, detail, Icon, tint }) => (
-            <article className="group rounded-2xl border border-slate-200 bg-white p-5 transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_14px_35px_rgb(17_19_34_/_0.06)]" key={label}>
+            <article className="group rounded-2xl border border-slate-200 bg-white p-5 transition duration-200 hover:-translate-y-0.5 hover:border-brand-aqua hover:shadow-[0_14px_35px_rgb(5_38_31_/_0.08)]" key={label}>
               <div className={`grid size-11 place-items-center rounded-[14px] ${tint}`}><Icon aria-hidden="true" className="size-5" /></div>
               <div className="mt-5 flex items-center justify-between gap-3">
                 <div>
@@ -175,7 +207,7 @@ export default function Home() {
             {howItWorks.map(({ number, title, body, Icon }) => (
               <article className="relative rounded-2xl border border-slate-200 bg-brand-background p-6 sm:p-7" key={number}>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold tabular-nums text-violet-600">{number}</span>
+                  <span className="text-sm font-semibold tabular-nums text-brand-rich">{number}</span>
                   <span className="grid size-10 place-items-center rounded-xl bg-white text-brand-primary-contrast shadow-sm"><Icon aria-hidden="true" className="size-5" /></span>
                 </div>
                 <h3 className="mt-7 text-lg font-semibold tracking-tight text-brand-ink">{title}</h3>
@@ -190,21 +222,21 @@ export default function Home() {
         <div className="overflow-hidden rounded-[30px] bg-brand-ink px-6 py-10 text-white sm:px-10 sm:py-12 lg:px-14 lg:py-14">
           <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-16">
             <div>
-              <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-violet-200"><ShieldCheck aria-hidden="true" className="size-3.5" /> Designed around trust</p>
+              <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-brand-aqua"><ShieldCheck aria-hidden="true" className="size-3.5" /> Designed around trust</p>
               <h2 className="mt-5 text-3xl font-semibold tracking-[-0.05em] sm:text-4xl">A student space should start with care.</h2>
               <p className="mt-4 max-w-xl leading-7 text-slate-300">College affiliation is reviewed before students can access the opportunity feed. Verification documents are held in private storage with restricted access.</p>
-              <Link className="mt-6 inline-flex items-center gap-2 rounded-lg font-semibold text-white hover:text-violet-200" href="/signup/student">
+              <Link className="mt-6 inline-flex items-center gap-2 rounded-lg font-semibold text-white hover:text-brand-aqua" href="/signup/student">
                 Start your profile <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-5">
-                <ShieldCheck aria-hidden="true" className="size-5 text-emerald-300" />
+                <ShieldCheck aria-hidden="true" className="size-5 text-brand-mint" />
                 <h3 className="mt-4 font-semibold">Private by design</h3>
                 <p className="mt-2 text-sm leading-6 text-slate-300">Verification documents are not public profile content.</p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-5">
-                <UsersRound aria-hidden="true" className="size-5 text-violet-300" />
+                <UsersRound aria-hidden="true" className="size-5 text-brand-aqua" />
                 <h3 className="mt-4 font-semibold">Reviewed by people</h3>
                 <p className="mt-2 text-sm leading-6 text-slate-300">Student affiliation starts with a manual review.</p>
               </div>
@@ -222,10 +254,10 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-violet-100 bg-[#eeebff]">
+      <section className="border-t border-brand-pale bg-[#eaf7f2]">
         <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-14 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-800">For student organisers and institutions</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-forest">For student organisers and institutions</p>
             <h2 className="mt-3 text-2xl font-semibold tracking-[-0.04em] text-brand-ink sm:text-3xl">Help good opportunities travel further.</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Create an organiser account to begin organisation verification. Publishing tools follow after approval.</p>
           </div>

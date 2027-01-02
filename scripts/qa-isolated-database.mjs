@@ -27,7 +27,7 @@ assertIsolatedQaEnvironment({ projectRoot: QA_PROJECT_ROOT, requireServices: tru
 const action = process.argv[2];
 
 if (action === "lint") {
-  const result = commandResult("npx", ["supabase", "db", "lint", "--schema", "public,private", "--fail-on", "error", "--workdir", QA_PROJECT_ROOT], env);
+  const result = commandResult("npx", ["supabase", "db", "lint", "--schema", "public,private", "--fail-on", "error", "--workdir", QA_PROJECT_ROOT, "--output-format", "json"], env);
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);
   process.exit(result.status ?? 1);
@@ -78,9 +78,9 @@ if (importerStatus !== 0 || importer.error) {
       const source = readFileSync(resolve(testDirectory, file), "utf8");
       return sum + Number(source.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0);
     }, 0);
-    if (files.length !== 10 || plannedAssertions !== 510) {
+    if (files.length !== 15 || plannedAssertions !== 866) {
       emitQaDiagnostic({ group: "database_pgtap", substage: "inventory", status: "failed", name: "pgTAP inventory",
-        discoveredTests: 510, executedTests: 0, passedTests: 0, failedTests: 1, notStartedTests: 510,
+        discoveredTests: 866, executedTests: 0, passedTests: 0, failedTests: 1, notStartedTests: 866,
         failedTestIds: ["PGTAP-INVENTORY"], failureCategory: "setup_error" });
       process.exitCode = 1;
     } else {
@@ -92,7 +92,7 @@ if (importerStatus !== 0 || importer.error) {
         const pgtapStarted = Date.now();
         // The isolated-project guard above verifies the marker, service ports, project identity,
         // and exact database container before this rollback-only SQL is streamed to psql.
-        const result = commandResult("docker", ["exec", "-i", QA_CONTAINER, "psql", "--no-psqlrc", "--set=ON_ERROR_STOP=1", "--no-password", "--username=postgres", "--dbname=postgres"], env, 600_000, sqlSource);
+        const result = commandResult("docker", ["exec", "-i", QA_CONTAINER, "psql", "--no-psqlrc", "--set=ON_ERROR_STOP=1", "--set=VERBOSITY=verbose", "--no-password", "--username=postgres", "--dbname=postgres"], env, 600_000, sqlSource);
         const pgtapDurationMs = Date.now() - pgtapStarted;
         const status = result.status ?? 1;
         const diagnostic = parsePgTapResult({
@@ -101,6 +101,7 @@ if (importerStatus !== 0 || importer.error) {
           output: outputOf(result) + (result.error?.code ? "\n" + String(result.error.code) : ""),
           exitCode: status,
           signal: result.signal ?? undefined,
+          processErrorCode: result.error?.code,
         });
         emitQaDiagnostic({ ...diagnostic, duration_ms: pgtapDurationMs });
         diagnosticRecords.push({ diagnostic, processStatus: status, processError: Boolean(result.error) });
@@ -108,7 +109,7 @@ if (importerStatus !== 0 || importer.error) {
       }
       // A clean process exit is insufficient. The complete expected TAP inventory
       // must have emitted and passed every assertion exactly once.
-      const aggregate = aggregatePgTapDiagnostics(diagnosticRecords, 10, 510);
+      const aggregate = aggregatePgTapDiagnostics(diagnosticRecords, 15, 866);
       if (aggregate.status !== "passed") failed = true;
       if (failed) process.exitCode = 1;
     }

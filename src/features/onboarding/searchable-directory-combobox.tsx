@@ -245,7 +245,7 @@ export function SearchableDirectoryCombobox({
               {results.map((option, index) => (
                 <button
                   aria-selected={index === activeIndex}
-                  className={`flex min-h-14 w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary ${index === activeIndex ? "bg-violet-50" : "hover:bg-slate-50"}`}
+                  className={`flex min-h-14 w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary ${index === activeIndex ? "bg-brand-pale" : "hover:bg-slate-50"}`}
                   id={`${listId}-option-${index}`}
                   key={option.id}
                   onClick={() => select(option)}
@@ -265,13 +265,13 @@ export function SearchableDirectoryCombobox({
                   </span>
                 </button>
               ))}
-              {nextOffset !== null && <button className="min-h-11 w-full rounded-xl px-3 text-sm font-semibold text-brand-primary-contrast hover:bg-violet-50" onClick={loadMore} type="button">Load more institutions</button>}
+              {nextOffset !== null && <button className="min-h-11 w-full rounded-xl px-3 text-sm font-semibold text-brand-primary-contrast hover:bg-brand-pale" onClick={loadMore} type="button">Load more institutions</button>}
             </>
           )}
           {otherOptionLabel && (
             <button
               aria-selected={activeIndex === results.length}
-              className={`flex min-h-12 w-full items-center rounded-xl px-3 text-left text-sm font-semibold text-brand-primary-contrast focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary ${activeIndex === results.length ? "bg-violet-50" : "hover:bg-violet-50"}`}
+              className={`flex min-h-12 w-full items-center rounded-xl px-3 text-left text-sm font-semibold text-brand-primary-contrast focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary ${activeIndex === results.length ? "bg-brand-pale" : "hover:bg-brand-pale"}`}
               id={`${listId}-option-${results.length}`}
               onClick={() => { onOtherSelect?.(query.trim() || inputValue.trim()); setOpen(false); }}
               onMouseEnter={() => setActiveIndex(results.length)}

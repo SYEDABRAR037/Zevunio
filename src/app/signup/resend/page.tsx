@@ -1,8 +1,9 @@
 import { cookies } from "next/headers";
 import { AuthCard } from "@/features/auth/auth-card";
+import { noIndexMetadata } from "@/lib/seo/no-index-metadata";
 import { AuthForm } from "@/features/auth/auth-form";
 
-export const metadata = { title: "Resend confirmation" };
+export const metadata = noIndexMetadata("Resend confirmation");
 
 export default async function ResendSignupConfirmationPage() {
   const cookieStore = await cookies();

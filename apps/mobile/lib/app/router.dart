@@ -7,6 +7,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/repository.dart';
 import '../features/access/access_gate.dart';
 import '../features/auth/auth_screens.dart';
+import '../features/ambassadors/ambassador_repository.dart';
+import '../features/ambassadors/campus_ambassador_screen.dart';
+import '../config/app_config.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/notifications/notification_screens.dart';
 import '../features/opportunities/opportunity_screens.dart';
@@ -15,6 +18,7 @@ import '../features/onboarding/onboarding_screen.dart';
 import '../features/profile/profile_screens.dart';
 import '../features/referrals/referral_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/privacy/privacy_screen.dart';
 import '../features/verification/verification_screen.dart';
 import 'shell.dart';
 
@@ -72,7 +76,10 @@ GoRouter createRouter(ZevunioRepository repository) {
           path == '/forgot-password' ||
           path == '/email-confirmation' ||
           path == '/reset-password';
-      if (!authenticated && !authPath) return '/welcome';
+      final publicTrackingEntry = path.startsWith('/g/');
+      if (!authenticated && !authPath && !publicTrackingEntry) {
+        return '/welcome';
+      }
       if (authenticated &&
           (path == '/welcome' ||
               path == '/login' ||
@@ -99,8 +106,21 @@ GoRouter createRouter(ZevunioRepository repository) {
             mode: AuthMode.signup,
             referralCode:
                 state.uri.queryParameters['ref'] ?? extra['ref'] as String?,
+            trackingCode:
+                state.uri.queryParameters['ambassador'] ??
+                extra['ambassador'] as String?,
           );
         },
+      ),
+      GoRoute(
+        path: '/g/:code',
+        builder: (_, state) => CampusAmbassadorTrackingEntry(
+          repository: AmbassadorRepository(
+            repository.client,
+            AppConfig.fromBuild,
+          ),
+          code: state.pathParameters['code'] ?? '',
+        ),
       ),
       GoRoute(
         path: '/forgot-password',
@@ -171,6 +191,15 @@ GoRouter createRouter(ZevunioRepository repository) {
             path: '/profile',
             builder: (_, _) => ProfileScreen(repository: repository),
           ),
+          GoRoute(
+            path: '/ambassadors',
+            builder: (_, _) => CampusAmbassadorScreen(
+              repository: AmbassadorRepository(
+                repository.client,
+                AppConfig.fromBuild,
+              ),
+            ),
+          ),
         ],
       ),
       GoRoute(
@@ -206,6 +235,13 @@ GoRouter createRouter(ZevunioRepository repository) {
         builder: (_, _) => MySubmissionsScreen(repository: repository),
       ),
       GoRoute(path: '/settings', builder: (_, _) => SettingsScreen()),
+      GoRoute(
+        path: '/settings/privacy',
+        builder: (_, _) => PrivacyScreen(
+          repository: SupabasePrivacyRequestRepository(repository.client),
+          accountEmail: repository.client.auth.currentUser?.email,
+        ),
+      ),
     ],
   );
 }

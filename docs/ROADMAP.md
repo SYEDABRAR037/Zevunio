@@ -1,5 +1,9 @@
 # Zevunio roadmap
 
+## Phase 9A–9C privacy/security implementation preparation
+
+After the accepted Phase 9D hosted QA checkpoint, Phase 9 source adds gated export/erasure primitives, signed-proxy context for public credential rate limiting, ClamAV health/scan-before-Storage integration behind an explicit scanner flag, CSP candidate centralization, safe operational context filtering, deployment image configuration and Android release-signing guards. The latest tombstone-order migration is still pending hosted SQL execution. Durable erasure actions, quarantine persistence/cleanup, backup/restore, production ingress, monitoring, CSP enforcement and owner/legal decisions remain release blockers. See [PRIVACY_SECURITY_APPROVAL_REGISTER.md](PRIVACY_SECURITY_APPROVAL_REGISTER.md) and [PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md](PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md).
+
 This roadmap is a proposed sequence. Each phase should have acceptance criteria and security review before release.
 
 ## Phase 1 — Foundation (complete)
@@ -133,7 +137,7 @@ Phase 4 is a local implementation milestone. It does not complete organiser publ
 - Complete legal/privacy review, under-18 policy, malware scanning decision, upload and account-erasure cleanup, and operational scheduling before real identity documents or profile photos are accepted.
 
 ## Phase 8 — Mobile applications
-- Flutter Android and iOS client source and the shared-backend contract are implemented. Android has six passing independent synthetic native scenarios and 13 passing unit/widget/contract tests. The latest clean isolated runner passed 14/15, including all 47 Playwright tests. Its only failure is the 50,000-opportunity keyword-performance request (`57014`). Full Xcode and Simulator testing remain blocked; the current check found about 4 GiB free. Phase 8.1 is incomplete and Phase 9 has not started.
+- Flutter Android and iOS client source and the shared-backend contract are implemented. Historical Android checks include six synthetic native scenarios and 13 unit/widget/contract tests; they do not establish current native acceptance. The current hosted Phase 9D acceptance is recorded below and does not replace native device testing. Phase 8.1 remains incomplete, and iOS Simulator/runtime validation remains an open gate.
 
 ## Phase 8.2 — Organiser approval alerts and communication (local implementation validated, external delivery disabled)
 
@@ -188,14 +192,14 @@ The Flutter student app in `apps/mobile` shares the existing Supabase backend. H
 
 ### Phase 8.1E — Security, accessibility and full regression (incomplete)
 
-The 2026-12-29 source review added same-origin checks to cookie-authenticated student and organisation verification uploads, private no-store handling for additional authenticated routes, and baseline browser security headers. A later source-level correction made empty and malformed Authorization headers distinct from absent headers, preventing cookie fallback. Five stateless parser/Origin tests, repository lint, strict typecheck, webpack build and npm audit passed. Five browser security cases are present but were not executed. Docker inspection confirmed QA service ports are published to IPv4 and IPv6 wildcard addresses, but no binding change was made. The preserved QA marker and credentials remain unavailable as readable File Provider contents, and no marker replacement was created. No QA database was contacted or reset. Accessibility scans, complete browser/database regression and native assistive-technology testing remain outstanding. Phase 8.1 is not complete and Phase 9 has not started. See the [Phase 8.1E report](PHASE_8_1E_SECURITY_ACCESSIBILITY_REPORT.md).
+The 2026-12-29 source review added same-origin checks to cookie-authenticated student and organisation verification uploads, private no-store handling for additional authenticated routes, and baseline browser security headers. A later source-level correction made empty and malformed Authorization headers distinct from absent headers, preventing cookie fallback. This is a historical checkpoint: workflow #17 later passed hosted database/API/browser QA for the Phase 9D branch, while Phase 8.1 native acceptance and production security/accessibility gates remain open. The earlier notes about unreadable local QA files and unexecuted browser cases describe that source review, not the current hosted result. See the [Phase 8.1E report](PHASE_8_1E_SECURITY_ACCESSIBILITY_REPORT.md).
 
 
 #### Phase 8.1E hosted QA follow-up
 
 The manual GitHub Actions workflow `.github/workflows/zevunio-qa.yml` has been prepared for independent synthetic web/backend regression on a standard `ubuntu-24.04` runner. It is scoped to `feature/phase-8-flutter-mobile-app`, uses public-data-only mode, verifies loopback Docker binding before startup, has no production secrets or artifact uploads, and excludes the large opportunity performance benchmark.
 
-The workflow has not been dispatched or executed in this work session. Hosted migration, SQL, REST/Storage, worker, Playwright, CSP and accessibility results remain pending. Phase 8.1 is not declared complete. Native Android acceptance and iOS testing remain separate unfinished work. Phase 9 has not started.
+Historical note: this workflow had not been dispatched at the time of that earlier checkpoint. Hosted migration, SQL, REST/Storage, worker, Playwright and build checks were subsequently accepted by workflow #17 for the Phase 9D commit, documented in the current checkpoint below. This does not close Phase 8.1 native Android/iOS acceptance or public-launch gates.
 
 ## Hosted QA follow-up after diagnostic corrections
 
@@ -205,7 +209,7 @@ A source-confirmed REST setup defect was corrected. The test parsed JSON from `s
 
 Diagnostics now retain Playwright failure rows when a report is normalized more than once, keep a failed child-process exit as a failure, separate parent group totals from substage rows, and print an allowlisted summary to the hosted job log. The notification test emits a safe stage marker for worker execution, Mailpit API response, receipt matching, or persisted delivery verification. Database diagnostics distinguish the importer, per-file pgTAP execution, assertion IDs, SQLSTATE, and commands that did not run. The current per-file command is documented by Supabase and each selected test is transaction-rolled back by the CLI. These reporting changes preserve the SQL assertion files and do not alter database access controls.
 
-A lightweight local source test set passed 51 of 51 checks, grouped as 21 diagnostics, 5 request-header, 14 review-communications/provider, and 11 QA-isolation tests. Syntax checks passed for the five changed `.mjs` modules. This does not validate a database, REST/Storage, notification delivery, or browser behavior. Exact runtime causes for the database, NOTIFY-004, and Playwright failures remain unknown until a new hosted run executes the diagnostic changes. Phase 8.1 remains incomplete and Phase 9 has not started.
+A lightweight local source test set passed 51 of 51 checks, grouped as 21 diagnostics, 5 request-header, 14 review-communications/provider, and 11 QA-isolation tests. Syntax checks passed for the five changed `.mjs` modules. This did not validate a database, REST/Storage, notification delivery, or browser behavior at that earlier checkpoint. Workflow #17 later closed the recorded Phase 9D hosted defects. Phase 8.1 native acceptance and production readiness remain incomplete.
 
 The next action is one manual run of the existing workflow against the corrected branch head. Do not launch duplicate runs. Review its safe job-log and job-summary details before changing database, notification, or browser behavior.
 
@@ -213,5 +217,66 @@ The next action is one manual run of the existing workflow against the corrected
 
 The preceding pending-run note is superseded by workflow [#9](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52667396623) on commit `770b6d44889b10867b2e11d563073bf17256458c`. Full hosted web/backend QA passed 20/20 groups and 60/60 Playwright tests. All 510/510 SQL pgTAP assertions passed; REST/Storage passed 46/46, institution import 3/3, notifications 5/5, review communication 14/14, auth-header 5/5, and QA-isolation 11/11. Hosted web/backend regression is complete for this source commit.
 
-Phase 8.1 mobile acceptance remains open. Local Flutter analysis and 36 unit/widget/contract tests passed, and the Android debug APK built. No Android device was attached or launched, no authenticated native workflow or web/mobile synchronization ran, and the picker ANR was not investigated. Full Xcode/iOS Simulator and native accessibility tests remain unavailable. Do not start Phase 9 production implementation until the owner directs the remaining acceptance and launch gates. Phase 10 collaboration and Phase 11 communities remain deferred.
+Phase 8.1 mobile acceptance remains open. At this checkpoint, local Flutter analysis and 36 unit/widget/contract tests passed and the Android debug APK built, while authenticated native workflows, web/mobile synchronization, and iOS Simulator/native accessibility tests remained outstanding. The owner later authorized Phase 9D work. Workflow #17 is web/backend hosted evidence and does not satisfy these native or production launch gates. Phase 10 collaboration and Phase 11 communities remain deferred.
 
+
+## Current hosted acceptance checkpoint
+
+The full isolated hosted workflow [#17](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53072730755) passed against `feature/phase-9d-campus-ambassador` at `a4b81ed89dd675bfba33d53030953d17fc6fa7be`: 21/21 groups, 771/771 pgTAP assertions, 67/67 browser tests, 129/129 Phase 9D foundation assertions, 56/56 recognition assertions, 37/37 privacy assertions, 46/46 REST/Storage checks and 5/5 notification tests. Database lint, strict TypeScript, production build and dependency audit passed. Hosted Phase 9D database/API/browser acceptance is complete for this commit. Native, privacy, production-security and operational gates remain open; no features or production providers were activated.
+
+## Phase 9A–9C — Production readiness and launch preparation (source preparation in progress)
+
+The 2026-12-31 source checkpoint adds a web and Flutter privacy center, authenticated data-access/deletion request intake, administrator review status, public account-deletion instructions, legal-information drafts, a fail-closed production configuration validator and operational/release checklists. A request does not erase an account. There is no data export, complete deletion executor, backup tombstone replay, completion notice, legal contact or store-compliant deletion acceptance. Adult-only policy and all production media/provider/ambassador gates remain unchanged.
+
+The current source inventory is 71 migrations, 14 SQL test files and 771 pgTAP assertions. Workflow #17 executed and passed that full SQL inventory and the current Phase 9D browser/API chain. Phase 8.1 Android/iOS runtime, production privacy/security and launch operations remain separate open gates. See [PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md](PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md) and [RELEASE_BLOCKERS.md](RELEASE_BLOCKERS.md).
+
+## Phase 9D — Campus Ambassador and campus growth foundation (hosted QA accepted; activation gated)
+
+The Campus Ambassador programme is an optional growth module. It must not delay the initial website or Android release while Phase 8 native acceptance and production readiness remain separate gates. Hosted Android emulator troubleshooting is deferred by owner direction. Future device acceptance should use an authorized physical Android device and synthetic backend. iOS acceptance remains incomplete.
+
+### 9D.1 — Programme foundations (hosted QA passed)
+
+- Added a forward-only private-schema foundation for programme definitions, cohorts, versioned terms/conduct policies, canonical verified-campus capacity, applications, immutable review history and scoped memberships.
+- Added public landing, verified-student application/status, administrator setup/review, lifecycle, campus-capacity and membership controls. Draft text is persisted before submission and the exact submitted text is reviewed.
+- Eligibility derives from current Auth/account state, student role, current approved verification, reviewer-approved canonical institution and academic snapshots, the provisional adult-pilot acknowledgement, and account/student restrictions. Campus is never selected from a browser claim.
+- Intake defaults to disabled in a private feature flag. No public or administrator-facing RPC enables it. Decision operations are row-locked, capacity-aware, audited and notification-deduplicated. Selection creates only programme-scoped training-pending membership.
+- Workflow #17 applied the complete current migration chain in isolated hosted QA and passed all 129 Phase 9D foundation assertions. Applications remain disabled until separate policy and pilot authorization.
+
+See [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md) for evidence, native acceptance gaps and next steps. Hosted acceptance does not authorize recruitment or flag activation.
+
+### 9D.2 — ambassador workspace source implementation
+
+Source includes student training and knowledge checks, administrator training review, a membership-gated ambassador dashboard, campaign discovery, admin campaign/task/resource controls, task drafts/submission/review history, in-app event notifications and a notification preference. The current migration/API/browser scope passed in workflow #17. Applications, campaigns and tasks remain disabled by default. Administrator controls currently require the platform administrator role; delegated programme-staff permissions remain a pre-pilot blocker. Deadline reminder scheduling and programme announcements are also pending.
+
+### 9D.3 — Growth, attribution and Campus Impact Score (hosted QA passed; activation gated)
+
+Source adds private opaque ambassador/campaign tracking links, aggregate daily landing-request counts, single-level association to the existing Phase 7.1 referral row, local QR images, student and administrator growth pages, referral-status and campaign/date filters, suppression-aware aggregate export, and a separate versioned Campus Impact Score ledger with idempotent awards and compensating reversals. Workflow #17 accepted the full hosted chain, including the relevant database/API/browser tests. Tracking and score flags remain false by default. This is not a second referral system and does not award duplicate Z Points. See [CAMPUS_AMBASSADOR_ARCHITECTURE.md](CAMPUS_AMBASSADOR_ARCHITECTURE.md) and [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md).
+
+### 9D.4 — Recognition and partnerships (hosted QA passed; public use gated)
+
+Source adds versioned achievement definitions and award history, reviewed completion requests, honorary certificate policy/request/review/revocation and owner-scoped PDF downloads with a private qualifying-evidence snapshot, opt-in alias leaderboards with five-member suppression, private resource provenance/rights and campaign-scoped reads, and a private partnership proposal/review/authorization lifecycle. Workflow #17 passed all 56 recognition assertions and the complete hosted browser suite. New gates remain default-off, and an ordinary application role cannot change them. No real credential, leaderboard, resource distribution, recruitment, external communication or partnership claim is authorized. Public certificate lookup still requires trusted ingress IP normalization, and PDF QR embedding is deferred because token plaintext is not retained. See [CAMPUS_AMBASSADOR_RECOGNITION.md](CAMPUS_AMBASSADOR_RECOGNITION.md) and [PHASE_9D_CONTINUATION_CHECKLIST.md](PHASE_9D_CONTINUATION_CHECKLIST.md).
+
+### 9D.5 — Flutter ambassador integration (hosted backend passed; native acceptance pending)
+
+Flutter source now integrates ambassador applications and membership status, training, campaigns, tasks and review state, growth tracking links and local QR, suppressed aggregate metrics, Impact Score, achievements, certificates and appeals, leaderboard consent, approved resources and partnership proposals. A public invite deep link resolves before signup through the existing anonymous RPC grant, then passes untrusted referral and tracking hints to the existing Auth trigger. A bearer-only mobile certificate route uses the owner-scoped RPC and no-store responses. No administrator review screen or database migration was added to mobile.
+
+Workflow #17 passed the hosted database/API/browser scope, but did not run Flutter on Android or iOS. Native application installation, callbacks, image-picker/upload, account switching, persisted web/mobile synchronization, TalkBack/VoiceOver and native performance remain unverified. Existing programme and growth feature gates remain disabled until separately authorized. Do not treat hosted web results as approval to recruit ambassadors, distribute resources, publish partnerships, issue public credentials, or activate tracking. See [the Phase 9D continuation checklist](PHASE_9D_CONTINUATION_CHECKLIST.md) for exact open items.
+
+### 9D.6 — Security, privacy and mobile acceptance (planned)
+
+Complete consolidated database, API, browser, Android and iOS security/accessibility testing, account erasure, retention, incident response and production operations review.
+
+### 9D.7 — Controlled pilot preparation (planned)
+
+Prepare a limited, explicitly approved pilot only after programme-scoped staff permissions, terms, support, appeals, privacy and operational requirements pass. All feature flags stay disabled before specific owner approval.
+
+Do not collect private classmate information, create incentivized ratings, or enable live recruitment before documented gates pass. Phase 10 and Phase 11 remain deferred.
+
+
+## Master launch checkpoint — workflow #19 and synthetic privacy work
+
+Workflow [#19](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53099311706) passed the complete hosted synthetic web/backend inventory at `eaf1578e5d2bd6d69c5fde054e39fde66c0c676a` (21/21 groups, 771/771 SQL diagnostics, 67/67 browser, 46/46 REST/Storage, 5/5 notification checks, lint, migration validation, strict TypeScript, production build and audit). Newer source changes require a later full run; the accepted result is not transferred to later commits.
+
+The owner has selected website and Android as the first release targets, hosted Android emulators, free-first resources, Jade preservation, and synthetic-only implementation defaults. iOS is a later milestone. The support email remains undecided. No legal or public-launch approval was given.
+
+Synthetic-only server lifecycle contracts now cover personal export, resumable erasure, quarantine scanning and recovery verification. Their persistence, routes, private Storage integration, scanner operations and restore adapters remain absent. Production gates stay disabled. See [PRODUCTION_DATA_INVENTORY_AND_ERASURE.md](PRODUCTION_DATA_INVENTORY_AND_ERASURE.md) and [RELEASE_BLOCKERS.md](RELEASE_BLOCKERS.md). Optional collaboration/community features remain deferred while launch blockers are addressed.

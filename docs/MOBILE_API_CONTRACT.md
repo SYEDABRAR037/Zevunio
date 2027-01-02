@@ -15,6 +15,25 @@ Auth registration, confirmation, resend, sign-in, recovery and session refresh u
 
 Search uses `search_opportunities` with bounded page sizes and offsets. The app displays returned recommendation explanations and self-assessment warnings without claiming that self-reported skills are verified.
 
+## Campus Ambassador mobile integration
+
+Authenticated workspace operations call the existing Campus Ambassador RPCs with the user's Supabase session. Membership, role, training, campaign, assignment, recognition, consent, resource and proposal permissions remain database-enforced. The client checks that the account identity did not change while an authenticated request was in flight.
+
+The public Flutter entry at `/g/{tracking_code}` calls the existing anonymous-enabled `resolve_campus_ambassador_tracking_link` RPC. It accepts only the opaque 36-character lower-case code and same-app destinations. Resolution is public and does not authorize programme access. Signup referral and tracking hints remain untrusted. The Auth trigger rechecks eligibility and writes attribution. Account switching during resolution invalidates the response.
+
+The development custom-scheme path is `zevunio-dev://invite/g/{tracking_code}`. Android has a matching host/path intent filter, while the existing auth callback remains `zevunio-dev://auth/callback`. The filter and router have source validation only. Native cold-start/warm-start behavior is untested, and production HTTPS Android App Links/iOS Universal Links still require an approved domain and association-file verification.
+
+### `GET /api/mobile/ambassadors/certificates/{id}`
+
+- Auth: `Authorization: Bearer <Supabase access token>`. Cookie-only requests are not accepted.
+- The route validates the access token through Supabase Auth and invokes `my_campus_ambassador_certificate_pdf_data` with the caller's user-scoped client. The RPC decides ownership and issued status.
+- Success: a bounded PDF response with `Cache-Control: private, no-store` and an attachment filename.
+- Failure: 401 for missing/invalid identity, 404 for invalid, absent or non-owned certificates, and 503 for upstream or response-validation failures.
+- Network operations have a 10-second abort deadline that composes with the caller's cancellation signal.
+- The route contains no service-role client or cross-account lookup. Mobile currently opens the platform share sheet with the returned bytes. Device share behavior has not been validated in this checkpoint.
+
+The new endpoint requires no migration and does not issue or verify certificates. Issue, revoke and appeal decisions remain in the reviewed database workflow.
+
 ## Existing multipart routes used by mobile
 
 ### `POST /api/verification/student`

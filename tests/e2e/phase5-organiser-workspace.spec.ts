@@ -131,7 +131,7 @@ test("verified organisation owner sees scoped metrics, manages a draft and creat
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "selected file is not a readable image" })).toBeVisible();
   await page.getByRole("button", { name: "Back" }).click();
-  const syntheticPoster = await sharp({ create: { width: 320, height: 180, channels: 3, background: "#7165E8" } }).png().toBuffer();
+  const syntheticPoster = await sharp({ create: { width: 320, height: 180, channels: 3, background: "#0C6B5B" } }).png().toBuffer();
   await page.getByLabel("Opportunity poster or cover image (optional)").setInputFiles({
     name: "synthetic-poster.png", mimeType: "image/png", buffer: syntheticPoster,
   });

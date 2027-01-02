@@ -92,13 +92,43 @@ export async function processVerificationCleanupJob(admin, job) {
   return { completed: 1, retried: 0, abandoned: 0 };
 }
 
+const QUARANTINE_BUCKET = "zevunio-document-quarantine";
+const QUARANTINE_PATH = /^pending\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.jpg$/i;
+
+/** Remove only an opaque quarantine object claimed by the database cleanup lease. */
+export async function processDocumentQuarantineCleanupJob(admin, job) {
+  const valid = job && typeof job.item_id === "string" && typeof job.claim_token === "string"
+    && QUARANTINE_PATH.test(job.object_path);
+  let success = false;
+  if (valid) {
+    try {
+      if (await storageObjectExists(admin, QUARANTINE_BUCKET, job.object_path)) {
+        const { error } = await admin.storage.from(QUARANTINE_BUCKET).remove([job.object_path]);
+        if (error || await storageObjectExists(admin, QUARANTINE_BUCKET, job.object_path)) throw new Error("quarantine_delete_unconfirmed");
+      }
+      success = true;
+    } catch {
+      success = false;
+    }
+  }
+  if (!valid) return { completed: 0, retried: 0, abandoned: 1 };
+  const { data, error } = await admin.rpc("finish_document_quarantine_cleanup", {
+    p_id: job.item_id,
+    p_claim_token: job.claim_token,
+    p_success: success,
+  });
+  if (error || data !== true) return { completed: 0, retried: success ? 0 : 1, abandoned: 1 };
+  return success ? { completed: 1, retried: 0, abandoned: 0 } : { completed: 0, retried: 1, abandoned: 0 };
+}
+
 export async function runVerificationMaintenance(admin = createLocalMaintenanceClient()) {
   const { data: expiredCount, error: expiryError } = await admin.rpc("expire_verifications");
   if (expiryError) throw new Error("Could not expire stale approvals.");
   const { data: staleReservationCount, error: reservationsError } = await admin.rpc("schedule_stale_verification_upload_cleanup");
   if (reservationsError) throw new Error("Could not schedule abandoned verification uploads.");
 
-  const totals = { expiredVerifications: expiredCount ?? 0, staleReservations: staleReservationCount ?? 0, deletedObjects: 0, retryScheduled: 0, leaseRecoveryRequired: 0 };
+  const totals = { expiredVerifications: expiredCount ?? 0, staleReservations: staleReservationCount ?? 0, deletedObjects: 0, retryScheduled: 0, leaseRecoveryRequired: 0,
+    quarantineDeleted: 0, quarantineRetryScheduled: 0 };
   for (let batch = 0; batch < 4; batch += 1) {
     const { data: jobs, error } = await admin.rpc("claim_verification_document_cleanup", { p_limit: 25 });
     if (error) throw new Error("Could not claim due verification cleanup jobs.");
@@ -107,6 +137,17 @@ export async function runVerificationMaintenance(admin = createLocalMaintenanceC
     for (const result of results) {
       totals.deletedObjects += result.completed;
       totals.retryScheduled += result.retried;
+      totals.leaseRecoveryRequired += result.abandoned;
+    }
+  }
+  for (let batch = 0; batch < 4; batch += 1) {
+    const { data: jobs, error } = await admin.rpc("claim_document_quarantine_cleanup", { p_limit: 25 });
+    if (error) throw new Error("Could not claim due quarantine cleanup jobs.");
+    if (!jobs?.length) break;
+    const results = await Promise.all(jobs.map((job) => processDocumentQuarantineCleanupJob(admin, job)));
+    for (const result of results) {
+      totals.quarantineDeleted += result.completed;
+      totals.quarantineRetryScheduled += result.retried;
       totals.leaseRecoveryRequired += result.abandoned;
     }
   }

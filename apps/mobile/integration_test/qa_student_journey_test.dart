@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -222,6 +223,39 @@ Future<Uri> _resolveCallback(Uri verifyLink) async {
   }
 }
 
+// Profile completion and referrals use lazy ListViews with long chip lists.
+// Select the outer vertical scrollable, not a nested editable-text scrollable.
+Finder _pageListScrollable() => find
+    .descendant(
+      of: find.byType(ListView).first,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Scrollable &&
+            widget.axisDirection == AxisDirection.down,
+      ),
+    )
+    .first;
+
+Future<void> _revealListItem(
+  WidgetTester tester,
+  Finder target, {
+  double delta = 300,
+}) async {
+  await dismissQaKeyboard(tester);
+  final scrollable = _pageListScrollable();
+  expect(scrollable, findsOneWidget);
+  if (target.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      target,
+      delta,
+      scrollable: scrollable,
+      maxScrolls: 80,
+    );
+  }
+  expect(target, findsOneWidget);
+  await tester.ensureVisible(target);
+  await tester.pump();
+}
+
 Future<void> _enterField(
   WidgetTester tester,
   String label,
@@ -230,9 +264,19 @@ Future<void> _enterField(
   final field = find.byWidgetPredicate(
     (widget) => widget is TextField && widget.decoration?.labelText == label,
   );
+  await _revealListItem(tester, field);
   expect(field, findsOneWidget, reason: 'profile field $label');
-  await tester.ensureVisible(field);
+  // The owning profile screen keeps these controllers alive even when
+  // the Android IME resizes the viewport and ListView unmounts a field.
+  // Capture the controller before the actual text-input interaction.
+  final controller = tester.widget<TextField>(field).controller;
+  if (controller == null) {
+    fail('Missing profile field controller: $label');
+  }
   await tester.enterText(field, value);
+  expect(controller.text, value, reason: 'entered profile field: $label');
+  await dismissQaKeyboard(tester);
+  expect(controller.text, value, reason: 'retained profile field: $label');
 }
 
 Future<void> _waitForQaFinder(
@@ -349,35 +393,40 @@ void main() {
             widget is TextField &&
             widget.decoration?.labelText == 'College or institution *',
       );
+      // This fixture exists in both local and public-data-only hosted QA.
       final authenticatedInstitutionRows = await Supabase.instance.client.rpc(
         'search_colleges',
         params: {
-          'p_query': 'Army Institute of Technology',
+          'p_query': 'Example Fictional Institute',
           'p_limit': 12,
           'p_offset': 0,
         },
       );
-      final authenticatedAitMatches = (authenticatedInstitutionRows as List)
+      final authenticatedFixtureMatches = (authenticatedInstitutionRows as List)
           .whereType<Map>()
-          .where((row) => row['name'] == 'Army Institute of Technology')
+          .where(
+            (row) =>
+                row['name'] == 'Example Fictional Institute' &&
+                row['id'] == '20000000-0000-4000-8000-000000000001',
+          )
           .length;
       expect(
-        authenticatedAitMatches,
+        authenticatedFixtureMatches,
         1,
-        reason: 'authenticated reference directory search must include AIT',
+        reason: 'authenticated reference directory search must include the seeded institution',
       );
-      await tester.enterText(institutionSearch, 'Army Institute of Technology');
+      await tester.enterText(institutionSearch, 'Example Fictional Institute');
       await tester.pump(const Duration(milliseconds: 350));
       final institutionOption = find.widgetWithText(
         ListTile,
-        'Army Institute of Technology',
+        'Example Fictional Institute',
       );
       await _waitForQaFinder(
         tester,
         institutionOption,
         timeout: const Duration(seconds: 20),
         reason:
-            'The authenticated college search returned $authenticatedAitMatches exact AIT row(s), but the native picker did not render the institution result.',
+            'The authenticated college search returned $authenticatedFixtureMatches exact synthetic institution row(s), but the native picker did not render the institution result.',
       );
       await captureQaScreen(tester, 'journey-institution-search');
       expect(institutionOption, findsWidgets);
@@ -486,7 +535,10 @@ void main() {
           )
           .eq('user_id', currentUserId)
           .single();
-      expect(claimed['college_id'], isNotNull);
+      expect(
+        claimed['college_id'],
+        '20000000-0000-4000-8000-000000000001',
+      );
       expect(claimed['course_id'], isNotNull);
       expect(claimed['branch_id'], isNotNull);
       expect(claimed['academic_year'], 1);
@@ -517,7 +569,49 @@ void main() {
         reason:
             'the selected synthetic verification image preview did not appear',
       );
-      await tester.tap(find.text('Submit for review'));
+      // The Android plugin can rewrite the filename during resizing.
+      // Validate the actual picked document preview instead. The host also
+      // verifies that its isolated media category contains exactly one file.
+      final documentPreview = find.byWidgetPredicate(
+        (widget) => widget is Image && widget.image is FileImage,
+      );
+      await _waitForQaFinder(
+        tester,
+        documentPreview,
+        timeout: const Duration(seconds: 20),
+        reason: 'the synthetic document preview must render',
+      );
+      expect(documentPreview, findsOneWidget);
+      final file = (tester.widget<Image>(documentPreview).image as FileImage)
+          .file;
+      final codec = await ui.instantiateImageCodec(await file.readAsBytes());
+      final frame = await codec.getNextFrame();
+      try {
+        expect(frame.image.width, 640);
+        expect(frame.image.height, 420);
+        final pixels = await frame.image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        expect(pixels, isNotNull);
+        final rgba = pixels!;
+        // Sample flat regions well away from anti-aliased edges. This
+        // distinguishes the document fixture from the profile fixture even
+        // if the platform recompresses it.
+        for (final sample in const [
+          (10, 210, 245, 250, 248),
+          (320, 80, 255, 255, 255),
+          (90, 100, 33, 184, 137),
+        ]) {
+          final offset = (sample.$2 * 640 + sample.$1) * 4;
+          expect(rgba.getUint8(offset), closeTo(sample.$3, 12));
+          expect(rgba.getUint8(offset + 1), closeTo(sample.$4, 12));
+          expect(rgba.getUint8(offset + 2), closeTo(sample.$5, 12));
+        }
+      } finally {
+        frame.image.dispose();
+        codec.dispose();
+      }
+      await tapVisibleQa(tester, find.text('Submit for review'));
       await _waitForQaFinder(
         tester,
         find.text('Check verification status'),
@@ -557,7 +651,10 @@ void main() {
           )
           .eq('user_id', currentUserId)
           .single();
-      expect(approvedAcademic['verified_college_id'], isNotNull);
+      expect(
+        approvedAcademic['verified_college_id'],
+        '20000000-0000-4000-8000-000000000001',
+      );
       expect(approvedAcademic['verified_course_id'], isNotNull);
       expect(approvedAcademic['verified_branch_id'], isNotNull);
       expect(approvedAcademic['verified_academic_year'], 1);
@@ -573,16 +670,38 @@ void main() {
 
       // First verify that the mandatory server-backed gate rejects an empty
       // submission. No profile field is made optional by this journey.
-      await tester.tap(find.text('Save and continue'));
-      await tester.pump();
-      expect(
-        find.textContaining('Complete every required field'),
-        findsOneWidget,
+      final saveProfile = find.widgetWithText(
+        FilledButton,
+        'Save and continue',
       );
-      await tester.tap(find.byType(InkWell).first);
+      await _revealListItem(tester, saveProfile);
+      await tapVisibleQa(tester, saveProfile);
+      await tester.pump();
+      final requiredError = find.textContaining('Complete every required field');
+      await _revealListItem(tester, requiredError, delta: -180);
+      expect(requiredError, findsOneWidget);
+      expect((await repository.accessState()).profileComplete, isFalse);
+      expect((await repository.accessState()).canDiscover, isFalse);
+
+      // Scroll back to the specific avatar control, never an arbitrary InkWell.
+      final photoButton = find.ancestor(
+        of: find.byType(CircleAvatar),
+        matching: find.byType(InkWell),
+      );
+      await _revealListItem(tester, photoButton, delta: -300);
+      await tapVisibleQa(tester, photoButton);
       await _postStage('profile_picker_open');
       await _waitForStage('profile_photo_selected');
-      await tester.pump();
+      final selectedAvatar = find.byWidgetPredicate(
+        (widget) => widget is CircleAvatar && widget.backgroundImage is FileImage,
+      );
+      await _waitForQaFinder(
+        tester,
+        selectedAvatar,
+        timeout: const Duration(seconds: 30),
+        reason: 'the native profile photo picker did not return an image',
+      );
+      expect(selectedAvatar, findsOneWidget);
       await _enterField(
         tester,
         'Biography *',
@@ -623,7 +742,8 @@ void main() {
         'Achievements (optional)',
         'Completed a synthetic onboarding journey',
       );
-      await tester.tap(find.text('Save and continue'));
+      await _revealListItem(tester, saveProfile);
+      await tapVisibleQa(tester, saveProfile);
       await _waitForQaFinder(
         tester,
         find.text('Opportunity Radar'),
@@ -642,6 +762,40 @@ void main() {
         'I enjoy building useful student projects and finding research opportunities.',
       );
       expect(jsonMap(profile['details'])['photo_available'], isTrue);
+      final savedSocial = jsonMap(profile['social']);
+      expect(
+        savedSocial['linkedin_url'],
+        'https://linkedin.com/in/zevunio-journey-student',
+      );
+      expect(
+        savedSocial['instagram_url'],
+        // The database canonicalizes Instagram profile URLs with a slash.
+        'https://instagram.com/zevunio.journey.student/',
+      );
+      expect(
+        savedSocial['github_url'],
+        'https://github.com/zevunio-journey-student',
+      );
+      expect(
+        savedSocial['portfolio_url'],
+        'https://portfolio.example.invalid/zevunio-journey',
+      );
+      expect(
+        savedSocial['achievements'],
+        contains('Completed a synthetic onboarding journey'),
+      );
+      expect(
+        jsonRows(profile['skills']).any(
+          (row) => row['custom_skill_name'] == 'Synthetic integration testing',
+        ),
+        isTrue,
+      );
+      expect(
+        jsonRows(profile['custom_interests']).any(
+          (row) => row['name'] == 'Student opportunity discovery',
+        ),
+        isTrue,
+      );
       await captureQaScreen(tester, 'journey-mobile-dashboard');
       await _postStage('profile_completed');
 
@@ -686,7 +840,7 @@ void main() {
       final signInFields = find.byType(TextFormField);
       await tester.enterText(signInFields.at(0), referrerEmail);
       await tester.enterText(signInFields.at(1), referrerPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tapVisibleQa(tester, find.widgetWithText(FilledButton, 'Sign in'));
       await _waitForQaFinder(
         tester,
         find.text('Opportunity Radar'),
@@ -718,10 +872,17 @@ void main() {
         isTrue,
       );
       await captureQaScreen(tester, 'journey-referral-qualified');
-      await tester.tap(find.text('View Z Points history'));
-      await settleQaUi(tester, 30);
+      final historyButton = find.text('View Z Points history');
+      await _revealListItem(tester, historyButton);
+      await tapVisibleQa(tester, historyButton);
+      await _waitForQaFinder(
+        tester,
+        find.text('100 points'),
+        timeout: const Duration(seconds: 60),
+        reason: 'the native points history did not show the referral reward',
+      );
       expect(find.text('Z Points history'), findsOneWidget);
-      expect(find.text('100 points'), findsOneWidget);
+      expect(find.text('100 points'), findsWidgets);
       await captureQaScreen(tester, 'journey-z-points-history');
 
       await Supabase.instance.client.auth.signOut();
@@ -736,7 +897,7 @@ void main() {
       final studentSignInFields = find.byType(TextFormField);
       await tester.enterText(studentSignInFields.at(0), _journeyEmail);
       await tester.enterText(studentSignInFields.at(1), _journeyPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tapVisibleQa(tester, find.widgetWithText(FilledButton, 'Sign in'));
       await _waitForQaFinder(
         tester,
         find.text('Opportunity Radar'),
@@ -754,7 +915,20 @@ void main() {
       final revokedAccess = await repository.accessState();
       expect(revokedAccess.verified, isFalse);
       expect(revokedAccess.canDiscover, isFalse);
-      expect(await repository.dashboard(), isEmpty);
+      // The dashboard RPC fails closed with SQLSTATE 42501 for revoked
+      // students. An empty successful response is not its access contract.
+      await expectLater(
+        repository.dashboard(),
+        throwsA(
+          isA<PostgrestException>()
+              .having((error) => error.code, 'SQLSTATE', '42501')
+              .having(
+                (error) => error.message,
+                'message',
+                'verified complete student profile required',
+              ),
+        ),
+      );
       final revokedRow = await Supabase.instance.client
           .from('student_verifications')
           .select('status')
@@ -788,7 +962,7 @@ void main() {
       final finalSignInFields = find.byType(TextFormField);
       await tester.enterText(finalSignInFields.at(0), referrerEmail);
       await tester.enterText(finalSignInFields.at(1), referrerPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tapVisibleQa(tester, find.widgetWithText(FilledButton, 'Sign in'));
       await _waitForQaFinder(
         tester,
         find.text('Opportunity Radar'),

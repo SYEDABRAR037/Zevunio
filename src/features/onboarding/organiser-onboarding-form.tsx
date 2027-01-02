@@ -26,7 +26,7 @@ export function OrganiserOnboardingForm({ initialName }: { initialName: string }
           <Input autoComplete="organization" defaultValue={initialName} id="organisation_name" maxLength={200} minLength={2} name="organisation_name" required />
         </FormField>
         <FormField htmlFor="organisation_type" label="Organisation type">
-          <select className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-brand-ink outline-none focus:border-brand-primary focus:ring-4 focus:ring-violet-100" id="organisation_type" name="organisation_type" required defaultValue="">
+          <select className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-brand-ink outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-pale" id="organisation_type" name="organisation_type" required defaultValue="">
             <option value="" disabled>Select a type</option>
             <option value="college">College or institution</option>
             <option value="school_junior_college">School or junior college</option>
@@ -79,10 +79,10 @@ export function OrganiserOnboardingForm({ initialName }: { initialName: string }
       </div>
 
       <FormField htmlFor="organisation_description" label="Organisation introduction" hint="Describe the group in up to 2,000 characters. Do not include identity document details.">
-        <textarea className="min-h-28 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-brand-ink outline-none focus:border-brand-primary focus:ring-4 focus:ring-violet-100" id="organisation_description" maxLength={2000} name="description" rows={4} />
+        <textarea className="min-h-28 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-brand-ink outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-pale" id="organisation_description" maxLength={2000} name="description" rows={4} />
       </FormField>
 
-      <Card className="rounded-2xl border-violet-100 bg-violet-50/60 p-5">
+      <Card className="rounded-2xl border-brand-pale bg-brand-pale/60 p-5">
         <div className="flex items-start gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-brand-primary-contrast"><ShieldCheck aria-hidden="true" className="size-5" /></span>
           <div>

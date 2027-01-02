@@ -54,7 +54,7 @@ export function StudentReviewApprovalForm({
       </fieldset>}
       {!requiresAssociation && <><input name="canonicalCollegeId" type="hidden" value="" /><input name="createInstitution" type="hidden" value="" /><input name="sourceUrl" type="hidden" value="" /></>}
       <label className="flex items-start gap-3 text-sm leading-5 text-slate-700">
-        <input className="mt-1 size-4 accent-violet-600" name="academicDetailsConfirmed" required type="checkbox" />
+        <input className="mt-1 size-4 accent-brand-primary" name="academicDetailsConfirmed" required type="checkbox" />
         <span>I compared the submitted image with the institution and academic details shown above.</span>
       </label>
       <div className="flex justify-end"><ReviewSubmitButton /></div>

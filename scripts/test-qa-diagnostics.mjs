@@ -11,6 +11,10 @@ import {
   parseStructuredDiagnostics,
   reconcilePlaywrightProcessResult,
   renderQaSummary,
+  safeDatabaseLintDiagnostic,
+  safeDatabaseLintDiagnostics,
+  safeNpmAuditDiagnostic,
+  safeRecoveryFailureStage,
   sanitizePlaywrightReport,
   summarizeQaChecks,
 } from "./qa-diagnostics.mjs";
@@ -187,8 +191,30 @@ test("pgTAP requires a valid plan and one observed result per planned assertion"
   assert.equal(assertionFailure.failed_tests, 1);
 });
 
-test("ten successful SQL diagnostics aggregate exactly 510 passing assertions", () => {
-  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230];
+test("interrupted pgTAP diagnostics identify the SQL file line and subprocess category without raw SQL", () => {
+  const sql = "begin;\nselect plan(3);\nselect ok(true, 'first');\nselect ok(true, 'second');\nselect is(1, 1, 'third');\nrollback;";
+  const output = "psql:<stdin>:4: ERROR:  42702: column reference is ambiguous\nCONTEXT: PL/pgSQL function public.synthetic_rpc() line 7 at SQL statement\nLINE 1: select private.student_email from private.synthetic_table";
+  const result = parsePgTapResult({
+    sourceFile: "supabase/tests/database/sample_test.sql",
+    sqlSource: sql,
+    output,
+    exitCode: 3,
+  });
+  assert.equal(result.status, "failed");
+  assert.equal(result.executed_tests, 0);
+  assert.equal(result.not_started_tests, 3);
+  assert.equal(result.sqlstate, "42702");
+  assert.equal(result.failures[0].source, "supabase/tests/database/sample_test.sql");
+  assert.equal(result.failures[0].line, 4);
+  assert.doesNotMatch(JSON.stringify(result), /private\.student_email|synthetic_table|SQL statement/);
+
+  const spawnFailure = parsePgTapResult({ sourceFile: "supabase/tests/database/sample_test.sql", sqlSource: sql, output: "", exitCode: 1, processErrorCode: "ETIMEDOUT" });
+  assert.equal(spawnFailure.failure_category, "subprocess_error");
+  assert.equal(spawnFailure.failures[0].process_error_category, "timeout");
+});
+
+test("fifteen successful SQL diagnostics aggregate exactly 866 passing assertions", () => {
+  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 129, 39, 56, 37, 95];
   const records = plannedPerFile.map((count) => ({
     diagnostic: {
       status: "passed",
@@ -202,35 +228,275 @@ test("ten successful SQL diagnostics aggregate exactly 510 passing assertions", 
     processError: false,
   }));
 
-  assert.deepEqual(aggregatePgTapDiagnostics(records, 10, 510), {
+  assert.deepEqual(aggregatePgTapDiagnostics(records, 15, 866), {
     status: "passed",
-    fileCount: 10,
-    executedAssertions: 510,
-    passedAssertions: 510,
+    fileCount: 15,
+    executedAssertions: 866,
+    passedAssertions: 866,
     failedAssertions: 0,
   });
   assert.equal(aggregatePgTapDiagnostics(records.map((record, index) => index === 0
     ? { ...record, processStatus: 1 }
-    : record), 10, 510).status, "failed");
-  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 10, 510).status, "failed");
+    : record), 15, 866).status, "failed");
+  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 15, 866).status, "failed");
 });
 
-test("the isolated database runner uses guarded rollback-only psql and enforces the 510 assertion inventory", () => {
+test("the isolated database runner uses guarded rollback-only psql and enforces the 866 assertion inventory", () => {
   const runner = readFileSync(new URL("./qa-isolated-database.mjs", import.meta.url), "utf8");
   const diagnostics = readFileSync(new URL("./qa-diagnostics.mjs", import.meta.url), "utf8");
   const files = readdirSync(new URL("../supabase/tests/database/", import.meta.url)).filter((file) => file.endsWith(".sql"));
   const planned = files.reduce((sum, file) => sum + Number(readFileSync(new URL("../supabase/tests/database/" + file, import.meta.url), "utf8").match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0), 0);
-  assert.equal(files.length, 10);
-  assert.equal(planned, 510);
+  assert.equal(files.length, 15);
+  assert.equal(planned, 866);
   assert.match(runner, /assertIsolatedQaEnvironment\(\{ projectRoot: QA_PROJECT_ROOT, requireServices: true, env \}\)/);
   assert.match(runner, /"docker", \["exec", "-i", QA_CONTAINER, "psql"/);
   assert.match(runner, /"--set=ON_ERROR_STOP=1"/);
+  assert.match(runner, /"--set=VERBOSITY=verbose"/);
   assert.match(runner, /diagnostic\.status !== "passed"/);
-  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 10, 510\)/);
+  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 15, 866\)/);
+  assert.match(runner, /"--output-format", "json"/);
   assert.match(diagnostics, /diagnostic\.executed_tests/);
   assert.match(diagnostics, /diagnostic\.passed_tests/);
   assert.match(diagnostics, /diagnostic\.failed_tests/);
   assert.doesNotMatch(runner, /supabase", "test", "db"/);
+});
+
+test("the effective ambassador leaderboard has safe aliases and preserves current eligibility and privacy", () => {
+  const migration = readFileSync(new URL("../supabase/migrations/20261231020000_campus_ambassador_leaderboard_runtime_fix.sql", import.meta.url), "utf8");
+  assert.match(migration, /create or replace function public\.my_campus_ambassador_leaderboard\(/i);
+  assert.match(migration, /ranked as\s*\([\s\S]*?from scores as s\s*\)/i);
+  assert.match(migration, /private\.is_active_campus_ambassador\(m\.applicant_user_id, m\.cohort_id\)/i);
+  assert.match(migration, /join private\.campus_ambassador_leaderboard_consent as consent[\s\S]*?consent\.opted_in/i);
+  assert.match(migration, /reversed\.reverses_entry_id = ledger\.id/i);
+  assert.match(migration, /'minimum', 5[\s\S]*?ranked\.row_no between o \+ 1 and o \+ n/i);
+  assert.match(migration, /return jsonb_build_object\('enabled', false, 'suppressed', true, 'minimum', 5/i);
+  assert.match(migration, /from public, anon/);
+  assert.match(migration, /to authenticated/);
+});
+
+test("Campus Ambassador SQL fixtures cover both leaderboard states and trusted referral review", () => {
+  const source = readFileSync(new URL("../supabase/tests/database/phase_9d_campus_ambassador_test.sql", import.meta.url), "utf8");
+  assert.match(source, /select\s+plan\(129\)/i);
+  assert.match(source, /public\.my_campus_ambassador_leaderboard\('programme'[\s\S]*?'minimum',5[\s\S]*?disabled leaderboard returns its complete privacy-safe response contract/i);
+  assert.match(source, /public\.set_my_campus_ambassador_leaderboard_consent\([\s\S]*?public\.my_campus_ambassador_leaderboard\('programme'[\s\S]*?enabled leaderboard executes the score query but suppresses fewer than five opted-in members/i);
+  assert.match(source, /select ok\(private\.referral_account_is_eligible\('10000000-0000-4000-8000-000000000010'\)/);
+  assert.match(source, /create temporary table phase_9d_test_referral\(id uuid primary key\)/i);
+  assert.match(source, /grant select on phase_9d_test_referral to authenticated/i);
+  assert.doesNotMatch(source, /grant select,insert,update on phase_9d_test_referral/i);
+  assert.match(source, /insert into phase_9d_test_referral\(id\)[\s\S]*?select r\.id from public\.student_referrals as r[\s\S]*?set local request\.jwt\.claim\.sub='10000000-0000-4000-8000-000000000007'[\s\S]*?public\.admin_review_referral\(\(select id from phase_9d_test_referral\)/i);
+  assert.match(source, /one reversal audit event identifies the compensating ledger entry and its original award/i);
+});
+
+test("Phase 9D.3 growth source keeps tracking private and Campus Impact separate from Z Points", () => {
+  const migration = readFileSync(new URL("../supabase/migrations/20261230040000_campus_ambassador_growth.sql", import.meta.url), "utf8");
+  const signup = readFileSync(new URL("../src/features/auth/actions.ts", import.meta.url), "utf8");
+  const redirect = readFileSync(new URL("../src/app/g/[code]/route.ts", import.meta.url), "utf8");
+  const qr = readFileSync(new URL("../src/features/ambassadors/components/qr-code.tsx", import.meta.url), "utf8");
+  const dbTest = readFileSync(new URL("../supabase/tests/database/phase_9d_campus_ambassador_test.sql", import.meta.url), "utf8");
+  assert.match(migration, /growth_enabled boolean not null default false/);
+  assert.match(migration, /impact_awards_enabled boolean not null default false/);
+  assert.match(migration, /campus_ambassador_tracking_daily/);
+  assert.match(migration, /campus_ambassador_impact_award_once_idx/);
+  assert.match(migration, /admin_reverse_campus_ambassador_impact_award/);
+  assert.match(migration, /unique references public\.student_referrals\(id\)/);
+  assert.match(signup, /accountType === "student" && \/\^\[a-f0-9\]\{36\}\$\//);
+  assert.match(redirect, /unavailable\(503\)/);
+  assert.match(redirect, /unavailable\(404\)/);
+  assert.match(redirect, /status, headers: noStoreHeaders/);
+  assert.match(redirect, /Cache-Control.*private, no-store/);
+  assert.match(redirect, /destination_path.*\/signup\/student/);
+  assert.match(qr, /from "qrcode"/);
+  assert.match(qr, /toDataURL/);
+  assert.doesNotMatch(qr, /api\.qrserver|chart\.googleapis/i);
+  assert.match(dbTest, /select plan\(129\)/);
+  assert.match(migration, /p_referral_status text default null/);
+  assert.match(migration, /admin_campus_ambassador_memberships_by_status/);
+  assert.match(dbTest, /admin_campus_ambassador_memberships_by_status/);
+  assert.match(dbTest, /expired tracking links resolve to no destination/);
+  assert.match(dbTest, /links stop resolving immediately after their owner membership is revoked/);
+});
+
+test("an open ambassador cohort must close before activation and rejected transitions remain covered", () => {
+  const source = readFileSync(new URL("../supabase/tests/database/phase_9d_campus_ambassador_test.sql", import.meta.url), "utf8");
+  const rejectedDirectActivation = source.indexOf("'active')$$,\n  '55000',null,'an open cohort cannot transition directly to active'");
+  const closeApplications = source.indexOf("'closed')$$,\n  'authorized administrator closes applications before cohort activation'");
+  const activateProgramme = source.indexOf("'active')$$,\n  'administrator activates the programme after its in-date cohort is closed'");
+  const activateCohort = source.indexOf("'active')$$,\n  'administrator activates the in-date cohort after the programme is active and applications are closed'");
+  assert.ok(rejectedDirectActivation >= 0 && rejectedDirectActivation < closeApplications);
+  assert.ok(closeApplications < activateProgramme && activateProgramme < activateCohort);
+  assert.match(source, /select plan\(129\)/);
+});
+
+test("Explore loading status uses a status role for its accessible busy label", () => {
+  const source = readFileSync(new URL("../src/app/(protected)/explore/loading.tsx", import.meta.url), "utf8");
+  assert.match(source, /role="status"\s+aria-label="Loading opportunities"\s+aria-busy="true"/);
+});
+
+test("Phase 9D SQL tests respect shared private-schema grants and restore trusted role context", () => {
+  const workspace = readFileSync(new URL("../supabase/tests/database/phase_9d2_workspace_test.sql", import.meta.url), "utf8");
+  assert.match(workspace, /has_schema_privilege\('authenticated','private','USAGE'\)/);
+  assert.match(workspace, /has_table_privilege\(api_role\.role_name,ambassador_table\.table_name,'select'\)/);
+  assert.match(workspace, /has_function_privilege\(api_role\.role_name,p\.oid,'execute'\)/);
+  assert.doesNotMatch(workspace, /not has_schema_privilege\('authenticated','private','USAGE'\)/);
+
+  const foundation = readFileSync(new URL("../supabase/tests/database/phase_9d_campus_ambassador_test.sql", import.meta.url), "utf8");
+  const persistedRead = foundation.indexOf("select is((select status from private.campus_ambassador_applications where id=(select id from phase_9d_test_application_two))");
+  const privateRoleReset = foundation.lastIndexOf("reset role;", persistedRead);
+  const restoreAuthenticated = foundation.indexOf("set local role authenticated;", privateRoleReset);
+  const followupAdminRpc = foundation.indexOf("select ok(public.admin_review_campus_ambassador_application", persistedRead);
+  assert.ok(persistedRead > 0 && privateRoleReset >= 0 && privateRoleReset < persistedRead);
+  assert.ok(restoreAuthenticated > privateRoleReset && restoreAuthenticated < followupAdminRpc);
+  assert.match(foundation, /where dedupe_key like 'campus-ambassador:%' or dedupe_key like 'ambassador-training-assigned:%'\),5/);
+});
+
+test("Phase 9D covers volatile row-locking RPCs and student training, campaign, and task reads", () => {
+  const workspace = readFileSync(new URL("../supabase/tests/database/phase_9d2_workspace_test.sql", import.meta.url), "utf8");
+  const foundation = readFileSync(new URL("../supabase/tests/database/phase_9d_campus_ambassador_test.sql", import.meta.url), "utf8");
+  const volatilityMigration = readFileSync(new URL("../supabase/migrations/20261230020000_campus_ambassador_locking_rpc_volatility.sql", import.meta.url), "utf8");
+  assert.match(workspace, /select plan\(39\)/);
+  assert.match(workspace, /all membership read RPCs retain authenticated-only FOR SHARE access and are VOLATILE/);
+  assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_training\(uuid\) volatile/i);
+  assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_campaigns\(uuid\) volatile/i);
+  assert.match(volatilityMigration, /alter function public\.my_campus_ambassador_tasks\(uuid, integer, integer, uuid\) volatile/i);
+  assert.match(foundation, /select plan\(129\)/);
+  assert.match(foundation, /public\.resolve_campus_ambassador_tracking_link\(text\)/);
+  for (const rpc of ["training", "campaigns", "tasks"]) {
+    assert.match(foundation, new RegExp("public\\.my_campus_ambassador_" + rpc + "\\("));
+  }
+  assert.match(foundation, /select is\(jsonb_array_length\(public\.my_campus_ambassador_training/);
+  assert.match(foundation, /select is\(jsonb_array_length\(public\.my_campus_ambassador_campaigns/);
+  assert.match(foundation, /select is\(\(public\.my_campus_ambassador_tasks/);
+});
+
+test("forward recognition correction restores guarded retries and disambiguates effective RPCs", () => {
+  const correction = readFileSync(new URL("../supabase/migrations/20261231010000_campus_ambassador_qa_root_corrections.sql", import.meta.url), "utf8");
+  const recognition = readFileSync(new URL("../supabase/migrations/20261230050000_campus_ambassador_recognition.sql", import.meta.url), "utf8");
+  const phaseTest = readFileSync(new URL("../supabase/tests/database/phase_9d_campus_ambassador_test.sql", import.meta.url), "utf8");
+  assert.match(correction, /returning completion_review\.id into v_review_id/i);
+  assert.match(correction, /where r\.membership_id=v_member\.id and r\.status='changes_requested'[\s\S]*?for update/i);
+  assert.match(correction, /v_review\.status not in\('pending','changes_requested'\)/);
+  assert.match(correction, /p_decision is null or p_decision not in/);
+  assert.match(correction, /p_status is null or p_status not in/);
+  assert.match(correction, /where certificate\.id=p_certificate[\s\S]*?for update of certificate/i);
+  assert.match(correction, /where referral_code_row\.id=v_link\.referral_code_id/);
+  assert.match(correction, /where x\.id=v_link\.membership_id[\s\S]*?for share/i);
+  assert.match(correction, /grant execute on function public\.resolve_campus_ambassador_tracking_link\(text\) to anon,authenticated/);
+  const reconcileDefinitions = [...recognition.matchAll(/create or replace function public\.admin_reconcile_campus_ambassador_achievements/gi)];
+  assert.equal(reconcileDefinitions.length, 2);
+  assert.match(recognition.slice(reconcileDefinitions.at(-1).index), /return private\.reconcile_campus_ambassador_achievements\(p_membership,u\)/);
+  assert.match(recognition.slice(reconcileDefinitions.at(-1).index), /has_role\('administrator'\)/);
+  assert.match(recognition.slice(reconcileDefinitions.at(-1).index), /achievements_enabled/);
+  assert.match(phaseTest, /'null completion decisions are rejected before state mutation'/);
+  assert.match(phaseTest, /'null appeal decisions are rejected before state mutation'/);
+});
+
+test("privacy request SQL keeps private inspection owner-only and restores caller identity before RPCs", () => {
+  const source = readFileSync(new URL("../supabase/tests/database/account_privacy_requests_test.sql", import.meta.url), "utf8");
+  assert.match(source, /select plan\(37\)/);
+  assert.match(source, /not has_table_privilege\('authenticated','private\.account_privacy_requests','select'\)/);
+  const created = source.indexOf("select is(public.create_account_privacy_request('account_deletion'");
+  const firstPrivateInspection = source.indexOf("select is((select count(*)::integer from private.account_privacy_requests");
+  const adminQueueDenied = source.indexOf("select throws_ok($$select public.admin_list_account_privacy_requests()");
+  assert.ok(created > 0 && firstPrivateInspection > created && adminQueueDenied > firstPrivateInspection);
+  assert.match(source.slice(created, firstPrivateInspection), /reset role\s*;/i);
+  assert.match(source.slice(firstPrivateInspection, adminQueueDenied), /set local role authenticated[\s\S]*?request\.jwt\.claim\.sub='10000000-0000-4000-8000-000000000001'/);
+  const cancellation = source.indexOf("select ok(public.cancel_account_privacy_request((select id from privacy_test_request))");
+  const stateInspection = source.indexOf("select is((select state from private.account_privacy_requests", cancellation);
+  const nextCallerRpc = source.indexOf("select is(public.create_account_privacy_request('data_access'", stateInspection);
+  assert.ok(cancellation > 0 && stateInspection > cancellation && nextCallerRpc > stateInspection);
+  assert.match(source.slice(cancellation, stateInspection), /reset role\s*;/i);
+  assert.match(source.slice(stateInspection, nextCallerRpc), /set local role authenticated[\s\S]*?request\.jwt\.claim\.sub='10000000-0000-4000-8000-000000000001'/);
+  const review = source.indexOf("select ok(public.admin_review_account_privacy_request");
+  const reviewerInspection = source.indexOf("select is((select state from private.account_privacy_requests", review);
+  assert.ok(review > 0 && reviewerInspection > review);
+  assert.match(source.slice(review, reviewerInspection), /reset role\s*;/i);
+});
+
+test("SQL fixtures reset role before direct private and referral-ledger inspections", () => {
+  const directory = new URL("../supabase/tests/database/", import.meta.url);
+  const files = readdirSync(directory).filter((file) => file.endsWith(".sql"));
+  const violations = [];
+  for (const file of files) {
+    const source = readFileSync(new URL(file, directory), "utf8");
+    const masked = source.split("");
+    const maskRange = (start, end) => {
+      for (let offset = start; offset < end; offset += 1) if (masked[offset] !== "\n" && masked[offset] !== "\r") masked[offset] = " ";
+    };
+    for (let offset = 0; offset < source.length;) {
+      if (source.startsWith("--", offset)) {
+        const end = source.indexOf("\n", offset);
+        const stop = end === -1 ? source.length : end;
+        maskRange(offset, stop);
+        offset = stop;
+        continue;
+      }
+      if (source[offset] === "'") {
+        const start = offset++;
+        while (offset < source.length) {
+          if (source[offset] === "'") {
+            if (source[offset + 1] === "'") { offset += 2; continue; }
+            offset += 1;
+            break;
+          }
+          offset += 1;
+        }
+        maskRange(start, offset);
+        continue;
+      }
+      if (source[offset] === "$") {
+        const tag = source.slice(offset).match(/^\$[A-Za-z_0-9]*\$/)?.[0];
+        if (tag) {
+          const close = source.indexOf(tag, offset + tag.length);
+          if (close !== -1) {
+            const end = close + tag.length;
+            maskRange(offset, end);
+            offset = end;
+            continue;
+          }
+        }
+      }
+      offset += 1;
+    }
+    const code = masked.join("");
+    const events = [
+      ...[...code.matchAll(/\breset\s+role\s*;|\bset(?:\s+local)?\s+role\s+(authenticated|anon|service_role|postgres)\s*;/gi)]
+        .map((match) => ({ offset: match.index, role: match[1]?.toLowerCase() === "postgres" ? "owner" : match[1]?.toLowerCase() ?? "owner" })),
+      ...[...code.matchAll(/\b(?:from|join|into|update|delete\s+from)\s+(?:private\s*\.\s*[A-Za-z_][A-Za-z0-9_]*|public\s*\.\s*(?:student_referrals|z_points_ledger))\b/gi)]
+        .map((match) => ({ offset: match.index, protectedAccess: true })),
+    ].sort((left, right) => left.offset - right.offset);
+    let role = "owner";
+    for (const event of events) {
+      if (event.protectedAccess && role !== "owner") {
+        violations.push(`${file}:${code.slice(0, event.offset).split(/\r?\n/).length}:${role}`);
+      } else if (event.role) {
+        role = event.role;
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+
+test("Campus Ambassador rate-limit fixture performs sequential anonymous calls and reconciles the exact inventory", () => {
+  const source = readFileSync(new URL("../supabase/tests/database/phase_9d_campus_ambassador_test.sql", import.meta.url), "utf8");
+  assert.match(source, /select\s+plan\(129\)/i);
+  assert.match(source, /select ok\(not exists\(select 1 from public\.user_roles[\s\S]*?and role::text not in \('student','organiser','moderator','administrator'\)\)\s*,\s*'programme administration does not create an extra global privilege'\)/i);
+  const rateStart = source.indexOf("create temporary table phase_9d_test_rate_attempts");
+  assert.ok(rateStart >= 0);
+  const rateBlock = source.slice(rateStart, rateStart + 5000);
+  assert.match(rateBlock, /set local role anon\s*;[\s\S]*?do \$rate_limit\$[\s\S]*?for v_visit in 1\.\.125 loop[\s\S]*?resolve_campus_ambassador_tracking_link\(v_code\)[\s\S]*?end loop;[\s\S]*?\$rate_limit\$;/i);
+  assert.match(rateBlock, /count\(\*\)::integer from phase_9d_test_rate_attempts where accepted\),120/i);
+  assert.match(rateBlock, /count\(\*\)::integer from phase_9d_test_rate_attempts where not accepted\),5/i);
+  assert.match(rateBlock, /'total',120,'window',120,'daily',120/i);
+});
+
+test("pgTAP fixtures have a single plan and finish check before rollback", () => {
+  const directory = new URL("../supabase/tests/database/", import.meta.url);
+  for (const file of readdirSync(directory).filter((name) => name.endsWith(".sql"))) {
+    const source = readFileSync(new URL(file, directory), "utf8");
+    assert.equal([...source.matchAll(/\bselect\s+plan\s*\(/gi)].length, 1, `${file} has one plan`);
+    assert.equal([...source.matchAll(/\bselect\s+\*\s+from\s+finish\s*\(\s*\)/gi)].length, 1, `${file} checks its TAP plan`);
+    assert.match(source, /select\s+\*\s+from\s+finish\s*\(\s*\)\s*;\s*rollback\s*;\s*$/i, `${file} rolls back after finish`);
+  }
 });
 
 test("focused Playwright summaries keep only safe HTTP expectation details and redact private content", () => {
@@ -238,9 +504,71 @@ test("focused Playwright summaries keep only safe HTTP expectation details and r
   assert.equal(detail, "Expected: 403; Received: 401");
   assert.equal(safeFailureDetail({ name: "AssertionError", message: "Expected: approved\nReceived: pending\nSyed Abrar" }), "Expected: approved; Received: pending");
   assert.equal(safeFailureDetail({ name: "TimeoutError", message: "Timeout 10000ms exceeded while waiting for user@example.invalid" }), "Timeout 10000 ms");
+  assert.equal(safeFailureDetail({ name: "AssertionError", message: "ZEVUNIO_A11Y_DIAGNOSTIC /login|color-contrast|serious,/admin/students/[id]|label|moderate" }), "Axe /login color-contrast serious; /admin/students/[id] label moderate");
+  assert.equal(safeFailureDetail({ name: "AssertionError", message: "ZEVUNIO_A11Y_DIAGNOSTIC https://private.invalid|color-contrast|serious" }), undefined);
   const report = sanitizePlaywrightReport({ discoveredTests: 1, passedTests: 0, failedTests: 1, skippedTests: 0, tests: [{ status: "failed", title: "safe", source: "tests/e2e/auth.spec.ts", line: 84, category: "assertion_mismatch", detail }] });
   assert.equal(report.failures[0].detail, "Expected 403 Received 401");
   assert.match(renderQaSummary({ checks: [report] }), /Expected 403 Received 401/);
+});
+
+test("database lint and npm audit failures expose only privacy-safe root-cause fields", () => {
+  assert.deepEqual(safeDatabaseLintDiagnostic("ERROR: 42702: ambiguous identifier in function public.synthetic_rpc() at line 17\nsupabase/migrations/20261230010000_campus_ambassador_workspace.sql"), {
+    id: "DBLINT-001",
+    migration: "supabase/migrations/20261230010000_campus_ambassador_workspace.sql",
+    routine: "public.synthetic_rpc",
+    line: 17,
+    sqlstate: "42702",
+    category: "ambiguous_identifier",
+  });
+  assert.deepEqual(safeDatabaseLintDiagnostic("lint child exited without structured output"), { id: "DBLINT-001", category: "diagnostic_unavailable" });
+  assert.deepEqual(safeDatabaseLintDiagnostic(JSON.stringify([{
+    function: "public.synthetic_rpc()",
+    issues: [
+      { level: "warning", message: "warning detail omitted", sqlState: "01000", statement: { lineNumber: "6" } },
+      { level: "error", message: "sensitive SQL text must not be emitted", sqlState: "42702", statement: { lineNumber: "17", text: "sensitive statement" } },
+    ],
+  }])), { id: "DBLINT-001", routine: "public.synthetic_rpc", line: 17, sqlstate: "42702", category: "ambiguous_identifier" });
+  assert.deepEqual(safeDatabaseLintDiagnostic(JSON.stringify({
+    warning: "untrusted output omitted",
+    result: JSON.stringify([{ function: "private.synthetic_rpc()", issues: [{ level: "error", sqlState: "42883", statement: { lineNumber: "23" } }] }]),
+  })), { id: "DBLINT-001", routine: "private.synthetic_rpc", line: 23, sqlstate: "42883", category: "undefined_function" });
+  assert.deepEqual(safeNpmAuditDiagnostic("npm error audit endpoint returned an error (ENOTFOUND)"), { kind: "registry_unavailable", code: "ENOTFOUND", category: "network_error" });
+  assert.deepEqual(safeNpmAuditDiagnostic(JSON.stringify({ error: { code: "EAI_AGAIN", summary: "registry unavailable" } })), { kind: "audit_service_error", code: "EAI_AGAIN", category: "tool_error" });
+  const audit = safeNpmAuditDiagnostic(JSON.stringify({ metadata: { vulnerabilities: { total: 1 } }, vulnerabilities: { sample: { severity: "high", range: "<2.3.4", via: [{ title: "Sample advisory", url: "https://github.com/advisories/GHSA-abcd-efgh-ijkl" }] } } }));
+  assert.deepEqual(audit, { kind: "vulnerability_report", total: 1, items: [{ name: "sample", severity: "high", range: "<2.3.4", advisories: ["GHSA-abcd-efgh-ijkl"] }] });
+});
+
+test("database lint reports every error with the latest migration and function declaration line", () => {
+  const output = JSON.stringify([
+    { function: "public.synthetic_one()", issues: [
+      { level: "error", message: "private content omitted", sqlState: "42702", statement: { lineNumber: "8", text: "sensitive statement" } },
+      { level: "warning", message: "warning omitted", sqlState: "01000", statement: { lineNumber: "9" } },
+    ] },
+    { function: "private.synthetic_two(uuid)", issues: [
+      { level: "error", message: "private content omitted", sqlState: "42703", statement: { lineNumber: "12", text: "sensitive statement" } },
+    ] },
+  ]);
+  const migrations = [
+    { path: "supabase/migrations/20261201000000_old.sql", content: "create or replace function public.synthetic_one() returns void language sql as $$ select 1 $$;" },
+    { path: "supabase/migrations/20261202000000_new.sql", content: "-- heading\n\ncreate or replace function public.synthetic_one() returns void language sql as $$ select 1 $$;\ncreate or replace function private.synthetic_two(p_id uuid) returns void language sql as $$ select 1 $$;" },
+  ];
+  const findings = safeDatabaseLintDiagnostics(output, migrations);
+  assert.deepEqual(findings, [
+    { id: "DBLINT-001", routine: "public.synthetic_one", migration: "supabase/migrations/20261202000000_new.sql", line: 8, functionLine: 3, sqlstate: "42702", category: "ambiguous_identifier" },
+    { id: "DBLINT-002", routine: "private.synthetic_two", migration: "supabase/migrations/20261202000000_new.sql", line: 12, functionLine: 4, sqlstate: "42703", category: "undefined_column" },
+  ]);
+  assert.doesNotMatch(JSON.stringify(findings), /private content|sensitive statement|email|JWT/);
+});
+
+test("Playwright diagnostics retain a sanitized exact route and safe page-state categories", () => {
+  const report = sanitizePlaywrightReport({ discoveredTests: 1, passedTests: 0, failedTests: 1, skippedTests: 0,
+    tests: [{ status: "failed", title: "safe test", source: "tests/e2e/phase9d4-recognition.spec.ts", line: 75,
+      category: "assertion_mismatch", route: "/admin/ambassadors/recognition?token=secret", expectedState: "recognition_review",
+      actualState: "recognition_unavailable", detail: "owner@example.invalid https://example.invalid/private?token=secret" }] });
+  assert.equal(report.failures[0].route, "/admin/ambassadors/recognition");
+  assert.equal(report.failures[0].expected_state, "recognition_review");
+  assert.equal(report.failures[0].actual_state, "recognition_unavailable");
+  assert.doesNotMatch(JSON.stringify(report), /owner@example\.invalid|example\.invalid|secret/);
 });
 
 test("REST authorization test requests explicit Supabase status JSON and fixed workdir", () => {
@@ -323,6 +651,8 @@ test("tracked pgTAP SQL files map every planned assertion to a source line", () 
     const source = readFileSync(new URL(file, directory), "utf8");
     const plan = Number(source.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0);
     assert.ok(plan > 0, file + " has a pgTAP plan");
+    assert.equal((source.match(/\bselect\s+plan\s*\(/gi) ?? []).length, 1, file + " has exactly one plan");
+    assert.equal((source.match(/\bselect\s+\*\s+from\s+finish\s*\(\s*\)\s*;/gi) ?? []).length, 1, file + " finishes its TAP stream exactly once");
     assert.match(source, /^\s*begin\s*;/i, file + " starts a rollback-only transaction");
     assert.match(source, /\brollback\s*;\s*$/i, file + " rolls back its synthetic fixtures");
     assert.equal(mapPgTapAssertionLines(source).length, plan, file + " maps to every planned assertion");
@@ -342,7 +672,7 @@ test("hosted workflow remains manual-only, read-only and artifact-free", () => {
   assert.match(workflow, /@249970729cb0ef3589644e2896645e5dc5ba9c38/);
 });
 
-test("focused Playwright mode selects five exact known failures and rejects an incomplete selection", () => {
+test("focused Playwright mode selects exact known failures and rejects an incomplete selection", () => {
   const runner = readFileSync(new URL("./qa-isolated.mjs", import.meta.url), "utf8");
   const expectedTitles = [
     "student confirms email, logs in, gets protected access, and recovers a password",
@@ -350,9 +680,17 @@ test("focused Playwright mode selects five exact known failures and rejects an i
     "web and mobile bookmark and notification preference changes share persisted state",
     "student upload distinguishes cookie, empty/malformed Authorization, invalid bearer, and valid bearer modes",
     "authorised organiser cookie uploads require the trusted origin and do not mutate evidence on rejection",
+    "ambassador intake remains disabled and the public page clearly shows its unavailable state",
+    "ambassador dashboard is student-gated and administrator settings keep campaign publishing disabled",
+    "administrator ambassador work queues render while ordinary students cannot open them",
+    "axe scans representative public, student and administrator screens for WCAG 2.2 A/AA issues",
+    "malformed ambassador tracking links fail closed without caching",
   ];
   for (const title of expectedTitles) assert.ok(runner.includes(title), "focused suite includes " + title);
-  assert.match(runner, /report\?\.discovered_tests !== 5/);
+  assert.match(runner, /report\?\.discovered_tests !== 10/);
+  assert.match(runner, /tests\/e2e\/phase42-closure\.spec\.ts/);
+  assert.match(runner, /tests\/e2e\/phase9d-ambassadors\.spec\.ts/);
+  assert.match(runner, /tests\/e2e\/phase9d3-growth\.spec\.ts/);
   assert.match(runner, /PLAYWRIGHT-FOCUSED-INVENTORY/);
 });
 
@@ -373,4 +711,12 @@ test("REST, notification, and public institution checkpoints are stable and uniq
   assert.match(notificationTest, /hasMailpitReceiptForExactRecipient/);
   assert.match(notificationTest, /previouslySeenMailpitIds/);
   assert.match(notificationTest, /state='accepted'/);
+});
+
+test("recovery diagnostics expose only known static failure stages", () => {
+  assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE BACKUP-DATABASE_DUMP\nprivate data", "BACKUP"), "BACKUP-DATABASE_DUMP");
+  assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE RESTORE-STORAGE_RESTORE", "RESTORE"), "RESTORE-STORAGE_RESTORE");
+  assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE RESTORE-STORAGE_RESTORE", "BACKUP"), undefined);
+  assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE BACKUP-DATABASE_DUMP secret", "BACKUP"), undefined);
+  assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE BACKUP-UNAPPROVED", "BACKUP"), undefined);
 });

@@ -82,3 +82,16 @@ export async function saveNotificationPreferences(formData: FormData): Promise<v
   revalidatePath("/settings/notifications");
   redirect("/settings/notifications?saved=1");
 }
+
+export async function saveCampusAmbassadorNotificationPreference(formData: FormData): Promise<void> {
+  const { supabase } = await requireAuthenticatedUser("/settings/notifications");
+  const rpc = supabase as unknown as {
+    rpc(name: string, args: Record<string, unknown>): Promise<{ error: { message: string } | null }>;
+  };
+  const { error } = await rpc.rpc("save_campus_ambassador_notification_preference", {
+    p_enabled: formData.has("in_app_campus_ambassador_updates"),
+  });
+  if (error) redirect("/settings/notifications?error=save");
+  revalidatePath("/settings/notifications");
+  redirect("/settings/notifications?saved=1");
+}

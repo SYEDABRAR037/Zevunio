@@ -61,6 +61,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
     if (path == '/referrals' ||
         path == '/settings/notifications' ||
         path == '/profile' ||
+        path == '/ambassadors' ||
         path == '/home' ||
         path == '/explore' ||
         path == '/verification') {

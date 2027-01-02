@@ -66,13 +66,13 @@ export function HostInstitutionPicker({ onSelect, endpoint = "/api/opportunities
   return <div className="relative">
     <label htmlFor="host-institution-search" className="block text-xs font-semibold text-slate-600">Link to a listed institution (optional)</label>
     <input id="host-institution-search" value={query} onChange={(event) => { setQuery(event.target.value); setSelected(null); onSelect?.(null); setActiveIndex(-1); if (event.target.value.trim().length < 2) { setResults([]); setLoading(false); setError(""); setOpen(false); } }} onKeyDown={onKeyDown} onFocus={() => results.length > 0 && setOpen(true)} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls="host-institution-results" aria-activedescendant={activeIndex >= 0 ? `host-institution-${activeIndex}` : undefined}
-      className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal text-brand-ink focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-violet-100" placeholder="Search the institution directory" />
+      className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal text-brand-ink focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-pale" placeholder="Search the institution directory" />
     {selected && <input type="hidden" name="host_institution_id" value={selected.id} />}
     {loading && <p role="status" className="mt-1 text-xs text-slate-500">Searching institutions…</p>}
     {error && <p role="alert" className="mt-1 text-xs text-rose-700">{error} <button type="button" className="font-semibold underline" onClick={() => setQuery((value) => `${value} `)}>Retry</button></p>}
     {open && results.length > 0 && <ul id="host-institution-results" role="listbox" className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
       {results.map((institution, index) => <li key={institution.id} role="option" aria-selected={activeIndex === index} id={`host-institution-${index}`}>
-        <button type="button" className={`w-full rounded-lg px-3 py-2 text-left ${activeIndex === index ? "bg-violet-50" : "hover:bg-slate-50"}`} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(institution)}>
+        <button type="button" className={`w-full rounded-lg px-3 py-2 text-left ${activeIndex === index ? "bg-brand-pale" : "hover:bg-slate-50"}`} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(institution)}>
           <span className="block text-sm font-semibold text-brand-ink">{institution.name}</span><span className="block text-xs text-slate-500">{[institution.city, institution.district, institution.state].filter(Boolean).join(", ")}</span>
         </button>
       </li>)}

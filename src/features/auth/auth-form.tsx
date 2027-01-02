@@ -23,6 +23,7 @@ type AuthFormProps = {
   nextPath?: string;
   initialEmail?: string;
   initialReferralCode?: string;
+  initialAmbassadorCode?: string;
   resendCooldownUntil?: string;
 };
 
@@ -87,9 +88,9 @@ function SubmitButton({ children, pending }: { children: string; pending: boolea
   );
 }
 
-export function AuthForm({ mode, accountType = "student", nextPath = "/dashboard", initialEmail = "", initialReferralCode = "", resendCooldownUntil = "" }: AuthFormProps) {
+export function AuthForm({ mode, accountType = "student", nextPath = "/dashboard", initialEmail = "", initialReferralCode = "", initialAmbassadorCode = "", resendCooldownUntil = "" }: AuthFormProps) {
   if (mode === "signup") {
-    return <SignupForm accountType={accountType} initialEmail={initialEmail} initialReferralCode={initialReferralCode} />;
+    return <SignupForm accountType={accountType} initialEmail={initialEmail} initialReferralCode={initialReferralCode} initialAmbassadorCode={initialAmbassadorCode} />;
   }
 
   if (mode === "login") {
@@ -107,7 +108,7 @@ export function AuthForm({ mode, accountType = "student", nextPath = "/dashboard
   return <ResetPasswordForm />;
 }
 
-function SignupForm({ accountType, initialEmail, initialReferralCode }: { accountType: AccountType; initialEmail: string; initialReferralCode: string }) {
+function SignupForm({ accountType, initialEmail, initialReferralCode, initialAmbassadorCode }: { accountType: AccountType; initialEmail: string; initialReferralCode: string; initialAmbassadorCode: string }) {
   const [state, action, pending] = useActionState(signUpAction, initialState);
 
   return (
@@ -118,6 +119,7 @@ function SignupForm({ accountType, initialEmail, initialReferralCode }: { accoun
       <Field autoComplete="new-password" label="Password" minLength={12} name="password" placeholder="At least 12 characters" type="password" />
       <Field autoComplete="new-password" label="Confirm password" minLength={12} name="confirmPassword" placeholder="Enter the same password again" type="password" />
       {accountType === "student" && <div className="grid gap-1.5"><label className="text-sm font-medium text-slate-700" htmlFor="referralCode">Referral code <span className="font-normal text-slate-500">(optional)</span></label><Input autoComplete="off" defaultValue={initialReferralCode} id="referralCode" maxLength={20} name="referralCode" placeholder="ZEV-…" spellCheck={false} /><p className="text-xs leading-5 text-slate-500">You can remove or change this code before creating your account. Code validity is checked securely during signup.</p></div>}
+      {accountType === "student" && <div className="grid gap-1.5"><label className="text-sm font-medium text-slate-700" htmlFor="ambassadorTrackingCode">Campus Ambassador invitation <span className="font-normal text-slate-500">(optional)</span></label><Input autoComplete="off" defaultValue={initialAmbassadorCode} id="ambassadorTrackingCode" maxLength={36} name="ambassadorTrackingCode" spellCheck={false} /><p className="text-xs leading-5 text-slate-500">This invitation is rechecked against current programme settings during account creation.</p></div>}
       <FormFeedback state={state} />
       <SubmitButton pending={pending}>Create account</SubmitButton>
       <p className="text-center text-xs leading-5 text-slate-500">
@@ -140,7 +142,7 @@ function LoginForm({ nextPath }: { nextPath: string }) {
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-4">
           <label className="text-sm font-medium text-slate-700" htmlFor="password">Password</label>
-          <Link className="text-xs font-semibold text-brand-primary-contrast hover:text-violet-800" href="/forgot-password">Forgot password?</Link>
+          <Link className="text-xs font-semibold text-brand-primary-contrast hover:text-brand-forest" href="/forgot-password">Forgot password?</Link>
         </div>
         <Input
           autoComplete="current-password"
@@ -153,7 +155,7 @@ function LoginForm({ nextPath }: { nextPath: string }) {
       <FormFeedback state={state} />
       <SubmitButton pending={pending}>Log in</SubmitButton>
       <p className="text-center text-sm text-slate-600">
-        Need a new confirmation? <Link className="font-semibold text-brand-primary-contrast hover:text-violet-800" href="/signup/resend">Resend email</Link>
+        Need a new confirmation? <Link className="font-semibold text-brand-primary-contrast hover:text-brand-forest" href="/signup/resend">Resend email</Link>
       </p>
     </form>
   );

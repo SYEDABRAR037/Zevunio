@@ -496,7 +496,7 @@ async function main() {
 
   const documentPath = `${unverifiedId}/synthetic-${randomUUID()}.png`;
   const storagePath = `/storage/v1/object/student-verification/${documentPath}`;
-  const syntheticPng = await sharp({ create: { width: 16, height: 16, channels: 3, background: "#7165e8" } }).png().toBuffer();
+  const syntheticPng = await sharp({ create: { width: 16, height: 16, channels: 3, background: "#0C6B5B" } }).png().toBuffer();
 
   const directBannerPath = `/storage/v1/object/opportunity-banners/${verifiedId}/${randomUUID()}.webp`;
   const directBannerUpload = await apiRequest(directBannerPath, verifiedId, {
@@ -511,7 +511,7 @@ async function main() {
   const profileDirectUpload = await apiRequest(`/storage/v1/object/student-profile-photos/${profilePhotoPath}`, verifiedId, {
     method: "POST",
     headers: { "content-type": "image/jpeg" },
-    body: await sharp({ create: { width: 16, height: 16, channels: 3, background: "#7165e8" } }).jpeg().toBuffer(),
+    body: await sharp({ create: { width: 16, height: 16, channels: 3, background: "#0C6B5B" } }).jpeg().toBuffer(),
   });
   if (profileDirectUpload.ok) throw new Error(`QA_HTTP expected=non-2xx actual=${profileDirectUpload.status}`);
   reportQaCheckpoint("REST-038");

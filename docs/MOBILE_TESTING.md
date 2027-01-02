@@ -1,5 +1,15 @@
 # Mobile testing
 
+## Phase 9A–9C source checkpoint — 2026-12-31
+
+The Flutter Settings privacy entry now opens `/settings/privacy`. The privacy screen shows the signed-in email and private-profile status, links to existing notification and Campus Ambassador consent controls, and uses the shared account privacy RPCs. Privacy/settings widget tests passed **4/4**. The complete `flutter test --no-pub` run passed **53/53**, and `flutter analyze` reported no issues. These are unit/widget results only. No native runtime, accessibility technology, backend RPC, store acceptance or persisted web/mobile synchronization was tested. See [PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md](PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md) for the current source-validation evidence.
+
+## Historical Phase 9D.5 source-only integration status
+
+The Campus Ambassador workspace, public `/g/{code}` invite resolution, local QR and bearer-authenticated owner-scoped certificate PDF route have source-level coverage. Flutter analysis passed and Flutter tests passed **49/49**. The growth source suite passed **10/10**, recognition passed **12/12**, QA diagnostics passed **32/32**, and QA isolation passed **11/11**. ESLint passed with zero errors and one existing warning. A focused web TypeScript check passed for changed route and signup modules.
+
+The full root TypeScript check was attempted twice, with 4 GiB and 6 GiB Node heap limits. Both attempts ended in heap exhaustion without TypeScript diagnostics. The production build was not run. `npm audit --audit-level=low` reported zero vulnerabilities for the JavaScript lockfile. No Dart/native advisory scanner was available. No database, REST/Storage, notification, authenticated browser, hosted workflow, Android or iOS runtime, native share sheet, or persisted cross-platform sync test ran. The 714 pgTAP assertions remain planned. These source checks do not close Phase 9D.5 acceptance or Phase 8.1 native acceptance.
+
 ## Hosted Android workflow preparation
 
 The separate manual-only workflow described in PHASE_8_1_ANDROID_HOSTED_QA.md is intended for a fresh GitHub-hosted Ubuntu runner. It selects the existing marker-guarded Phase81 profile and checks runner RAM, disk and KVM before expensive setup. The workflow source has been added but no Android run has occurred yet. Dispatch smoke before focused. The local Mac Phase81 project, ports, Docker state and databases remain outside this workflow.
@@ -119,6 +129,14 @@ The student verification screen now distinguishes a successfully loaded `not_sub
 
 The focused `verification_screen_test.dart` suite passed 3/3 widget tests for initial failure, successful retry, and preservation of an already-loaded status after a later refresh failure. `flutter analyze` passed, and the full Flutter unit/widget/contract suite passed 16/16. These checks ran in the local source checkout. No database, API, Android runtime, iOS, or cross-platform synchronization test ran during this source-only correction.
 
+## Master launch continuation — Android branch and device assessment
+
+The Android hosted workflow's emulator-only and application scopes now accept both `feature/phase-8-flutter-mobile-app` and `feature/phase-9d-campus-ambassador`. `npm run qa:phase81:android-avd-path-test` passed its deterministic AVD and branch-guard regression. No workflow was dispatched. The previous hosted KVM access failure occurred before emulator boot or app execution, so it provides no native app result.
+
+The latest documented native evidence is mixed and not a full acceptance. A focused synthetic Android authentication/deep-link scenario passed 1/1 in the isolated QA environment in the December 2026 continuation. An earlier image-picker attempt encountered Android System UI unresponsiveness/ANR before selection completed. The complete six-target run later passed its runtime scenario, then stalled during mutations and was stopped without a result. Verification image upload followed by web reviewer approval, full native profile completion, complete referral qualification/reversal, and persisted web/mobile synchronization are not accepted as passed. Source/widget tests do not replace these journeys.
+
+If the owner has an Android test device, a physical-device journey is likely more efficient than repeating the hosted setup that stopped at KVM. Use a synthetic adult account and fictional image, do not wipe the device, and connect to a marker-verified isolated backend. Prefer USB reverse port-forwarding to loopback-bound QA services. If there is no authorized device, first run the lightweight `emulator-only` workflow on the Phase 9D branch and require it to pass before one native smoke run. No device is currently connected in this validation.
+
 ## Phase 8.1 final acceptance update — 2026-12-30
 
 Hosted workflow [#9](https://github.com/SYEDABRAR037/Zevunio/actions/runs/52667396623), commit `770b6d44889b10867b2e11d563073bf17256458c`, passed 20/20 check groups and 60/60 browser tests. Database/API, synthetic review, communication, retention, and browser results are recorded in [PHASE_8_QA_REPORT.md](PHASE_8_QA_REPORT.md). The full browser suite included the scoped two-bookmark regression, report-only CSP compatibility scenario, and representative axe scan. This does not provide Android or iOS device coverage.
@@ -134,3 +152,26 @@ The source tree's existing `phase81` profile defines project `ZevunioPhase81QA`,
 Before use, a supported mechanism must bind every published host port to `127.0.0.1` before service startup. Runtime inspection must confirm no `0.0.0.0`, empty/wildcard host binding, or IPv6 `::` exposure, and a non-loopback probe must fail. The project ID, marker, network, database and Storage volume identities must be independently checked. Use synthetic adult accounts, fictional images, local Mailpit and public mobile keys only. Never use the regular project or preserved Phase41 project. The current fail-closed profile previously observed ineffective wildcard bindings, so it is not accepted for authenticated mobile traffic yet.
 
 The current Docker daemon reports eight CPUs and a 7.748 GiB memory ceiling. Host memory pressure reported 43% free, with 40 GiB disk available after the APK build. Existing container resource usage is active, and the peak memory/disk requirement of a fresh isolated mobile stack was not measured. Owner approval is required before starting a profile, creating/replacing marker state, or running the disposable database preparation step. The approval should identify this project and port set, authorize only synthetic data, accept the resource cost, and confirm which generated project-specific state may be reset. No such action occurred in this validation.
+
+## Phase 9D.5 Campus Ambassador mobile source checkpoint
+
+The Flutter app now has a membership-scoped Campus Ambassador workspace for applications and status, training, campaigns, task submission/review status, growth links with locally generated QR, aggregate growth and Impact Score, achievements, certificates and appeals, leaderboard consent, approved resources, and private partnership proposals. The mobile workspace uses user-scoped RPCs, checks for account changes during requests, and does not expose administrator review controls.
+
+The public `/g/:code` native entry can resolve while signed out through the existing anonymous RPC grant. It validates the tracking code, accepts only same-app destinations, and detects account/session changes during resolution. Signup carries referral and tracking hints to the existing Auth trigger, which remains the attribution authority. The web redirect uses internal-path validation, short-lived HTTP-only signup cookies, and no-store 404/503 responses.
+
+Issued certificate PDFs use a new bearer-only `/api/mobile/ambassadors/certificates/[id]` endpoint. It validates the Auth token and invokes the owner-scoped PDF RPC with the public key. Responses are no-store. Missing or non-owned certificates return 404, authentication failures return 401, and service failures return 503. No service-role key is present in the mobile route.
+
+Source-only validation for this checkpoint now passes Flutter analysis and **49/49** Flutter unit/widget tests. The additional test checks certificate content type, status and declared-size bounds. The existing growth suite passed **10/10**, recognition suite **12/12**, QA diagnostics **32/32**, and QA isolation **11/11**. The browser tracking-route regression was corrected after source checks exposed that the handler collapsed service outage and invalid-link responses. The QR test used lockfile-pinned `qrcode@1.5.4` in a temporary dependency directory because the worktree's linked `node_modules` was incomplete; no project lockfile or shared dependency tree changed.
+
+No migration, database, Docker service, local server, hosted workflow, Android emulator, iOS Simulator or APK was used. No authenticated native flow, image picker, certificate share sheet, persisted referral, web/mobile synchronization or assistive-technology session ran. Those acceptance checks remain open. Source implementation is not evidence of device runtime acceptance.
+
+
+## Privacy center source checkpoint — 2026-12-31
+
+Flutter Settings now links to `/settings/privacy`, which calls the same authenticated privacy-request RPCs as the website. A recent signed-auth factor is enforced in PostgreSQL. The UI includes explicit acknowledgement, typed confirmation, request state/history and cancellation. The current flow is request intake only. It does not export data or erase an account. Three widget tests use an injected fake repository; they do not establish API persistence, account deletion, native runtime or cross-platform persisted-state acceptance.
+
+## Hosted Android KVM permission correction and current boundary
+
+Workflow #19 is the latest accepted hosted web/backend result, not a native Android result. The prior hosted Android run passed runner capacity and the `/dev/kvm` device preflight but failed the subsequent read/write permission check before SDK/AVD boot or app installation. The Android workflow now records device ownership/mode and applies mode `0600` only to the ephemeral workflow user, with post-change owner/read/write checks in both job scopes. A source regression test guards against world-writable mode. This has not yet been executed on a hosted runner. Dispatch the smallest `emulator-only` scope first on `feature/phase-9d-campus-ambassador`, and do not treat it as Zevunio app acceptance.
+
+The latest local stateless source batch ran the Android AVD path test successfully. Native installation, authentication, picker/upload, profile completion, deep links, referrals, bookmarks, notifications, persisted web/mobile synchronization, account switching and TalkBack remain unverified in this checkpoint. No emulator, Docker, Supabase or preserved database was started.

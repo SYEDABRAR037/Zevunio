@@ -179,7 +179,7 @@ function PersonalInformation({ student }: { student: AdminStudentDetails }) {
       <h3 className="mt-5 text-sm font-semibold text-slate-700">Skills</h3>
       {personal.skills.length > 0 ? (
         <ul className="mt-2 flex flex-wrap gap-2">
-          {personal.skills.map((skill) => <li className="rounded-full bg-violet-50 px-3 py-1 text-xs text-violet-900" key={skill}>{skill}</li>)}
+          {personal.skills.map((skill) => <li className="rounded-full bg-brand-pale px-3 py-1 text-xs text-brand-deep" key={skill}>{skill}</li>)}
         </ul>
       ) : <p className="mt-2 text-sm text-slate-500">No skills added yet.</p>}
 
@@ -198,7 +198,7 @@ function PersonalInformation({ student }: { student: AdminStudentDetails }) {
         <p className="mt-2 text-sm text-slate-600">All opportunity types.</p>
       ) : personal.opportunity_types.length > 0 ? (
         <ul className="mt-2 flex flex-wrap gap-2">
-          {personal.opportunity_types.map((type) => <li className="rounded-full bg-violet-50 px-3 py-1 text-xs text-violet-900" key={type}>{type}</li>)}
+          {personal.opportunity_types.map((type) => <li className="rounded-full bg-brand-pale px-3 py-1 text-xs text-brand-deep" key={type}>{type}</li>)}
         </ul>
       ) : <p className="mt-2 text-sm text-slate-500">No opportunity types selected yet.</p>}
 

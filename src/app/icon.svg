@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Zevunio</title>
+  <defs>
+    <linearGradient id="jade" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0C6B5B" />
+      <stop offset="1" stop-color="#08453A" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#jade)" />
+  <path d="M132 151h248v48L204 313h176v48H132v-48l176-114H132z" fill="#FFFFFF" />
+</svg>

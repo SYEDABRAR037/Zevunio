@@ -29,15 +29,15 @@ export function AuthCard({ children, description, eyebrow, title, backHref = "/"
           <div className="relative">
             <BrandMark href="/" light />
             <div className="mt-16 max-w-md">
-              <span className="grid size-12 place-items-center rounded-2xl bg-white/10 text-violet-200"><ShieldCheck aria-hidden="true" className="size-6" /></span>
-              <p className="mt-8 text-xs font-bold uppercase tracking-[0.16em] text-violet-200">Discover beyond your campus</p>
+              <span className="grid size-12 place-items-center rounded-2xl bg-white/10 text-brand-aqua"><ShieldCheck aria-hidden="true" className="size-6" /></span>
+              <p className="mt-8 text-xs font-bold uppercase tracking-[0.16em] text-brand-aqua">Discover beyond your campus</p>
               <p className="mt-4 text-3xl font-semibold leading-tight tracking-[-0.05em]">Make room for what’s next.</p>
               <p className="mt-4 leading-7 text-slate-300">Start with a profile that reflects what you study and what you’re curious about.</p>
             </div>
           </div>
           <p className="relative text-xs text-slate-400">Student access begins after college affiliation review.</p>
         </aside>
-        <Card as="section" className="mx-auto w-full max-w-xl rounded-[28px] p-6 shadow-[0_16px_60px_rgb(17_19_34_/_0.06)] sm:p-9 lg:mx-0 lg:max-w-none lg:p-11">
+        <Card as="section" className="mx-auto w-full max-w-xl rounded-[28px] p-6 shadow-[0_16px_60px_rgb(5_38_31_/_0.06)] sm:p-9 lg:mx-0 lg:max-w-none lg:p-11">
           <div className="mb-8 lg:hidden"><BrandMark /></div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary-contrast">{eyebrow}</p>
           <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-brand-ink sm:text-4xl">{title}</h1>

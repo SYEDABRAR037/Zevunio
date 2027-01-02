@@ -1,8 +1,9 @@
 import { AuthCard } from "@/features/auth/auth-card";
 import { AuthForm } from "@/features/auth/auth-form";
+import { noIndexMetadata } from "@/lib/seo/no-index-metadata";
 import { requireAuthenticatedUser } from "@/features/auth/server/access";
 
-export const metadata = { title: "Choose a new password" };
+export const metadata = noIndexMetadata("Choose a new password");
 export const dynamic = "force-dynamic";
 
 export default async function ResetPasswordPage() {

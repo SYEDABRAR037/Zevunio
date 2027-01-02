@@ -11,7 +11,7 @@ export function ReportOpportunityForm({ opportunityId }: { opportunityId: string
     <form action={action} className="space-y-3 border-t border-slate-200 pt-5">
       <input type="hidden" name="opportunity_id" value={opportunityId} />
       <label className="block text-sm font-semibold text-brand-ink">What should our reviewers check?
-        <select required name="reason_code" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-violet-100">
+        <select required name="reason_code" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-pale">
           <option value="">Choose a reason</option>
           <option value="fake_opportunity">Fake opportunity</option><option value="fraudulent_event">Suspected fraudulent event</option>
           <option value="suspicious_payment_request">Suspicious payment request</option><option value="misleading_registration_fees">Misleading registration fees</option>
@@ -22,7 +22,7 @@ export function ReportOpportunityForm({ opportunityId }: { opportunityId: string
         </select>
       </label>
       <label className="block text-sm font-semibold text-brand-ink">More detail (optional)
-        <textarea name="description" maxLength={2000} rows={3} className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-violet-100" />
+        <textarea name="description" maxLength={2000} rows={3} className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-pale" />
       </label>
       {state.error && <p role="alert" className="text-sm text-rose-700">{state.error}</p>}
       {state.message && <p role="status" className="text-sm text-emerald-800">{state.message}</p>}

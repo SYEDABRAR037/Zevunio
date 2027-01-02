@@ -20,7 +20,7 @@ const passwordForRun = () => `Z${randomBytes(30).toString("base64url")}9a!`;
 const emailForRun = () => `zevunio-${Date.now()}-${Math.floor(Math.random() * 1_000_000_000)}@example.invalid`;
 
 async function syntheticImage(label: string, width = 640, height = 400) {
-  const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#f7f8fc"/><rect x="12" y="12" width="${width - 24}" height="${height - 24}" rx="20" fill="none" stroke="#7165e8" stroke-width="6"/><text x="50%" y="45%" text-anchor="middle" font-family="Arial" font-size="28" font-weight="700" fill="#111322">${label}</text><text x="50%" y="62%" text-anchor="middle" font-family="Arial" font-size="18" fill="#334155">SYNTHETIC TEST ONLY</text></svg>`;
+  const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#F5FAF8"/><rect x="12" y="12" width="${width - 24}" height="${height - 24}" rx="20" fill="none" stroke="#0C6B5B" stroke-width="6"/><text x="50%" y="45%" text-anchor="middle" font-family="Arial" font-size="28" font-weight="700" fill="#05261F">${label}</text><text x="50%" y="62%" text-anchor="middle" font-family="Arial" font-size="18" fill="#334155">SYNTHETIC TEST ONLY</text></svg>`;
   return sharp(Buffer.from(markup)).png().toBuffer();
 }
 
