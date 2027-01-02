@@ -1,5 +1,16 @@
 # Production infrastructure and operations proposal
 
+## Current acceptance checkpoint — 2027-01-02
+
+GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
+
+The separately accepted hosted Android baseline remains workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043), 7/7 scenarios at `66a173f3fc1f09f3166478681b333ac27836c060`. Workflow #23 did not replace or expand that native scope.
+
+Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
+
+Current source after workflow #23 adds `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` plus nine rollback-only assertions. The latest planned inventory is 74 migrations, 15 SQL files and 830 assertions. This delta has not passed database lint or runtime SQL acceptance yet. The isolated Phase 9E.1 workflow is the required validation path. Do not run it against preserved local/shared data.
+
+
 Status: architecture preparation only. No provider, domain, production database, paid plan, worker or monitoring service was provisioned. Recheck all provider terms and prices at procurement time.
 
 ## Candidate architecture
@@ -86,7 +97,7 @@ The service key-custody abstraction reads version-labelled server-only environme
 
 The erasure store persists cancellation, access restrictions, worker leases, per-step checkpoints and tombstones. It does not currently have policy-approved database row disposition, Auth deletion, shared-record reconciliation, backup provider replay or completion actions. Keep `ZEVUNIO_ACCOUNT_ERASURE_EXECUTION_ENABLED=false`; no route or worker invokes destructive steps. Quarantine still lacks durable bucket/queue and upload integration; keep production media intake and scanner activation false. Existing backup tools remain integrity/replay planning only, not backup creation or restore evidence.
 
-The workflow’s planned current source inventory is 72 migrations, 15 SQL test files and 821 assertions. A source inventory is not runtime verification. Require the owner-dispatched Phase 9E.1 isolated workflow and review its actual lint, SQL, REST/Storage, catalog and browser result before claiming acceptance. Keep all service output redacted and do not retain raw catalog/identity data in public workflow artifacts.
+At this earlier source-only checkpoint, the planned inventory was 72 migrations and 821 assertions. Workflow #23 later accepted 73 migrations and 821 assertions at its exact SHA. Current source has 74 migrations and 830 planned assertions after the checkpoint-guard correction. The 830 inventory awaits the dedicated isolated workflow. Keep all service output redacted and do not retain raw catalog/identity data in public workflow artifacts.
 
 ## Phase 9E.1 environment evidence — 2027-01-02
 

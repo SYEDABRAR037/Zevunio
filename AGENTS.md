@@ -1,5 +1,16 @@
 # Zevunio project instructions
 
+## Current acceptance checkpoint — 2027-01-02
+
+GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
+
+The separately accepted hosted Android baseline remains workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043), 7/7 scenarios at `66a173f3fc1f09f3166478681b333ac27836c060`. Workflow #23 did not replace or expand that native scope.
+
+Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
+
+Post-acceptance source delta: migration `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` adds sequential, monotonic erasure checkpoint transitions and requires an erasure tombstone before successful job completion. Nine rollback-only pgTAP assertions were added, so the current source inventory is 74 migrations, 15 SQL files and 830 planned assertions. The delta is source-reviewed and stateless-tested only. It has not run in PostgreSQL or a hosted workflow. Do not describe 830 assertions or database lint as passed for the current source until the dedicated isolated workflow succeeds. Production erasure remains disabled and incomplete.
+
+
 ## Product context
 
 Zevunio helps verified college students in India discover events, competitions, internships, scholarships, workshops and other opportunities. Students must complete college affiliation verification before protected platform access. Verified organisations and authorised members may publish opportunities. Verified students can submit opportunities for moderation.
@@ -370,10 +381,10 @@ The source-only limitation bullets below describe the earlier state and are supe
 - Any durable lifecycle migrations and integration tests must run only against an independently marker-verified disposable synthetic project. Do not query, reset, migrate, or export the preserved shared databases or owner account. Until a safe isolated database is available, use stateless tests and document database execution as blocked.
 - Phase 9E.1 must not treat owner preferences or synthetic defaults as legal approval. Export field scope, retention/anonymization exceptions, deletion delay/legal holds, identity evidence processing, operational key custody, backup purge/replay and completion messaging require explicit owner and qualified legal/operations review before production activation. Do not start Phase 9E.2.
 
-## Phase 9E.1 durable privacy implementation update — 2027-01-02
+## Earlier Phase 9E.1 durable privacy implementation update — superseded by the current acceptance checkpoint above
 
 - Source adds migration `20270101190000_phase_9e1_privacy_lifecycle.sql`, private export and erasure control-plane tables/RPCs, authenticated export routes, AES-256-GCM private export artifact adapter, one-use capability, maximum 24-hour artifact TTL, cleanup endpoint, erasure leases/checkpoints/access restrictions/tombstones, and subject-scoped Storage inventory/deletion confirmation. Production gates remain disabled. Do not claim account erasure. Policy-approved relational/ledger/Auth/backup disposition and destructive action handlers remain incomplete.
-- Current source inventory is 72 migrations, 15 rollback-only SQL files and 821 planned assertions. Focused source tests passed 103/103. Lint passed with two existing warnings, strict typecheck and webpack build passed, and npm audit reported zero vulnerabilities. These results do not substitute for PostgreSQL/RLS/API/Storage/browser acceptance.
+- At that earlier checkpoint the source inventory was 72 migrations, 15 rollback-only SQL files and 821 planned assertions. Workflow #23 later accepted the 73-migration/821-assertion chain at its exact SHA. Current source is 74 migrations and 830 planned assertions, pending isolated hosted execution. Those earlier test results do not substitute for runtime acceptance of the current delta.
 - The new Phase9E1 QA identity is separate from Phase81 and shared projects. Local Docker Desktop resolved Supabase CLI default-published ports to wildcard bindings. A mandatory no-explicit-HostIp probe now refuses that behavior before Supabase startup. Do not weaken this guard or change a global Docker binding to bypass it. The hosted manual workflow has not been dispatched.
 - Keep actual legal identity/contact, export scope, deletion disposition/cancellation/legal holds, evidence scanning/retention, backup/key custody, administrator operation and notice decisions pending in `docs/INITIAL_LAUNCH_OWNER_APPROVALS.md`. Proposed time periods are synthetic engineering values only.
-- Keep all production export, erasure, media and provider gates off. Do not apply this migration to shared databases. The next acceptance step is one owner-dispatched `.github/workflows/zevunio-phase-9e1-privacy-qa.yml` run on `feature/phase-9d-campus-ambassador`.
+- Keep all production export, erasure, media and provider gates off. Do not apply privacy migrations to shared databases. The next acceptance step is one manual `.github/workflows/zevunio-phase-9e1-privacy-qa.yml` run on `feature/phase-9d-campus-ambassador` after the validated source is pushed.

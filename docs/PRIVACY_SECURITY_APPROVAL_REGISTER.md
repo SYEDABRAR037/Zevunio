@@ -1,10 +1,21 @@
 # Privacy and security approval register
 
+## Current acceptance checkpoint — 2027-01-02
+
+GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
+
+The separately accepted hosted Android baseline remains workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043), 7/7 scenarios at `66a173f3fc1f09f3166478681b333ac27836c060`. Workflow #23 did not replace or expand that native scope.
+
+Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
+
+The current branch source after that workflow adds `20270102020000_phase_9e1_erasure_checkpoint_guards.sql`, which prevents skipped/regressed durable erasure checkpoints and successful completion without a tombstone. Its nine new rollback-only assertions raise the planned inventory to 74 migrations, 15 SQL files and 830 assertions. This source delta has not been executed against PostgreSQL. Keep the production executor disabled.
+
+
 This register contains decisions that remain open after the prior privacy/security preparation and the current synthetic Phase 9E.1 source implementation. It is not legal advice, an approval record, or permission to enable a feature. Do not fill any entry with assumed values. Record the named decision-maker, date, approved wording/policy version, and review evidence before changing a corresponding runtime gate. The consolidated proposals, alternatives, consequences, and evidence needed for owner review are collected in [INITIAL_LAUNCH_OWNER_APPROVALS.md](INITIAL_LAUNCH_OWNER_APPROVALS.md). No proposal in that packet is approved by its inclusion.
 
-## Phase 9E.1 implementation status — 2027-01-02
+## Earlier Phase 9E.1 implementation status — superseded by current source delta above
 
-The latest local source now includes a forward-only durable export/erasure control-plane migration, encrypted private export Storage adapter, owner/re-authenticated export routes, one-use download capability, cleanup endpoint, service-only resumable job/checkpoint RPCs, access restrictions, tombstones, a subject-scoped Storage deletion adapter and a separate manual hosted QA profile. Production gates remain disabled. Source inventory is 72 migrations, 15 rollback-only SQL files and 821 planned assertions. The new migration has not run against PostgreSQL. The new catalog report has not been generated.
+At the earlier source-only checkpoint, the branch included a forward-only export/erasure control-plane migration, encrypted private export Storage adapter, owner/re-authenticated export routes, one-use download capability, cleanup endpoint, service-only resumable job/checkpoint RPCs, access restrictions, tombstones, a subject-scoped Storage deletion adapter and a separate manual hosted QA profile. The accepted workflow #23 then validated that inventory. Current source delta and its pending runtime status are recorded above.
 
 Synthetic source tests passed 103/103, lint passed with two existing warnings, strict typecheck and webpack build passed, and `npm audit --audit-level=moderate` reported zero vulnerabilities. Local Docker Desktop returned wildcard effective bindings for the Supabase CLI's ports, so the isolated launcher stopped its newly created Phase9E1 services before explicit database reset/seeding. A newly added default-binding preflight confirmed the same issue before service start on retry. No existing Phase81 or shared database was changed. The exact workflow and remaining decisions are recorded in [PHASE_9E_1_QA_REPORT.md](PHASE_9E_1_QA_REPORT.md). The hosted workflow remains manual and has not been dispatched.
 

@@ -1,14 +1,25 @@
 # Release blockers and continuation register
 
+## Current acceptance checkpoint — 2027-01-02
+
+GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
+
+The separately accepted hosted Android baseline remains workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043), 7/7 scenarios at `66a173f3fc1f09f3166478681b333ac27836c060`. Workflow #23 did not replace or expand that native scope.
+
+Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
+
+Source changes after #23 add migration `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and nine rollback-only assertions, resulting in 74 migrations, 15 SQL files and 830 planned assertions. This is not an accepted runtime result yet. The prior 821/821 result remains valid only for the exact #23 commit. A full dedicated isolated Phase 9E.1 run is pending.
+
+
 This register separates confirmed implementation work from evidence still required. “Source implemented” does not mean the issue is runtime-validated or safe for public launch.
 
-## Phase 9E.1 current implementation and runtime blocker — 2027-01-02
+## Earlier Phase 9E.1 implementation checkpoint — superseded by workflow #23 and the source delta above
 
 The source now contains durable export and erasure control-plane persistence, service-only RPCs, an encrypted private export bucket and adapter, authenticated owner/re-auth routes, expiry cleanup, resumable erasure leases/checkpoints, access restrictions, a tombstone table, and a subject-scoped private Storage inventory/removal adapter. All production execution gates remain closed. The executor has no policy-approved relational disposition, Z Points/referral reconciliation, Auth deletion, restore-provider replay or completion-notice handlers. No erasure occurred.
 
-The source inventory is 72 migrations, 15 SQL files and 821 planned assertions. Stateless validation passed 103/103 focused tests; lint passed with two existing warnings; strict TypeScript, webpack production build and npm audit passed, with zero audit advisories. PostgreSQL, REST/Storage, live catalog and browser tests were not executed. The local Phase9E1 start was stopped because Docker Desktop resolved Supabase CLI ports to wildcard bindings. A retry preflight now detects that behavior before Supabase services start. The dedicated Phase9E1 containers remain stopped and separate from preserved Phase81/shared resources. See the current [Phase 9E.1 QA report](PHASE_9E_1_QA_REPORT.md). One owner-dispatched standard hosted Linux workflow is prepared and has not been dispatched.
+That earlier source-only checkpoint had 72 migrations and 821 planned assertions. Workflow #23 later accepted 73 migrations and 821 assertions at its exact SHA. The current correction has 74 migrations and 830 planned assertions, with 82/82 focused stateless tests, lint, strict TypeScript, webpack build and npm audit passing. The additional SQL has not been run. One manual dedicated hosted workflow is the next validation step. The historical local Docker binding finding did not affect workflow #23.
 
-## Latest hosted acceptance — workflow #19
+## Earlier hosted acceptance — workflow #19, superseded by workflow #23
 
 Workflow [#19](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53099311706) completed successfully against commit `eaf1578e5d2bd6d69c5fde054e39fde66c0c676a` on `feature/phase-9d-campus-ambassador`. It passed 21/21 QA groups, 771/771 pgTAP assertions, 67/67 browser tests, 46/46 REST/Storage checks, and 5/5 notification tests. Database lint, migration validation, strict TypeScript, production build and dependency audit passed. No check group failed.
 

@@ -1,17 +1,28 @@
 # Zevunio master launch checklist
 
+## Current acceptance checkpoint — 2027-01-02
+
+GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
+
+The separately accepted hosted Android baseline remains workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043), 7/7 scenarios at `66a173f3fc1f09f3166478681b333ac27836c060`. Workflow #23 did not replace or expand that native scope.
+
+Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
+
+After #23, the branch adds migration `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and nine rollback-only assertions. The source inventory is 74 migrations, 15 SQL files and 830 planned assertions. This delta has passed focused stateless checks only and awaits the dedicated isolated hosted run. No database or production resource was touched.
+
+
 Last reconciled 2027-01-02 on `feature/phase-9d-campus-ambassador`, preserving verified hosted Android commit `66a173f3fc1f09f3166478681b333ac27836c060`.
 
 This checklist is a status index. Detailed policies and evidence remain in the linked supporting documents. `Runtime validated` applies only to the specifically named test environment and synthetic data. It is not production enablement.
 
 ## Current checkpoint
 
-### Latest Phase 9E.1 implementation checkpoint — 2027-01-02
+### Earlier Phase 9E.1 implementation checkpoint — superseded by current source delta above
 
 - Local source work is based on `eb397375d116eb845bee8bdecfc500817d28d113`. GitHub reports branch tip `66a173f3fc1f09f3166478681b333ac27836c060`, which is an ancestor of this local work. The branch has not yet received the Phase 9E.1 implementation commit.
 - Phase 9E.1 adds durable export and erasure control-plane schema/RPCs, authenticated export request/download routes, encrypted private artifact storage, cleanup endpoint, subject-scoped private Storage deletion, access restriction and tombstone persistence. It does not implement final row/ledger/Auth disposition or execute account deletion. Production gates remain closed.
-- Source inventory is 72 migrations, 15 SQL files and 821 planned assertions. Focused source tests passed 103/103, lint passed with two pre-existing warnings, strict typecheck and webpack build passed, and npm audit reported zero vulnerabilities. Database/RLS/API/Storage/browser/retention/restore acceptance is not yet executed.
-- The new `ZevunioPhase9E1QA` profile has a unique marker, project, network, ports and volume namespace. A local Docker Desktop attempt showed wildcard effective bindings for the Supabase CLI's default-published ports. The isolated startup guard stopped its new Phase9E1 services before explicit reset/seeding. A default-binding probe now runs before Supabase startup and rejects that local behavior. The prepared standard Linux hosted workflow has not been dispatched.
+- At this earlier checkpoint source inventory was 72 migrations, 15 SQL files and 821 planned assertions. Workflow #23 later accepted 73 migrations and 821 assertions. Current source is 74 migrations and 830 planned assertions, pending hosted execution. Current source validation is recorded in the acceptance report.
+- The new `ZevunioPhase9E1QA` profile has a unique marker, project, network, ports and volume namespace. A local Docker Desktop attempt showed wildcard effective bindings for Supabase CLI-published ports. The isolated startup guard stopped its new Phase9E1 services before explicit reset/seeding. Workflow #23 later passed on GitHub-hosted Linux. A dedicated manual run remains pending for the current source delta.
 - Existing Phase81 and shared resources remain separate. No owner account, shared database, recovery archive, verification evidence, provider or production gate was changed. Workflow #19 and Android workflow #18 remain accepted only for their exact SHAs.
 - Exact product-owner, qualified legal, security and operations decisions remain in `docs/INITIAL_LAUNCH_OWNER_APPROVALS.md`. Proposals such as 24-hour export artifact expiry, seven-day erasure cancellation, 7/30-day evidence retention, and 30-day backup/log retention remain unapproved.
 

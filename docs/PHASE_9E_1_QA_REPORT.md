@@ -1,6 +1,21 @@
 # Phase 9E.1 production privacy and account lifecycle checkpoint
 
-## Current implementation and validation update — 2027-01-02
+## Current acceptance checkpoint — 2027-01-02
+
+GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
+
+The separately accepted hosted Android baseline remains workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043), 7/7 scenarios at `66a173f3fc1f09f3166478681b333ac27836c060`. Workflow #23 did not replace or expand that native scope.
+
+Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
+
+## Current source delta after workflow #23 — pending runtime acceptance
+
+Migration `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` hardens the service-only erasure checkpoint RPCs. A worker must complete checkpoints in order, cannot regress a completed checkpoint, cannot complete the access-restriction step without a persisted restriction, and cannot finish a successful job without a tombstone. Nine rollback-only assertions extend the privacy lifecycle file from 50 to 59. The current inventory is 74 migrations, 15 SQL files and 830 planned assertions.
+
+The new migration has not been applied to PostgreSQL. The new 830-assertion inventory, DB lint, RLS/API/Storage and browser effects have not been run in hosted QA. The 821/821 and 50/50 figures above are accepted results for workflow #23 at `5964c96526d7d079afbe0c0b548756369d59de9a`, before this source delta. Stateless checks run after this change are reported in `PHASE_9_FINAL_ACCEPTANCE_REPORT.md`. No database, account, Storage object, production gate or external provider was changed.
+
+
+## Earlier implementation and validation checkpoint — superseded by workflow #23 and the current source delta above
 
 This section supersedes the source-only and “remaining adapters” statements below. The implementation is based on local commit `eb397375d116eb845bee8bdecfc500817d28d113` on `feature/phase-9d-campus-ambassador`. GitHub reports the remote branch at Android-accepted commit `66a173f3fc1f09f3166478681b333ac27836c060`, which is an ancestor of the local commit. No workflow was dispatched.
 
@@ -10,9 +25,9 @@ This section supersedes the source-only and “remaining adapters” statements 
 | Erasure control plane | Recent-auth request evidence, admin scheduling, proposed seven-day cancellation window, persisted request/job/step lease and checkpoints, access restriction integrated with current account gate, service-only owner-scoped private Storage inventory and API deletion/absence-confirmation adapter, tombstone persistence | No row disposition, referral/ledger reconciliation, Auth deletion, backup-provider replay, completion-notice actions or runnable destructive worker. `planAccountErasure()` still returns execution unavailable. No account was erased. |
 | Quarantine and scanning | Existing bounded ClamAV adapter and fail-closed orchestration tests retained | No durable quarantine tables/bucket lifecycle or upload-route wiring. Production media/scanner gates remain false. No scanner was contacted. |
 | Recovery | Existing integrity-manifest/replay planning and synthetic restore contracts retained; erasure tombstone schema added | No backup generation, key custody, provider adapter, isolated restore or deletion-replay execution. |
-| QA isolation | New `phase9e1` identity, project/network/ports and manual hosted workflow. It is separate from the mismatched Phase81 marker and uses public-data-only fixtures. A mandatory default-published-port preflight now runs before Supabase startup. | Hosted workflow has not run. Local Docker Desktop selected wildcard bindings for Supabase's unqualified published ports. An initial guarded start stopped the newly created Phase9E1 services before explicit database reset, fixture import or account bootstrap. A second run confirmed the preflight rejects this before service startup. No existing Phase81 or shared resources were changed. |
+| QA isolation | New `phase9e1` identity, project/network/ports and manual hosted workflow. It is separate from the mismatched Phase81 marker and uses public-data-only fixtures. A mandatory default-published-port preflight now runs before Supabase startup. | At the earlier source-only checkpoint, local Docker Desktop selected wildcard bindings for Supabase's unqualified published ports. Workflow #23 later passed for its exact commit. The current source delta still requires a new hosted run. No existing Phase81 or shared resources were changed. |
 
-The source inventory is now **72 migrations, 15 rollback-only SQL files and 821 planned pgTAP assertions**. The previous hosted result of 771/771 remains accepted only for its exact commit. This new inventory has not executed against PostgreSQL.
+At this earlier checkpoint the source inventory was **72 migrations, 15 rollback-only SQL files and 821 planned pgTAP assertions**. Workflow #23 later accepted 73 migrations and 821 assertions at its exact commit. Current source is 74 migrations and 830 planned assertions, pending hosted runtime validation.
 
 Actual stateless results are **103/103 tests passed** across the eight commands `test:master-privacy-lifecycles` (19), `test:production-privacy` (4), `test:qa-diagnostics` (42), `test:production-security` (10), `test:qa-isolation` (16), `test:backup-manifest` (3), `test:erasure-replay` (2), and `test:production-config` (7). The security command required permission for its synthetic loopback-only ClamAV mock. `npm run lint` passed with zero errors and the two existing warnings in `scripts/qa-isolated.mjs` and `scripts/test-supabase-rest.mjs`. `npm run typecheck`, the existing webpack `npm run build`, `git diff --check`, and `npm audit --audit-level=moderate` passed. The audit reported zero vulnerabilities.
 

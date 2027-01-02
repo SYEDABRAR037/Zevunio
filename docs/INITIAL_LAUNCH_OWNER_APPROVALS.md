@@ -4,6 +4,12 @@ Status: **proposals for owner and qualified privacy/legal review**. This documen
 
 This packet consolidates the open items from [PRIVACY_SECURITY_APPROVAL_REGISTER.md](PRIVACY_SECURITY_APPROVAL_REGISTER.md), [RELEASE_READINESS.md](RELEASE_READINESS.md), and [PRODUCTION_DATA_INVENTORY_AND_ERASURE.md](PRODUCTION_DATA_INVENTORY_AND_ERASURE.md). It is an engineering proposal and is not legal advice.
 
+## Current hosted acceptance record — 2027-01-02
+
+Workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) passed on commit `5964c96526d7d079afbe0c0b548756369d59de9a` with 22/22 groups, 821/821 SQL assertions, 68/68 Playwright, 46/46 REST/Storage and 5/5 notifications. Workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043) separately passed 7/7 hosted Android scenarios at `66a173f3fc1f09f3166478681b333ac27836c060`. These remain exact-commit synthetic evidence only.
+
+After #23, source migration `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and nine rollback-only assertions were added. Planned source inventory is 74 migrations, 15 SQL files and 830 assertions. This delta has not run in PostgreSQL or a hosted workflow. No legal, production or public-launch approval is implied.
+
 ## Product-owner engineering decisions received
 
 The product owner supplied the following engineering direction in the active launch instruction. Recording it here does not establish legal approval, an operating entity, a public contact, permission to collect real identity documents, permission to purchase services, or public-launch authorization. No signature or legal review evidence was supplied.
@@ -18,7 +24,7 @@ The product owner supplied the following engineering direction in the active lau
 | Release sequence | Website and Android first. iOS is a separate later milestone. | Neither public deployment nor store submission is authorized. iOS acceptance remains outstanding. |
 | Product visuals | Preserve the Jade design system. | No major redesign is authorized by this decision. Fix only confirmed visual/accessibility defects. |
 
-The latest verified full hosted web/backend acceptance is workflow [#19](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53099311706), completed at `eaf1578e5d2bd6d69c5fde054e39fde66c0c676a`; 21/21 QA groups, 67/67 Playwright tests, 771/771 database assertions, 46/46 REST/Storage checks and 5/5 notification checks passed, along with database lint, migration validation, strict TypeScript, production build and dependency audit. Separate hosted Android workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043) passed all seven native scenarios at `66a173f3fc1f09f3166478681b333ac27836c060`. Each result applies only to its exact workflow and commit. Neither result constitutes legal or public-launch approval.
+The workflow #19 result below is retained as an earlier milestone. The later accepted full hosted web/backend result is workflow #23 above. Each result applies only to its exact workflow and commit. Neither result constitutes legal or public-launch approval.
 
 ## Phase 9E.1 consolidated decisions still required — 2027-01-02
 

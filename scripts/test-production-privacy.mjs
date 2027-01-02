@@ -34,10 +34,10 @@ test('privacy SQL regression suite is rollback-only and included in exact invent
   assert.match(privacy, /another student cannot cancel the request/);
   assert.match(privacy, /administrator cannot mark a request complete/);
   assert.equal(sqlFiles.length, 15);
-  assert.equal(Number(lifecycle.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1]), 50);
-  assert.equal(total, 821);
-  assert.match(read('scripts/qa-isolated-database.mjs'), /files\.length !== 15 \|\| plannedAssertions !== 821/);
-  assert.match(read('scripts/qa-isolated-database.mjs'), /aggregatePgTapDiagnostics\(diagnosticRecords, 15, 821\)/);
+  assert.equal(Number(lifecycle.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1]), 59);
+  assert.equal(total, 830);
+  assert.match(read('scripts/qa-isolated-database.mjs'), /files\.length !== 15 \|\| plannedAssertions !== 830/);
+  assert.match(read('scripts/qa-isolated-database.mjs'), /aggregatePgTapDiagnostics\(diagnosticRecords, 15, 830\)/);
 });
 
 test('web and native privacy requests use authenticated server/database boundaries', () => {
@@ -67,4 +67,14 @@ test('export source reads follow the persistent quota and one-use cleanup is ind
   assert.match(cleanup, /cleanupExpiredPersonalExports\(\{ limit: 100/);
   assert.match(qa, /ZEVUNIO_PRIVACY_WORKER_TOKEN: syntheticWorkerToken/);
   assert.match(read('tests/e2e/phase9e1-privacy-export.spec.ts'), /unauthorizedCleanup\.status\(\)\)\.toBe\(401\)/);
+});
+
+
+test('erasure checkpoints are sequential, monotonic, and tombstone-gated', () => {
+  const guard = read('supabase/migrations/20270102020000_phase_9e1_erasure_checkpoint_guards.sql');
+  assert.match(guard, /v_order_number:=array_position\(v_order,p_step_code\)/);
+  assert.match(guard, /v_current_state='completed' then return p_state='completed'/);
+  assert.match(guard, /step_number<v_order_number and not exists/);
+  assert.match(guard, /p_step_code='create_backup_erasure_tombstone' and not exists/);
+  assert.match(guard, /not exists\(select 1 from private\.account_erasure_tombstones t where t\.request_id=p_request_id\)/);
 });

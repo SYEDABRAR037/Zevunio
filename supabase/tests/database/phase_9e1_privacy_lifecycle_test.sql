@@ -1,5 +1,5 @@
 begin;
-select plan(50);
+select plan(59);
 
 select ok((select relrowsecurity from pg_class where oid='private.personal_data_export_requests'::regclass),
   'export request persistence has RLS enabled');
@@ -190,13 +190,49 @@ select is(public.checkpoint_account_erasure_step((select id from phase9e1_test_r
   ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'missing-step','completed',null),false,
   'a worker cannot report success for a nonexistent durable checkpoint');
 select is(public.checkpoint_account_erasure_step((select id from phase9e1_test_requests where kind='claim'),
-  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'mark_processing_and_block_access','completed',null),true,
-  'the worker can complete an existing checkpoint only with its active lease');
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'mark_processing_and_block_access','completed',null),false,
+  'the worker cannot skip earlier erasure checkpoints');
+select is(public.checkpoint_account_erasure_step((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'verify_recent_auth_and_ownership','running',null),true,
+  'the first erasure checkpoint can start under its active lease');
+select is(public.checkpoint_account_erasure_step((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'verify_recent_auth_and_ownership','completed',null),true,
+  'the first erasure checkpoint can complete after running');
+select is(public.checkpoint_account_erasure_step((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'verify_recent_auth_and_ownership','retryable','step_failed'),false,
+  'a completed erasure checkpoint cannot be regressed');
+select is(public.checkpoint_account_erasure_step((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'cancel_before_irreversible_work','running',null),true,
+  'the next checkpoint can start after its predecessor completes');
+select is(public.checkpoint_account_erasure_step((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'cancel_before_irreversible_work','completed',null),true,
+  'the next checkpoint can complete under the same lease');
+select ok(public.checkpoint_account_erasure_step((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'mark_processing_and_block_access','running',null)
+  and public.checkpoint_account_erasure_step((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'mark_processing_and_block_access','completed',null),
+  'access restriction checkpoint completes only after predecessors and restriction exist');
 reset role;
 select ok(exists(select 1 from private.account_erasure_access_restrictions where request_id=(select id from phase9e1_test_requests where kind='claim')),
   'claiming an erasure job persists its account-access restriction');
 select ok(private.user_has_active_restriction('10000000-0000-4000-8000-000000000001','account_access'),
   'the claimed synthetic account remains access-restricted while erasure processing is active');
+-- Prepare only rollback-local checkpoint metadata to exercise the terminal RPC
+-- guard without performing any deletion, Auth, Storage, or ledger operation.
+update private.account_erasure_job_steps set state='completed',completed_at=statement_timestamp(),updated_at=statement_timestamp()
+  where request_id=(select id from phase9e1_test_requests where kind='claim');
+set local role service_role;
+set local request.jwt.claim.role='service_role';
+select is(public.finish_account_erasure_job((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,true,null),false,
+  'the erasure worker cannot finish a successful job before recording its tombstone');
+select is(public.add_account_erasure_tombstone((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,repeat('a',64)),true,
+  'the service worker can persist a synthetic tombstone under its current lease');
+select is(public.finish_account_erasure_job((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,true,null),true,
+  'a synthetic job can finish after all checkpoints and its tombstone are present');
+reset role;
 
 select * from finish();
 rollback;

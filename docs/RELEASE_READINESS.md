@@ -1,12 +1,23 @@
 # Zevunio release readiness and growth plan
 
+## Current acceptance checkpoint — 2027-01-02
+
+GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
+
+The separately accepted hosted Android baseline remains workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043), 7/7 scenarios at `66a173f3fc1f09f3166478681b333ac27836c060`. Workflow #23 did not replace or expand that native scope.
+
+Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
+
+The latest source delta adds migration `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and nine rollback-only assertions. Planned inventory is now 74 migrations, 15 SQL files and 830 assertions, pending hosted runtime execution. The #23 821/821 result applies only to its recorded SHA. Public launch remains blocked by policy, operational, privacy fulfillment, security and native release requirements.
+
+
 This document is a planning checklist. It does not authorize deployment, paid subscriptions, provider activation, production document intake, or app-store submission.
 
-## Phase 9E.1 current implementation checkpoint — 2027-01-02
+## Earlier Phase 9E.1 implementation checkpoint — superseded by workflow #23 and the source delta above
 
 The source now has private durable export/job/checkpoint/tombstone records, service-only lifecycle RPCs, authenticated recent-auth owner export routes, AES-256-GCM encrypted private object storage, one-time download capabilities and cleanup, plus a subject-scoped erasure Storage adapter. Erasure row/ledger/Auth disposition and backup replay actions remain incomplete. Production gates remain false.
 
-The current source inventory is 72 migrations, 15 SQL files and 821 planned assertions. Focused source tests passed 103/103, lint passed with two existing warnings, strict typecheck and webpack production build passed, and npm audit found zero vulnerabilities. No DB, RLS, Storage or browser test was run for this batch. Local Docker Desktop selected wildcard bindings for Supabase CLI ports. The project guard stopped new Phase9E1 containers before explicit reset/seeding, and a new preflight now rejects local wildcard binding before Supabase startup. The hosted manual workflow is prepared for owner dispatch. It has not run.
+At the earlier source-only checkpoint, inventory was 72 migrations, 15 SQL files and 821 planned assertions. Workflow #23 later accepted 73 migrations and 821 assertions at its exact SHA. Current source has 74 migrations and 830 planned assertions. The current delta passed focused stateless tests, lint, strict typecheck, webpack build and npm audit, but has no database, RLS, Storage, browser or hosted acceptance yet. The historical local Docker binding finding did not affect the hosted #23 run.
 
 The source implementation is not production readiness. Exact pending decisions remain in `INITIAL_LAUNCH_OWNER_APPROVALS.md`, including legal controller/contact, age and notices, export scope, deletion and shared-record disposition, evidence processing/retention, backup and key custody, administrator/monitoring operations, and completion communication. No public launch, production activation or real-user deletion is authorized.
 

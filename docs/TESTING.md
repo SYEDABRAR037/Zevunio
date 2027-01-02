@@ -1,5 +1,16 @@
 # Testing and validation
 
+## Current acceptance checkpoint — 2027-01-02
+
+GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
+
+The separately accepted hosted Android baseline remains workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043), 7/7 scenarios at `66a173f3fc1f09f3166478681b333ac27836c060`. Workflow #23 did not replace or expand that native scope.
+
+Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
+
+The source after #23 now plans 74 migrations, 15 SQL files and 830 pgTAP assertions due to migration `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and nine additional rollback-only assertions. The current delta is not database-runtime accepted. Stateless results and the exact dedicated workflow to validate it are recorded in `PHASE_9_FINAL_ACCEPTANCE_REPORT.md`.
+
+
 ## Commands
 
 ```sh
@@ -468,10 +479,10 @@ On the synchronized Phase 9D branch, `npm run test:master-privacy-lifecycles` pa
 
 The preferred worktree initially did not contain a local `.qa` disposable project or marker/configuration. A guarded Phase81 start created a fresh marker/source copy but refused to continue because a pre-existing same-name Docker network had a different marker identity. The guard verified the network’s IPv4 loopback option and Phase81 label but found a mismatched marker label. Read-only Docker inspection found stopped Phase81 containers and their database/Storage volumes. No container/volume started, reset, removed or changed, so this checkpoint ran no SQL, RLS, REST/Storage, retention or browser tests. It added no migration and did not change the 71-migration / 14-file / 771-assertion source inventory. Workflow #18 is separate hosted Android evidence for its exact commit, not database acceptance for this checkpoint. Do not claim durable export, account deletion, quarantine or backup restore acceptance from these unit tests.
 
-### Phase 9E.1 durable privacy source validation — 2027-01-02
+### Earlier Phase 9E.1 durable privacy source checkpoint — superseded by workflow #23 and current source delta
 
 Eight focused Node suites passed **103/103**: lifecycle 19, privacy source boundaries 4, QA diagnostics 42, production security primitives 10, QA isolation 16, encrypted backup manifest 3, erasure replay plan 2, and production config 7. The ClamAV mock suite required local loopback permission. ESLint passed with no errors and two existing warnings. Strict TypeScript, webpack production build, `git diff --check`, and `npm audit --audit-level=moderate` passed; audit found zero vulnerabilities.
 
-Source inventory is **72 migrations, 15 database test files, 821 planned pgTAP assertions**. The migration has not been applied in PostgreSQL. A separate Phase9E1 marker/project/network/ports was created. Docker Desktop resolved Supabase CLI's default-published ports to wildcard binding. The guarded first start stopped the new Phase9E1 services before explicit reset, fixture import or account bootstrap. A new real default-binding probe fails before Supabase startup on this host. Existing Phase81/shared services were not changed.
+At the earlier checkpoint, source inventory was **72 migrations, 15 database test files, 821 planned pgTAP assertions**. The migration was not applied to local PostgreSQL. A separate Phase9E1 marker/project/network/ports was created. Docker Desktop resolved Supabase CLI's default-published ports to wildcard binding. The guarded first start stopped the new Phase9E1 services before explicit reset, fixture import or account bootstrap. A new real default-binding probe failed before Supabase startup on that host. Existing Phase81/shared services were not changed. Workflow #23 later accepted 73 migrations and 821 assertions at its exact SHA. Current inventory is recorded at the top of this document.
 
 Not run for this source batch: database lint or pgTAP, REST/Storage, actual schema catalog, retention/notification integration, browser export/download/cleanup, full hosted QA, backup restore, account erasure, scanner daemon or native mobile tests. The manual workflow `.github/workflows/zevunio-phase-9e1-privacy-qa.yml` has been prepared for owner dispatch. Do not infer runtime acceptance from this source-only result.

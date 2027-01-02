@@ -1,10 +1,21 @@
 # Production data inventory and erasure design
 
+## Current acceptance checkpoint — 2027-01-02
+
+GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
+
+The separately accepted hosted Android baseline remains workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043), 7/7 scenarios at `66a173f3fc1f09f3166478681b333ac27836c060`. Workflow #23 did not replace or expand that native scope.
+
+Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
+
+After workflow #23, source migration `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` adds sequential and monotonic service-worker checkpoints and a successful-completion tombstone guard. Nine rollback-only tests were added, including terminal finish refusal without a tombstone and synthetic success after one is recorded. Current planned inventory is 74 migrations, 15 SQL files and 830 assertions. The delta remains unexecuted in PostgreSQL and does not implement destructive row/Auth disposition. No real data was queried or changed.
+
+
 Status: source review and proposal only. No production inventory was queried and no account was deleted. This map covers known Zevunio feature areas from the repository schema and documentation. A final catalog export, field-by-field retention owner, vendor/subprocessor register and legal review remain required before launch. Candidate owner decisions and explicit alternatives are in [INITIAL_LAUNCH_OWNER_APPROVALS.md](INITIAL_LAUNCH_OWNER_APPROVALS.md). Its retention and erasure recommendations remain proposals.
 
-## Phase 9E.1 current implementation update
+## Earlier Phase 9E.1 implementation update — superseded by the current source delta above
 
-Migration `20270101190000_phase_9e1_privacy_lifecycle.sql` adds private, RLS-enabled export request/rate/audit persistence, durable account-erasure jobs and ordered checkpoints, access-restriction records, restoration tombstones, and a private export bucket. It creates service-only, narrowly granted RPCs. The migration is source-only until the new manual isolated workflow executes it. Current source inventory is 72 migrations, 15 SQL files and 821 planned assertions. No shared database has received this migration.
+At the earlier implementation checkpoint, migration `20270101190000_phase_9e1_privacy_lifecycle.sql` added private, RLS-enabled export request/rate/audit persistence, durable account-erasure jobs and ordered checkpoints, access-restriction records, restoration tombstones, and a private export bucket. Workflow #23 subsequently validated that migration on its exact commit. The current source inventory and pending new migration are recorded above. No shared database has received this migration.
 
 The web privacy center now exposes an export control only while the fail-closed export and policy gates are both configured. The authenticated POST route verifies server-returned claims, recent authentication, same-origin cookie requests or a verified native bearer token, validates a bounded idempotency request, and reserves persistent per-owner quota/job state before loading private source data. An allowlisted version 1 source RPC feeds a versioned AES-256-GCM envelope. Ciphertext goes only to a private bucket. A request-bound, subject-bound capability hash is stored, and a one-time atomic consume returns the decrypted payload only after its authenticated envelope is read. Route output is private/no-store. Service transition RPCs write redacted state events transactionally.
 
@@ -85,6 +96,6 @@ This is not a functioning database/Storage lifecycle. No persistent adapter, rou
 
 ## Runtime status update — 2027-01-02
 
-The local `ZevunioPhase9E1QA` project has a unique marker, project ID, network and ports. Docker Desktop selected wildcard bindings for the Supabase CLI's database, Kong and Mailpit published ports, so guarded startup stopped the newly created service containers before explicit database reset, fixture import or account bootstrap. A mandatory default-binding preflight now detects that local behavior before Supabase startup. The actual schema catalog was not captured. The distinct hosted workflow is prepared but has not run.
+The local `ZevunioPhase9E1QA` project has a unique marker, project ID, network and ports. Docker Desktop selected wildcard bindings for Supabase CLI-published ports, so guarded startup stopped newly created service containers before explicit reset, fixture import or account bootstrap. A mandatory default-binding preflight detects that behavior before local Supabase startup. The local catalog was not captured. Workflow #23 later reported its catalog-metadata check as passed, though the sanitized summary did not include exact catalog row counts. The current source delta still requires a new isolated hosted run.
 
 No existing Phase81 or shared database/Storage volume, account, recovery snapshot or verification evidence was changed. The current schema is source-reviewed only. No account was erased, no backup was restored and no real scanner was contacted. The full erasure executor remains unavailable until catalog evidence and policy-approved relational, ledger/referral, Auth, shared-record, legal-hold and backup actions are implemented and tested.
