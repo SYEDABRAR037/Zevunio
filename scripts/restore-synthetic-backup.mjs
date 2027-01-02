@@ -297,7 +297,7 @@ async function createDatabaseRestore(manifest, databaseArtifact, progress) {
   } catch (error) {
     if (created) {
       try { runCapture(`drop database ${database} with (force)`); }
-      catch { fail("Synthetic restore failed and its uniquely named temporary database could not be removed."); }
+      catch (cleanupError) { progress("DATABASE_CLEANUP"); throw cleanupError; }
     }
     throw error;
   }
@@ -356,11 +356,13 @@ async function restoreSyntheticBackup(progress = () => {}) {
   } finally {
     try {
       if (restoredDatabase?.created) {
-        progress("DATABASE_CLEANUP");
         const comment = runCapture(`select shobj_description(oid,'pg_database') from pg_database where datname='${restoredDatabase.database}'`).trim();
         if (comment !== `zevunio-synthetic-restore:${backupIdSafe(backupId)}`) fail("Temporary restore database identity changed before cleanup.");
         runCapture(`drop database ${restoredDatabase.database} with (force)`);
       }
+    } catch (error) {
+      progress("DATABASE_CLEANUP");
+      throw error;
     } finally {
       await rm(working, { recursive: true, force: true });
     }
