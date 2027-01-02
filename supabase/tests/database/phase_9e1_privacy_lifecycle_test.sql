@@ -105,7 +105,8 @@ select ok(not exists(select 1 from pg_constraint c where c.conrelid='private.acc
 -- and administrator identities. The enclosing transaction is rolled back.
 create temporary table phase9e1_test_requests(kind text primary key,id uuid not null);
 create temporary table phase9e1_test_schedules(kind text primary key,result jsonb not null);
-create temporary table phase9e1_test_claims(kind text primary key,result jsonb not null);
+-- A refused early claim intentionally returns SQL NULL; the fixture must retain it.
+create temporary table phase9e1_test_claims(kind text primary key,result jsonb);
 grant select,insert,update on phase9e1_test_requests,phase9e1_test_schedules,phase9e1_test_claims to authenticated,service_role;
 
 set local role authenticated;
@@ -144,7 +145,7 @@ reset role;
 set local role service_role;
 set local request.jwt.claim.role='service_role';
 insert into phase9e1_test_claims values('early',public.claim_account_erasure_request((select id from phase9e1_test_requests where kind='cancel')));
-select ok((select result is null from phase9e1_test_claims where kind='early'),
+select ok(exists(select 1 from phase9e1_test_claims where kind='early' and result is null),
   'the erasure worker cannot claim work before the cancellation interval ends');
 reset role;
 set local role authenticated;
