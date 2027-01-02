@@ -8,7 +8,7 @@ The separately accepted hosted Android baseline remains workflow [#18](https://g
 
 Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
 
-The source after #23 now plans 74 migrations, 15 SQL files and 830 pgTAP assertions due to migration `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and nine additional rollback-only assertions. The current delta is not database-runtime accepted. Stateless results and the exact dedicated workflow to validate it are recorded in `PHASE_9_FINAL_ACCEPTANCE_REPORT.md`.
+The source after #23 now includes `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and `20270102030000_phase_9e1_erasure_tombstone_order.sql`, with 75 migrations, 15 SQL files and 836 planned pgTAP assertions. This source delta is not database-runtime accepted. Stateless results and the exact dedicated workflow to validate it are recorded in `PHASE_9_FINAL_ACCEPTANCE_REPORT.md`.
 
 
 ## Commands

@@ -8,7 +8,7 @@
 - [x] The separate Android workflow #18 baseline is retained at 7/7 for commit `66a173f3fc1f09f3166478681b333ac27836c060`.
 - [x] No merge into `main`, force push, deployment or production activation occurred.
 
-The worktree now contains an additional source-only erasure hardening migration and nine assertions. Its planned inventory is 74/15/830. Focused stateless tests, lint, strict typecheck, webpack build and npm audit passed, but the additional migration and 830-assertion inventory have not received hosted database acceptance. Do not mark the hosted check as complete until one dedicated Phase 9E.1 workflow passes on the final commit.
+The worktree now contains `20270102030000_phase_9e1_erasure_tombstone_order.sql` and six additional rollback-only assertions beyond the 7f51f35 checkpoint. The exact source inventory is 75 migrations, 15 SQL files and 836 planned assertions. The migration remains pending hosted database acceptance. Do not mark the hosted check as complete until one dedicated Phase 9E.1 workflow passes on the final commit.
 
 ## Engineering still required
 

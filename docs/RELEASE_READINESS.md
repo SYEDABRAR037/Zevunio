@@ -8,7 +8,7 @@ The separately accepted hosted Android baseline remains workflow [#18](https://g
 
 Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
 
-The latest source delta adds migration `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and nine rollback-only assertions. Planned inventory is now 74 migrations, 15 SQL files and 830 assertions, pending hosted runtime execution. The #23 821/821 result applies only to its recorded SHA. Public launch remains blocked by policy, operational, privacy fulfillment, security and native release requirements.
+The source delta now includes migrations `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and `20270102030000_phase_9e1_erasure_tombstone_order.sql`, with fifteen assertions added since workflow #23. Planned inventory is now 75 migrations, 15 SQL files and 836 assertions, pending hosted runtime execution. The #23 821/821 result applies only to its recorded SHA. Public launch remains blocked by policy, operational, privacy fulfillment, security and native release requirements.
 
 
 This document is a planning checklist. It does not authorize deployment, paid subscriptions, provider activation, production document intake, or app-store submission.
@@ -17,7 +17,7 @@ This document is a planning checklist. It does not authorize deployment, paid su
 
 The source now has private durable export/job/checkpoint/tombstone records, service-only lifecycle RPCs, authenticated recent-auth owner export routes, AES-256-GCM encrypted private object storage, one-time download capabilities and cleanup, plus a subject-scoped erasure Storage adapter. Erasure row/ledger/Auth disposition and backup replay actions remain incomplete. Production gates remain false.
 
-At the earlier source-only checkpoint, inventory was 72 migrations, 15 SQL files and 821 planned assertions. Workflow #23 later accepted 73 migrations and 821 assertions at its exact SHA. Current source has 74 migrations and 830 planned assertions. The current delta passed focused stateless tests, lint, strict typecheck, webpack build and npm audit, but has no database, RLS, Storage, browser or hosted acceptance yet. The historical local Docker binding finding did not affect the hosted #23 run.
+At the earlier source-only checkpoint, inventory was 72 migrations, 15 SQL files and 821 planned assertions. Workflow #23 later accepted 73 migrations and 821 assertions at its exact SHA. Current source has 75 migrations and 836 planned assertions. The current delta passed focused stateless tests, lint, strict typecheck, webpack build and npm audit, but has no database, RLS, Storage, browser or hosted acceptance yet. The historical local Docker binding finding did not affect the hosted #23 run.
 
 The source implementation is not production readiness. Exact pending decisions remain in `INITIAL_LAUNCH_OWNER_APPROVALS.md`, including legal controller/contact, age and notices, export scope, deletion and shared-record disposition, evidence processing/retention, backup and key custody, administrator/monitoring operations, and completion communication. No public launch, production activation or real-user deletion is authorized.
 

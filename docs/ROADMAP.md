@@ -2,7 +2,7 @@
 
 ## Phase 9A–9C privacy/security implementation preparation
 
-After the accepted Phase 9D hosted QA checkpoint, a source-only privacy/security pass added gated export/erasure primitives, signed-proxy context for public credential rate limiting, a fail-closed ClamAV adapter, CSP candidate centralization, safe operational context filtering and read-only backup/tombstone planning tools. No migration or production service was added or activated. End-user export delivery, erasure execution, private quarantine integration, provider backup/restore, production ingress, monitoring, CSP enforcement and all owner/legal decisions remain release blockers. See [PRIVACY_SECURITY_APPROVAL_REGISTER.md](PRIVACY_SECURITY_APPROVAL_REGISTER.md) and [PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md](PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md).
+After the accepted Phase 9D hosted QA checkpoint, Phase 9 source adds gated export/erasure primitives, signed-proxy context for public credential rate limiting, ClamAV health/scan-before-Storage integration behind an explicit scanner flag, CSP candidate centralization, safe operational context filtering, deployment image configuration and Android release-signing guards. The latest tombstone-order migration is still pending hosted SQL execution. Durable erasure actions, quarantine persistence/cleanup, backup/restore, production ingress, monitoring, CSP enforcement and owner/legal decisions remain release blockers. See [PRIVACY_SECURITY_APPROVAL_REGISTER.md](PRIVACY_SECURITY_APPROVAL_REGISTER.md) and [PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md](PHASE_9_PRODUCTION_CONTINUATION_CHECKLIST.md).
 
 This roadmap is a proposed sequence. Each phase should have acceptance criteria and security review before release.
 

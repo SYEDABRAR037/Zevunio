@@ -11,6 +11,7 @@ const CHUNK_BYTES = 64 * 1024;
 export type ClamAvScanResult =
   | { allowed: true; status: "clean" }
   | { allowed: false; status: "infected" | "disabled" | "invalid" | "unavailable" | "scanner_error" };
+export type ClamAvHealth = { available: boolean; signaturesUpdatedAt: string | null };
 
 export type ClamAvConfig = {
   enabled: boolean;
@@ -107,6 +108,65 @@ function socketScan(address: { address: string; family: 4 | 6 }, port: number, i
       finish("error");
     }
   });
+}
+
+function socketVersion(address: { address: string; family: 4 | 6 }, port: number, timeoutMs: number): Promise<string | null> {
+  return new Promise((resolve) => {
+    let socket: Socket | null = null;
+    let response = Buffer.alloc(0);
+    let settled = false;
+    const finish = (value: string | null) => {
+      if (settled) return;
+      settled = true;
+      socket?.destroy();
+      resolve(value);
+    };
+    try {
+      socket = createConnection({ host: address.address, family: address.family, port });
+      socket.setTimeout(timeoutMs, () => finish(null));
+      socket.once("error", () => finish(null));
+      socket.once("connect", () => socket?.write(Buffer.from("zVERSION\0", "ascii")));
+      socket.on("data", (chunk: Buffer) => {
+        response = Buffer.concat([response, chunk]);
+        if (response.length > MAX_REPLY_BYTES) return finish(null);
+        if (response.includes(0) || response.includes(10)) {
+          const value = response.toString("utf8").replace(/[\0\r\n]+$/, "").trim();
+          finish(value || null);
+        }
+      });
+      socket.once("end", () => { if (!settled) finish(null); });
+    } catch {
+      finish(null);
+    }
+  });
+}
+
+/**
+ * Query clamd's documented VERSION command and parse its signature database
+ * timestamp. A responding daemon without a parseable database timestamp is
+ * available but cannot satisfy the quarantine freshness gate.
+ */
+export async function inspectClamAvHealth(config: ClamAvConfig): Promise<ClamAvHealth> {
+  if (!config.enabled) return { available: false, signaturesUpdatedAt: null };
+  const timeoutMs = config.timeoutMs ?? 5_000;
+  const port = config.port ?? 3310;
+  if (!config.host || !Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30_000
+      || !Number.isInteger(port) || port < 1 || port > 65_535) {
+    return { available: false, signaturesUpdatedAt: null };
+  }
+  const addresses = await resolvedPrivateAddresses(config.host);
+  if (!addresses) return { available: false, signaturesUpdatedAt: null };
+  for (const address of addresses) {
+    const response = await socketVersion(address, port, timeoutMs);
+    if (!response) continue;
+    const match = /^ClamAV\s+[^/\s]+\/\d+\/(.+)$/i.exec(response);
+    // CVD/CLD timestamps are emitted without a timezone. Interpret the
+    // signature build timestamp as UTC so health checks do not depend on the
+    // web process's host timezone.
+    const parsed = match ? Date.parse(`${match[1]} UTC`) : NaN;
+    return { available: true, signaturesUpdatedAt: Number.isFinite(parsed) ? new Date(parsed).toISOString() : null };
+  }
+  return { available: false, signaturesUpdatedAt: null };
 }
 
 /**

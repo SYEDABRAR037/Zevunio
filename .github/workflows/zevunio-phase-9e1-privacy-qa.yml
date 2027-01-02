@@ -1,4 +1,4 @@
-name: Zevunio Phase 9E.1 synthetic privacy acceptance
+name: Zevunio Phase 9 synthetic privacy and lifecycle acceptance
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   isolated-privacy-qa:
-    name: Isolated database, Storage, privacy export and browser regression
+    name: Isolated database, Storage, privacy lifecycle and browser regression
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -61,7 +61,12 @@ jobs:
         run: |
           npm run test:qa-isolation
           npm run test:production-privacy
+          npm run test:production-security
+          npm run test:production-config
           npm run test:master-privacy-lifecycles
+          npm run test:backup-manifest
+          npm run test:erasure-replay
+          npm run test:android-release-config
           npm run test:qa-diagnostics
 
       - name: Install Chromium for isolated browser acceptance
@@ -78,7 +83,7 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## Zevunio Phase 9E.1 synthetic privacy QA"
+            echo "## Zevunio Phase 9 synthetic privacy and lifecycle acceptance"
             echo
             echo "- Branch: ${GITHUB_REF#refs/heads/}"
             echo "- Commit: $GITHUB_SHA"

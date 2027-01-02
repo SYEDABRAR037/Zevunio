@@ -8,7 +8,7 @@ The separately accepted hosted Android baseline remains workflow [#18](https://g
 
 Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
 
-Current source after workflow #23 adds `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` plus nine rollback-only assertions. The latest planned inventory is 74 migrations, 15 SQL files and 830 assertions. This delta has not passed database lint or runtime SQL acceptance yet. The isolated Phase 9E.1 workflow is the required validation path. Do not run it against preserved local/shared data.
+Current source after workflow #23 adds `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and `20270102030000_phase_9e1_erasure_tombstone_order.sql`, with fifteen rollback-only assertions. The latest planned inventory is 75 migrations, 15 SQL files and 836 assertions. This delta has not passed database lint or runtime SQL acceptance yet. The manual isolated Phase 9 workflow is the required validation path. Do not run it against preserved local/shared data.
 
 
 Status: architecture preparation only. No provider, domain, production database, paid plan, worker or monitoring service was provisioned. Recheck all provider terms and prices at procurement time.
@@ -97,7 +97,7 @@ The service key-custody abstraction reads version-labelled server-only environme
 
 The erasure store persists cancellation, access restrictions, worker leases, per-step checkpoints and tombstones. It does not currently have policy-approved database row disposition, Auth deletion, shared-record reconciliation, backup provider replay or completion actions. Keep `ZEVUNIO_ACCOUNT_ERASURE_EXECUTION_ENABLED=false`; no route or worker invokes destructive steps. Quarantine still lacks durable bucket/queue and upload integration; keep production media intake and scanner activation false. Existing backup tools remain integrity/replay planning only, not backup creation or restore evidence.
 
-At this earlier source-only checkpoint, the planned inventory was 72 migrations and 821 assertions. Workflow #23 later accepted 73 migrations and 821 assertions at its exact SHA. Current source has 74 migrations and 830 planned assertions after the checkpoint-guard correction. The 830 inventory awaits the dedicated isolated workflow. Keep all service output redacted and do not retain raw catalog/identity data in public workflow artifacts.
+At this earlier source-only checkpoint, the planned inventory was 72 migrations and 821 assertions. Workflow #23 later accepted 73 migrations and 821 assertions at its exact SHA. Current source has 75 migrations and 836 planned assertions after the checkpoint-guard correction. The 836-assertion inventory awaits the dedicated isolated workflow. Keep all service output redacted and do not retain raw catalog/identity data in public workflow artifacts.
 
 ## Phase 9E.1 environment evidence — 2027-01-02
 

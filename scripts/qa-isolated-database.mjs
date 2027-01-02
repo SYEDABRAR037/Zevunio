@@ -78,9 +78,9 @@ if (importerStatus !== 0 || importer.error) {
       const source = readFileSync(resolve(testDirectory, file), "utf8");
       return sum + Number(source.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0);
     }, 0);
-    if (files.length !== 15 || plannedAssertions !== 830) {
+    if (files.length !== 15 || plannedAssertions !== 836) {
       emitQaDiagnostic({ group: "database_pgtap", substage: "inventory", status: "failed", name: "pgTAP inventory",
-        discoveredTests: 830, executedTests: 0, passedTests: 0, failedTests: 1, notStartedTests: 830,
+        discoveredTests: 836, executedTests: 0, passedTests: 0, failedTests: 1, notStartedTests: 836,
         failedTestIds: ["PGTAP-INVENTORY"], failureCategory: "setup_error" });
       process.exitCode = 1;
     } else {
@@ -109,7 +109,7 @@ if (importerStatus !== 0 || importer.error) {
       }
       // A clean process exit is insufficient. The complete expected TAP inventory
       // must have emitted and passed every assertion exactly once.
-      const aggregate = aggregatePgTapDiagnostics(diagnosticRecords, 15, 830);
+      const aggregate = aggregatePgTapDiagnostics(diagnosticRecords, 15, 836);
       if (aggregate.status !== "passed") failed = true;
       if (failed) process.exitCode = 1;
     }

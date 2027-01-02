@@ -8,7 +8,7 @@ The separately accepted hosted Android baseline remains workflow [#18](https://g
 
 Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
 
-Source changes after #23 add migration `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and nine rollback-only assertions, resulting in 74 migrations, 15 SQL files and 830 planned assertions. This is not an accepted runtime result yet. The prior 821/821 result remains valid only for the exact #23 commit. A full dedicated isolated Phase 9E.1 run is pending.
+Source changes after #23 add `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and `20270102030000_phase_9e1_erasure_tombstone_order.sql`, resulting in 75 migrations, 15 SQL files and 836 planned assertions. This is not an accepted runtime result yet. The prior 821/821 result remains valid only for the exact #23 commit. A full dedicated isolated Phase 9E.1 run is pending.
 
 
 This register separates confirmed implementation work from evidence still required. “Source implemented” does not mean the issue is runtime-validated or safe for public launch.
@@ -17,7 +17,7 @@ This register separates confirmed implementation work from evidence still requir
 
 The source now contains durable export and erasure control-plane persistence, service-only RPCs, an encrypted private export bucket and adapter, authenticated owner/re-auth routes, expiry cleanup, resumable erasure leases/checkpoints, access restrictions, a tombstone table, and a subject-scoped private Storage inventory/removal adapter. All production execution gates remain closed. The executor has no policy-approved relational disposition, Z Points/referral reconciliation, Auth deletion, restore-provider replay or completion-notice handlers. No erasure occurred.
 
-That earlier source-only checkpoint had 72 migrations and 821 planned assertions. Workflow #23 later accepted 73 migrations and 821 assertions at its exact SHA. The current correction has 74 migrations and 830 planned assertions, with 82/82 focused stateless tests, lint, strict TypeScript, webpack build and npm audit passing. The additional SQL has not been run. One manual dedicated hosted workflow is the next validation step. The historical local Docker binding finding did not affect workflow #23.
+That earlier source-only checkpoint had 72 migrations and 821 planned assertions. Workflow #23 later accepted 73 migrations and 821 assertions at its exact SHA. The current correction has 75 migrations and 836 planned assertions, with 82/82 focused stateless tests, lint, strict TypeScript, webpack build and npm audit passing. The additional SQL has not been run. One manual dedicated hosted workflow is the next validation step. The historical local Docker binding finding did not affect workflow #23.
 
 ## Earlier hosted acceptance — workflow #19, superseded by workflow #23
 

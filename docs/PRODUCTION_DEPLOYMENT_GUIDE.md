@@ -1,5 +1,12 @@
 # Production deployment guide
 
+## Application image definition
+
+`Dockerfile` builds the Next.js application with standalone output and runs it as an unprivileged user. `deploy/compose.production.yaml` is an executable single-web-container template. It requires a protected runtime env file and public build-time configuration, binds port 3000 to IPv4 loopback for a separately configured TLS reverse proxy, drops Linux capabilities, and uses a read-only root filesystem with bounded temporary caches. `.dockerignore` excludes local environment files, QA state, private upload/recovery paths, credentials and generated artifacts. This is build configuration only. No image has been built or deployed in this Phase 9 source cycle, and the file does not provision Supabase or external services.
+
+Before a real deployment, supply separate reviewed development, staging and production variables through a secret manager, keep privacy/media/provider gates off until their operational approvals are complete, and run the configured production checks.
+
+
 Status: preparation only. No production provider, project, domain, DNS record, certificate, paid plan, secret, migration, deployment or external provider is configured or authorized by this guide.
 
 ## Candidate architecture

@@ -5,12 +5,15 @@ import { isUploadOriginAccepted } from "@/lib/supabase/request-auth-header.mjs";
 import type { SupabaseRequestContext } from "@/lib/supabase/request-auth";
 import { MAX_VERIFICATION_IMAGE_BYTES, sanitizeVerificationImage, VerificationImageError } from "@/features/verification/image-validation";
 import { verificationUploadsEnabled } from "@/features/verification/local-only";
+import { clamAvConfigFromEnvironment, inspectClamAvHealth, scanWithClamAvInstream } from "@/features/privacy/server/clamav-instream";
 
 const STUDENT_BUCKET = "student-verification";
 const ORGANISATION_BUCKET = "organisation-verification";
 const MAX_MULTIPART_OVERHEAD = 64 * 1024;
 
 type UploadResult = { status: number; message: string };
+type ScanGate = "not_configured_for_synthetic_local" | "clean" | "infected" | "unavailable";
+const MAX_SCANNER_SIGNATURE_AGE_MS = 24 * 60 * 60 * 1000;
 
 function jsonResponse(result: UploadResult) {
   return Response.json({ message: result.message }, {
@@ -29,6 +32,25 @@ function hasTrustedCookieOrigin(request: Request) {
 
 function isUploadFile(value: FormDataEntryValue | null): value is File {
   return value !== null && typeof value !== "string" && typeof value.arrayBuffer === "function";
+}
+
+async function scanVerificationImage(bytes: Uint8Array): Promise<ScanGate> {
+  const config = clamAvConfigFromEnvironment();
+  if (!config.enabled) return "not_configured_for_synthetic_local";
+  const health = await inspectClamAvHealth(config);
+  const signaturesUpdatedAt = health.signaturesUpdatedAt ? Date.parse(health.signaturesUpdatedAt) : NaN;
+  if (!health.available || !Number.isFinite(signaturesUpdatedAt)
+      || signaturesUpdatedAt > Date.now() + 60_000
+      || Date.now() - signaturesUpdatedAt > MAX_SCANNER_SIGNATURE_AGE_MS) return "unavailable";
+  const result = await scanWithClamAvInstream(bytes, config);
+  if (result.allowed) return "clean";
+  return result.status === "infected" ? "infected" : "unavailable";
+}
+
+function scanFailure(result: ScanGate): UploadResult | null {
+  if (result === "infected") return { status: 422, message: "This image could not be accepted. Choose another file." };
+  if (result === "unavailable") return { status: 503, message: "Document scanning is temporarily unavailable. Please try again later." };
+  return null;
 }
 
 async function readUpload(request: Request): Promise<{ userId: string; file: File; supabase: SupabaseRequestContext["supabase"] } | UploadResult> {
@@ -77,6 +99,8 @@ export async function submitStudentVerificationImage(request: Request) {
   try {
     const input = new Uint8Array(await parsed.file.arrayBuffer());
     const sanitized = await sanitizeVerificationImage(input);
+    const scanFailureResult = scanFailure(await scanVerificationImage(sanitized.bytes));
+    if (scanFailureResult) return jsonResponse(scanFailureResult);
     const admin = createSupabaseAdminClient();
     const uploadToken = randomUUID();
     const path = `${parsed.userId}/${randomUUID()}.jpg`;
@@ -146,6 +170,8 @@ export async function submitOrganisationVerificationImage(request: Request, orga
 
   try {
     const sanitized = await sanitizeVerificationImage(new Uint8Array(await parsed.file.arrayBuffer()));
+    const scanFailureResult = scanFailure(await scanVerificationImage(sanitized.bytes));
+    if (scanFailureResult) return jsonResponse(scanFailureResult);
     const admin = createSupabaseAdminClient();
     const uploadToken = randomUUID();
     const path = `${organisationId}/${randomUUID()}.jpg`;

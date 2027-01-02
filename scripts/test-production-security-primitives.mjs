@@ -132,11 +132,15 @@ test("CSP report-only candidate remains narrow and never uses unsafe-eval or wil
   assert.throws(() => cspCandidate.buildReportOnlyCspCandidate("https://user:pass@app.example.test", "https://project.example.test"), /credential-free/);
 });
 
-async function fakeClamServer(reply, { stall = false } = {}) {
+async function fakeClamServer(reply, { stall = false, versionReply = null } = {}) {
   const server = createServer((socket) => {
     let input = Buffer.alloc(0);
     socket.on("data", (chunk) => {
       input = Buffer.concat([input, chunk]);
+      if (input.includes(Buffer.from("zVERSION\0"))) {
+        if (!stall && versionReply) socket.end(versionReply);
+        return;
+      }
       if (stall || !input.includes(Buffer.from("zINSTREAM\0"))) return;
       const prefix = Buffer.from("zINSTREAM\0").length;
       let offset = prefix;
@@ -169,6 +173,24 @@ test("ClamAV INSTREAM mock permits only clean files and fails closed on infectio
   try {
     assert.deepEqual(await clamav.scanWithClamAvInstream(bytes, { enabled: true, host: "127.0.0.1", port: failure.port }), { allowed: false, status: "unavailable" });
   } finally { await new Promise((resolve) => failure.server.close(resolve)); }
+});
+
+test("ClamAV health requires a reachable private daemon and parses its signature timestamp", async () => {
+  const version = Buffer.from("ClamAV 1.4.3/321/Wed Jan 01 12:00:00 2027\0");
+  const healthy = await fakeClamServer(Buffer.alloc(0), { versionReply: version });
+  try {
+    const result = await clamav.inspectClamAvHealth({ enabled: true, host: "127.0.0.1", port: healthy.port });
+    assert.equal(result.available, true);
+    assert.equal(result.signaturesUpdatedAt, new Date("Wed Jan 01 12:00:00 2027 UTC").toISOString());
+  } finally { await new Promise((resolve) => healthy.server.close(resolve)); }
+
+  const malformed = await fakeClamServer(Buffer.alloc(0), { versionReply: Buffer.from("not a clamd version\0") });
+  try {
+    const result = await clamav.inspectClamAvHealth({ enabled: true, host: "127.0.0.1", port: malformed.port });
+    assert.deepEqual(result, { available: true, signaturesUpdatedAt: null });
+  } finally { await new Promise((resolve) => malformed.server.close(resolve)); }
+
+  assert.deepEqual(await clamav.inspectClamAvHealth({ enabled: false }), { available: false, signaturesUpdatedAt: null });
 });
 
 test("ClamAV adapter rejects disabled, oversized, public-host and unreachable scans", async () => {

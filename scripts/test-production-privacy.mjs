@@ -34,10 +34,43 @@ test('privacy SQL regression suite is rollback-only and included in exact invent
   assert.match(privacy, /another student cannot cancel the request/);
   assert.match(privacy, /administrator cannot mark a request complete/);
   assert.equal(sqlFiles.length, 15);
-  assert.equal(Number(lifecycle.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1]), 59);
-  assert.equal(total, 830);
-  assert.match(read('scripts/qa-isolated-database.mjs'), /files\.length !== 15 \|\| plannedAssertions !== 830/);
-  assert.match(read('scripts/qa-isolated-database.mjs'), /aggregatePgTapDiagnostics\(diagnosticRecords, 15, 830\)/);
+  assert.equal(Number(lifecycle.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1]), 65);
+  assert.equal(total, 836);
+  assert.match(read('scripts/qa-isolated-database.mjs'), /files\.length !== 15 \|\| plannedAssertions !== 836/);
+  assert.match(read('scripts/qa-isolated-database.mjs'), /aggregatePgTapDiagnostics\(diagnosticRecords, 15, 836\)/);
+});
+
+
+test('erasure tombstone checkpoint and write are ordered, leased and retry-stable', () => {
+  const migration = read('supabase/migrations/20270102030000_phase_9e1_erasure_tombstone_order.sql');
+  assert.match(migration, /from private\.account_erasure_jobs j[\s\S]*?for update/);
+  assert.match(migration, /p_step_code='create_backup_erasure_tombstone' and p_state='completed'/);
+  assert.match(migration, /v_step_state<>'running'/);
+  assert.match(migration, /p_subject_digest is null/);
+  assert.match(migration, /if found then return v_existing_digest=p_subject_digest/);
+  const lifecycle = read('supabase/tests/database/phase_9e1_privacy_lifecycle_test.sql');
+  assert.match(lifecycle, /cannot persist a tombstone before its checkpoint starts/);
+  assert.match(lifecycle, /checkpoint can start before its tombstone is created/);
+  assert.match(lifecycle, /checkpoint cannot complete before the tombstone is created/);
+  assert.match(lifecycle, /replaying the same tombstone write is idempotent/);
+  assert.match(lifecycle, /cannot replace a request tombstone with a different subject digest/);
+});
+
+test('enabled ClamAV scanning checks signature freshness before verification evidence is stored', () => {
+  const upload = read('src/features/verification/upload.ts');
+  assert.match(upload, /clamAvConfigFromEnvironment/);
+  assert.match(upload, /inspectClamAvHealth/);
+  assert.match(upload, /scanWithClamAvInstream/);
+  assert.match(upload, /MAX_SCANNER_SIGNATURE_AGE_MS/);
+  assert.match(upload, /Document scanning is temporarily unavailable/);
+  for (const bucket of ['STUDENT_BUCKET', 'ORGANISATION_BUCKET']) {
+    const scanIndex = upload.indexOf('scanFailure(await scanVerificationImage(sanitized.bytes))');
+    assert.notEqual(scanIndex, -1);
+    const reservationIndex = upload.indexOf('reserve_student_verification_upload');
+    const organisationReservationIndex = upload.indexOf('reserve_organisation_verification_upload');
+    assert.ok(scanIndex < (bucket === 'STUDENT_BUCKET' ? reservationIndex : organisationReservationIndex));
+  }
+  assert.match(upload, /verificationUploadsEnabled\(\)/);
 });
 
 test('web and native privacy requests use authenticated server/database boundaries', () => {

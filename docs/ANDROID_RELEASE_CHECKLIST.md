@@ -20,3 +20,8 @@ Official references: [Google Play account deletion](https://support.google.com/g
 ## Current hosted-emulator status
 
 The owner selected GitHub-hosted emulators. The previous attempt stopped before emulator boot because `/dev/kvm` was not readable/writable by the workflow user. A targeted workflow correction now requests owner-only device permissions for that ephemeral user and verifies the result. Source-level AVD-path regression passed, but no new hosted emulator run has executed. The next action is a manual `emulator-only` workflow dispatch against `feature/phase-9d-campus-ambassador`; native smoke and authenticated workflows remain blocked until that infrastructure scope boots successfully. Do not claim Android acceptance from Flutter tests, workflow YAML checks or APK compilation.
+
+
+## Release signing safeguard
+
+The Gradle release variant no longer selects the debug key. Any task whose Gradle task name includes `release` now requires a valid production application ID and an existing keystore path, keystore password, key alias and key password from external Gradle properties or environment variables. Missing values fail during configuration. Debug/development builds retain `com.zevunio.mobile.dev`. No signing material was created or supplied, and no signed release artifact was built. Configure the values only in the approved release secret store.

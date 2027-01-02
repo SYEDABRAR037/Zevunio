@@ -1,5 +1,5 @@
 begin;
-select plan(59);
+select plan(65);
 
 select ok((select relrowsecurity from pg_class where oid='private.personal_data_export_requests'::regclass),
   'export request persistence has RLS enabled');
@@ -219,7 +219,10 @@ select ok(private.user_has_active_restriction('10000000-0000-4000-8000-000000000
   'the claimed synthetic account remains access-restricted while erasure processing is active');
 -- Prepare only rollback-local checkpoint metadata to exercise the terminal RPC
 -- guard without performing any deletion, Auth, Storage, or ledger operation.
-update private.account_erasure_job_steps set state='completed',completed_at=statement_timestamp(),updated_at=statement_timestamp()
+update private.account_erasure_job_steps set
+  state=case when step_code='create_backup_erasure_tombstone' then 'pending' else 'completed' end,
+  completed_at=case when step_code='create_backup_erasure_tombstone' then null else statement_timestamp() end,
+  updated_at=statement_timestamp()
   where request_id=(select id from phase9e1_test_requests where kind='claim');
 set local role service_role;
 set local request.jwt.claim.role='service_role';
@@ -227,8 +230,26 @@ select is(public.finish_account_erasure_job((select id from phase9e1_test_reques
   ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,true,null),false,
   'the erasure worker cannot finish a successful job before recording its tombstone');
 select is(public.add_account_erasure_tombstone((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,repeat('a',64)),false,
+  'the service worker cannot persist a tombstone before its checkpoint starts');
+select is(public.checkpoint_account_erasure_step((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'create_backup_erasure_tombstone','running',null),true,
+  'the tombstone checkpoint can start before its tombstone is created');
+select is(public.checkpoint_account_erasure_step((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'create_backup_erasure_tombstone','completed',null),false,
+  'the tombstone checkpoint cannot complete before the tombstone is created');
+select is(public.add_account_erasure_tombstone((select id from phase9e1_test_requests where kind='claim'),
   ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,repeat('a',64)),true,
   'the service worker can persist a synthetic tombstone under its current lease');
+select is(public.add_account_erasure_tombstone((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,repeat('a',64)),true,
+  'replaying the same tombstone write is idempotent');
+select is(public.add_account_erasure_tombstone((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,repeat('b',64)),false,
+  'a retry cannot replace a request tombstone with a different subject digest');
+select is(public.checkpoint_account_erasure_step((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'create_backup_erasure_tombstone','completed',null),true,
+  'the tombstone checkpoint completes after the matching tombstone is persisted');
 select is(public.finish_account_erasure_job((select id from phase9e1_test_requests where kind='claim'),
   ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,true,null),true,
   'a synthetic job can finish after all checkpoints and its tombstone are present');
