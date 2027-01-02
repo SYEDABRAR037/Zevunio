@@ -15,6 +15,7 @@ import {
   safeDatabaseLintDiagnostics,
   safeNpmAuditDiagnostic,
   safeRecoveryFailureStage,
+  safeRecoveryDatabaseReason,
   sanitizePlaywrightReport,
   summarizeQaChecks,
 } from "./qa-diagnostics.mjs";
@@ -719,4 +720,11 @@ test("recovery diagnostics expose only known static failure stages", () => {
   assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE RESTORE-STORAGE_RESTORE", "BACKUP"), undefined);
   assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE BACKUP-DATABASE_DUMP secret", "BACKUP"), undefined);
   assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE BACKUP-UNAPPROVED", "BACKUP"), undefined);
+});
+
+test("database restore failure diagnostics retain only allowlisted reason codes", () => {
+  assert.equal(safeRecoveryFailureStage("ZEVUNIO_RECOVERY_STAGE RESTORE-DATABASE_IMPORT", "RESTORE"), "RESTORE-DATABASE_IMPORT");
+  assert.equal(safeRecoveryDatabaseReason("private details\nZEVUNIO_RECOVERY_DB_REASON DB-PERMISSION"), "DB-PERMISSION");
+  assert.equal(safeRecoveryDatabaseReason("ZEVUNIO_RECOVERY_DB_REASON DB-PERMISSION extra"), undefined);
+  assert.equal(safeRecoveryDatabaseReason("ZEVUNIO_RECOVERY_DB_REASON DB-UNAPPROVED"), undefined);
 });

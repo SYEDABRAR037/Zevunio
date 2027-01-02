@@ -183,7 +183,7 @@ async function createSyntheticBackup(progress = () => {}) {
     const createdAt = new Date().toISOString();
     progress("DATABASE_DUMP");
     const databasePath = join(working, "database.dump");
-    await commandToFile("docker", ["exec", QA_CONTAINER, "pg_dump", "--format=custom", "--no-owner", "--no-acl", "--username=postgres", "--dbname=postgres"], databasePath);
+    await commandToFile("docker", ["exec", QA_CONTAINER, "pg_dump", "--format=custom", "--username=postgres", "--no-password", "--dbname=postgres"], databasePath);
     const storageRoot = join(working, "storage");
     await mkdir(storageRoot, { mode: 0o700 });
     const client = createClient(config.url, config.secretKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });

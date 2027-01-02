@@ -8,7 +8,7 @@ import { decryptSyntheticBackupArtifact, encryptSyntheticBackupArtifact } from "
 import { verifyEncryptedBackupManifest } from "./verify-encrypted-backup-manifest.mjs";
 import { createSyntheticBackup, downloadStorageSnapshot } from "./create-synthetic-backup.mjs";
 import { restoreStorageObjects, restoreSyntheticBackup } from "./restore-synthetic-backup.mjs";
-import { recoveryApiConfiguration, STORAGE_METADATA_FILE } from "./synthetic-recovery-config.mjs";
+import { recoveryApiConfiguration, STORAGE_METADATA_FILE, recoveryDatabaseConnection, isSyntheticRestoreDatabase, classifyRecoveryDatabaseError } from "./synthetic-recovery-config.mjs";
 
 const key = randomBytes(32).toString("base64");
 const backupId = "synthetic-backup-20270103";
@@ -173,4 +173,18 @@ test("recovery configuration consumes the real QA guard shape and current publis
   assert.deepEqual(recoveryApiConfiguration(identity, env), { url: env.NEXT_PUBLIC_SUPABASE_URL, secretKey: env.SUPABASE_SECRET_KEY, anonKey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY });
   for (const invalid of [{ ...identity, projectId: "Zevunio" }, { ...identity, apiPort: "54321" }, { ...identity, databaseContainer: "supabase_db_Zevunio" }]) assert.throws(() => recoveryApiConfiguration(invalid, env), /invalid/);
   for (const invalid of [{ ...env, NEXT_PUBLIC_SUPABASE_URL: "https://example.invalid" }, { ...env, NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321" }, { ...env, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: undefined, NEXT_PUBLIC_SUPABASE_ANON_KEY: "old-key" }]) assert.throws(() => recoveryApiConfiguration(identity, invalid), /invalid/);
+});
+
+test("database restore commands explicitly target the marked temporary database and local bootstrap role", () => {
+  const database = "zevunio_restore_" + "a".repeat(32);
+  assert.equal(isSyntheticRestoreDatabase(database), true);
+  assert.deepEqual(recoveryDatabaseConnection(database), ["--host=127.0.0.1", "--port=5432", "--username=supabase_admin", "--no-password", "--dbname=" + database]);
+  assert.throws(() => recoveryDatabaseConnection("postgres"), /invalid/);
+  assert.throws(() => recoveryDatabaseConnection("zevunio"), /invalid/);
+  assert.throws(() => recoveryDatabaseConnection("zevunio_restore_x;drop database postgres"), /invalid/);
+  assert.equal(recoveryDatabaseConnection("postgres", { maintenance: true }).at(-1), "--dbname=postgres");
+  assert.equal(classifyRecoveryDatabaseError("ERROR: permission denied for schema auth"), "DB-PERMISSION");
+  assert.equal(classifyRecoveryDatabaseError('ERROR: role "root" does not exist'), "DB-AUTHENTICATION_OR_ROLE");
+  assert.equal(classifyRecoveryDatabaseError("ERROR: can only create extension in database postgres"), "DB-EXTENSION");
+  assert.equal(classifyRecoveryDatabaseError("private raw diagnostic with arbitrary data"), "DB-UNKNOWN");
 });

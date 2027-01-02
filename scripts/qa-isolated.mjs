@@ -18,7 +18,7 @@ import {
   assertPublicDataOnlyQaRunner,
   shouldExcludePermissionReviewDataset,
 } from "./qa-isolated-env.mjs";
-import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, safeDatabaseLintDiagnostics, safeRecoveryFailureStage, safeNpmAuditDiagnostic, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
+import { parseCheckpointResults, parseNodeTestSummary, parseSafeFailure, parseStructuredDiagnostics, reconcilePlaywrightProcessResult, renderQaSummary, safeDatabaseLintDiagnostics, safeRecoveryFailureStage, safeRecoveryDatabaseReason, safeNpmAuditDiagnostic, sanitizePlaywrightReport, summarizeQaChecks } from "./qa-diagnostics.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const projectRoot = QA_PROJECT_ROOT;
@@ -116,8 +116,9 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
   if (!passed && recoveryOperation) {
     const stage = safeRecoveryFailureStage(captured, recoveryOperation);
     if (stage) {
-      failureDetails.failed_test_ids = [stage];
-      say(`[DIAGNOSTIC] synthetic recovery stage=${stage}`);
+      const reason = safeRecoveryDatabaseReason(captured);
+      failureDetails.failed_test_ids = reason ? [stage, reason] : [stage];
+      say(`[DIAGNOSTIC] synthetic recovery stage=${stage}${reason ? ` reason=${reason}` : ""}`);
     }
   }
   if (!passed && label.includes("db-lint")) {

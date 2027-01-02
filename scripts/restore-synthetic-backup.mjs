@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { QA_CONTAINER, QA_PROFILE_NAME, QA_PROJECT_ROOT, assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 import { decryptSyntheticBackupArtifact } from "./encrypted-backup-artifacts.mjs";
 import { verifyEncryptedBackupManifest } from "./verify-encrypted-backup-manifest.mjs";
-import { recoveryApiConfiguration, STORAGE_METADATA_FILE, validStorageMime } from "./synthetic-recovery-config.mjs";
+import { recoveryApiConfiguration, STORAGE_METADATA_FILE, validStorageMime, recoveryDatabaseConnection, isSyntheticRestoreDatabase, classifyRecoveryDatabaseError } from "./synthetic-recovery-config.mjs";
 
 const { loadEnvConfig } = nextEnv;
 const BACKUP_ROOT = resolve(QA_PROJECT_ROOT, "..", "backup-artifacts");
@@ -30,25 +30,36 @@ function configuration() {
   return recoveryApiConfiguration(identity, process.env);
 }
 
+function databaseFailure(message, stderr) {
+  const error = new Error(message);
+  error.recoveryDatabaseReason = classifyRecoveryDatabaseError(stderr);
+  throw error;
+}
+
 function runCapture(args, database = "postgres") {
+  const connection = recoveryDatabaseConnection(database, { maintenance: database === "postgres" });
   try {
-    return execFileSync("docker", ["exec", QA_CONTAINER, "psql", "--no-psqlrc", "--set=ON_ERROR_STOP=1", "--no-password",
-      "--username=postgres", `--dbname=${database}`, "--tuples-only", "--no-align", "--command", args], {
-      cwd: QA_PROJECT_ROOT, encoding: "utf8", maxBuffer: 2 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"],
+    return execFileSync("docker", ["exec", QA_CONTAINER, "psql", "--no-psqlrc", "--set=ON_ERROR_STOP=1",
+      ...connection, "--tuples-only", "--no-align", "--command", args], {
+      cwd: QA_PROJECT_ROOT, encoding: "utf8", maxBuffer: 2 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, SUPABASE_TELEMETRY_DISABLED: "1" },
     }).trim();
-  } catch { fail("Synthetic restore database validation failed."); }
+  } catch (error) { databaseFailure("Synthetic restore database validation failed.", error?.stderr); }
 }
 
 async function pipeFileToCommand(file, binary, args) {
-  const child = spawn(binary, args, { cwd: QA_PROJECT_ROOT, env: { ...process.env, SUPABASE_TELEMETRY_DISABLED: "1" }, stdio: ["pipe", "ignore", "ignore"] });
+  const child = spawn(binary, args, { cwd: QA_PROJECT_ROOT, env: { ...process.env, SUPABASE_TELEMETRY_DISABLED: "1" }, stdio: ["pipe", "ignore", "pipe"] });
   let spawnFailure = null;
+  let stderr = "";
+  // Only a fixed classification is emitted; raw SQL and row data stay private.
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-64 * 1024); });
   child.once("error", (error) => { spawnFailure = error; });
   const closed = new Promise((resolveClose) => child.once("close", (code) => resolveClose(code)));
   let streamFailed = false;
   try { await pipeline(createReadStream(file), child.stdin); } catch { streamFailed = true; child.kill("SIGTERM"); }
   const code = await closed;
-  if (spawnFailure || streamFailed || code !== 0) fail("Synthetic database restore command failed.");
+  if (spawnFailure || streamFailed || code !== 0) databaseFailure("Synthetic database restore command failed.", stderr);
 }
 
 function safeManifestDirectories() {
@@ -216,6 +227,10 @@ async function restoreStorageObjects(service, anonymous, root, bucketNames, back
 }
 
 function replaySyntheticTombstones(database, ledger) {
+  if (!isSyntheticRestoreDatabase(database)) fail("Synthetic tombstone replay requires a uniquely named temporary restore database.");
+  configuration();
+  const marker = runCapture(`select shobj_description(oid,'pg_database') from pg_database where datname='${database}'`);
+  if (!/^zevunio-synthetic-restore:synthetic-[0-9]+-[a-f0-9]{16}$/.test(marker)) fail("Synthetic tombstone replay requires a marked temporary restore database.");
   const fixtureId = randomUUID();
   const fixtureRequest = randomUUID();
   const fixtureEmail = `zevunio-restore-replay-${fixtureId}@example.invalid`;
@@ -246,15 +261,24 @@ function replaySyntheticTombstones(database, ledger) {
   return { replayed: matched.length, idempotent: true };
 }
 
-async function createDatabaseRestore(manifest, databaseArtifact) {
+async function createDatabaseRestore(manifest, databaseArtifact, progress) {
   const database = `zevunio_restore_${randomUUID().replaceAll("-", "")}`;
-  if (!/^zevunio_restore_[a-f0-9]{32}$/.test(database)) fail("Synthetic restore database name is invalid.");
+  if (!isSyntheticRestoreDatabase(database)) fail("Synthetic restore database name is invalid.");
+  backupIdSafe(manifest.backupId);
+  progress("DATABASE_ADMIN_IDENTITY");
+  const identity = runCapture("select current_user || '|' || current_database() || '|' || (select rolsuper::text from pg_roles where rolname=current_user)");
+  if (identity !== "supabase_admin|postgres|true") fail("The expected local Supabase recovery administrator is unavailable.");
   let created = false;
   try {
-    runCapture(`create database ${database} template template0`);
+    progress("DATABASE_CREATE");
+    runCapture(`create database ${database} template template0 owner postgres`);
     created = true;
     runCapture(`comment on database ${database} is 'zevunio-synthetic-restore:${manifest.backupId}'`);
-    await pipeFileToCommand(databaseArtifact, "docker", ["exec", "-i", QA_CONTAINER, "pg_restore", "--exit-on-error", "--no-owner", "--no-acl", `--dbname=${database}`]);
+    runCapture(`revoke connect on database ${database} from public`);
+    progress("DATABASE_IMPORT");
+    // Restore original object owners and grants, including managed event triggers.
+    await pipeFileToCommand(databaseArtifact, "docker", ["exec", "-i", QA_CONTAINER, "pg_restore", "--exit-on-error", ...recoveryDatabaseConnection(database)]);
+    progress("DATABASE_VALIDATE");
     const sql = `select json_build_object('migrationCount',(select count(*) from supabase_migrations.schema_migrations),'lastAppliedMigration',(select version::text||'_'||name||'.sql' from supabase_migrations.schema_migrations order by version desc limit 1),'buckets',coalesce((select json_agg(json_build_object('name',id,'public',public) order by id) from storage.buckets),'[]'::json),'tombstones',coalesce((select json_agg(json_build_object('requestId',request_id,'subjectDigest',subject_digest,'completedAt',completed_at,'status','completed') order by completed_at) from private.account_erasure_tombstones),'[]'::json))::text`;
     const restored = JSON.parse(runCapture(sql, database));
     if (restored.migrationCount !== manifest.migrationLedger.migrationCount
@@ -263,6 +287,10 @@ async function createDatabaseRestore(manifest, databaseArtifact) {
         || manifest.storage.bucketNames.some((name) => !restored.buckets.some((bucket) => bucket.name === name))) {
       fail("Restored database migration or private bucket verification failed.");
     }
+    const securitySql = "select coalesce(json_agg(json_build_object('table',n.nspname||'.'||c.relname,'owner',pg_get_userbyid(c.relowner),'rls',c.relrowsecurity,'anonSelect',has_table_privilege('anon',c.oid,'SELECT'),'authSelect',has_table_privilege('authenticated',c.oid,'SELECT')) order by n.nspname,c.relname),'[]'::json)::text from pg_class c join pg_namespace n on n.oid=c.relnamespace where (n.nspname,c.relname) in (('auth','users'),('storage','objects'),('public','student_profiles'),('private','account_erasure_tombstones'))";
+    const sourceSecurity = JSON.parse(runCapture(securitySql));
+    const restoredSecurity = JSON.parse(runCapture(securitySql, database));
+    if (sourceSecurity.length !== 4 || JSON.stringify(sourceSecurity) !== JSON.stringify(restoredSecurity)) fail("Restored table ownership, RLS or effective grants do not match the synthetic source.");
     const tombstones = { schemaVersion: 1, entries: restored.tombstones };
     validateTombstones(tombstones);
     return { database, created, tombstones, bucketCount: restored.buckets.length, migrationCount: restored.migrationCount };
@@ -299,7 +327,7 @@ async function restoreSyntheticBackup(progress = () => {}) {
     validateTombstones(ledger);
     if (ledger.entries.length !== manifest.tombstoneCount) fail("Synthetic tombstone count does not match its backup manifest.");
     progress("DATABASE_RESTORE");
-    restoredDatabase = await createDatabaseRestore(manifest, decrypted.get("database"));
+    restoredDatabase = await createDatabaseRestore(manifest, decrypted.get("database"), progress);
     const archivedTombstones = new Set(ledger.entries.map((entry) => `${entry.requestId}:${entry.subjectDigest}`));
     if (restoredDatabase.tombstones.entries.some((entry) => !archivedTombstones.has(`${entry.requestId}:${entry.subjectDigest}`))) {
       fail("Restored database tombstones do not reconcile with the encrypted ledger.");
@@ -328,6 +356,7 @@ async function restoreSyntheticBackup(progress = () => {}) {
   } finally {
     try {
       if (restoredDatabase?.created) {
+        progress("DATABASE_CLEANUP");
         const comment = runCapture(`select shobj_description(oid,'pg_database') from pg_database where datname='${restoredDatabase.database}'`).trim();
         if (comment !== `zevunio-synthetic-restore:${backupIdSafe(backupId)}`) fail("Temporary restore database identity changed before cleanup.");
         runCapture(`drop database ${restoredDatabase.database} with (force)`);
@@ -350,6 +379,7 @@ async function main() {
     const result = await restoreSyntheticBackup((next) => { stage = next; });
     process.stdout.write(`Synthetic restore verified. Migrations ${result.migrationCount}; private buckets ${result.privateBuckets}; Storage objects ${result.storageObjects}; anonymous read denials ${result.anonymousDenials}; tombstones replayed ${result.tombstonesReplayed}; replay idempotent ${result.replayIdempotent}. Temporary restore data removed.\n`);
   } catch (error) {
+    if (error?.recoveryDatabaseReason) process.stderr.write(`ZEVUNIO_RECOVERY_DB_REASON ${error.recoveryDatabaseReason}\n`);
     process.stderr.write(`ZEVUNIO_RECOVERY_STAGE RESTORE-${stage}\n${error instanceof Error ? error.message : "Synthetic restore failed."}\nOnly uniquely identified synthetic restore data may have been touched.\n`);
     process.exitCode = 1;
   }

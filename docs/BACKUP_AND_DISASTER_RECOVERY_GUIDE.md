@@ -1,12 +1,12 @@
 # Backup and disaster recovery guide
 
-Status: synthetic backup tooling is source implemented and unit tested, but no service backup or restore has been executed. No production backup provider, key custodian, recovery objective or retention policy is approved.
+Status: synthetic backup creation passed in hosted Workflow #26. Full restoration failed at the database restore stage; a complete recovery rehearsal has not passed. No production backup provider, key custodian, recovery objective or retention policy is approved.
 
 ## Current source and evidence
 
-The repository includes streaming AES-256-GCM artifact handling, schema-v2 manifest verification, and `npm run qa:phase9e1:backup` / `npm run qa:phase9e1:restore`. Both require the marker-verified disposable `phase9e1` profile and separate explicit synthetic gates. Backup reads the QA database and private Storage and writes encrypted database, Storage and tombstone artifacts. Restore decrypts privately, creates a uniquely named temporary database, checks migration/bucket metadata, exercises objects under a unique temporary prefix, verifies anonymous denial, replays only synthetic tombstone matches in the temporary database, and confirms cleanup. Unit results are 9/9 artifact and 3/3 manifest. The service-backed sequence has not run because the default-binding preflight stopped local service startup. No source database or Storage volume was touched.
+The repository includes streaming AES-256-GCM artifact handling, schema-v2 manifest verification, and `npm run qa:phase9e1:backup` / `npm run qa:phase9e1:restore`. Both require the marker-verified disposable `phase9e1` profile and separate explicit synthetic gates. Backup reads the QA database and private Storage and writes encrypted database, Storage and tombstone artifacts. Restore decrypts privately, creates a uniquely named temporary database, checks migration/bucket metadata, exercises objects under a unique temporary prefix, verifies anonymous denial, replays only synthetic tombstone matches in the temporary database, and confirms cleanup. Unit results are 9/9 artifact and 3/3 manifest. The local default-binding preflight stopped local service startup. Hosted Workflow #26 subsequently executed the sequence in disposable QA: backup passed; restoration failed at the database restore stage. The follow-up code explicitly selects the existing local Supabase bootstrap role, preserves archive ownership and permissions, compares representative restored table RLS and grants, and reports allowlisted failure stages and reason codes. Its runtime acceptance remains pending. No shared or production database or Storage volume was touched.
 
-Workflow #24 [passed](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) its 77-migration/866-assertion synthetic database and browser acceptance. It did not create or restore a backup. A manifest extension or hash alone is not proof of encryption or completed recovery.
+Workflow #24 [passed](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) its 77-migration/866-assertion synthetic database and browser acceptance. It did not create or restore a backup. [Workflow #26](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53316221154) passed 23 of 24 QA groups, including encrypted backup creation, 866 database assertions and 68 browser tests. It failed temporary database restoration. A manifest extension or hash alone is not proof of encryption or completed recovery.
 
 ## Proposed recovery design
 
@@ -44,4 +44,4 @@ The owner and counsel must decide permissible retention, deletion propagation, k
 
 ## Acceptance required
 
-A production readiness claim requires an approved provider and key custodian, a synthetic database-plus-Storage restore rehearsal, measured RPO/RTO, failure/retry evidence, restored RLS and bucket checks, and deletion replay proof. None has been completed yet.
+A production readiness claim requires an approved provider and key custodian, a synthetic database-plus-Storage restore rehearsal, measured RPO/RTO, failure/retry evidence, restored RLS and bucket checks, and deletion replay proof. The encrypted synthetic backup has passed; complete recovery, production provider and operational approval remain outstanding.
