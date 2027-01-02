@@ -4,13 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: "Focused known failures or the complete release-acceptance suite"
+        description: "Focused, full release acceptance, or Phase 9E.1 privacy acceptance"
         type: choice
         required: true
         default: focused
         options:
           - focused
           - full
+          - phase9e1
 
 permissions:
   contents: read
@@ -21,6 +22,7 @@ concurrency:
 
 jobs:
   qa:
+    if: inputs.scope != 'phase9e1'
     name: Isolated web, database and security regression
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -103,3 +105,10 @@ jobs:
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "Structured regression details were not produced before the QA step ended." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  phase9e1:
+    if: inputs.scope == 'phase9e1'
+    name: Phase 9E.1 synthetic privacy acceptance
+    permissions:
+      contents: read
+    uses: ./.github/workflows/zevunio-phase-9e1-privacy-qa.yml
