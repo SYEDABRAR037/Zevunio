@@ -6,6 +6,7 @@ import type { SupabaseRequestContext } from "@/lib/supabase/request-auth";
 import { MAX_VERIFICATION_IMAGE_BYTES, sanitizeVerificationImage, VerificationImageError } from "@/features/verification/image-validation";
 import { verificationUploadsEnabled } from "@/features/verification/local-only";
 import { clamAvConfigFromEnvironment, inspectClamAvHealth, scanWithClamAvInstream } from "@/features/privacy/server/clamav-instream";
+import { scanAndPromoteVerificationDocument } from "@/features/privacy/server/verification-quarantine";
 
 const STUDENT_BUCKET = "student-verification";
 const ORGANISATION_BUCKET = "organisation-verification";
@@ -99,8 +100,6 @@ export async function submitStudentVerificationImage(request: Request) {
   try {
     const input = new Uint8Array(await parsed.file.arrayBuffer());
     const sanitized = await sanitizeVerificationImage(input);
-    const scanFailureResult = scanFailure(await scanVerificationImage(sanitized.bytes));
-    if (scanFailureResult) return jsonResponse(scanFailureResult);
     const admin = createSupabaseAdminClient();
     const uploadToken = randomUUID();
     const path = `${parsed.userId}/${randomUUID()}.jpg`;
@@ -110,14 +109,34 @@ export async function submitStudentVerificationImage(request: Request) {
     );
     if (reservationError) return jsonResponse({ status: reservationError.code === "55P03" ? 409 : 422, message: "Your profile must be complete and your current verification must allow a new submission." });
 
-    let uploaded = false;
+    const scannerEnabled = clamAvConfigFromEnvironment().enabled;
+    let uploaded = scannerEnabled;
     let oldDocumentRemoved = false;
     try {
-      const { error: uploadError } = await admin.storage.from(STUDENT_BUCKET).upload(path, sanitized.bytes, {
-        contentType: "image/jpeg", cacheControl: "0", upsert: false,
-      });
-      if (uploadError) throw new Error("Storage rejected the verification image.");
-      uploaded = true;
+      if (scannerEnabled) {
+        const scanResult = await scanAndPromoteVerificationDocument({
+          client: admin,
+          subjectId: parsed.userId,
+          documentKind: "student",
+          targetBucket: STUDENT_BUCKET,
+          targetPath: path,
+          bytes: sanitized.bytes,
+          scan: () => scanVerificationImage(sanitized.bytes).then((result) => result === "clean" ? "clean" : result === "infected" ? "infected" : "unavailable"),
+        });
+        const failure = scanFailure(scanResult);
+        if (failure) {
+          await admin.rpc("release_student_verification_upload", {
+            p_user_id: parsed.userId, p_upload_token: uploadToken, p_clear_document: false,
+          });
+          return jsonResponse(failure);
+        }
+      } else {
+        const { error: uploadError } = await admin.storage.from(STUDENT_BUCKET).upload(path, sanitized.bytes, {
+          contentType: "image/jpeg", cacheControl: "0", upsert: false,
+        });
+        if (uploadError) throw new Error("Storage rejected the verification image.");
+        uploaded = true;
+      }
 
       if (reservationPath) {
         oldDocumentRemoved = await cleanupObject(admin, STUDENT_BUCKET, reservationPath);
@@ -170,8 +189,6 @@ export async function submitOrganisationVerificationImage(request: Request, orga
 
   try {
     const sanitized = await sanitizeVerificationImage(new Uint8Array(await parsed.file.arrayBuffer()));
-    const scanFailureResult = scanFailure(await scanVerificationImage(sanitized.bytes));
-    if (scanFailureResult) return jsonResponse(scanFailureResult);
     const admin = createSupabaseAdminClient();
     const uploadToken = randomUUID();
     const path = `${organisationId}/${randomUUID()}.jpg`;
@@ -181,14 +198,34 @@ export async function submitOrganisationVerificationImage(request: Request, orga
     );
     if (reservationError) return jsonResponse({ status: reservationError.code === "55P03" ? 409 : 422, message: "This organisation application is not ready for evidence submission." });
 
-    let uploaded = false;
+    const scannerEnabled = clamAvConfigFromEnvironment().enabled;
+    let uploaded = scannerEnabled;
     let oldDocumentRemoved = false;
     try {
-      const { error: uploadError } = await admin.storage.from(ORGANISATION_BUCKET).upload(path, sanitized.bytes, {
-        contentType: "image/jpeg", cacheControl: "0", upsert: false,
-      });
-      if (uploadError) throw new Error("Storage rejected the verification image.");
-      uploaded = true;
+      if (scannerEnabled) {
+        const scanResult = await scanAndPromoteVerificationDocument({
+          client: admin,
+          subjectId: organisationId,
+          documentKind: "organisation",
+          targetBucket: ORGANISATION_BUCKET,
+          targetPath: path,
+          bytes: sanitized.bytes,
+          scan: () => scanVerificationImage(sanitized.bytes).then((result) => result === "clean" ? "clean" : result === "infected" ? "infected" : "unavailable"),
+        });
+        const failure = scanFailure(scanResult);
+        if (failure) {
+          await admin.rpc("release_organisation_verification_upload", {
+            p_organisation_id: organisationId, p_upload_token: uploadToken, p_clear_document: false,
+          });
+          return jsonResponse(failure);
+        }
+      } else {
+        const { error: uploadError } = await admin.storage.from(ORGANISATION_BUCKET).upload(path, sanitized.bytes, {
+          contentType: "image/jpeg", cacheControl: "0", upsert: false,
+        });
+        if (uploadError) throw new Error("Storage rejected the verification image.");
+        uploaded = true;
+      }
 
       if (reservationPath) {
         oldDocumentRemoved = await cleanupObject(admin, ORGANISATION_BUCKET, reservationPath);

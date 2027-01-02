@@ -48,6 +48,7 @@
     "test:erasure-replay": "node --test scripts/test-erasure-replay-plan.mjs",
     "test:production-privacy": "node --test scripts/test-production-privacy.mjs",
     "test:master-privacy-lifecycles": "node --test scripts/test-master-privacy-lifecycles.mjs",
+    "test:document-quarantine": "node --test scripts/test-document-quarantine.mjs",
     "production:config:check": "node scripts/validate-production-config.mjs",
     "test:mailpit-message": "node --test scripts/test-mailpit-message.mjs",
     "db:benchmark:notifications": "node scripts/test-notification-performance.mjs",

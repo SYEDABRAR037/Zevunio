@@ -8,7 +8,7 @@ The separately accepted hosted Android baseline remains workflow [#18](https://g
 
 Workflow #23 validates only synthetic hosted QA at its exact commit. It does not establish production key custody, scheduled workers, complete account erasure, a deployed malware scanner, backup restoration, legal approval, or public-launch readiness. All production provider and privacy execution gates remain disabled. Historical checkpoints below are retained as history and are superseded by this section where their status differs.
 
-After #23, the branch adds `20270102020000_phase_9e1_erasure_checkpoint_guards.sql` and `20270102030000_phase_9e1_erasure_tombstone_order.sql`, for fifteen additional rollback-only assertions. The source inventory is 75 migrations, 15 SQL files and 836 planned assertions. Focused source validation passed, while SQL/RLS/API/Storage/browser acceptance awaits one manual isolated hosted run. No database or production resource was touched.
+After #23, source added the erasure checkpoint corrections and `20270102040000_phase_9e1_document_quarantine.sql`. The current unaccepted inventory is 76 migrations, 15 SQL files and 865 planned assertions. The quarantine flow is integrated in source and has 6/6 focused synthetic tests. Current validation passed 115/115 focused Node tests, Flutter analyze plus 55/55 Flutter tests, lint (two existing warnings), strict TypeScript, webpack build and npm audit (zero vulnerabilities). SQL/RLS/API/Storage/browser acceptance still awaits one manual isolated hosted run. No database or production resource was touched.
 
 
 Last reconciled 2027-01-02 on `feature/phase-9d-campus-ambassador`, preserving verified hosted Android commit `66a173f3fc1f09f3166478681b333ac27836c060`.

@@ -1,5 +1,5 @@
 begin;
-select plan(65);
+select plan(94);
 
 select ok((select relrowsecurity from pg_class where oid='private.personal_data_export_requests'::regclass),
   'export request persistence has RLS enabled');
@@ -253,6 +253,81 @@ select is(public.checkpoint_account_erasure_step((select id from phase9e1_test_r
 select is(public.finish_account_erasure_job((select id from phase9e1_test_requests where kind='claim'),
   ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,true,null),true,
   'a synthetic job can finish after all checkpoints and its tombstone are present');
+reset role;
+
+
+select ok((select relrowsecurity from pg_class where oid='private.document_quarantine_jobs'::regclass),
+  'document quarantine metadata has RLS enabled');
+select ok(not has_table_privilege('anon','private.document_quarantine_jobs','select')
+  and not has_table_privilege('authenticated','private.document_quarantine_jobs','select')
+  and not has_table_privilege('service_role','private.document_quarantine_jobs','select'),
+  'document quarantine metadata is available only through narrow server RPCs');
+select ok(exists(select 1 from storage.buckets where id='zevunio-document-quarantine' and public=false
+  and file_size_limit=5242880 and allowed_mime_types=array['image/jpeg']::text[]),
+  'quarantine Storage is private and restricted to sanitized JPEG objects');
+select ok((select prosecdef and proconfig @> array['search_path=""'] from pg_proc
+  where oid='public.begin_document_quarantine(uuid,text,text,text)'::regprocedure),
+  'quarantine creation is a pinned security-definer routine');
+select ok(has_function_privilege('service_role','public.begin_document_quarantine(uuid,text,text,text)','execute')
+  and not has_function_privilege('authenticated','public.begin_document_quarantine(uuid,text,text,text)','execute')
+  and not has_function_privilege('anon','public.begin_document_quarantine(uuid,text,text,text)','execute'),
+  'quarantine creation is service-only');
+select ok(has_function_privilege('service_role','public.advance_document_quarantine(uuid,text)','execute')
+  and not has_function_privilege('authenticated','public.advance_document_quarantine(uuid,text)','execute'),
+  'quarantine state changes are service-only');
+select ok(has_function_privilege('service_role','public.claim_document_quarantine_cleanup(integer)','execute')
+  and not has_function_privilege('authenticated','public.claim_document_quarantine_cleanup(integer)','execute'),
+  'quarantine cleanup claims are service-only');
+select ok(has_function_privilege('service_role','public.finish_document_quarantine_cleanup(uuid,uuid,boolean)','execute')
+  and not has_function_privilege('authenticated','public.finish_document_quarantine_cleanup(uuid,uuid,boolean)','execute'),
+  'quarantine cleanup completion is service-only');
+select ok((select pg_get_functiondef('public.claim_document_quarantine_cleanup(integer)'::regprocedure) like '%skip locked%'
+  and pg_get_functiondef('public.claim_document_quarantine_cleanup(integer)'::regprocedure) like '%cleanup_lease_until%'),
+  'quarantine cleanup uses bounded concurrent claims and expiring leases');
+select ok((select pg_get_functiondef('public.finish_document_quarantine_cleanup(uuid,uuid,boolean)'::regprocedure)
+  like '%cleanup_lease_token=p_claim_token%' and pg_get_functiondef('public.finish_document_quarantine_cleanup(uuid,uuid,boolean)'::regprocedure) like '%retryable%'),
+  'quarantine cleanup completion is token-bound and failures remain retryable');
+
+set local role service_role;
+set local request.jwt.claim.role='service_role';
+select is(public.begin_document_quarantine('90000000-0000-4000-8000-000000000001',repeat('a',64),'student',
+  'pending/90000000-0000-4000-8000-000000000001.jpg'),true,'service worker can record a synthetic quarantine object');
+select is(public.begin_document_quarantine('90000000-0000-4000-8000-000000000001',repeat('a',64),'student',
+  'pending/90000000-0000-4000-8000-000000000001.jpg'),false,'duplicate quarantine item creation does not replace existing metadata');
+select is(public.advance_document_quarantine('90000000-0000-4000-8000-000000000001','scanning'),false,
+  'quarantine cannot skip the stored-object confirmation state');
+select is(public.advance_document_quarantine('90000000-0000-4000-8000-000000000001','quarantined'),true,
+  'quarantine advances after its private object is stored');
+select is(public.advance_document_quarantine('90000000-0000-4000-8000-000000000001','scanning'),true,
+  'a stored quarantine object can enter scanning');
+select is(public.advance_document_quarantine('90000000-0000-4000-8000-000000000001','promoted'),true,
+  'a clean quarantine object can be marked promoted');
+select is(public.advance_document_quarantine('90000000-0000-4000-8000-000000000001','promoted'),true,
+  'repeating the final quarantine state is idempotent');
+create temporary table phase9e1_quarantine_claims(item_id uuid,object_path text,claim_token uuid) on commit drop;
+insert into phase9e1_quarantine_claims select * from public.claim_document_quarantine_cleanup(10);
+select is((select count(*)::integer from phase9e1_quarantine_claims),1,'promoted quarantine object is claimed once for cleanup');
+select is((select count(*)::integer from public.claim_document_quarantine_cleanup(10)),0,'concurrent cleanup cannot claim the live quarantine lease twice');
+select is(public.finish_document_quarantine_cleanup('90000000-0000-4000-8000-000000000001',
+  '90000000-0000-4000-8000-000000000099',true),false,'cleanup rejects a stale or forged lease token');
+select is(public.finish_document_quarantine_cleanup((select item_id from phase9e1_quarantine_claims limit 1),
+  (select claim_token from phase9e1_quarantine_claims limit 1),true),true,'cleanup completes only under the current lease');
+select is((select count(*)::integer from public.claim_document_quarantine_cleanup(10)),0,'completed quarantine cleanup is not claimed again');
+select is(public.begin_document_quarantine('90000000-0000-4000-8000-000000000002',repeat('b',64),'organisation',
+  'pending/90000000-0000-4000-8000-000000000002.jpg'),true,'organisation quarantine metadata can be recorded without storing organisation identity');
+select is(public.advance_document_quarantine('90000000-0000-4000-8000-000000000002','quarantined'),true,
+  'organisation object storage can be recorded');
+select is(public.advance_document_quarantine('90000000-0000-4000-8000-000000000002','scanning'),true,
+  'organisation evidence enters scanning after storage');
+select is(public.advance_document_quarantine('90000000-0000-4000-8000-000000000002','rejected'),true,
+  'scanner rejection creates cleanup-eligible quarantine state');
+create temporary table phase9e1_quarantine_retry(item_id uuid,object_path text,claim_token uuid) on commit drop;
+insert into phase9e1_quarantine_retry select * from public.claim_document_quarantine_cleanup(10);
+select is((select count(*)::integer from phase9e1_quarantine_retry),1,'rejected synthetic evidence is claimed for cleanup');
+select is(public.finish_document_quarantine_cleanup((select item_id from phase9e1_quarantine_retry limit 1),
+  (select claim_token from phase9e1_quarantine_retry limit 1),false),true,'failed Storage deletion records a retryable cleanup');
+select is((select count(*)::integer from public.claim_document_quarantine_cleanup(10)),0,
+  'failed quarantine cleanup respects retry backoff instead of hot-looping');
 reset role;
 
 select * from finish();

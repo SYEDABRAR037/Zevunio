@@ -34,10 +34,10 @@ test('privacy SQL regression suite is rollback-only and included in exact invent
   assert.match(privacy, /another student cannot cancel the request/);
   assert.match(privacy, /administrator cannot mark a request complete/);
   assert.equal(sqlFiles.length, 15);
-  assert.equal(Number(lifecycle.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1]), 65);
-  assert.equal(total, 836);
-  assert.match(read('scripts/qa-isolated-database.mjs'), /files\.length !== 15 \|\| plannedAssertions !== 836/);
-  assert.match(read('scripts/qa-isolated-database.mjs'), /aggregatePgTapDiagnostics\(diagnosticRecords, 15, 836\)/);
+  assert.equal(Number(lifecycle.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1]), 94);
+  assert.equal(total, 865);
+  assert.match(read('scripts/qa-isolated-database.mjs'), /files\.length !== 15 \|\| plannedAssertions !== 865/);
+  assert.match(read('scripts/qa-isolated-database.mjs'), /aggregatePgTapDiagnostics\(diagnosticRecords, 15, 865\)/);
 });
 
 
@@ -56,20 +56,22 @@ test('erasure tombstone checkpoint and write are ordered, leased and retry-stabl
   assert.match(lifecycle, /cannot replace a request tombstone with a different subject digest/);
 });
 
-test('enabled ClamAV scanning checks signature freshness before verification evidence is stored', () => {
+test('enabled ClamAV scanning stores evidence in durable quarantine before private promotion', () => {
   const upload = read('src/features/verification/upload.ts');
+  const quarantine = read('src/features/privacy/server/verification-quarantine.ts');
+  const migration = read('supabase/migrations/20270102040000_phase_9e1_document_quarantine.sql');
   assert.match(upload, /clamAvConfigFromEnvironment/);
   assert.match(upload, /inspectClamAvHealth/);
   assert.match(upload, /scanWithClamAvInstream/);
   assert.match(upload, /MAX_SCANNER_SIGNATURE_AGE_MS/);
   assert.match(upload, /Document scanning is temporarily unavailable/);
-  for (const bucket of ['STUDENT_BUCKET', 'ORGANISATION_BUCKET']) {
-    const scanIndex = upload.indexOf('scanFailure(await scanVerificationImage(sanitized.bytes))');
-    assert.notEqual(scanIndex, -1);
-    const reservationIndex = upload.indexOf('reserve_student_verification_upload');
-    const organisationReservationIndex = upload.indexOf('reserve_organisation_verification_upload');
-    assert.ok(scanIndex < (bucket === 'STUDENT_BUCKET' ? reservationIndex : organisationReservationIndex));
-  }
+  assert.match(upload, /scanAndPromoteVerificationDocument/);
+  assert.match(quarantine, /begin_document_quarantine/);
+  assert.match(quarantine, /advance_document_quarantine/);
+  assert.match(quarantine, /destinationBucket: input\.targetBucket/);
+  assert.match(migration, /zevunio-document-quarantine/);
+  assert.match(migration, /claim_document_quarantine_cleanup/);
+  assert.match(read('scripts/verification-maintenance.mjs'), /processDocumentQuarantineCleanupJob/);
   assert.match(upload, /verificationUploadsEnabled\(\)/);
 });
 
