@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: "Focused, full release acceptance, or Phase 9E.1 privacy acceptance"
+        description: "Focused, full release acceptance, Phase 9E.1 privacy acceptance, or recovery only"
         type: choice
         required: true
         default: focused
@@ -12,6 +12,7 @@ on:
           - focused
           - full
           - phase9e1
+          - phase9e1-recovery
 
 permissions:
   contents: read
@@ -22,7 +23,7 @@ concurrency:
 
 jobs:
   qa:
-    if: inputs.scope != 'phase9e1'
+    if: inputs.scope != 'phase9e1' && inputs.scope != 'phase9e1-recovery'
     name: Isolated web, database and security regression
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -107,8 +108,10 @@ jobs:
           fi
 
   phase9e1:
-    if: inputs.scope == 'phase9e1'
+    if: inputs.scope == 'phase9e1' || inputs.scope == 'phase9e1-recovery'
     name: Phase 9E.1 synthetic privacy acceptance
     permissions:
       contents: read
     uses: ./.github/workflows/zevunio-phase-9e1-privacy-qa.yml
+    with:
+      scope: ${{ inputs.scope == 'phase9e1-recovery' && 'recovery' || 'full' }}
