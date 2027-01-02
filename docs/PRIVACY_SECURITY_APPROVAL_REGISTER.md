@@ -1,10 +1,10 @@
 # Privacy and security approval register
 
-## Latest accepted hosted checkpoint — workflow #32
+## Latest accepted hosted checkpoint — workflow #33
 
-Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 SQL assertions including 95/95 privacy, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database/Storage restoration. This is synthetic hosted acceptance only.
+Workflow [#33](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53338124195) passed at `618bdfc19c2add3d4946607a90a4ba628eea1f2e`: 24/24 groups, 866/866 SQL assertions including 95/95 privacy, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database/Storage restoration. This is synthetic hosted acceptance only.
 
-New source after that commit adds an opt-in supervised maintenance worker and server-side administrator AAL2 checks with TOTP setup. Targeted source tests passed, but hosted runtime integration and direct PostgREST/RPC MFA enforcement remain unverified. No production gates were enabled. The synthetic erasure scenario is in-memory orchestration only; durable relational/Auth/referral/points handlers and policy-approved shared-record disposition remain incomplete. The provisional retention values remain proposals.
+Workflow #33 includes the maintenance worker and server-side administrator AAL2/TOTP application source checks. Direct PostgREST/RPC MFA enforcement and hosted factor recovery are incomplete. The in-memory erasure scenario does not establish durable relational/Auth/referral/points deletion. Local isolated runtime startup was refused by Docker's default port-binding guard before services started; the existing isolated database and Storage volumes remain preserved. No production gates were enabled. The provisional retention values remain proposals.
 
 ## Historical accepted checkpoint — workflow #24
 

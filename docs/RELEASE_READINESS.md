@@ -1,10 +1,10 @@
 # Zevunio release readiness and growth plan
 
-## Latest accepted hosted checkpoint — workflow #32
+## Latest accepted hosted checkpoint — workflow #33
 
-Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 DB assertions including 95/95 privacy, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database/Storage backup and restoration. This is accepted synthetic hosted QA, not launch approval.
+Workflow [#33](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53338124195) passed at `618bdfc19c2add3d4946607a90a4ba628eea1f2e`: 24/24 groups, 866/866 DB assertions including 95/95 privacy, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database/Storage backup and restoration. This is accepted synthetic hosted QA, not launch approval.
 
-Source changes after #32 add a default-off maintenance worker profile and administrator AAL2/TOTP path. Their targeted suites and build passed, but they are not covered by hosted acceptance. Synthetic erasure orchestration has no durable relational/Auth/referral/points handlers. Website/Android remain release candidates; Android signing and later native/release gates remain open. Public release, production privacy execution, providers and deployments are not approved.
+Workflow #33 covers the default-off maintenance worker and administrator AAL2/TOTP application source checks. Direct PostgREST/RPC MFA enforcement and durable relational/Auth/referral/points erasure remain incomplete. Local QA service startup stopped at the Docker default-port guard, preserving existing isolated volumes. Website and Android remain release candidates; signing and release gates remain open. Public release, production privacy execution, providers and deployments are not approved.
 
 ## Historical accepted checkpoint — workflow #24
 

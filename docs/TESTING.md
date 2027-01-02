@@ -1,10 +1,10 @@
 # Testing and validation
 
-## Current acceptance checkpoint — workflow #32
+## Current acceptance checkpoint — workflow #33
 
-Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 database assertions (95/95 privacy lifecycle), 68/68 Playwright, 46/46 REST and Storage, 5/5 notification integration, 78 migrations, and encrypted database plus Storage backup/restore. This supersedes prior hosted checkpoints for its exact commit only.
+Workflow [#33](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53338124195) passed at `618bdfc19c2add3d4946607a90a4ba628eea1f2e`: 24/24 groups, 866/866 database assertions (95/95 privacy lifecycle), 68/68 Playwright, 46/46 REST and Storage, 5/5 notification integration, 78 migrations, and encrypted database plus Storage backup/restore. This supersedes prior hosted checkpoints for its exact commit only.
 
-After #32, focused source validation passed 52/52 tests: production maintenance worker 4, administrator MFA assurance 2, production config 7, master privacy lifecycle 20, document quarantine 8, and production-security/ClamAV 11. ClamAV's three loopback mocks required the previously approved loopback-only permission. Type generation/strict TypeScript, ESLint, and webpack production build passed. Compose config passed using synthetic placeholder values. No hosted workflow or database/Storage runtime was run on this source delta. Full account erasure remains unaccepted and production-disabled.
+The accepted source includes maintenance worker and administrator MFA application checks. Direct PostgREST/RPC MFA enforcement and durable account-erasure execution remain outside the covered functionality. A later local QA start attempt stopped at the Docker default binding guard before starting services. Existing isolated containers remain stopped and their database/Storage volumes are preserved. No additional database runtime result is claimed.
 
 ## Historical hosted checkpoint — workflow #23
 

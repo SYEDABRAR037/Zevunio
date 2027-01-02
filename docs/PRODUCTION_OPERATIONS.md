@@ -1,8 +1,8 @@
 # Production infrastructure and operations proposal
 
-## Latest accepted hosted checkpoint — workflow #32
+## Latest accepted hosted checkpoint — workflow #33
 
-Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 SQL assertions, 95/95 privacy assertions, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database plus Storage restore. This remains synthetic hosted acceptance, not production operations proof.
+Workflow [#33](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53338124195) passed at `618bdfc19c2add3d4946607a90a4ba628eea1f2e`: 24/24 groups, 866/866 SQL assertions, 95/95 privacy assertions, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database plus Storage restore. This remains synthetic hosted acceptance, not production operations proof.
 
 The source now includes `scripts/production-maintenance-worker.mjs` and an opt-in `maintenance-worker` compose profile. The worker requires explicit paired worker/policy gates and valid production-only HTTPS origins, refuses QA markers and loopback Supabase, performs bounded verification/quarantine cleanup through leased RPCs, and invokes export cleanup only when the existing privacy gate and worker token are present. It logs only cycle state and aggregate counts. The local health listener is bound to container loopback and is not published. `ZEVUNIO_MAINTENANCE_WORKER_ENABLED`, `ZEVUNIO_MAINTENANCE_POLICY_APPROVED`, document-retention gates, and privacy gates remain false. No worker was deployed or started. There is no external alert destination or accountable on-call operator; container health and redacted logs are the only implemented observation mechanisms in this source batch.
 

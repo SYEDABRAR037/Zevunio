@@ -1,10 +1,10 @@
 # Zevunio master launch checklist
 
-## Latest accepted hosted checkpoint — workflow #32
+## Latest accepted hosted checkpoint — workflow #33
 
-Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 database assertions, 95/95 privacy assertions, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database plus Storage restoration. This is the accepted synthetic baseline only.
+Workflow [#33](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53338124195) passed at `618bdfc19c2add3d4946607a90a4ba628eea1f2e`: 24/24 groups, 866/866 database assertions, 95/95 privacy assertions, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database plus Storage restoration. This is the accepted synthetic baseline only.
 
-After #32, source work added a default-off maintenance-worker compose profile and verified-claim AAL2 administrator step-up path. Focused source suites, typecheck and build passed. The current source is not hosted-runtime accepted. Full durable account erasure remains blocked by concrete database/Auth/ledger dispositions and policy decisions. No production gates, workers, scanner, providers or deployments were activated.
+Workflow #33 covers the maintenance-worker profile and administrator AAL2/TOTP application checks. Full durable erasure and direct PostgREST/RPC MFA enforcement remain incomplete. The local isolated stack could not start because Docker's default published-port check failed. Existing QA volumes remain intact. Production gates, workers, scanner, providers and deployments remain disabled.
 
 ## Historical accepted checkpoint — workflow #24
 

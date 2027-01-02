@@ -1,10 +1,10 @@
 # Phase 9A–9C production continuation checklist
 
-## Latest accepted hosted checkpoint — workflow #32
+## Latest accepted hosted checkpoint — workflow #33
 
-Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 SQL assertions including 95/95 privacy, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database plus Storage restoration. This is the latest accepted synthetic hosted baseline only.
+Workflow [#33](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53338124195) passed at `618bdfc19c2add3d4946607a90a4ba628eea1f2e`: 24/24 groups, 866/866 SQL assertions including 95/95 privacy, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and encrypted database plus Storage restoration. This is the latest accepted synthetic hosted baseline only.
 
-The post-#32 source batch adds a default-off supervised maintenance worker and administrator AAL2/TOTP path. Its focused stateless suites, typecheck and production build passed. It has no hosted integration evidence yet. Account-erasure handlers remain incomplete; synthetic in-memory order/retry tests do not prove durable Auth, database, ledger or Storage deletion. Production gates stay closed.
+Workflow #33 covers the maintenance worker source checks and administrator AAL2/TOTP application checks. Direct PostgREST/RPC MFA enforcement and durable account-erasure actions are not implemented. A local runtime start was blocked before service startup by Docker's default port-binding guard. No isolated database or Storage volume was modified.
 
 ## Historical accepted checkpoint — workflow #24
 

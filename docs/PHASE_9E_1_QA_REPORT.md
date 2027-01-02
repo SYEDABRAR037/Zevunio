@@ -1,10 +1,10 @@
 # Phase 9E.1 production privacy and account lifecycle report
 
-## Latest accepted hosted regression — workflow #32
+## Latest accepted hosted regression — workflow #33
 
-Workflow [#32](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53333141190) passed at `3aebc3d47dfd2795e2a4893499632727104eb6a2`: 24/24 groups, 866/866 database assertions (95/95 privacy lifecycle), 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and successful encrypted backup and restoration. This does not validate later uncommitted source changes or production operations.
+Workflow [#33](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53338124195) passed at `618bdfc19c2add3d4946607a90a4ba628eea1f2e`: 24/24 groups, 866/866 database assertions (95/95 privacy lifecycle), 68/68 browser, 46/46 REST/Storage, 5/5 notifications, 78 migrations, and successful encrypted backup and restoration. It validates that exact source commit and synthetic scope.
 
-The current source batch adds a gated production maintenance process and administrator TOTP step-up path. Targeted source validation passed 52/52 tests across six suites. Strict typecheck and production build passed. ClamAV tests needed the previously authorized loopback-only socket permission. No hosted database/Storage, MFA factor, production worker, or live scanner runtime test occurred. The new synthetic erasure disposition test is in-memory only. There is still no concrete durable relational/Auth/referral/points deletion pipeline; production erasure remains fail-closed. Future manual hosted acceptance must run once against the pushed commit.
+Workflow #33 includes the default-off maintenance process and administrator TOTP step-up source tests. It does not include direct PostgREST/RPC MFA enforcement or a durable end-to-end account erasure pipeline. Local service-backed follow-up was blocked before startup by Docker's default published-port guard. No service, database or volume was modified, and no account was erased. Production erasure remains fail-closed.
 
 ## Historical accepted hosted regression — workflow #24
 
