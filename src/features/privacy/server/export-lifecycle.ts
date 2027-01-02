@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
+import { hasRecentAuthentication } from "./execution-gates";
 import { buildPersonalDataExport } from "./personal-data-export";
 import { decryptPersonalExport, encryptPersonalExport, type EncryptedExportEnvelope } from "./export-envelope";
 
@@ -70,10 +71,7 @@ function sha256(value: string): string {
 }
 
 function assertRecentOwner(claims: Record<string, unknown>, subjectUserId: string, now: Date): void {
-  const authTime = claims.auth_time;
-  if (claims.sub !== subjectUserId || typeof authTime !== "number" || !Number.isSafeInteger(authTime)
-      || authTime > Math.floor(now.getTime() / 1000) + 60
-      || Math.floor(now.getTime() / 1000) - authTime > 900) {
+  if (claims.sub !== subjectUserId || !hasRecentAuthentication(claims, Math.floor(now.getTime() / 1000))) {
     throw new Error("Recent authentication for this account is required.");
   }
 }

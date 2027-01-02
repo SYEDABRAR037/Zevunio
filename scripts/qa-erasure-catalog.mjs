@@ -26,7 +26,7 @@ select 'FOREIGN_KEY|'||table_schema||'.'||table_name||'|'||constraint_name||'|'|
 from fk_columns
 where referenced_schema='auth' or columns ~* '(user|actor|reviewer|owner|student|applicant|member|subject|creator|issuer)'
 order by table_schema,table_name,constraint_name;
-select 'TRIGGER|'||n.nspname||'.'||t.relname||'|'||g.tgname||'|'||pn.nspname||'.'||p.proname||'|'||g.tgenabled
+select 'TRIGGER|'||n.nspname||'.'||t.relname||'|'||g.tgname||'|'||pn.nspname||'.'||p.proname||'|'||g.tgenabled::text
 from pg_trigger g join pg_class t on t.oid=g.tgrelid join pg_namespace n on n.oid=t.relnamespace
 join pg_proc p on p.oid=g.tgfoid join pg_namespace pn on pn.oid=p.pronamespace
 where not g.tgisinternal and n.nspname in ('public','private')

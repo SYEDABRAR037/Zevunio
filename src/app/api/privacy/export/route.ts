@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       idempotencyKey: body.idempotency_key,
       ...lifecycleAdapters,
     });
-    return privateJson(result, result.status === "ready" ? 201 : 200);
+    return privateJson(result, result.status === "ready" && !result.duplicate ? 201 : 200);
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (/rate limit/i.test(message)) return privateJson({ error: "The export request limit has been reached. Try again later." }, 429);

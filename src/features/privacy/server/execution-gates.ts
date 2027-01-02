@@ -45,14 +45,22 @@ export function hasRecentAuthentication(
   nowSeconds = Math.floor(Date.now() / 1000),
   maximumAgeSeconds = 900,
 ): boolean {
-  const authTime = verifiedClaims.auth_time;
-  return typeof authTime === "number"
-    && Number.isSafeInteger(authTime)
-    && Number.isSafeInteger(nowSeconds)
-    && Number.isSafeInteger(maximumAgeSeconds)
-    && maximumAgeSeconds > 0
-    && authTime <= nowSeconds + 60
-    && nowSeconds - authTime <= maximumAgeSeconds;
+  if (!Number.isSafeInteger(nowSeconds) || !Number.isSafeInteger(maximumAgeSeconds) || maximumAgeSeconds <= 0) return false;
+  // Supabase access tokens carry AMR entries rather than a required auth_time.
+  // Match the existing database privacy-authentication method allowlist.
+  const timestamps: number[] = [];
+  if (typeof verifiedClaims.auth_time === "number" && Number.isSafeInteger(verifiedClaims.auth_time)) {
+    timestamps.push(verifiedClaims.auth_time);
+  }
+  if (Array.isArray(verifiedClaims.amr)) {
+    for (const entry of verifiedClaims.amr) {
+      if (!entry || typeof entry !== "object") continue;
+      const { method, timestamp } = entry as Record<string, unknown>;
+      if (typeof method === "string" && ["password", "otp", "magiclink", "oauth", "sso", "totp"].includes(method)
+        && typeof timestamp === "number" && Number.isSafeInteger(timestamp)) timestamps.push(timestamp);
+    }
+  }
+  return timestamps.some((timestamp) => timestamp >= 0 && timestamp <= nowSeconds && nowSeconds - timestamp <= maximumAgeSeconds);
 }
 
 /** Bind a privacy operation to the verified subject, never request input. */

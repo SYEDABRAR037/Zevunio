@@ -43,7 +43,7 @@ select ok(has_function_privilege('service_role','public.consume_personal_data_ex
   and not has_function_privilege('authenticated','public.consume_personal_data_export_capability(uuid,uuid,text)','execute'),
   'single-use export consumption is service-only');
 select ok((select pg_get_functiondef('public.get_ready_personal_data_export(uuid,uuid,text)'::regprocedure)
-  ~ 'subject_user_id[[:space:]]*=[[:space:]]*p_subject_user_id[[:space:]]+and[[:space:]]+state[[:space:]]*=[[:space:]]*''ready'''
+  ~ 'subject_user_id[[:space:]]*=[[:space:]]*p_subject_user_id[[:space:]]+and[[:space:]]+(r[.])?state[[:space:]]*=[[:space:]]*''ready'''
   and pg_get_functiondef('public.get_ready_personal_data_export(uuid,uuid,text)'::regprocedure) like '%capability_hash=p_capability_hash%'
   and not has_function_privilege('authenticated','public.get_ready_personal_data_export(uuid,uuid,text)','execute')),
   'export artifact reads require the verified owner and matching one-use capability hash');
@@ -176,7 +176,9 @@ insert into phase9e1_test_schedules values('claim',public.admin_schedule_account
 select is((select (result->>'created')::boolean from phase9e1_test_schedules where kind='claim'),true,
   'the later synthetic request receives its own durable job');
 reset role;
-update private.account_erasure_jobs set eligible_after=statement_timestamp()-interval '1 second'
+-- Age only the rollback-only synthetic fixture while preserving the enforced delay.
+update private.account_erasure_jobs set requested_at=statement_timestamp()-interval '7 days 1 second',
+  eligible_after=statement_timestamp()-interval '1 second'
   where request_id=(select id from phase9e1_test_requests where kind='claim');
 set local role service_role;
 set local request.jwt.claim.role='service_role';

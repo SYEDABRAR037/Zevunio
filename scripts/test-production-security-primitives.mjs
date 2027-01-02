@@ -65,6 +65,11 @@ test("recent-auth and subject ownership helpers accept only server-verified clai
   assert.equal(privacyGates.hasRecentAuthentication({ sub: subject, auth_time: 1_000 }, 1_899), true);
   assert.equal(privacyGates.hasRecentAuthentication({ sub: subject, auth_time: 1_000 }, 1_901), false);
   assert.equal(privacyGates.hasRecentAuthentication({ sub: subject, auth_time: "1000" }, 1_100), false);
+  assert.equal(privacyGates.hasRecentAuthentication({ sub: subject, amr: [{ method: "password", timestamp: 1000 }] }, 1899), true);
+  assert.equal(privacyGates.hasRecentAuthentication({ sub: subject, amr: [{ method: "password", timestamp: 1000 }] }, 1901), false);
+  assert.equal(privacyGates.hasRecentAuthentication({ sub: subject, amr: [{ method: "token_refresh", timestamp: 1000 }] }, 1100), false);
+  assert.equal(privacyGates.hasRecentAuthentication({ sub: subject, amr: [{ method: "password", timestamp: 1101 }] }, 1100), false);
+  assert.equal(privacyGates.hasRecentAuthentication({ sub: subject, iat: 1099 }, 1100), false);
   assert.equal(privacyGates.verifiedSubjectOwnsRecord({ sub: subject }, subject.toUpperCase()), true);
   assert.equal(privacyGates.verifiedSubjectOwnsRecord({ sub: subject }, "e2a1af2d-77a1-44f2-9c15-e5150b2aef8c"), false);
 });

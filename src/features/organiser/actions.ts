@@ -326,8 +326,9 @@ export async function createOrganisationInvitationAction(_previous: OrganiserAct
   const invitationUrl = `${url.origin}${url.pathname}#token=${encodeURIComponent(invite.invitation_token)}`;
   let mailpitSent = false;
   const configuredMailpit = process.env.ZEVUNIO_LOCAL_MAILPIT_URL;
+  const qaMailpitPorts: Record<string, string> = { phase41: "56324", phase81: "57324", phase9e1: "58324" };
   const expectedMailpitPort = process.env.ZEVUNIO_QA_MODE === "1"
-    ? process.env.ZEVUNIO_QA_PROFILE === "phase81" ? "57324" : "56324"
+    ? (Object.hasOwn(qaMailpitPorts, process.env.ZEVUNIO_QA_PROFILE ?? "phase41") ? qaMailpitPorts[process.env.ZEVUNIO_QA_PROFILE ?? "phase41"] : null)
     : "54324";
   if (configuredMailpit && (process.env.NODE_ENV === "development" || process.env.ZEVUNIO_QA_MODE === "1")) {
     try {
