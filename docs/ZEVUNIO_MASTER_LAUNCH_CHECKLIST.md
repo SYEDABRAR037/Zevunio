@@ -1,6 +1,12 @@
 # Zevunio master launch checklist
 
-## Current acceptance checkpoint — 2027-01-02
+## Latest accepted hosted checkpoint — workflow #24
+
+Workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) passed at `6e2520cd496e9f51da1d33d1b1b804d30c328a51` on `feature/phase-9d-campus-ambassador`: 22/22 QA groups, 866/866 database assertions (95/95 privacy), 68/68 browser, 46/46 REST/Storage, 5/5 notifications, DB lint, migration validation, strict TypeScript, production build and audit. The exact migration/test inventory was 77/15/866. The Developer worktree matched the remote at that SHA.
+
+The separately accepted Android baseline is workflow #18 at 7/7 scenarios; no iOS acceptance is claimed. After #24, synthetic-only backup and restore rehearsal code was added and covered by 9/9 artifact and 3/3 manifest tests. Service-backed recovery remains unrun because the local Docker safety preflight prevented startup; no database or volume was touched. Account-erasure dispositions, production MFA, monitored scheduling, legal decisions and release approval remain blockers. Gates remain closed.
+
+## Historical workflow #23 checkpoint — superseded by workflow #24
 
 GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
 

@@ -66,6 +66,8 @@ jobs:
           npm run test:master-privacy-lifecycles
           npm run test:document-quarantine
           npm run test:backup-manifest
+          npm run test:backup-artifacts
+          node --check scripts/restore-synthetic-backup.mjs
           npm run test:erasure-replay
           npm run test:android-release-config
           npm run test:qa-diagnostics

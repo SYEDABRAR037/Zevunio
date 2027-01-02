@@ -1,6 +1,12 @@
 # Production infrastructure and operations proposal
 
-## Current acceptance checkpoint — 2027-01-02
+## Latest accepted hosted checkpoint — workflow #24
+
+Workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) passed at `6e2520cd496e9f51da1d33d1b1b804d30c328a51`: 22/22 groups, 866/866 SQL assertions, 95/95 privacy lifecycle assertions, 68/68 browser, 46/46 REST/Storage, 5/5 notifications, DB lint, validation, strict typecheck, build and audit. This is synthetic hosted QA, not production operations acceptance.
+
+After that run, guarded synthetic backup and restore commands were added. Artifact tests passed 9/9 and manifest tests 3/3. The code is designed to encrypt database, private Storage and tombstone artifacts, restore them in temporary QA resources, verify migration and private-bucket state, check Storage access, replay synthetic tombstones, then clean temporary resources. No live database/Storage rehearsal ran because local startup stopped at the IPv4-only default-binding guard. Production scheduler, alert destination, MFA enforcement and monitoring service remain unexercised. Keep operational and privacy gates disabled.
+
+## Historical workflow #23 checkpoint — superseded by workflow #24
 
 GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
 

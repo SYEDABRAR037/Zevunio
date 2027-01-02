@@ -1,10 +1,12 @@
 # Backup and disaster recovery guide
 
-Status: design and preparation only. No production backup provider, key custodian, recovery objective or retention policy is approved. No database or Storage backup was created or restored for this checkpoint.
+Status: synthetic backup tooling is source implemented and unit tested, but no service backup or restore has been executed. No production backup provider, key custodian, recovery objective or retention policy is approved.
 
 ## Current source and evidence
 
-The repository includes encrypted-artifact manifest verification and a read-only erasure tombstone replay planner. Workflow #23 validated the migration chain and the synthetic privacy test file. It did not create, decrypt, restore or replay a backup. A manifest extension or hash is not proof of encryption or a completed recovery.
+The repository includes streaming AES-256-GCM artifact handling, schema-v2 manifest verification, and `npm run qa:phase9e1:backup` / `npm run qa:phase9e1:restore`. Both require the marker-verified disposable `phase9e1` profile and separate explicit synthetic gates. Backup reads the QA database and private Storage and writes encrypted database, Storage and tombstone artifacts. Restore decrypts privately, creates a uniquely named temporary database, checks migration/bucket metadata, exercises objects under a unique temporary prefix, verifies anonymous denial, replays only synthetic tombstone matches in the temporary database, and confirms cleanup. Unit results are 9/9 artifact and 3/3 manifest. The service-backed sequence has not run because the default-binding preflight stopped local service startup. No source database or Storage volume was touched.
+
+Workflow #24 [passed](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) its 77-migration/866-assertion synthetic database and browser acceptance. It did not create or restore a backup. A manifest extension or hash alone is not proof of encryption or completed recovery.
 
 ## Proposed recovery design
 

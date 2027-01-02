@@ -231,8 +231,10 @@ function loadQaEnv() {
     // hosted profile. Production remains disabled unless its own configuration
     // and legal/policy review are separately approved.
     const syntheticKey = randomBytes(32).toString("base64");
+    const syntheticBackupKey = randomBytes(32).toString("base64");
     const syntheticWorkerToken = randomBytes(32).toString("base64url");
     maskGithubValue(syntheticKey);
+    maskGithubValue(syntheticBackupKey);
     maskGithubValue(syntheticWorkerToken);
     Object.assign(env, {
       ZEVUNIO_PERSONAL_DATA_EXPORT_ENABLED: "true",
@@ -240,6 +242,10 @@ function loadQaEnv() {
       ZEVUNIO_PERSONAL_DATA_EXPORT_SCOPE_VERSION: "synthetic_qa_v1",
       ZEVUNIO_EXPORT_ACTIVE_KEY_VERSION: "synthetic_qa_v1",
       ZEVUNIO_EXPORT_KEY_SYNTHETIC_QA_V1_BASE64: syntheticKey,
+      ZEVUNIO_SYNTHETIC_BACKUP_CREATE: "1",
+      ZEVUNIO_SYNTHETIC_BACKUP_RESTORE: "1",
+      ZEVUNIO_BACKUP_ACTIVE_KEY_VERSION: "synthetic_qa_v1",
+      ZEVUNIO_BACKUP_KEY_SYNTHETIC_QA_V1_BASE64: syntheticBackupKey,
       ZEVUNIO_PRIVACY_WORKER_TOKEN: syntheticWorkerToken,
     });
   }
@@ -803,6 +809,11 @@ async function runFullQa() {
     "--grep", focusedPlaywrightGrep,
   );
   await recordCheck(results, qaScope === "focused" ? "Focused Playwright failures" : "Playwright browser suite", () => runNpx(playwrightArgs, env), "playwright");
+  if (qaScope === "full" && QA_PROFILE_NAME === "phase9e1"
+      && env.ZEVUNIO_SYNTHETIC_BACKUP_CREATE === "1" && env.ZEVUNIO_SYNTHETIC_BACKUP_RESTORE === "1") {
+    await recordCheck(results, "synthetic encrypted database and Storage backup", () => runPackage("qa:phase9e1:backup", env));
+    await recordCheck(results, "synthetic encrypted database and Storage restore rehearsal", () => runPackage("qa:phase9e1:restore", env));
+  }
   if (!QA_PROFILE.loopbackOnly) {
     await recordCheck(results, "authenticated opportunity performance suite", () => runPackage("qa:performance", env));
   } else {

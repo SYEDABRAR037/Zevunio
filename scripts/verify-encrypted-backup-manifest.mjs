@@ -28,7 +28,7 @@ export async function verifyEncryptedBackupManifest(manifestPath, now = new Date
   if (!manifestStat.isFile() || manifestStat.isSymbolicLink()) throw new Error("Manifest must be a regular non-symlink file.");
   if (manifestStat.size > 1024 * 1024) throw new Error("Manifest exceeds the one-megabyte metadata limit.");
   const manifest = JSON.parse(await readFile(absoluteManifest, "utf8"));
-  if (!manifest || manifest.schemaVersion !== 1 || typeof manifest.backupId !== "string"
+  if (!manifest || ![1, 2].includes(manifest.schemaVersion) || typeof manifest.backupId !== "string"
       || !/^[a-zA-Z0-9_-]{8,100}$/.test(manifest.backupId)
       || !isoDate(manifest.createdAt) || !isoDate(manifest.expiresAt)
       || Date.parse(manifest.expiresAt) <= Date.parse(manifest.createdAt)
@@ -40,11 +40,30 @@ export async function verifyEncryptedBackupManifest(manifestPath, now = new Date
   const artifactKinds = new Set();
   const artifactResults = [];
   for (const artifact of manifest.artifacts) {
-    if (!artifact || !["database", "storage"].includes(artifact.kind)
+    if (!artifact || !["database", "storage", ...(manifest.schemaVersion === 2 ? ["tombstones"] : [])].includes(artifact.kind)
         || typeof artifact.file !== "string" || basename(artifact.file) !== artifact.file
-        || isAbsolute(artifact.file) || !artifact.file.endsWith(".age")
+        || isAbsolute(artifact.file) || !(manifest.schemaVersion === 1 ? artifact.file.endsWith(".age") : artifact.file.endsWith(".enc"))
         || !HASH_PATTERN.test(artifact.sha256 ?? "") || !Number.isSafeInteger(artifact.bytes) || artifact.bytes <= 0) {
       throw new Error("Backup artifact metadata is invalid.");
+    }
+    if (manifest.schemaVersion === 2) {
+      const nonce = Buffer.from(artifact.nonce ?? "", "base64");
+      const tag = Buffer.from(artifact.authenticationTag ?? "", "base64");
+      if (manifest.syntheticOnly !== true || manifest.profile !== "phase9e1"
+          || manifest.projectId !== "ZevunioPhase9E1QA"
+          || !manifest.storage || !Array.isArray(manifest.storage.bucketNames)
+          || manifest.storage.bucketNames.some((name) => typeof name !== "string" || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(name))
+          || new Set(manifest.storage.bucketNames).size !== manifest.storage.bucketNames.length
+          || !Number.isSafeInteger(manifest.storage.objectCount) || manifest.storage.objectCount < 0
+          || !Number.isSafeInteger(manifest.storage.totalBytes) || manifest.storage.totalBytes < 0
+          || !Number.isSafeInteger(manifest.tombstoneCount) || manifest.tombstoneCount < 0 || manifest.tombstoneCount > 100_000
+          || artifact.algorithm !== "AES-256-GCM"
+          || artifact.envelopeVersion !== "zevunio-synthetic-backup-aes-gcm-v1"
+          || typeof artifact.keyVersion !== "string" || !/^[A-Za-z0-9._-]{1,80}$/.test(artifact.keyVersion)
+          || nonce.length !== 12 || nonce.toString("base64") !== artifact.nonce
+          || tag.length !== 16 || tag.toString("base64") !== artifact.authenticationTag) {
+        throw new Error("Backup encryption metadata is invalid.");
+      }
     }
     if (artifactKinds.has(artifact.kind)) throw new Error("Backup manifest contains duplicate required artifact kinds.");
     artifactKinds.add(artifact.kind);
@@ -58,8 +77,13 @@ export async function verifyEncryptedBackupManifest(manifestPath, now = new Date
     artifactResults.push({ kind: artifact.kind, bytes: actual.bytes, sha256Verified: true });
   }
   if (!artifactKinds.has("database") || !artifactKinds.has("storage")) throw new Error("Both database and Storage artifacts are required.");
+  if (manifest.schemaVersion === 2 && !artifactKinds.has("tombstones")) {
+    throw new Error("Synthetic backup is missing its erasure tombstone ledger.");
+  }
   return {
     backupId: manifest.backupId,
+    schemaVersion: manifest.schemaVersion,
+    encrypted: manifest.schemaVersion === 2,
     createdAt: manifest.createdAt,
     expiresAt: manifest.expiresAt,
     expired: now.getTime() >= Date.parse(manifest.expiresAt),

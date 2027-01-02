@@ -1,6 +1,14 @@
 # Zevunio release readiness and growth plan
 
-## Current acceptance checkpoint — 2027-01-02
+## Latest accepted hosted checkpoint — workflow #24
+
+Workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) passed on `feature/phase-9d-campus-ambassador` at `6e2520cd496e9f51da1d33d1b1b804d30c328a51`: 22/22 groups, 866/866 SQL assertions including 95/95 privacy lifecycle checks, 68/68 Playwright, 46/46 REST/Storage, 5/5 notifications, DB lint, migration validation, strict typecheck, production build and audit. This is accepted synthetic QA only.
+
+The separate hosted Android workflow #18 remains accepted at 7/7 scenarios. iOS is not accepted. Public launch remains blocked by legal/privacy decisions, full erasure dispositions, tested database-plus-Storage restoration, production identity/media controls, MFA/ingress/monitoring/scheduling, provider decisions, signing/release configuration and explicit launch approval.
+
+Source work after #24 adds synthetic-only encrypted backup and restore rehearsal commands. Artifact tests passed 9/9 and manifest tests passed 3/3. No service-backed capture or restore was run. Local startup remains blocked by the unchanged IPv4-only default-binding guard, and the owner declined global Docker changes. Keep production gates disabled and the 77/15/866 inventory unchanged.
+
+## Historical workflow #23 checkpoint — superseded by workflow #24
 
 GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
 

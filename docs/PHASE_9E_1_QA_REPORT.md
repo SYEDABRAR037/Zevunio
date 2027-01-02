@@ -1,6 +1,18 @@
-# Phase 9E.1 production privacy and account lifecycle checkpoint
+# Phase 9E.1 production privacy and account lifecycle report
 
-## Current acceptance checkpoint — 2027-01-02
+## Latest accepted hosted regression — workflow #24
+
+Workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) completed successfully at `6e2520cd496e9f51da1d33d1b1b804d30c328a51` on `feature/phase-9d-campus-ambassador`. It passed **22/22 groups**, **866/866 database assertions** including **95/95 privacy lifecycle assertions**, **68/68 Playwright**, **46/46 REST and Storage**, **5/5 notifications**, database lint, migration validation, strict TypeScript, production build and dependency audit. The exact inventory was 77 migrations and 15 SQL test files. The Developer worktree and remote matched before the source changes recorded below.
+
+The accepted workflow validated the current erasure checkpoint and quarantine migrations. It did not establish destructive relational/Auth/ledger erasure, live scanner deployment, or a restored database/Storage service. Workflow #18 remains the separate 7/7 hosted Android baseline. No iOS acceptance is claimed.
+
+## Source work after workflow #24 — not yet runtime accepted
+
+After workflow #24, source added streaming AES-256-GCM backup artifact handling, a schema-v2 manifest verifier, and marker/gate-protected synthetic backup and restore commands. `test:backup-artifacts` passed 9/9 and `test:backup-manifest` passed 3/3. The restore rehearsal code decrypts into private temporary storage, creates a uniquely named disposable database, checks the migration ledger and private buckets, copies restored objects under a unique temporary prefix, confirms anonymous denial, performs synthetic tombstone replay in the temporary database, and removes the temporary resources. This path has not run against a database or Storage service. Local Phase 9E.1 startup stopped at the existing Docker default-binding security check before starting services; the owner declined changing Docker Desktop defaults. No database was started or modified. Inventory remains 77 migrations, 15 SQL files and 866 assertions. Production gates remain disabled.
+
+Current local validation after workflow #24 executed 157 stateless cases successfully. Three ClamAV mock cases could not bind their approved `127.0.0.1` listener because the sandbox returned `EPERM`; two scoped elevation reviews timed out. The 11-case production-security suite had passed in a prior approved invocation, but this attempt is recorded as incomplete. Lint completed with zero errors and two existing warnings. Typecheck, webpack production build and npm audit passed, with zero npm vulnerabilities. The accepted hosted workflow #24 remains the latest database/browser runtime evidence, and does not cover the new backup/restore code. No automatic workflow dispatch occurred.
+
+## Historical workflow #23 checkpoint — superseded by workflow #24
 
 GitHub Actions workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) completed successfully on `feature/phase-9d-campus-ambassador` at commit `5964c96526d7d079afbe0c0b548756369d59de9a`. The run is independently verified through GitHub’s run and job APIs and sanitized logs. It passed **22/22 check groups**, **821/821 pgTAP assertions**, **68/68 Playwright tests**, **46/46 REST and Storage checks**, and **5/5 notification checks**. Database lint, migration inventory validation, strict TypeScript, production build, dependency audit, catalog metadata capture, retention, search, and academic catalog checks passed. The Phase 9E.1 privacy SQL file passed 50/50 assertions. No SQL assertions were failed or unexecuted.
 

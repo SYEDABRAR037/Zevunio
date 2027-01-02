@@ -1,8 +1,20 @@
 # Phase 9 final acceptance report
 
-Status as of 2027-01-02. This report records a successful synthetic regression and the remaining production gates. It is not public-launch approval.
+Status as of 2027-01-03. Workflow #24 is accepted at its exact commit. This report is not legal approval or public-launch authorization.
 
-## Consolidated engineering cycle — source implementation pending hosted acceptance
+## Latest accepted hosted regression
+
+Workflow [#24](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53277494332) completed successfully on `feature/phase-9d-campus-ambassador` at `6e2520cd496e9f51da1d33d1b1b804d30c328a51`. The 22/22 QA groups passed, with 866/866 SQL assertions (95/95 privacy lifecycle), 68/68 browser tests, 46/46 REST/Storage checks, 5/5 notification checks, database lint, migration validation, strict typecheck, production build and dependency audit. This supersedes workflow #23 as the latest accepted synthetic web/backend result. The hosted Android evidence remains workflow #18, 7/7 scenarios, at its separate earlier accepted commit.
+
+## Source work after workflow #24 — not yet runtime accepted
+
+After workflow #24, source added bounded AES-256-GCM backup artifacts, schema-v2 manifest validation, and marker/gate-protected synthetic backup and restore commands. Artifact tests passed 9/9 and manifest tests passed 3/3. The restore code is designed to restore into a newly created temporary database, validate migration/bucket state, test private Storage round-trips and anonymous denial, replay synthetic erasure tombstones, and clean temporary objects/database. No service-backed backup or restore has executed: the local QA start was refused by the default-port-binding guard before services started, and the owner declined a global Docker binding change. Inventory remains 77 migrations, 15 SQL files and 866 assertions. One manual hosted workflow is prepared but has not been dispatched.
+
+Current local stateless validation executed 157 tests successfully. Three ClamAV mock tests could not bind their approved `127.0.0.1` listener because the sandbox returned `EPERM`; automatic elevation reviews timed out twice. The 11-test security suite passed in an earlier approved invocation, but its current rerun remains blocked. Lint passed with zero errors and two existing warnings; typecheck, webpack production build and npm audit passed, with zero reported vulnerabilities. No SQL or service-backed backup/restore acceptance occurred.
+
+The remaining erasure executor still lacks concrete accepted relational/Auth/shared-record/ledger dispositions. `planAccountErasure()` remains fail-closed. No account was erased. Production gates remain disabled.
+
+## Earlier consolidated engineering cycle — source implementation pending workflow #24 acceptance
 
 The previously pushed checkpoint is `c9f5c0501bf7a60a3cb90cb2b089e2d1936b2793`. This source cycle adds durable quarantine and quarantine-aware erasure inventory migrations, bringing the current planned inventory to **77 migrations, 15 SQL files and 866 pgTAP assertions**. Neither new migration has been applied or executed in PostgreSQL.
 
@@ -12,7 +24,7 @@ Focused stateless validation passed **118/118 Node tests** across quarantine (8)
 
 Still incomplete and unaccepted: actual execution of all 866 assertions, DB lint, REST/Storage/browser regression at this SHA, complete relational/Auth/ledger erasure and restoration replay, concrete backup creation/restore, operational monitoring and production worker scheduling, production MFA/secret custody, Android release signing, and legal/operational decisions. No shared or preserved database, account, evidence, production service, or real provider was modified or contacted. Production gates remain off.
 
-## Verified acceptance
+## Historical workflow #23 acceptance
 
 Workflow [#23](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53236007377) ran on `feature/phase-9d-campus-ambassador` at `5964c96526d7d079afbe0c0b548756369d59de9a`. GitHub reports `success`. The job log summary records 22/22 groups passed, 821/821 SQL assertions, 68/68 browser tests, 46/46 REST/Storage checks, 5/5 notification checks, database lint, migration validation, type generation, retention, search, academic catalog, lint, strict typecheck, production build, and dependency audit. The Phase 9E.1 SQL test file executed 50/50 assertions. The preflight reported 73 migrations and 15 SQL files. No assertions were skipped or left unexecuted.
 
