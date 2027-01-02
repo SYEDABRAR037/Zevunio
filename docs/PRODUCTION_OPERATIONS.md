@@ -72,6 +72,22 @@ The candidate CSP builder is used only by the report-only browser test. It allow
 
 The repository migration source review did not query the live catalog. No database or Storage backup, restore, erasure replay, worker schedule, monitoring service or incident delivery was exercised in this checkpoint. See [PRIVACY_SECURITY_APPROVAL_REGISTER.md](PRIVACY_SECURITY_APPROVAL_REGISTER.md) for the decisions and acceptance evidence still required.
 
-## Current synthetic implementation checkpoint
+## Historical synthetic implementation checkpoint — superseded by current Phase 9E.1 sections
 
 The source includes synthetic-only orchestration contracts for personal exports, account erasure, quarantine and restore verification, with disabled-by-default production gates. No durable database adapter, private artifact/quarantine bucket integration, scanner deployment, backup provider, monitoring destination or scheduled worker is configured. These modules are not an operational substitute for the controls above. A marker-verified disposable database and Storage environment is still required to validate the real dependency graph and persistence behavior before any production decision.
+
+## Phase 9E.1 current source controls and operational boundary
+
+The Phase 9E.1 source now contains private durable export/job tables, narrowly granted service-only state RPCs, an encrypted private export bucket, authenticated export endpoints, one-time capability consumption, a bounded cleanup endpoint, and a subject-scoped erasure Storage inventory/removal adapter. These changes are covered by the new migration and a manual-only isolated workflow. They have not been applied to or executed against a database in this checkpoint.
+
+The cleanup endpoint is `POST /api/privacy/export-cleanup`. It fails closed unless the personal-export runtime/policy/version gate is allowed and a server-side worker token is configured. A future scheduler must use a dedicated secret, never forward browser credentials, call only over the private/trusted app origin, alert on repeated 503/retry states, and rotate the worker token. Current synthetic CI generates a per-run token and tests unauthorized requests only. No production worker or scheduler exists.
+
+The service key-custody abstraction reads version-labelled server-only environment values for synthetic acceptance. It is not a production KMS/HSM integration. Production export remains disabled until an owner-approved field scope and a separately reviewed key-custody/rotation and operational recovery procedure exist.
+
+The erasure store persists cancellation, access restrictions, worker leases, per-step checkpoints and tombstones. It does not currently have policy-approved database row disposition, Auth deletion, shared-record reconciliation, backup provider replay or completion actions. Keep `ZEVUNIO_ACCOUNT_ERASURE_EXECUTION_ENABLED=false`; no route or worker invokes destructive steps. Quarantine still lacks durable bucket/queue and upload integration; keep production media intake and scanner activation false. Existing backup tools remain integrity/replay planning only, not backup creation or restore evidence.
+
+The workflow’s planned current source inventory is 72 migrations, 15 SQL test files and 821 assertions. A source inventory is not runtime verification. Require the owner-dispatched Phase 9E.1 isolated workflow and review its actual lint, SQL, REST/Storage, catalog and browser result before claiming acceptance. Keep all service output redacted and do not retain raw catalog/identity data in public workflow artifacts.
+
+## Phase 9E.1 environment evidence — 2027-01-02
+
+Source-only tests, lint, typecheck, build and dependency audit pass. The local Phase9E1 marker/network was distinct, but Docker Desktop applied wildcard bindings to Supabase CLI ports with omitted HostIp. The guard stopped only newly created Phase9E1 services; the explicit reset/seed/bootstrap stage never ran. A new default-binding probe now fails before Supabase startup on this host. Do not change global Docker settings or bypass IPv4-only checks as an unreviewed workaround. Use the standard hosted Linux QA workflow for the next actual database, Storage and browser evidence. No provider or production gate was activated.

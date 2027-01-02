@@ -11,8 +11,10 @@ import {
   QA_PROJECT_ROOT,
   QA_PROJECT_ID,
   assertIsolatedQaEnvironment,
+  assertDefaultLoopbackBindingEvidence,
   assertLoopbackProbeEvidence,
   normalizeDarwinListenerEvidence,
+  parseDarwinDefaultRouteIPv4,
   assertPublicDataOnlyQaRunner,
   shouldExcludePermissionReviewDataset,
 } from "./qa-isolated-env.mjs";
@@ -223,7 +225,25 @@ function parseEnvFile(contents) {
 function loadQaEnv() {
   const envPath = join(projectRoot, ".env.local");
   if (!existsSync(envPath)) throw new Error("The isolated QA environment has not been started.");
-  return { ...process.env, ...parseEnvFile(readFileSync(envPath, "utf8")), SUPABASE_TELEMETRY_DISABLED: "1" };
+  const env = { ...process.env, ...parseEnvFile(readFileSync(envPath, "utf8")), SUPABASE_TELEMETRY_DISABLED: "1" };
+  if (QA_PROFILE_NAME === "phase9e1" && process.env.GITHUB_ACTIONS === "true") {
+    // This key and policy scope exist only in the marker-verified disposable
+    // hosted profile. Production remains disabled unless its own configuration
+    // and legal/policy review are separately approved.
+    const syntheticKey = randomBytes(32).toString("base64");
+    const syntheticWorkerToken = randomBytes(32).toString("base64url");
+    maskGithubValue(syntheticKey);
+    maskGithubValue(syntheticWorkerToken);
+    Object.assign(env, {
+      ZEVUNIO_PERSONAL_DATA_EXPORT_ENABLED: "true",
+      ZEVUNIO_PERSONAL_DATA_EXPORT_SCOPE_APPROVED: "true",
+      ZEVUNIO_PERSONAL_DATA_EXPORT_SCOPE_VERSION: "synthetic_qa_v1",
+      ZEVUNIO_EXPORT_ACTIVE_KEY_VERSION: "synthetic_qa_v1",
+      ZEVUNIO_EXPORT_KEY_SYNTHETIC_QA_V1_BASE64: syntheticKey,
+      ZEVUNIO_PRIVACY_WORKER_TOKEN: syntheticWorkerToken,
+    });
+  }
+  return env;
 }
 
 function environmentFromSupabaseStatus() {
@@ -441,7 +461,7 @@ function verifyLoopbackNetworkPublishing(marker) {
   try {
     run("docker", [
       "run", "--detach", "--name", probeName, "--network", QA_PROFILE.networkName,
-      "--publish", port + ":8080", "node:22-alpine", "node", "-e",
+      "--publish", "127.0.0.1:" + port + ":8080", "node:22-alpine", "node", "-e",
       "require('http').createServer((_req,res)=>{res.writeHead(200,{'content-type':'text/plain'});res.end('zevunio-loopback-probe-ready')}).listen(8080,'0.0.0.0')",
     ], { quiet: true });
 
@@ -485,8 +505,16 @@ function verifyLoopbackNetworkPublishing(marker) {
       listenerOutput,
     });
 
-    const route = run("ip", ["-4", "route", "get", "1.1.1.1"], { quiet: true });
-    const sourceAddress = route.match(/\bsrc\s+([0-9.]+)/)?.[1];
+    let sourceAddress;
+    if (process.platform === "darwin") {
+      const route = run("route", ["-n", "get", "default"], { quiet: true });
+      const interfaceName = route.match(/^\s*interface:\s*([A-Za-z0-9._-]{1,32})\s*$/m)?.[1];
+      const interfaceOutput = interfaceName ? run("ifconfig", [interfaceName], { quiet: true }) : "";
+      sourceAddress = parseDarwinDefaultRouteIPv4(route, interfaceOutput) ?? undefined;
+    } else {
+      const route = run("ip", ["-4", "route", "get", "1.1.1.1"], { quiet: true });
+      sourceAddress = route.match(/\bsrc\s+([0-9.]+)/)?.[1];
+    }
     if (!sourceAddress || sourceAddress.startsWith("127.")) {
       throw new Error("The GitHub runner did not expose a usable non-loopback IPv4 address for the binding probe.");
     }
@@ -525,6 +553,64 @@ function verifyLoopbackNetworkPublishing(marker) {
   say("Docker loopback probe passed: effective 127.0.0.1:" + port
     + " mapping, loopback HTTP response, non-loopback connection refused, "
     + evidence.listenerCount + " host socket listener(s) observed.");
+  return marker;
+}
+
+/** Supabase CLI omits HostIp on its published ports, so verify Docker's default before starting any service. */
+function verifyDefaultLoopbackPublishing(marker) {
+  if (!QA_PROFILE.loopbackOnly) return marker;
+  const port = 57982;
+  const probeName = "zevunio-" + QA_PROFILE_NAME + "-default-binding-" + marker.markerId.slice(0, 10);
+  if (hostListenerEvidence(port)) throw new Error("The reserved Docker default-binding probe port is already in use.");
+  try {
+    run("docker", [
+      "run", "--detach", "--name", probeName, "--network", QA_PROFILE.networkName,
+      "--label", `com.zevunio.qa.profile=${QA_PROFILE_NAME}`,
+      "--label", `com.zevunio.qa.marker-id=${marker.markerId}`,
+      "--publish", `${port}:8080`, "node:22-alpine", "node", "-e",
+      "require('http').createServer((_req,res)=>{res.writeHead(200,{'content-type':'text/plain'});res.end('zevunio-default-binding-probe-ready')}).listen(8080,'0.0.0.0')",
+    ], { quiet: true });
+    let responseBody = "";
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      try {
+        responseBody = run("curl", ["--fail", "--silent", "--show-error", "--max-time", "2",
+          `http://127.0.0.1:${port}/`], { quiet: true }).trim();
+        if (responseBody) break;
+      } catch {
+        // Bounded readiness probe for this short-lived synthetic listener.
+      }
+      execFileSync("sleep", ["0.25"], { stdio: "ignore" });
+    }
+    if (responseBody !== "zevunio-default-binding-probe-ready") {
+      throw new Error("Docker's default-binding probe did not answer on 127.0.0.1.");
+    }
+    const inspected = run("docker", ["inspect", "--format", "{{json .HostConfig.PortBindings}}|{{json .NetworkSettings.Ports}}", probeName], { quiet: true }).trim();
+    const delimiter = inspected.indexOf("|");
+    if (delimiter < 1) throw new Error("Docker returned malformed default-binding evidence.");
+    let hostConfigBindings;
+    let effectiveBindings;
+    try {
+      hostConfigBindings = JSON.parse(inspected.slice(0, delimiter));
+      effectiveBindings = JSON.parse(inspected.slice(delimiter + 1));
+    } catch {
+      throw new Error("Docker returned malformed default-binding evidence.");
+    }
+    const dockerPortOutput = run("docker", ["port", probeName, "8080/tcp"], { quiet: true });
+    assertDefaultLoopbackBindingEvidence({ expectedPort: port, dockerPortOutput, hostConfigBindings, effectiveBindings });
+    const listeners = hostListenerEvidence(port);
+    if (!listeners || listeners.split(/\r?\n/).some((line) => !new RegExp(`(?:^|\\s)127\\.0\\.0\\.1:${port}(?:\\s|$)`).test(line))) {
+      throw new Error("Docker's default binding created a wildcard, IPv6, or missing host listener.");
+    }
+  } finally {
+    try {
+      run("docker", ["rm", "--force", probeName], { quiet: true });
+    } catch {
+      // Cleanup is limited to this marker-derived, short-lived probe container.
+    }
+  }
+  marker.defaultBindingProbe = { passed: true, networkId: marker.networkId, port, hostAddress: "127.0.0.1", testedAt: new Date().toISOString() };
+  writeMarker(marker);
+  say("Docker default published-port probe passed on 127.0.0.1 before Supabase startup.");
   return marker;
 }
 
@@ -568,6 +654,7 @@ function writeEnvironmentFromStatus(marker) {
 function startSupabase(marker) {
   marker = ensureQaNetwork(marker);
   marker = verifyLoopbackNetworkPublishing(marker);
+  marker = verifyDefaultLoopbackPublishing(marker);
   if (!statusIsRunning()) {
     say(`Starting isolated Supabase project ${QA_PROJECT_ID} on its reserved QA ports.`);
     const args = ["supabase", "start", "--workdir", projectRoot, "--log-level", "error"];
@@ -686,6 +773,9 @@ async function runFullQa() {
     "typecheck",
   ];
   const checks = qaScope === "focused" ? focusedChecks : fullChecks;
+  if (qaScope === "full" && QA_PROFILE_NAME === "phase9e1") {
+    checks.splice(2, 0, "qa:isolated:erasure-catalog");
+  }
   if (!QA_PROFILE.loopbackOnly) checks.splice(4, 0, "db:benchmark:notifications");
   for (const check of checks) {
     if (check === "REST and Storage authorization (public-data-only)") {

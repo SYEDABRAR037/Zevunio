@@ -10,7 +10,7 @@ export const PERSONAL_DATA_EXPORT_SCHEMA_VERSION = "1.0" as const;
 const SECTION_FIELDS = {
   account: ["id", "email", "created_at", "email_confirmed_at"],
   profile: ["full_name", "biography", "created_at", "updated_at"],
-  socialProfiles: ["linkedin_url", "instagram_url", "github_url", "portfolio_url", "updated_at"],
+  socialProfiles: ["linkedin_url", "instagram_url", "github_url", "portfolio_url", "achievements", "updated_at"],
   academic: ["institution_name", "institution_type", "state", "district", "city", "course_name", "specialisation_name", "academic_level", "current_class_or_year", "higher_secondary_stream", "expected_completion_year", "review_status", "verified_institution_name", "verified_institution_type", "verified_state", "verified_district", "verified_city", "verified_course_name", "verified_specialisation_name", "verified_academic_level", "verified_current_class_or_year", "verified_higher_secondary_stream"],
   verification: ["status", "submitted_at", "decided_at", "expires_at", "student_visible_reason_code", "student_visible_reason_text"],
   skills: ["id", "name", "created_at"],

@@ -103,6 +103,7 @@ test("personal export envelope authenticates ciphertext and enforces short expir
 test("erasure plan keeps storage deletion before Auth removal and requires a tombstone", () => {
   const blocked = erasurePlan.planAccountErasure({ allowed: false, code: "operation_disabled" });
   assert.equal(blocked.executionAvailable, false);
+  assert.equal(erasurePlan.planAccountErasure({ allowed: true, policyVersion: "synthetic-v1" }).reason, "destructive_actions_and_policy_acceptance_required");
   assert.equal(blocked.policyGateOpen, false);
   assert.ok(blocked.steps.indexOf("delete_private_storage_through_storage_api_and_confirm") < blocked.steps.indexOf("delete_auth_user_after_storage_cleanup"));
   assert.ok(blocked.steps.includes("create_backup_erasure_tombstone"));

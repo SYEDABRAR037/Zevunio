@@ -1,6 +1,20 @@
 # Phase 9A–9C production continuation checklist
 
-## Current source-only launch checkpoint — public indexing boundary
+## Current Phase 9E.1 implementation checkpoint — 2027-01-02
+
+This section is authoritative over the earlier source-only Phase 9E.1 notes below.
+
+- Local source work is based on `eb397375d116eb845bee8bdecfc500817d28d113`. GitHub branch tip was verified as `66a173f3fc1f09f3166478681b333ac27836c060`, an ancestor of local work. The implementation has not yet been pushed.
+- Added migration `20270101190000_phase_9e1_privacy_lifecycle.sql`, a rollback-only SQL test, durable export request/rate/idempotency/artifact/cleanup tables and RPCs, erasure job/checkpoint/restriction/tombstone records, owner-only authenticated export routes, private encrypted artifact adapter and cleanup endpoint. No row disposition, append-only ledger reconciliation, Auth deletion or backup provider replay is implemented. No erasure has run.
+- Planned source inventory is 72 migrations, 15 SQL files and 821 assertions. No generated database types were manually changed.
+- Actual source validation passed 103/103 tests across eight targeted Node suites, ESLint with two existing warnings and no errors, strict TypeScript, the webpack production build, `git diff --check`, and `npm audit --audit-level=moderate` with zero vulnerabilities.
+- A fresh local marker and separate Phase9E1 network/project/ports were used. Docker Desktop selected wildcard bindings for Supabase CLI mappings with an empty HostIp. The guarded initial startup stopped only newly created Phase9E1 containers before explicit database reset, seeding or account bootstrap. A new default-binding probe confirmed the local blocker and now runs before any Supabase startup. Existing Phase81/shared projects were not modified.
+- Not executed: the Phase9E1 migration against PostgreSQL, 821 pgTAP assertions, DB lint, REST/Storage, catalog extraction, browser integration, retention, full hosted regression, backup/restore or deletion execution. The manual workflow `.github/workflows/zevunio-phase-9e1-privacy-qa.yml` is ready for owner dispatch on `feature/phase-9d-campus-ambassador`.
+- Preserve workflow #19 web/backend acceptance and workflow #18 Android acceptance at their exact recorded commits. No new workflow was dispatched. Keep all production gates false and do not begin Phase 9E.2.
+
+Remaining policy decisions and evidence are consolidated in `docs/INITIAL_LAUNCH_OWNER_APPROVALS.md`. The local wildcard binding is the immediate runtime blocker; use the hosted workflow rather than weakening the guard or modifying preserved Docker services.
+
+## Historical source-only launch checkpoint — public indexing boundary
 
 This checkpoint is based on `8d04c926dd5e879a654296b35e110a4e0d8c2722` and does not replace or rerun hosted workflow #17.
 
@@ -11,7 +25,7 @@ This checkpoint is based on `8d04c926dd5e879a654296b35e110a4e0d8c2722` and does 
 - No database, Docker/Supabase service, account, private data, recovery archive, external provider, or production feature flag was touched. No browser or hosted workflow ran in this checkpoint.
 - Data export still has no endpoint/artifact lifecycle; erasure still has no executor; ClamAV is still not wired to an upload quarantine. These remain gated on policy approval, live dependency inventory in an explicitly authorized isolated database, and durable lifecycle design. Do not expose the operations or enable media intake yet.
 
-## Final privacy/security implementation checkpoint
+## Historical privacy/security implementation checkpoint
 
 This source checkpoint preserves the hosted acceptance evidence below and adds server-side safety primitives without adding migrations or touching a database.
 

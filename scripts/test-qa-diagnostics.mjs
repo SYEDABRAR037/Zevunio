@@ -212,8 +212,8 @@ test("interrupted pgTAP diagnostics identify the SQL file line and subprocess ca
   assert.equal(spawnFailure.failures[0].process_error_category, "timeout");
 });
 
-test("fourteen successful SQL diagnostics aggregate exactly 771 passing assertions", () => {
-  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 129, 39, 56, 37];
+test("fifteen successful SQL diagnostics aggregate exactly 821 passing assertions", () => {
+  const plannedPerFile = [46, 27, 60, 60, 34, 18, 4, 5, 26, 230, 129, 39, 56, 37, 50];
   const records = plannedPerFile.map((count) => ({
     diagnostic: {
       status: "passed",
@@ -227,32 +227,32 @@ test("fourteen successful SQL diagnostics aggregate exactly 771 passing assertio
     processError: false,
   }));
 
-  assert.deepEqual(aggregatePgTapDiagnostics(records, 14, 771), {
+  assert.deepEqual(aggregatePgTapDiagnostics(records, 15, 821), {
     status: "passed",
-    fileCount: 14,
-    executedAssertions: 771,
-    passedAssertions: 771,
+    fileCount: 15,
+    executedAssertions: 821,
+    passedAssertions: 821,
     failedAssertions: 0,
   });
   assert.equal(aggregatePgTapDiagnostics(records.map((record, index) => index === 0
     ? { ...record, processStatus: 1 }
-    : record), 14, 771).status, "failed");
-  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 14, 771).status, "failed");
+    : record), 15, 821).status, "failed");
+  assert.equal(aggregatePgTapDiagnostics(records.slice(1), 15, 821).status, "failed");
 });
 
-test("the isolated database runner uses guarded rollback-only psql and enforces the 771 assertion inventory", () => {
+test("the isolated database runner uses guarded rollback-only psql and enforces the 821 assertion inventory", () => {
   const runner = readFileSync(new URL("./qa-isolated-database.mjs", import.meta.url), "utf8");
   const diagnostics = readFileSync(new URL("./qa-diagnostics.mjs", import.meta.url), "utf8");
   const files = readdirSync(new URL("../supabase/tests/database/", import.meta.url)).filter((file) => file.endsWith(".sql"));
   const planned = files.reduce((sum, file) => sum + Number(readFileSync(new URL("../supabase/tests/database/" + file, import.meta.url), "utf8").match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0), 0);
-  assert.equal(files.length, 14);
-  assert.equal(planned, 771);
+  assert.equal(files.length, 15);
+  assert.equal(planned, 821);
   assert.match(runner, /assertIsolatedQaEnvironment\(\{ projectRoot: QA_PROJECT_ROOT, requireServices: true, env \}\)/);
   assert.match(runner, /"docker", \["exec", "-i", QA_CONTAINER, "psql"/);
   assert.match(runner, /"--set=ON_ERROR_STOP=1"/);
   assert.match(runner, /"--set=VERBOSITY=verbose"/);
   assert.match(runner, /diagnostic\.status !== "passed"/);
-  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 14, 771\)/);
+  assert.match(runner, /aggregatePgTapDiagnostics\(diagnosticRecords, 15, 821\)/);
   assert.match(runner, /"--output-format", "json"/);
   assert.match(diagnostics, /diagnostic\.executed_tests/);
   assert.match(diagnostics, /diagnostic\.passed_tests/);

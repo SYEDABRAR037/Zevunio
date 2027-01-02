@@ -24,6 +24,16 @@ const QA_PROFILES = Object.freeze({
     excludeServices: Object.freeze(["imgproxy", "postgres-meta", "studio", "edge-runtime", "logflare", "vector", "supavisor"]),
     ports: Object.freeze({ api: 57321, database: 57322, shadow: 57320, studio: 57323, mailpit: 57324, smtp: 57325, analytics: 57327, edgeInspector: 57328, pooler: 57329, app: 3400 }),
   }),
+  phase9e1: Object.freeze({
+    name: "phase9e1",
+    projectId: "ZevunioPhase9E1QA",
+    rootName: "phase-9e1-isolated",
+    markerVersion: 1,
+    loopbackOnly: true,
+    networkName: "zevunio_phase9e1_qa_loopback",
+    excludeServices: Object.freeze(["imgproxy", "postgres-meta", "studio", "edge-runtime", "logflare", "vector", "supavisor"]),
+    ports: Object.freeze({ api: 58321, database: 58322, shadow: 58320, studio: 58323, mailpit: 58324, smtp: 58325, analytics: 58327, edgeInspector: 58328, pooler: 58329, app: 3500 }),
+  }),
 });
 
 export function resolveQaProfile(name = "phase41") {
@@ -176,6 +186,23 @@ export function normalizeDarwinListenerEvidence(lsofOutput, expectedPort) {
   return addresses.join("\n");
 }
 
+/** Select a usable IPv4 address from the interface named by macOS's default route. */
+export function parseDarwinDefaultRouteIPv4(routeOutput, interfaceOutput) {
+  const interfaceName = String(routeOutput ?? "").match(/^\s*interface:\s*([A-Za-z0-9._-]{1,32})\s*$/m)?.[1];
+  if (!interfaceName) return null;
+  const candidates = String(interfaceOutput ?? "").split(/\r?\n/)
+    .map((line) => line.match(/^\s*inet\s+([0-9.]+)(?:\s|$)/)?.[1])
+    .filter((value) => typeof value === "string");
+  for (const value of candidates) {
+    const octets = value.split(".").map(Number);
+    if (octets.length !== 4 || octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)) continue;
+    if (octets[0] === 0 || octets[0] === 127 || octets[0] >= 224 || (octets[0] === 169 && octets[1] === 254)
+      || value === "255.255.255.255") continue;
+    return value;
+  }
+  return null;
+}
+
 export function isPublicDataOnlyQa(env = process.env) {
   return env.ZEVUNIO_QA_PUBLIC_DATA_ONLY === "1";
 }
@@ -194,6 +221,24 @@ export function shouldExcludePermissionReviewDataset(relativePath, publicDataOnl
 export function assertLoopbackPublishedBindings(bindings) {
   if (!Array.isArray(bindings) || bindings.some((line) => typeof line !== "string" || !/->\s*127\.0\.0\.1:\d+$/.test(line))) {
     throw new Error("A published QA service is not restricted to the IPv4 loopback address.");
+  }
+  return true;
+}
+
+/** Validate the host mapping Docker chooses when the caller omits HostIp. */
+export function assertDefaultLoopbackBindingEvidence({ expectedPort, dockerPortOutput, hostConfigBindings, effectiveBindings }) {
+  const requested = hostConfigBindings?.["8080/tcp"];
+  const effective = effectiveBindings?.["8080/tcp"];
+  const lines = String(dockerPortOutput ?? "").trim().split(/\r?\n/).filter(Boolean);
+  if (lines.length !== 1 || ![`127.0.0.1:${expectedPort}`, `8080/tcp -> 127.0.0.1:${expectedPort}`].includes(lines[0].trim())) {
+    throw new Error("Docker's default published-port binding is not IPv4 loopback only.");
+  }
+  if (!Array.isArray(requested) || requested.length !== 1 || requested[0].HostIp || String(requested[0].HostPort) !== String(expectedPort)) {
+    throw new Error("The default-binding probe did not omit an explicit Docker host address.");
+  }
+  if (!Array.isArray(effective) || effective.length !== 1 || effective[0].HostIp !== "127.0.0.1"
+      || String(effective[0].HostPort) !== String(expectedPort)) {
+    throw new Error("Docker's default published-port binding is not IPv4 loopback only.");
   }
   return true;
 }

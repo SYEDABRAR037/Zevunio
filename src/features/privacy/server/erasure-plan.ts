@@ -31,7 +31,12 @@ export const ACCOUNT_ERASURE_ORDER: readonly ErasureStep[] = [
   "send_policy_approved_completion_notice",
 ] as const;
 
-/** Planning only. There is deliberately no database, Storage, or Auth executor. */
+/**
+ * The durable request/checkpoint repository and subject-scoped Storage
+ * inventory adapter exist, but there are no policy-approved row-disposition,
+ * Auth deletion, backup-provider, or completion-notice actions. Keep execution
+ * unavailable until those handlers are independently reviewed and accepted.
+ */
 export function planAccountErasure(gate: PrivacyGateResult) {
   return {
     policyGateOpen: gate.allowed,
@@ -39,7 +44,7 @@ export function planAccountErasure(gate: PrivacyGateResult) {
     steps: ACCOUNT_ERASURE_ORDER,
     executionAvailable: false as const,
     reason: gate.allowed
-      ? "executor_not_implemented_until_catalog_and_retention_review"
+      ? "destructive_actions_and_policy_acceptance_required"
       : gate.code,
   };
 }

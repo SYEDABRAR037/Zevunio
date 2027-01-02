@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statfsSync } from "node:fs";
 import os from "node:os";
 import { resolve } from "node:path";
+import { QA_PROFILE, QA_PROFILE_NAME, QA_PORTS } from "./qa-isolated-env.mjs";
 
 function fail(message) {
   throw new Error("GitHub-hosted QA preflight failed: " + message);
@@ -22,8 +23,8 @@ if (process.env.GITHUB_ACTIONS !== "true" || process.env.CI !== "true") {
 if (!new Set(["refs/heads/feature/phase-8-flutter-mobile-app", "refs/heads/feature/phase-9d-campus-ambassador"]).has(process.env.GITHUB_REF)) {
   fail("select an explicitly authorized Zevunio Phase 8 or Phase 9D feature branch before dispatch.");
 }
-if (process.env.ZEVUNIO_QA_PROFILE !== "phase81" || process.env.ZEVUNIO_QA_PUBLIC_DATA_ONLY !== "1") {
-  fail("the phase81 profile and public-data-only policy must both be enabled.");
+if (!new Set(["phase81", "phase9e1"]).has(QA_PROFILE_NAME) || process.env.ZEVUNIO_QA_PUBLIC_DATA_ONLY !== "1") {
+  fail("an isolated Phase 8.1 or Phase 9E.1 profile and public-data-only policy must both be enabled.");
 }
 if (process.platform !== "linux") fail("the runner is not Linux.");
 if (Number(process.versions.node.split(".")[0]) !== 22) fail("Node.js 22 is required by this workflow.");
@@ -47,18 +48,18 @@ if (!docker.includes("|linux|")) fail("Docker is not backed by a Linux engine.")
 console.log("Docker client/server: " + docker);
 
 const containerNames = command("docker", ["ps", "--all", "--format", "{{.Names}}"]).split(/\r?\n/).filter(Boolean);
-if (containerNames.some((name) => name.endsWith("_ZevunioPhase81QA"))) {
-  fail("a ZevunioPhase81QA container exists on the supposedly fresh runner.");
+if (containerNames.some((name) => name.endsWith("_" + QA_PROFILE.projectId))) {
+  fail("a container for the selected QA project exists on the supposedly fresh runner.");
 }
 const imageCount = command("docker", ["image", "ls", "--quiet"]).split(/\r?\n/).filter(Boolean).length;
 console.log("Pre-existing Docker images: " + imageCount + ". The Supabase CLI must pull any missing official images.");
 
-const requiredPorts = [3400, 57320, 57321, 57322, 57324, 57325, 57981];
+const requiredPorts = [QA_PORTS.app, QA_PORTS.shadow, QA_PORTS.api, QA_PORTS.database, QA_PORTS.mailpit, QA_PORTS.smtp, 57981];
 for (const port of requiredPorts) {
   const listener = command("ss", ["-ltnH", "sport = :" + port]);
   if (listener) fail("reserved TCP port " + port + " is already occupied.");
 }
-console.log("Reserved TCP ports are available: " + requiredPorts.join(", ") + ".");
+console.log("Reserved TCP ports for " + QA_PROFILE_NAME + " are available: " + requiredPorts.join(", ") + ".");
 
 const packageLock = JSON.parse(readFileSync(resolve("package-lock.json"), "utf8"));
 const lockedCli = packageLock.packages?.["node_modules/supabase"]?.version;
@@ -70,7 +71,7 @@ console.log("Node.js " + process.version + ", npm " + npmVersion + ", locked Sup
 
 const migrationCount = readdirSync(resolve("supabase/migrations")).filter((name) => name.endsWith(".sql")).length;
 const sqlTestCount = readdirSync(resolve("supabase/tests/database")).filter((name) => name.endsWith(".sql")).length;
-assert.equal(migrationCount, 71, "The reviewed Phase 9D branch should contain exactly 71 migrations.");
-assert.equal(sqlTestCount, 14, "The reviewed Phase 9D branch should contain fourteen pgTAP SQL files.");
-console.log("Migration inventory: " + migrationCount + " SQL migrations. pgTAP inventory: " + sqlTestCount + " SQL files and 771 planned assertions.");
+assert.equal(migrationCount, 72, "The reviewed Phase 9E.1 branch should contain exactly 72 migrations.");
+assert.equal(sqlTestCount, 15, "The reviewed Phase 9E.1 branch should contain fifteen pgTAP SQL files.");
+console.log("Migration inventory: " + migrationCount + " SQL migrations. pgTAP inventory: " + sqlTestCount + " SQL files and 821 planned assertions.");
 console.log("Preflight passed. No local services or database endpoints were contacted.");

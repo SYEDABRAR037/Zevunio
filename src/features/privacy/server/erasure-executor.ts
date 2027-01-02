@@ -7,7 +7,7 @@ export type ErasureJob = {
   requestId: string;
   subjectUserId: string;
   verifiedSubjectUserId: string;
-  state: "scheduled" | "retryable" | "cancelled" | "completed";
+  state: "scheduled" | "processing" | "retryable" | "cancelled" | "completed";
   requestedAt: string;
   ownerReauthenticatedAt: string;
   eligibleAfter: string;
@@ -18,7 +18,7 @@ export type ErasureStepState = "pending" | "running" | "retryable" | "completed"
 
 /** Methods must be backed by durable transactions and a per-request database lock. */
 export interface ErasureExecutionStore {
-  withRequestLock<T>(requestId: string, action: () => Promise<T>): Promise<T>;
+  withRequestLock<T>(requestId: string, action: () => Promise<T>): Promise<T | null>;
   current(requestId: string): Promise<ErasureJob | null>;
   setProcessing(requestId: string, startedAt: string): Promise<void>;
   stepState(requestId: string, step: ErasureStep): Promise<ErasureStepState>;
@@ -71,7 +71,7 @@ export async function executeAccountErasure(input: {
       || ACCOUNT_ERASURE_ORDER.some((step) => typeof input.actions[step] !== "function")) {
     return { status: "blocked", requestId: input.requestId, reason: "not_actionable" };
   }
-  return input.store.withRequestLock(input.requestId, async () => {
+  const lockedResult = await input.store.withRequestLock<ErasureExecutionResult>(input.requestId, async () => {
     const job = await input.store.current(input.requestId);
     if (!job || job.requestId !== input.requestId || job.subjectUserId !== input.subjectUserId
         || job.cancelledAt || job.state === "cancelled" || job.state === "completed") {
@@ -121,4 +121,5 @@ export async function executeAccountErasure(input: {
     await input.store.complete(job.requestId, now.toISOString());
     return { status: "completed", requestId: job.requestId, stepsCompleted };
   });
+  return lockedResult ?? { status: "blocked", requestId: input.requestId, reason: "not_actionable" };
 }

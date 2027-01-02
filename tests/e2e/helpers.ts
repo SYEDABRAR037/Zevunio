@@ -9,6 +9,7 @@ const mailpitUrl = process.env.ZEVUNIO_LOCAL_MAILPIT_URL ?? "http://127.0.0.1:54
 const qaProfiles = {
   phase41: { projectId: "ZevunioPhase41QA", markerVersion: 1, rootName: "phase-4.1-isolated", databasePort: 56322, apiPort: 56321, appPort: 3300, loopbackOnly: false },
   phase81: { projectId: "ZevunioPhase81QA", markerVersion: 2, rootName: "phase-8.1-isolated", databasePort: 57322, apiPort: 57321, appPort: 3400, loopbackOnly: true, networkName: "zevunio_phase81_qa_loopback", excludedServices: ["imgproxy", "postgres-meta", "studio", "edge-runtime", "logflare", "vector", "supavisor"] },
+  phase9e1: { projectId: "ZevunioPhase9E1QA", markerVersion: 1, rootName: "phase-9e1-isolated", databasePort: 58322, apiPort: 58321, appPort: 3500, loopbackOnly: true, networkName: "zevunio_phase9e1_qa_loopback", excludedServices: ["imgproxy", "postgres-meta", "studio", "edge-runtime", "logflare", "vector", "supavisor"] },
 } as const;
 type QaProfileName = keyof typeof qaProfiles;
 type QaPortName = "apiPort" | "databasePort" | "appPort";
@@ -88,8 +89,8 @@ function assertQaMarkerWhenEnabled() {
     const network = execFileSync("docker", ["network", "inspect", profile.networkName, "--format",
       '{{.Id}}|{{index .Options "com.docker.network.bridge.host_binding_ipv4"}}|{{index .Labels "com.zevunio.qa.profile"}}|{{index .Labels "com.zevunio.qa.marker-id"}}'],
     { encoding: "utf8" }).trim().split("|");
-    if (network[0] !== marker.networkId || network[1] !== "127.0.0.1" || network[2] !== "phase81" || network[3] !== marker.markerId) {
-      throw new Error("The Phase 8.1 browser test network is not the marked loopback-only network.");
+    if (network[0] !== marker.networkId || network[1] !== "127.0.0.1" || network[2] !== (process.env.ZEVUNIO_QA_PROFILE ?? "phase41") || network[3] !== marker.markerId) {
+      throw new Error("The browser test network is not the marked loopback-only network.");
     }
     const containers = execFileSync("docker", ["ps", "--filter", `label=com.docker.compose.project=${profile.projectId}`, "--format", "{{.Names}}"],
       { encoding: "utf8" }).trim().split(/\r?\n/).filter(Boolean);

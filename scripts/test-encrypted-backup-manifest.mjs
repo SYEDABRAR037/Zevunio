@@ -20,7 +20,7 @@ test("verifies encrypted database and Storage artifact digests without mutating 
       backupId: "synthetic-restore-check",
       createdAt: "2027-01-01T00:00:00.000Z",
       expiresAt: "2027-01-03T00:00:00.000Z",
-      migrationLedger: { lastAppliedMigration: "20261231000000_account_privacy_requests.sql", migrationCount: 71 },
+      migrationLedger: { lastAppliedMigration: "20270101190000_phase_9e1_privacy_lifecycle.sql", migrationCount: 72 },
       artifacts: [
         { kind: "database", file: "database.age", bytes: database.length, sha256: digest(database) },
         { kind: "storage", file: "storage.age", bytes: storage.length, sha256: digest(storage) },
@@ -45,7 +45,7 @@ test("rejects path traversal, missing artifacts, and integrity mismatches", asyn
       backupId: "synthetic-restore-check",
       createdAt: "2027-01-01T00:00:00.000Z",
       expiresAt: "2027-01-03T00:00:00.000Z",
-      migrationLedger: { lastAppliedMigration: "20261231000000_account_privacy_requests.sql", migrationCount: 71 },
+      migrationLedger: { lastAppliedMigration: "20270101190000_phase_9e1_privacy_lifecycle.sql", migrationCount: 72 },
       artifacts: [{ kind: "database", file: "database.age", bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") }, { kind: "storage", file: "../outside.age", bytes: 1, sha256: "0".repeat(64) }],
     };
     const manifestPath = join(directory, "manifest.json");
@@ -75,7 +75,7 @@ test("reports expiry without deleting or restoring artifacts", async () => {
       backupId: "synthetic-expired-check",
       createdAt: "2027-01-01T00:00:00.000Z",
       expiresAt: "2027-01-02T00:00:00.000Z",
-      migrationLedger: { lastAppliedMigration: "20261231000000_account_privacy_requests.sql", migrationCount: 71 },
+      migrationLedger: { lastAppliedMigration: "20270101190000_phase_9e1_privacy_lifecycle.sql", migrationCount: 72 },
       artifacts,
     }));
     const result = await verifyEncryptedBackupManifest(manifestPath, new Date("2027-01-03T00:00:00.000Z"));

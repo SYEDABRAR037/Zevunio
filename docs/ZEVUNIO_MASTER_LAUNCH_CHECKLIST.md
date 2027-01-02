@@ -1,10 +1,19 @@
 # Zevunio master launch checklist
 
-Last reconciled 2027-01-01 on `feature/phase-9d-campus-ambassador`, starting from verified hosted Android commit `66a173f3fc1f09f3166478681b333ac27836c060`.
+Last reconciled 2027-01-02 on `feature/phase-9d-campus-ambassador`, preserving verified hosted Android commit `66a173f3fc1f09f3166478681b333ac27836c060`.
 
 This checklist is a status index. Detailed policies and evidence remain in the linked supporting documents. `Runtime validated` applies only to the specifically named test environment and synthetic data. It is not production enablement.
 
 ## Current checkpoint
+
+### Latest Phase 9E.1 implementation checkpoint — 2027-01-02
+
+- Local source work is based on `eb397375d116eb845bee8bdecfc500817d28d113`. GitHub reports branch tip `66a173f3fc1f09f3166478681b333ac27836c060`, which is an ancestor of this local work. The branch has not yet received the Phase 9E.1 implementation commit.
+- Phase 9E.1 adds durable export and erasure control-plane schema/RPCs, authenticated export request/download routes, encrypted private artifact storage, cleanup endpoint, subject-scoped private Storage deletion, access restriction and tombstone persistence. It does not implement final row/ledger/Auth disposition or execute account deletion. Production gates remain closed.
+- Source inventory is 72 migrations, 15 SQL files and 821 planned assertions. Focused source tests passed 103/103, lint passed with two pre-existing warnings, strict typecheck and webpack build passed, and npm audit reported zero vulnerabilities. Database/RLS/API/Storage/browser/retention/restore acceptance is not yet executed.
+- The new `ZevunioPhase9E1QA` profile has a unique marker, project, network, ports and volume namespace. A local Docker Desktop attempt showed wildcard effective bindings for the Supabase CLI's default-published ports. The isolated startup guard stopped its new Phase9E1 services before explicit reset/seeding. A default-binding probe now runs before Supabase startup and rejects that local behavior. The prepared standard Linux hosted workflow has not been dispatched.
+- Existing Phase81 and shared resources remain separate. No owner account, shared database, recovery archive, verification evidence, provider or production gate was changed. Workflow #19 and Android workflow #18 remain accepted only for their exact SHAs.
+- Exact product-owner, qualified legal, security and operations decisions remain in `docs/INITIAL_LAUNCH_OWNER_APPROVALS.md`. Proposals such as 24-hour export artifact expiry, seven-day erasure cancellation, 7/30-day evidence retention, and 30-day backup/log retention remain unapproved.
 
 - Source baseline before this checkpoint: `8d04c926dd5e879a654296b35e110a4e0d8c2722`. The implementation and validation in this working checkpoint are recorded below and in the Phase 9 continuation checklist.
 - Accepted hosted baseline: workflow [#17](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53072730755) at application commit `a4b81ed89dd675bfba33d53030953d17fc6fa7be`.
@@ -13,7 +22,7 @@ This checklist is a status index. Detailed policies and evidence remain in the l
 - Public indexing is explicitly off by default. When deliberately enabled at production build time for a clean HTTPS origin, the sitemap exposes only `/`; protected, account, legal, invite, and referral surfaces carry noindex/crawl controls. These controls do not replace authorization. There is no production domain or Search Console verification.
 - Production privacy, media, communication and Campus Ambassador feature flags remain disabled. No production infrastructure is configured.
 
-### Phase 9E.1 checkpoint
+### Phase 9E.1 earlier checkpoint — superseded by the latest implementation checkpoint above
 
 - The preferred `Zevunio-Phase-9D` worktree was clean before synchronization, fast-forwarded from `e1d988e6222009d775be9997470276979e4dea4c` to hosted Android acceptance commit `66a173f3fc1f09f3166478681b333ac27836c060`, and remains isolated from the Phase 8 worktree and Desktop checkout.
 - Workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043) passed 7/7 hosted Android scenarios at the exact commit. This closes the prior hosted native runtime gap for the listed scenarios. iOS, TalkBack/VoiceOver, signing, production configuration and launch approvals remain separate.

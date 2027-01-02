@@ -1,12 +1,32 @@
 # Phase 9E.1 production privacy and account lifecycle checkpoint
 
-## Scope and baseline
+## Current implementation and validation update — 2027-01-02
+
+This section supersedes the source-only and “remaining adapters” statements below. The implementation is based on local commit `eb397375d116eb845bee8bdecfc500817d28d113` on `feature/phase-9d-campus-ambassador`. GitHub reports the remote branch at Android-accepted commit `66a173f3fc1f09f3166478681b333ac27836c060`, which is an ancestor of the local commit. No workflow was dispatched.
+
+| Area | Implemented in source | Still unaccepted or intentionally unavailable |
+| --- | --- | --- |
+| Personal export | Forward-only persistence and service RPCs, per-owner daily reservations, encrypted private Storage adapter, AES-256-GCM envelope, versioned allowlist, recent-auth check, subject/request-bound one-use capability, 24-hour maximum expiry, audit events, cleanup leases/retries, cookie and bearer authenticated routes, privacy-center control | Real catalog execution, browser/API/Storage runtime, external key custody, legal scope approval and production gate activation |
+| Erasure control plane | Recent-auth request evidence, admin scheduling, proposed seven-day cancellation window, persisted request/job/step lease and checkpoints, access restriction integrated with current account gate, service-only owner-scoped private Storage inventory and API deletion/absence-confirmation adapter, tombstone persistence | No row disposition, referral/ledger reconciliation, Auth deletion, backup-provider replay, completion-notice actions or runnable destructive worker. `planAccountErasure()` still returns execution unavailable. No account was erased. |
+| Quarantine and scanning | Existing bounded ClamAV adapter and fail-closed orchestration tests retained | No durable quarantine tables/bucket lifecycle or upload-route wiring. Production media/scanner gates remain false. No scanner was contacted. |
+| Recovery | Existing integrity-manifest/replay planning and synthetic restore contracts retained; erasure tombstone schema added | No backup generation, key custody, provider adapter, isolated restore or deletion-replay execution. |
+| QA isolation | New `phase9e1` identity, project/network/ports and manual hosted workflow. It is separate from the mismatched Phase81 marker and uses public-data-only fixtures. A mandatory default-published-port preflight now runs before Supabase startup. | Hosted workflow has not run. Local Docker Desktop selected wildcard bindings for Supabase's unqualified published ports. An initial guarded start stopped the newly created Phase9E1 services before explicit database reset, fixture import or account bootstrap. A second run confirmed the preflight rejects this before service startup. No existing Phase81 or shared resources were changed. |
+
+The source inventory is now **72 migrations, 15 rollback-only SQL files and 821 planned pgTAP assertions**. The previous hosted result of 771/771 remains accepted only for its exact commit. This new inventory has not executed against PostgreSQL.
+
+Actual stateless results are **103/103 tests passed** across the eight commands `test:master-privacy-lifecycles` (19), `test:production-privacy` (4), `test:qa-diagnostics` (42), `test:production-security` (10), `test:qa-isolation` (16), `test:backup-manifest` (3), `test:erasure-replay` (2), and `test:production-config` (7). The security command required permission for its synthetic loopback-only ClamAV mock. `npm run lint` passed with zero errors and the two existing warnings in `scripts/qa-isolated.mjs` and `scripts/test-supabase-rest.mjs`. `npm run typecheck`, the existing webpack `npm run build`, `git diff --check`, and `npm audit --audit-level=moderate` passed. The audit reported zero vulnerabilities.
+
+Not run: database lint, all 821 pgTAP assertions, REST/Storage, actual metadata catalog extraction, retention integration, notification regression, browser export/cleanup acceptance, complete hosted QA, real scanner, backup/restore, erasure execution, native mobile, or any production operation. Do not describe these as passed. The Phase9E1 workflow is prepared in `.github/workflows/zevunio-phase-9e1-privacy-qa.yml` for owner dispatch on `feature/phase-9d-campus-ambassador`. It uses a standard free Linux runner, a distinct Phase9E1 marker/project/network and reserved ports, runs no paid services, and uploads no credentials or artifacts.
+
+No existing shared or preserved database, account, verification evidence, Storage object, recovery archive, Phase81 resource, production setting or provider was modified. The authorized Phase9E1 attempt created its own isolated project, network, stopped service containers and disposable volume identities. Those services were not reset or seeded and remain stopped after the loopback guard. The Android Workflow #18 acceptance remains preserved at `66a173f3fc1f09f3166478681b333ac27836c060`.
+
+## Historical initial scope and baseline — superseded by the current update above
 
 The worktree was synchronized fast-forward-only on `feature/phase-9d-campus-ambassador` to `66a173f3fc1f09f3166478681b333ac27836c060`. Hosted Android workflow [#18](https://github.com/SYEDABRAR037/Zevunio/actions/runs/53169564043) completed successfully on that exact commit. Its seven synthetic Android scenarios passed. No hosted workflow was rerun during this checkpoint.
 
 No migration, account data, database, Storage object, Docker resource, provider, or production feature flag was changed. The source migration/test inventory remains 71 migrations, 14 SQL files, and 771 planned assertions. The preferred worktree initially had no local `.qa` directory or disposable marker/configuration. A guarded Phase81 start created a fresh local marker and source copy, then stopped before Supabase startup because the pre-existing Docker network named `zevunio_phase81_qa_loopback` carries a different marker identity. Read-only inspection confirmed the network has the IPv4 `127.0.0.1` binding and Phase81 label, but its marker label does not match the newly generated independent marker. A read-only Docker listing also found the existing Phase81 database and Storage containers/volumes, stopped three days earlier. None was started, reset, removed, or modified. Do not bypass this identity check, start against the existing volumes, or attach the new marker to the existing network. Stateful database, REST/Storage, browser, retention, catalog, and account-lifecycle execution remains blocked.
 
-## Existing implementation review
+## Existing implementation review before this source batch
 
 | Area | Present source | Current status and boundary |
 | --- | --- | --- |
@@ -28,7 +48,7 @@ Added two tests to `scripts/test-master-privacy-lifecycles.mjs`:
 
 These are deterministic in-memory adapter tests. They validate the orchestration contract and do not prove PostgreSQL transaction/lock behavior or Storage idempotency.
 
-## Actual validation
+## Earlier actual validation — historical
 
 | Command | Result |
 | --- | --- |
@@ -60,7 +80,7 @@ Before production fulfillment or destructive execution, record explicit decision
 
 The proposed 24-hour export lifetime, seven-day deletion cancellation period, seven-day reviewed evidence, thirty-day unreviewed evidence, thirty-day backup/log retention, and adult-only registration are engineering proposals or provisional product defaults, not legal approvals. The adult-only acknowledgement is not age assurance.
 
-## Remaining blockers and next acceptance
+## Earlier blockers — current environment findings are recorded above
 
 1. Make an independent disposable synthetic privacy QA environment available with its own project marker, database and private Storage. Do not use the preserved shared database or the owner’s account.
 2. In that environment, obtain and review a fresh schema/foreign-key/trigger/Auth/Storage catalog and run a forward-only migration for durable export requests/artifacts, deletion jobs/checkpoints, and tombstones only after the schema and RPC tests are ready.

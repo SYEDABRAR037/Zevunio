@@ -1,0 +1,199 @@
+begin;
+select plan(50);
+
+select ok((select relrowsecurity from pg_class where oid='private.personal_data_export_requests'::regclass),
+  'export request persistence has RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='private.personal_export_rate_windows'::regclass)
+  and (select relrowsecurity from pg_class where oid='private.personal_export_rate_reservations'::regclass),
+  'export quota records are private and RLS protected');
+select ok((select relrowsecurity from pg_class where oid='private.privacy_lifecycle_events'::regclass),
+  'privacy lifecycle audit rows have RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='private.account_erasure_jobs'::regclass)
+  and (select relrowsecurity from pg_class where oid='private.account_erasure_job_steps'::regclass),
+  'erasure jobs and checkpoints have RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='private.account_erasure_tombstones'::regclass)
+  and (select relrowsecurity from pg_class where oid='private.account_erasure_access_restrictions'::regclass),
+  'erasure tombstones and access restrictions have RLS enabled');
+select ok(not has_table_privilege('anon','private.personal_data_export_requests','select')
+  and not has_table_privilege('authenticated','private.personal_data_export_requests','select')
+  and not has_table_privilege('service_role','private.personal_data_export_requests','select'),
+  'no API or worker role has direct export-table access');
+select ok(not has_table_privilege('anon','private.account_erasure_jobs','select')
+  and not has_table_privilege('authenticated','private.account_erasure_jobs','select')
+  and not has_table_privilege('service_role','private.account_erasure_jobs','select'),
+  'erasure jobs are exposed only through narrow RPCs');
+select ok(exists(select 1 from storage.buckets where id='zevunio-personal-exports' and public=false),
+  'personal export artifacts use a private bucket');
+select ok(has_function_privilege('service_role','public.my_personal_data_export_source_v1(uuid)','execute')
+  and not has_function_privilege('authenticated','public.my_personal_data_export_source_v1(uuid)','execute')
+  and not has_function_privilege('anon','public.my_personal_data_export_source_v1(uuid)','execute'),
+  'export source collection is unavailable to browser API roles');
+select ok((select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid='public.my_personal_data_export_source_v1(uuid)'::regprocedure),
+  'export source collection is a pinned security definer');
+select ok((select pg_get_functiondef('public.my_personal_data_export_source_v1(uuid)'::regprocedure) like '%auth.role()%'
+  and pg_get_functiondef('public.my_personal_data_export_source_v1(uuid)'::regprocedure) like '%p_subject_user_id%'),
+  'export source is restricted to the server role and an explicit verified subject');
+select ok(has_function_privilege('service_role','public.reserve_personal_data_export_rate(uuid,text)','execute')
+  and not has_function_privilege('authenticated','public.reserve_personal_data_export_rate(uuid,text)','execute'),
+  'persistent export rate reservations are service-only');
+select ok(has_function_privilege('service_role','public.begin_personal_data_export_job(uuid,text,timestamptz)','execute')
+  and not has_function_privilege('authenticated','public.begin_personal_data_export_job(uuid,text,timestamptz)','execute'),
+  'durable export jobs require the server adapter');
+select ok(has_function_privilege('service_role','public.consume_personal_data_export_capability(uuid,uuid,text)','execute')
+  and not has_function_privilege('authenticated','public.consume_personal_data_export_capability(uuid,uuid,text)','execute'),
+  'single-use export consumption is service-only');
+select ok((select pg_get_functiondef('public.get_ready_personal_data_export(uuid,uuid,text)'::regprocedure)
+  ~ 'subject_user_id[[:space:]]*=[[:space:]]*p_subject_user_id[[:space:]]+and[[:space:]]+state[[:space:]]*=[[:space:]]*''ready'''
+  and pg_get_functiondef('public.get_ready_personal_data_export(uuid,uuid,text)'::regprocedure) like '%capability_hash=p_capability_hash%'
+  and not has_function_privilege('authenticated','public.get_ready_personal_data_export(uuid,uuid,text)','execute')),
+  'export artifact reads require the verified owner and matching one-use capability hash');
+select ok((select pg_get_functiondef('public.consume_personal_data_export_capability(uuid,uuid,text)'::regprocedure)
+  ~ 'state[[:space:]]*=[[:space:]]*''ready''[[:space:]]+and[[:space:]]+expires_at[[:space:]]*>[[:space:]]*statement_timestamp\(\)[[:space:]]+and[[:space:]]+capability_hash[[:space:]]*=[[:space:]]*p_capability_hash'),
+  'export consumption binds request state, trusted expiry and capability hash');
+select ok((select pg_get_functiondef('public.claim_expired_personal_data_exports(integer)'::regprocedure) like '%skip locked%'
+  and has_function_privilege('service_role','public.claim_expired_personal_data_exports(integer)','execute')
+  and not has_function_privilege('authenticated','public.claim_expired_personal_data_exports(integer)','execute')),
+  'export cleanup uses a bounded service-only concurrent claim');
+select ok(has_function_privilege('authenticated','public.admin_schedule_account_erasure(uuid,text)','execute')
+  and not has_function_privilege('anon','public.admin_schedule_account_erasure(uuid,text)','execute')
+  and not has_function_privilege('service_role','public.admin_schedule_account_erasure(uuid,text)','execute'),
+  'erasure scheduling is an authenticated administrator RPC, not a worker bypass');
+select ok((select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid='public.admin_schedule_account_erasure(uuid,text)'::regprocedure),
+  'erasure scheduling is a pinned security definer');
+select ok((select pg_get_functiondef('public.admin_schedule_account_erasure(uuid,text)'::regprocedure) like '%private.require_recent_privacy_authentication()%'
+  and pg_get_functiondef('public.admin_schedule_account_erasure(uuid,text)'::regprocedure) ~ 'request_type[[:space:]]*=[[:space:]]*''account_deletion'''
+  and pg_get_functiondef('public.admin_schedule_account_erasure(uuid,text)'::regprocedure) ~ 'v_request.subject_user_id[[:space:]]*=[[:space:]]*v_actor'),
+  'erasure scheduling requires recent authentication, deletion intent and reviewer separation');
+select ok((select pg_get_constraintdef(oid) like '%7 days%' from pg_constraint where conrelid='private.account_erasure_jobs'::regclass and conname='account_erasure_jobs_check'),
+  'the seven-day cancellation period is an enforced proposal in the synthetic schema');
+select ok(exists(select 1 from information_schema.columns where table_schema='private' and table_name='account_privacy_requests' and column_name='owner_reauthenticated_at'),
+  'request-time reauthentication evidence is stored separately from account credentials');
+select ok(exists(select 1 from pg_indexes where schemaname='private' and indexname='account_privacy_requests_one_active_per_kind'
+  and indexdef like '%scheduled%' and indexdef like '%retryable%'),
+  'one active deletion request remains enforced through scheduled and retryable states');
+select ok(has_function_privilege('service_role','public.claim_account_erasure_request(uuid)','execute')
+  and not has_function_privilege('authenticated','public.claim_account_erasure_request(uuid)','execute'),
+  'erasure worker claims are service-only');
+select ok(has_function_privilege('service_role','public.checkpoint_account_erasure_step(uuid,uuid,text,text,text)','execute')
+  and not has_function_privilege('authenticated','public.checkpoint_account_erasure_step(uuid,uuid,text,text,text)','execute'),
+  'durable erasure checkpoints are service-only');
+select ok(has_function_privilege('service_role','public.finish_account_erasure_job(uuid,uuid,boolean,text)','execute')
+  and not has_function_privilege('authenticated','public.finish_account_erasure_job(uuid,uuid,boolean,text)','execute'),
+  'erasure completion cannot be requested by a client');
+select ok(has_function_privilege('service_role','public.list_account_erasure_storage_objects(uuid)','execute')
+  and not has_function_privilege('authenticated','public.list_account_erasure_storage_objects(uuid)','execute')
+  and not has_function_privilege('anon','public.list_account_erasure_storage_objects(uuid)','execute'),
+  'erasure Storage inventory is a subject-scoped service-only RPC');
+select ok((select pg_get_functiondef('public.finish_account_erasure_job(uuid,uuid,boolean,text)'::regprocedure)
+  ~ 'state[[:space:]]*<>[[:space:]]*''completed'''),
+  'the erasure worker cannot complete until every checkpoint is complete');
+select ok(has_function_privilege('authenticated','public.my_active_restrictions()','execute')
+  and (select pg_get_functiondef('public.my_active_restrictions()'::regprocedure) like '%account_erasure_access_restrictions%'),
+  'processing erasure restrictions are visible through the existing access gate');
+select ok((select pg_get_functiondef('private.user_has_active_restriction(uuid,text)'::regprocedure) like '%account_erasure_access_restrictions%'),
+  'existing authorization helpers enforce erasure account-access restrictions');
+select ok((select pg_get_functiondef('public.cancel_account_privacy_request(uuid)'::regprocedure) like '%state=''scheduled''%'
+  and pg_get_functiondef('public.cancel_account_privacy_request(uuid)'::regprocedure) not like '%processing%'),
+  'owners can cancel scheduled requests before processing but cannot cancel active deletion');
+select ok(not exists(select 1 from pg_constraint where conrelid='private.account_erasure_tombstones'::regclass and contype='f'),
+  'restoration tombstones are not lost by Auth-user cascade deletion');
+select ok(not exists(select 1 from pg_constraint c where c.conrelid='private.account_erasure_jobs'::regclass
+  and c.contype='f' and pg_get_constraintdef(c.oid) like '%subject_user_id%'),
+  'completed erasure checkpoints can outlive removal of the Auth subject');
+
+-- Runtime lifecycle coverage uses only the canonical seeded synthetic student
+-- and administrator identities. The enclosing transaction is rolled back.
+create temporary table phase9e1_test_requests(kind text primary key,id uuid not null);
+create temporary table phase9e1_test_schedules(kind text primary key,result jsonb not null);
+create temporary table phase9e1_test_claims(kind text primary key,result jsonb not null);
+grant select,insert,update on phase9e1_test_requests,phase9e1_test_schedules,phase9e1_test_claims to authenticated,service_role;
+
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub','10000000-0000-4000-8000-000000000001','amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',floor(extract(epoch from statement_timestamp()))::bigint)))::text, true);
+insert into phase9e1_test_requests values('cancel',public.create_account_privacy_request('account_deletion','DELETE MY ACCOUNT'));
+select ok((select id is not null from phase9e1_test_requests where kind='cancel'),
+  'synthetic owner can create a deletion request with recent authentication');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub','10000000-0000-4000-8000-000000000007','amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',floor(extract(epoch from statement_timestamp()))::bigint)))::text, true);
+select is(public.admin_review_account_privacy_request((select id from phase9e1_test_requests where kind='cancel'),'under_review',null),true,
+  'separate synthetic administrator can move a deletion request into review');
+insert into phase9e1_test_schedules values('cancel',public.admin_schedule_account_erasure((select id from phase9e1_test_requests where kind='cancel'),'synthetic-proposal-v1'));
+select is((select (result->>'created')::boolean from phase9e1_test_schedules where kind='cancel'),true,
+  'administrator can durably schedule the synthetic request after recent reauthentication');
+reset role;
+select ok((select j.eligible_after>=r.created_at+interval '7 days'
+  from private.account_erasure_jobs j join private.account_privacy_requests r on r.id=j.request_id
+  where j.request_id=(select id from phase9e1_test_requests where kind='cancel')),
+  'scheduled synthetic erasure enforces the proposed seven-day cancellation interval');
+select is((select count(*)::integer from private.account_erasure_job_steps where request_id=(select id from phase9e1_test_requests where kind='cancel')),
+  12,'scheduled erasure persists every ordered execution checkpoint');
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub','10000000-0000-4000-8000-000000000007','amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',floor(extract(epoch from statement_timestamp()))::bigint)))::text, true);
+insert into phase9e1_test_schedules values('duplicate',public.admin_schedule_account_erasure((select id from phase9e1_test_requests where kind='cancel'),'synthetic-proposal-v1'));
+select is((select (result->>'created')::boolean from phase9e1_test_schedules where kind='duplicate'),false,
+  'a repeated administrator scheduling request returns the existing erasure job');
+reset role;
+set local role service_role;
+set local request.jwt.claim.role='service_role';
+insert into phase9e1_test_claims values('early',public.claim_account_erasure_request((select id from phase9e1_test_requests where kind='cancel')));
+select ok((select result is null from phase9e1_test_claims where kind='early'),
+  'the erasure worker cannot claim work before the cancellation interval ends');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub','10000000-0000-4000-8000-000000000001','amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',floor(extract(epoch from statement_timestamp()))::bigint)))::text, true);
+select is(public.cancel_account_privacy_request((select id from phase9e1_test_requests where kind='cancel')),true,
+  'the synthetic request owner can cancel an erasure before the worker starts');
+reset role;
+select ok(not exists(select 1 from private.account_erasure_access_restrictions where request_id=(select id from phase9e1_test_requests where kind='cancel'))
+  and (select state='cancelled' from private.account_erasure_jobs where request_id=(select id from phase9e1_test_requests where kind='cancel')),
+  'cancellation leaves the synthetic account unrestricted and the job cancelled');
+
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub','10000000-0000-4000-8000-000000000001','amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',floor(extract(epoch from statement_timestamp()))::bigint)))::text, true);
+insert into phase9e1_test_requests values('claim',public.create_account_privacy_request('account_deletion','DELETE MY ACCOUNT'));
+select ok((select id is not null from phase9e1_test_requests where kind='claim'),
+  'a second synthetic deletion request can be created after cancellation');
+reset role;
+set local role authenticated;
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000007';
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub','10000000-0000-4000-8000-000000000007','amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',floor(extract(epoch from statement_timestamp()))::bigint)))::text, true);
+select is(public.admin_review_account_privacy_request((select id from phase9e1_test_requests where kind='claim'),'under_review',null),true,
+  'separate administrator review is required for a later synthetic request');
+insert into phase9e1_test_schedules values('claim',public.admin_schedule_account_erasure((select id from phase9e1_test_requests where kind='claim'),'synthetic-proposal-v1'));
+select is((select (result->>'created')::boolean from phase9e1_test_schedules where kind='claim'),true,
+  'the later synthetic request receives its own durable job');
+reset role;
+update private.account_erasure_jobs set eligible_after=statement_timestamp()-interval '1 second'
+  where request_id=(select id from phase9e1_test_requests where kind='claim');
+set local role service_role;
+set local request.jwt.claim.role='service_role';
+insert into phase9e1_test_claims values('claimed',public.claim_account_erasure_request((select id from phase9e1_test_requests where kind='claim')));
+select ok((select result is not null from phase9e1_test_claims where kind='claimed'),
+  'a due synthetic erasure job obtains one durable worker lease');
+select is(public.checkpoint_account_erasure_step((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'missing-step','completed',null),false,
+  'a worker cannot report success for a nonexistent durable checkpoint');
+select is(public.checkpoint_account_erasure_step((select id from phase9e1_test_requests where kind='claim'),
+  ((select result->>'lease_token' from phase9e1_test_claims where kind='claimed'))::uuid,'mark_processing_and_block_access','completed',null),true,
+  'the worker can complete an existing checkpoint only with its active lease');
+reset role;
+select ok(exists(select 1 from private.account_erasure_access_restrictions where request_id=(select id from phase9e1_test_requests where kind='claim')),
+  'claiming an erasure job persists its account-access restriction');
+select ok(private.user_has_active_restriction('10000000-0000-4000-8000-000000000001','account_access'),
+  'the claimed synthetic account remains access-restricted while erasure processing is active');
+
+select * from finish();
+rollback;

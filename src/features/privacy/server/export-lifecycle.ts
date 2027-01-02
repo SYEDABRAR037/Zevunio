@@ -16,6 +16,7 @@ export type ExportRecord = {
   keyVersion: string | null;
   capabilityHash: string | null;
   expiresAt: string;
+  leaseToken: string | null;
 };
 
 /**
@@ -27,9 +28,10 @@ export type ExportRecord = {
  */
 export interface PersonalExportStore {
   begin(input: { subjectUserId: string; idempotencyHash: string; createdAt: string; expiresAt: string }): Promise<{ record: ExportRecord; created: boolean }>;
-  reserveArtifact(requestId: string, input: { objectKey: string; keyVersion: string; capabilityHash: string; expiresAt: string }): Promise<void>;
-  markReady(requestId: string): Promise<void>;
-  markFailed(requestId: string, code: "export_prepare_failed"): Promise<void>;
+  reserveArtifact(requestId: string, input: { subjectUserId: string; leaseToken: string; objectKey: string; keyVersion: string; capabilityHash: string; expiresAt: string }): Promise<void>;
+  markReady(requestId: string, leaseToken: string): Promise<void>;
+  markFailed(requestId: string, leaseToken: string, code: "export_prepare_failed"): Promise<boolean>;
+  readyForOwner(requestId: string, subjectUserId: string, capabilityHash: string): Promise<Pick<ExportRecord, "id" | "subjectUserId" | "objectKey" | "keyVersion" | "expiresAt"> | null>;
   consume(input: { requestId: string; subjectUserId: string; capabilityHash: string; now: string }): Promise<Pick<ExportRecord, "id" | "subjectUserId" | "objectKey" | "keyVersion" | "expiresAt"> | null>;
   expired(now: string, limit: number): Promise<Array<Pick<ExportRecord, "id" | "objectKey">>>;
   markExpired(requestId: string): Promise<void>;
@@ -51,7 +53,8 @@ export interface ExportKeyCustodian {
 }
 
 export interface ExportRateLimiter {
-  allow(subjectDigest: string, now: string): Promise<boolean>;
+  /** Reserves one persistent UTC-day slot idempotently for this exact request. */
+  allow(subjectUserId: string, idempotencyHash: string, now: string): Promise<boolean>;
 }
 
 export interface ExportAudit {
@@ -91,7 +94,7 @@ export async function preparePersonalDataExport(input: {
   policyVersion: string | null;
   claims: Record<string, unknown>;
   subjectUserId: string;
-  source: Record<string, unknown>;
+  source: Record<string, unknown> | (() => Promise<Record<string, unknown>>);
   idempotencyKey: string;
   now?: Date;
   ttlMs?: number;
@@ -111,12 +114,12 @@ export async function preparePersonalDataExport(input: {
   if (!REQUEST_KEY_PATTERN.test(input.idempotencyKey)) throw new Error("Export request identifier is invalid.");
   if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || ttlMs > MAX_TTL_MS) throw new Error("Export expiry is outside the permitted temporary window.");
   const expiresAt = new Date(now.getTime() + ttlMs).toISOString();
-  const subjectDigest = sha256(`zevunio-export-rate-v1\0${input.subjectUserId}`);
-  if (!await input.rateLimiter.allow(subjectDigest, now.toISOString())) throw new Error("Export request rate limit reached.");
   const idempotencyHash = sha256(`zevunio-export-request-v1\0${input.subjectUserId}\0${input.idempotencyKey}`);
+  if (!await input.rateLimiter.allow(input.subjectUserId, idempotencyHash, now.toISOString())) throw new Error("Export request rate limit reached.");
   const { record, created } = await input.store.begin({ subjectUserId: input.subjectUserId, idempotencyHash, createdAt: now.toISOString(), expiresAt });
   if (!created) return { status: record.state, requestId: record.id, expiresAt: record.expiresAt, downloadCapability: null, duplicate: true };
 
+  let reservedObjectKey: string | null = null;
   try {
     // A retry may reclaim a request whose prior attempt uploaded an artifact but
     // crashed before publishing a ready state. Remove and confirm that old object
@@ -127,18 +130,46 @@ export async function preparePersonalDataExport(input: {
     }
     const keyVersion = safeVersion(await input.keys.activeVersion());
     const key = await input.keys.keyForVersion(keyVersion);
-    const payload = buildPersonalDataExport(input.subjectUserId, input.subjectUserId, input.source, now);
+    // Data collection happens only after the persistent rate reservation and
+    // idempotent request lease are acquired. Duplicate requests therefore do
+    // not repeat an expensive read of private account data.
+    const source = typeof input.source === "function" ? await input.source() : input.source;
+    const payload = buildPersonalDataExport(input.subjectUserId, input.subjectUserId, source, now);
     const envelope = encryptPersonalExport(payload, key, now, ttlMs);
     const capability = randomBytes(32).toString("base64url");
     const capabilityHash = sha256(`zevunio-export-download-v1\0${capability}`);
     const objectKey = `personal-exports/${randomBytes(24).toString("hex")}.enc`;
-    await input.store.reserveArtifact(record.id, { objectKey, keyVersion, capabilityHash, expiresAt: envelope.expiresAt });
+    if (!record.leaseToken) throw new Error("export_lease_missing");
+    reservedObjectKey = objectKey;
+    await input.store.reserveArtifact(record.id, {
+      subjectUserId: record.subjectUserId,
+      leaseToken: record.leaseToken,
+      objectKey,
+      keyVersion,
+      capabilityHash,
+      expiresAt: envelope.expiresAt,
+    });
     await input.storage.putEncrypted(objectKey, Buffer.from(JSON.stringify(envelope), "utf8"));
-    await input.store.markReady(record.id);
+    await input.store.markReady(record.id, record.leaseToken);
     await input.audit.write("export_prepared", record.id);
     return { status: "ready", requestId: record.id, expiresAt: envelope.expiresAt, downloadCapability: capability, duplicate: false };
   } catch {
-    await input.store.markFailed(record.id, "export_prepare_failed");
+    let failureOwned = false;
+    try {
+      if (record.leaseToken) failureOwned = await input.store.markFailed(record.id, record.leaseToken, "export_prepare_failed");
+    } catch {
+      // Keep the safe failure response. The durable lease can be reclaimed
+      // after expiry if the failure-state write was interrupted.
+    }
+    if (failureOwned && reservedObjectKey) {
+      try {
+        await input.storage.remove(reservedObjectKey);
+        if (await input.storage.exists(reservedObjectKey)) throw new Error("artifact_cleanup_unconfirmed");
+      } catch {
+        // The durable expiry cleanup queue is the final retry path. This object
+        // key is unique to this attempt and cannot alias another request.
+      }
+    }
     throw new Error("Export preparation failed. No download was issued.");
   }
 }
@@ -161,19 +192,27 @@ export async function consumePersonalDataExport(input: {
   if (!input.enabled || !input.policyApproved) throw new Error("Personal-data export is disabled.");
   assertRecentOwner(input.claims, input.subjectUserId, now);
   if (!/^[0-9a-f-]{36}$/i.test(input.requestId) || !CAPABILITY_PATTERN.test(input.capability)) throw new Error("Download capability is invalid or expired.");
+  const capabilityHash = sha256(`zevunio-export-download-v1\0${input.capability}`);
+  const candidate = await input.store.readyForOwner(input.requestId, input.subjectUserId, capabilityHash);
+  if (!candidate || candidate.subjectUserId !== input.subjectUserId || !candidate.objectKey || !candidate.keyVersion || Date.parse(candidate.expiresAt) <= now.getTime()) {
+    throw new Error("Download capability is invalid or expired.");
+  }
+  // Read and authenticate the encrypted artifact before atomically consuming
+  // the one-use capability. Storage outages or corrupt artifacts do not burn a
+  // valid capability before the server can produce a response.
+  const raw = await input.storage.getEncrypted(candidate.objectKey);
+  if (raw.byteLength > 24 * 1024 * 1024) throw new Error("Export artifact exceeds the supported size.");
+  const envelope = JSON.parse(Buffer.from(raw).toString("utf8")) as EncryptedExportEnvelope;
+  const payload = decryptPersonalExport(envelope, await input.keys.keyForVersion(candidate.keyVersion), now);
   const record = await input.store.consume({
     requestId: input.requestId,
     subjectUserId: input.subjectUserId,
-    capabilityHash: sha256(`zevunio-export-download-v1\0${input.capability}`),
+    capabilityHash,
     now: now.toISOString(),
   });
-  if (!record || record.subjectUserId !== input.subjectUserId || !record.objectKey || !record.keyVersion || Date.parse(record.expiresAt) <= now.getTime()) {
+  if (!record || record.id !== candidate.id || record.subjectUserId !== input.subjectUserId) {
     throw new Error("Download capability is invalid or expired.");
   }
-  const raw = await input.storage.getEncrypted(record.objectKey);
-  if (raw.byteLength > 24 * 1024 * 1024) throw new Error("Export artifact exceeds the supported size.");
-  const envelope = JSON.parse(Buffer.from(raw).toString("utf8")) as EncryptedExportEnvelope;
-  const payload = decryptPersonalExport(envelope, await input.keys.keyForVersion(record.keyVersion), now);
   await input.audit.write("export_download_consumed", record.id);
   return payload;
 }

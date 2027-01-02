@@ -22,7 +22,7 @@ test("plans only completed erasures newer than a valid backup snapshot", async (
       backupId: "synthetic-replay-check",
       createdAt: "2027-01-02T00:00:00.000Z",
       expiresAt: "2027-02-02T00:00:00.000Z",
-      migrationLedger: { lastAppliedMigration: "20261231000000_account_privacy_requests.sql", migrationCount: 71 },
+      migrationLedger: { lastAppliedMigration: "20270101190000_phase_9e1_privacy_lifecycle.sql", migrationCount: 72 },
       artifacts,
     }));
     const ledger = join(directory, "ledger.json");
@@ -49,7 +49,7 @@ test("rejects invalid and duplicate erasure tombstones", async () => {
       artifacts.push({ kind, file, bytes: content.length, sha256: createHash("sha256").update(content).digest("hex") });
     }
     const manifest = join(directory, "manifest.json");
-    await writeFile(manifest, JSON.stringify({ schemaVersion: 1, backupId: "synthetic-replay-check", createdAt: "2027-01-02T00:00:00.000Z", expiresAt: "2027-02-02T00:00:00.000Z", migrationLedger: { lastAppliedMigration: "20261231000000_account_privacy_requests.sql", migrationCount: 71 }, artifacts }));
+    await writeFile(manifest, JSON.stringify({ schemaVersion: 1, backupId: "synthetic-replay-check", createdAt: "2027-01-02T00:00:00.000Z", expiresAt: "2027-02-02T00:00:00.000Z", migrationLedger: { lastAppliedMigration: "20270101190000_phase_9e1_privacy_lifecycle.sql", migrationCount: 72 }, artifacts }));
     const id = randomUUID();
     const ledger = join(directory, "ledger.json");
     await writeFile(ledger, JSON.stringify({ schemaVersion: 1, entries: [

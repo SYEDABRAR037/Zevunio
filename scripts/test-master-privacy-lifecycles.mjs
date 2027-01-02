@@ -15,7 +15,9 @@ function load(relative) {
   const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true });
   const current = { exports: {} };
   moduleCache.set(file, current);
-  const localRequire = (name) => name === "server-only" ? {} : name.startsWith(".") ? load(resolve(dirname(file), name).replace(`${root}/`, "")) : require(name);
+  const localRequire = (name) => name === "server-only" ? {}
+    : name === "@/lib/supabase/admin" ? { createSupabaseAdminClient: () => { throw new Error("Synthetic adapter test requires an injected client."); } }
+      : name.startsWith(".") ? load(resolve(dirname(file), name).replace(`${root}/`, "")) : require(name);
   new Function("require", "module", "exports", "process", "Buffer", js)(localRequire, current, current.exports, process, Buffer);
   return current.exports;
 }
@@ -25,6 +27,7 @@ const erasure = load("src/features/privacy/server/erasure-executor");
 const erasurePlan = load("src/features/privacy/server/erasure-plan");
 const quarantine = load("src/features/privacy/server/document-quarantine");
 const recovery = load("src/features/privacy/server/synthetic-recovery");
+const supabaseAdapters = load("src/features/privacy/server/supabase-adapters");
 const now = new Date("2027-01-02T12:00:00.000Z");
 const subject = "2b5e7e50-0ec3-4f21-a2f0-1d7a98b1db61";
 const requestId = "d75fda8a-cc70-4c12-95a6-4b2b31ee33f0";
@@ -40,17 +43,35 @@ class MemoryExportStore {
       if (existing.state === "failed") {
         existing.state = "processing";
         existing.expiresAt = input.expiresAt;
+        existing.leaseToken = `synthetic-lease-retry-${existing.objectKey ?? "fresh"}`;
         return { record: { ...existing }, created: true };
       }
       return { record: { ...existing }, created: false };
     }
-    const record = { id: requestId, subjectUserId: input.subjectUserId, state: "processing", objectKey: null, keyVersion: null, capabilityHash: null, expiresAt: input.expiresAt };
+    const record = { id: requestId, subjectUserId: input.subjectUserId, state: "processing", objectKey: null, keyVersion: null, capabilityHash: null, expiresAt: input.expiresAt, leaseToken: "synthetic-lease-initial" };
     this.rows.set(record.id, record); this.byKey.set(input.idempotencyHash, record.id);
     return { record: { ...record }, created: true };
   }
-  async reserveArtifact(id, value) { Object.assign(this.rows.get(id), value); }
-  async markReady(id) { this.rows.get(id).state = "ready"; }
-  async markFailed(id) { this.rows.get(id).state = "failed"; }
+  async reserveArtifact(id, value) {
+    const row = this.rows.get(id);
+    if (!row || row.leaseToken !== value.leaseToken || row.state !== "processing") throw new Error("stale synthetic lease");
+    Object.assign(row, value);
+  }
+  async markReady(id, leaseToken) {
+    const row = this.rows.get(id);
+    if (!row || row.leaseToken !== leaseToken || row.state !== "processing") throw new Error("stale synthetic lease");
+    row.state = "ready"; row.leaseToken = null;
+  }
+  async markFailed(id, leaseToken) {
+    const row = this.rows.get(id);
+    if (!row || row.leaseToken !== leaseToken || row.state !== "processing") return false;
+    row.state = "failed"; row.leaseToken = null; return true;
+  }
+  async readyForOwner(id, subjectUserId, capabilityHash) {
+    const row = this.rows.get(id);
+    if (!row || row.state !== "ready" || row.subjectUserId !== subjectUserId || row.capabilityHash !== capabilityHash || Date.parse(row.expiresAt) <= now.getTime()) return null;
+    return { id: row.id, subjectUserId: row.subjectUserId, objectKey: row.objectKey, keyVersion: row.keyVersion, expiresAt: row.expiresAt };
+  }
   async consume(input) {
     const row = this.rows.get(input.requestId);
     if (!row || row.state !== "ready" || row.subjectUserId !== input.subjectUserId || row.capabilityHash !== input.capabilityHash || Date.parse(row.expiresAt) <= Date.parse(input.now)) return null;
@@ -99,9 +120,11 @@ test("personal export is disabled without policy approval and rejects stale or c
 test("personal export rate limits before creating a request or an artifact", async () => {
   const adapters = createExportAdapters();
   adapters.rateLimiter.allow = async () => false;
-  await assert.rejects(exportLifecycle.preparePersonalDataExport({ enabled: true, policyApproved: true, policyVersion: "synthetic-v1", claims, subjectUserId: subject, source: exportSource, idempotencyKey: "0123456789abcdef", now, ...adapters }), /rate limit/);
+  let sourceReads = 0;
+  await assert.rejects(exportLifecycle.preparePersonalDataExport({ enabled: true, policyApproved: true, policyVersion: "synthetic-v1", claims, subjectUserId: subject, source: async () => { sourceReads += 1; return exportSource; }, idempotencyKey: "0123456789abcdef", now, ...adapters }), /rate limit/);
   assert.equal(adapters.store.rows.size, 0);
   assert.equal(adapters.objects.size, 0);
+  assert.equal(sourceReads, 0);
 });
 
 test("export preparation encrypts allowlisted data, binds capability to its owner, survives key rotation, and prevents replay", async () => {
@@ -133,29 +156,56 @@ test("export preparation encrypts allowlisted data, binds capability to its owne
 
 test("duplicate export retries do not create a second artifact or reissue a single-use capability", async () => {
   const a = createExportAdapters();
-  const args = { enabled: true, policyApproved: true, policyVersion: "synthetic-v1", claims, subjectUserId: subject, source: exportSource, idempotencyKey: "0123456789abcdef", now, ...a };
+  let sourceReads = 0;
+  const args = { enabled: true, policyApproved: true, policyVersion: "synthetic-v1", claims, subjectUserId: subject, source: async () => { sourceReads += 1; return exportSource; }, idempotencyKey: "0123456789abcdef", now, ...a };
   const first = await exportLifecycle.preparePersonalDataExport(args);
   assert.equal(first.status, "ready");
   const duplicate = await exportLifecycle.preparePersonalDataExport(args);
   assert.equal(duplicate.duplicate, true);
   assert.equal(duplicate.downloadCapability, null);
   assert.equal(a.objects.size, 1);
+  assert.equal(sourceReads, 1);
+});
+
+test("cross-account export capability checks do not consume the owner's one-use capability", async () => {
+  const a = createExportAdapters();
+  const prepared = await exportLifecycle.preparePersonalDataExport({ enabled: true, policyApproved: true, policyVersion: "synthetic-v1", claims, subjectUserId: subject, source: exportSource, idempotencyKey: "owner-bound-key-0123", now, ...a });
+  assert.equal(await a.store.readyForOwner(prepared.requestId, "f7be8e0b-8098-4401-a9b1-832211fcaa2e", "0".repeat(64)), null);
+  const ownerPayload = await exportLifecycle.consumePersonalDataExport({ enabled: true, policyApproved: true, claims, subjectUserId: subject, requestId: prepared.requestId, capability: prepared.downloadCapability, now: new Date(now.getTime() + 1), ...a });
+  assert.equal(ownerPayload.data.account.id, subject);
+});
+
+test("temporary Storage failure leaves the export capability usable for a retry", async () => {
+  const a = createExportAdapters();
+  const prepared = await exportLifecycle.preparePersonalDataExport({ enabled: true, policyApproved: true, policyVersion: "synthetic-v1", claims, subjectUserId: subject, source: exportSource, idempotencyKey: "storage-retry-key-0123", now, ...a });
+  const getEncrypted = a.storage.getEncrypted.bind(a.storage);
+  let failOnce = true;
+  a.storage.getEncrypted = async (key) => {
+    if (failOnce) { failOnce = false; throw new Error("synthetic transient Storage outage"); }
+    return getEncrypted(key);
+  };
+  const args = { enabled: true, policyApproved: true, claims, subjectUserId: subject, requestId: prepared.requestId, capability: prepared.downloadCapability, now: new Date(now.getTime() + 1), ...a };
+  await assert.rejects(exportLifecycle.consumePersonalDataExport(args), /Storage outage/);
+  assert.equal(a.store.rows.get(prepared.requestId).state, "ready");
+  const payload = await exportLifecycle.consumePersonalDataExport(args);
+  assert.equal(payload.data.account.id, subject);
+  assert.equal(a.store.rows.get(prepared.requestId).state, "consumed");
 });
 
 test("interrupted export retries reclaim the same request and remove the abandoned encrypted artifact", async () => {
   const a = createExportAdapters();
   const markReady = a.store.markReady.bind(a.store);
   let interrupt = true;
-  a.store.markReady = async (id) => {
+  a.store.markReady = async (id, token) => {
     if (interrupt) { interrupt = false; throw new Error("synthetic process interruption"); }
-    await markReady(id);
+    await markReady(id, token);
   };
   const args = { enabled: true, policyApproved: true, policyVersion: "synthetic-v1", claims, subjectUserId: subject, source: exportSource, idempotencyKey: "0123456789abcdef", now, ...a };
   await assert.rejects(exportLifecycle.preparePersonalDataExport(args), /Export preparation failed/);
   const request = [...a.store.rows.values()][0];
   const abandonedKey = request.objectKey;
   assert.equal(request.state, "failed");
-  assert.equal(a.objects.has(abandonedKey), true);
+  assert.equal(a.objects.has(abandonedKey), false);
   const retry = await exportLifecycle.preparePersonalDataExport(args);
   assert.equal(retry.status, "ready");
   assert.equal(retry.requestId, request.id);
@@ -356,13 +406,55 @@ test("synthetic recovery requires the independent marker and verifies migrations
   const calls = [];
   const adapter = {
     async restoreDatabaseArtifact() { calls.push("database"); }, async restoreStorageArtifact() { calls.push("storage"); },
-    async migrationLedger() { return { migrationCount: 71, lastAppliedMigration: "20261231000000_account_privacy_requests.sql" }; },
+    async migrationLedger() { return { migrationCount: 72, lastAppliedMigration: "20270101190000_phase_9e1_privacy_lifecycle.sql" }; },
     async storageBucketPolicies() { return [{ name: "verification-documents", public: false }, { name: "student-profile-photos", public: false }]; },
     async replayErasureTombstones() { calls.push("tombstones"); return 3; }, async verifyTombstonedAccountsAbsent() { calls.push("verified-absent"); return true; },
   };
-  const args = { enabled: true, target, expectedProjectId: target.projectId, expectedMarker: target.disposableMarker, expectedMigrationCount: 71, expectedLastMigration: "20261231000000_account_privacy_requests.sql", expectedPrivateBuckets: ["verification-documents", "student-profile-photos"], adapter };
-  assert.deepEqual(await recovery.rehearseSyntheticRecovery(args), { status: "verified", migrationCount: 71, privateBucketCount: 2, tombstonesReplayed: 3 });
+  const args = { enabled: true, target, expectedProjectId: target.projectId, expectedMarker: target.disposableMarker, expectedMigrationCount: 72, expectedLastMigration: "20270101190000_phase_9e1_privacy_lifecycle.sql", expectedPrivateBuckets: ["verification-documents", "student-profile-photos"], adapter };
+  assert.deepEqual(await recovery.rehearseSyntheticRecovery(args), { status: "verified", migrationCount: 72, privateBucketCount: 2, tombstonesReplayed: 3 });
   assert.deepEqual(calls, ["database", "storage", "tombstones", "verified-absent"]);
   await assert.rejects(recovery.rehearseSyntheticRecovery({ ...args, target: { ...target, disposableMarker: "wrong" } }), /marker-verified/);
   await assert.rejects(recovery.rehearseSyntheticRecovery({ ...args, target: { ...target, databaseHost: "54322" } }), /marker-verified/);
+});
+
+test("erasure Storage adapter accepts only subject-owned allowlisted references and confirms deletion through the Storage API", async () => {
+  const objectPaths = new Map([
+    ["student-profile-photos", new Set([`${subject}/2b5e7e50-0ec3-4f21-a2f0-1d7a98b1db60.jpg`])],
+    ["student-verification", new Set([`${subject}/2b5e7e50-0ec3-4f21-a2f0-1d7a98b1db61.jpg`])],
+    ["zevunio-personal-exports", new Set(["personal-exports/" + "a".repeat(48) + ".enc"])],
+  ]);
+  const rows = [
+    { bucket_id: "student-profile-photos", object_path: [...objectPaths.get("student-profile-photos")][0] },
+    { bucket_id: "student-verification", object_path: [...objectPaths.get("student-verification")][0] },
+    { bucket_id: "zevunio-personal-exports", object_path: [...objectPaths.get("zevunio-personal-exports")][0] },
+  ];
+  const client = {
+    async rpc(name, args) {
+      assert.equal(name, "list_account_erasure_storage_objects");
+      assert.equal(args.p_subject_user_id, subject);
+      return { data: rows, error: null };
+    },
+    storage: {
+      from(bucketId) {
+        return {
+          async remove(paths) {
+            for (const path of paths) objectPaths.get(bucketId)?.delete(path);
+            return { error: null };
+          },
+          async list(prefix, options) {
+            const targetName = options.search;
+            const fullPath = prefix ? `${prefix}/${targetName}` : targetName;
+            return { data: objectPaths.get(bucketId)?.has(fullPath) ? [{ name: targetName }] : [], error: null };
+          },
+        };
+      },
+    },
+  };
+  const storage = new supabaseAdapters.SupabaseOwnedErasureStorage(client);
+  assert.equal((await storage.listOwnedObjects(subject)).length, 3);
+  assert.equal(await storage.removeOwnedObjects(subject), 3);
+  assert.deepEqual([...objectPaths.values()].map((set) => set.size), [0, 0, 0]);
+
+  rows[0] = { bucket_id: "organisation-verification", object_path: "shared-org/document.jpg" };
+  await assert.rejects(storage.listOwnedObjects(subject), /response was invalid/);
 });

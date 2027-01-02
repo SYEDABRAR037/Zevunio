@@ -28,14 +28,16 @@ test('privacy SQL regression suite is rollback-only and included in exact invent
     return sum + Number(source.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1] ?? 0);
   }, 0);
   const privacy = read('supabase/tests/database/account_privacy_requests_test.sql');
+  const lifecycle = read('supabase/tests/database/phase_9e1_privacy_lifecycle_test.sql');
   assert.equal(Number(privacy.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1]), 37);
   assert.match(privacy, /stale authentication cannot create a privacy request/);
   assert.match(privacy, /another student cannot cancel the request/);
   assert.match(privacy, /administrator cannot mark a request complete/);
-  assert.equal(sqlFiles.length, 14);
-  assert.equal(total, 771);
-  assert.match(read('scripts/qa-isolated-database.mjs'), /files\.length !== 14 \|\| plannedAssertions !== 771/);
-  assert.match(read('scripts/qa-isolated-database.mjs'), /aggregatePgTapDiagnostics\(diagnosticRecords, 14, 771\)/);
+  assert.equal(sqlFiles.length, 15);
+  assert.equal(Number(lifecycle.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1]), 50);
+  assert.equal(total, 821);
+  assert.match(read('scripts/qa-isolated-database.mjs'), /files\.length !== 15 \|\| plannedAssertions !== 821/);
+  assert.match(read('scripts/qa-isolated-database.mjs'), /aggregatePgTapDiagnostics\(diagnosticRecords, 15, 821\)/);
 });
 
 test('web and native privacy requests use authenticated server/database boundaries', () => {
@@ -51,4 +53,18 @@ test('web and native privacy requests use authenticated server/database boundari
   assert.match(mobile, /client\.rpc\(\s*'create_account_privacy_request'/);
   assert.match(mobile, /client\.rpc\(\s*'cancel_account_privacy_request'/);
   assert.match(read('src/app/account-deletion/page.tsx'), /does not yet delete an account/);
+});
+
+test('export source reads follow the persistent quota and one-use cleanup is independently authenticated', () => {
+  const lifecycle = read('src/features/privacy/server/export-lifecycle.ts');
+  const route = read('src/app/api/privacy/export/route.ts');
+  const cleanup = read('src/app/api/privacy/export-cleanup/route.ts');
+  const qa = read('scripts/qa-isolated.mjs');
+  assert.match(lifecycle, /rateLimiter\.allow[\s\S]*?store\.begin[\s\S]*?typeof input\.source === "function" \? await input\.source\(\)/);
+  assert.match(route, /source: \(\) => source\.load\(context\.userId\)/);
+  assert.match(cleanup, /privacyOperationGate\("personal_data_export"\)/);
+  assert.match(cleanup, /timingSafeEqual/);
+  assert.match(cleanup, /cleanupExpiredPersonalExports\(\{ limit: 100/);
+  assert.match(qa, /ZEVUNIO_PRIVACY_WORKER_TOKEN: syntheticWorkerToken/);
+  assert.match(read('tests/e2e/phase9e1-privacy-export.spec.ts'), /unauthorizedCleanup\.status\(\)\)\.toBe\(401\)/);
 });

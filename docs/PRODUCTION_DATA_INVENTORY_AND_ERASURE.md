@@ -2,6 +2,20 @@
 
 Status: source review and proposal only. No production inventory was queried and no account was deleted. This map covers known Zevunio feature areas from the repository schema and documentation. A final catalog export, field-by-field retention owner, vendor/subprocessor register and legal review remain required before launch. Candidate owner decisions and explicit alternatives are in [INITIAL_LAUNCH_OWNER_APPROVALS.md](INITIAL_LAUNCH_OWNER_APPROVALS.md). Its retention and erasure recommendations remain proposals.
 
+## Phase 9E.1 current implementation update
+
+Migration `20270101190000_phase_9e1_privacy_lifecycle.sql` adds private, RLS-enabled export request/rate/audit persistence, durable account-erasure jobs and ordered checkpoints, access-restriction records, restoration tombstones, and a private export bucket. It creates service-only, narrowly granted RPCs. The migration is source-only until the new manual isolated workflow executes it. Current source inventory is 72 migrations, 15 SQL files and 821 planned assertions. No shared database has received this migration.
+
+The web privacy center now exposes an export control only while the fail-closed export and policy gates are both configured. The authenticated POST route verifies server-returned claims, recent authentication, same-origin cookie requests or a verified native bearer token, validates a bounded idempotency request, and reserves persistent per-owner quota/job state before loading private source data. An allowlisted version 1 source RPC feeds a versioned AES-256-GCM envelope. Ciphertext goes only to a private bucket. A request-bound, subject-bound capability hash is stored, and a one-time atomic consume returns the decrypted payload only after its authenticated envelope is read. Route output is private/no-store. Service transition RPCs write redacted state events transactionally.
+
+An internal cleanup route requires both the personal-export gate and a server-only worker bearer token compared in constant time. It processes a bounded batch, deletes each expired private artifact through Supabase Storage, confirms absence, and records retry/backoff state if cleanup fails. It has not been called against a live database or Storage service. Production key custody, scheduler identity/secret rotation, alerting and policy approval remain open.
+
+Erasure scheduling now persists request-time owner reauthentication, a separate recent-auth administrator decision, the proposed seven-day cancellation interval, durable worker leases/checkpoints and a tombstone table. Claiming a due job atomically writes an account-access restriction used by existing access helpers. A service-only inventory RPC returns only the subject’s profile-photo, student-verification and personal-export object references and blocks if the existing verification-retention queue holds one of those objects. The Storage adapter validates bucket and path allowlists, removes through the Storage API and verifies absence. Organisation-owned verification/media is deliberately excluded.
+
+This is not a complete destructive executor. No reviewed action handler yet disposes relational rows, preserves/updates shared listing and organisation records, reconciles referral/Impact Score effects, calls Auth Admin, writes a final restoration-safe disposition or sends a completion notice. `planAccountErasure()` still reports `executionAvailable: false`. No request was scheduled or erased in the shared environment. Those actions depend on the catalog evidence and owner/legal decisions listed in [PRIVACY_SECURITY_APPROVAL_REGISTER.md](PRIVACY_SECURITY_APPROVAL_REGISTER.md).
+
+The authorized independent synthetic catalog command is `npm run qa:isolated:erasure-catalog` under the new `phase9e1` profile. It queries schema metadata only and writes an owner-only ignored report. It has not executed in a database because the existing local Phase81 marker/network cannot be reused. The manual workflow `.github/workflows/zevunio-phase-9e1-privacy-qa.yml` prepares a separately identified Linux-hosted project and includes the migration, catalog, database, REST/Storage and browser checks. Do not interpret the catalog source query or pgTAP inventory as runtime proof.
+
 ## Known data classes and proposed treatment
 
 | Data class | Examples and purpose | Proposed disposition on a verified deletion request | Dependencies and current limitation |
@@ -63,8 +77,14 @@ Google Play currently requires an in-app path and a web resource for account and
 - [Google Play account deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en)
 - [Apple account deletion guidance, App Review 5.1.1(v)](https://developer.apple.com/go/?id=ar-ad-support)
 
-## Synthetic lifecycle-engine checkpoint
+## Historical synthetic lifecycle-engine checkpoint
 
 A source-only synthetic checkpoint adds server-only adapter contracts and tests for export preparation/one-use consumption/expiry cleanup, resumable erasure checkpoints, fail-closed private quarantine flow, and marker-verified synthetic restore orchestration. The export field allowlist is versioned and excludes notification text/body, object keys, credentials, private reviewer notes and cross-account values. Test fixtures use synthetic subjects and bytes only.
 
 This is not a functioning database/Storage lifecycle. No persistent adapter, route, worker schedule, quarantine bucket, provider key custody, live foreign-key catalog export, actual backup restore, or real erasure executor is connected. The erasure adapter requires idempotent locked persistence and step checkpoints, but those properties are only contracts until a disposable database implementation is added and exercised. No preserved owner database or account was queried or changed. The proposed 24-hour export artifact, seven-day cancellation period, seven/30-day synthetic evidence retention and 30-day backup/log periods remain engineering proposals, not approved policy. The account erasure and export production gates remain disabled.
+
+## Runtime status update — 2027-01-02
+
+The local `ZevunioPhase9E1QA` project has a unique marker, project ID, network and ports. Docker Desktop selected wildcard bindings for the Supabase CLI's database, Kong and Mailpit published ports, so guarded startup stopped the newly created service containers before explicit database reset, fixture import or account bootstrap. A mandatory default-binding preflight now detects that local behavior before Supabase startup. The actual schema catalog was not captured. The distinct hosted workflow is prepared but has not run.
+
+No existing Phase81 or shared database/Storage volume, account, recovery snapshot or verification evidence was changed. The current schema is source-reviewed only. No account was erased, no backup was restored and no real scanner was contacted. The full erasure executor remains unavailable until catalog evidence and policy-approved relational, ledger/referral, Auth, shared-record, legal-hold and backup actions are implemented and tested.
