@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import test from "node:test";
 import { decryptSyntheticBackupArtifact, encryptSyntheticBackupArtifact } from "./encrypted-backup-artifacts.mjs";
 import { verifyEncryptedBackupManifest } from "./verify-encrypted-backup-manifest.mjs";
-import { createSyntheticBackup, downloadStorageSnapshot } from "./create-synthetic-backup.mjs";
+import { createSyntheticBackup, downloadStorageSnapshot, verificationCascadeProbeSql } from "./create-synthetic-backup.mjs";
 import { restoreStorageObjects, restoreSyntheticBackup } from "./restore-synthetic-backup.mjs";
 import { recoveryApiConfiguration, STORAGE_METADATA_FILE, recoveryDatabaseConnection, isSyntheticRestoreDatabase, classifyRecoveryDatabaseError, recoveryDatabaseDiagnostic } from "./synthetic-recovery-config.mjs";
 
@@ -223,4 +223,21 @@ test("restore diagnostics accept psql verbose protocol fields and ignore detail 
     constraint: "account_erasure_requests_subject_id_fkey",
     operation: "data-copy",
   });
+});
+
+
+test("verification cascade rehearsal is rollback-only, uses generated synthetic identities and exercises trusted organisation and Auth deletion", () => {
+  const user = "10000000-0000-4000-8000-000000000099";
+  const organisation = "30000000-0000-4000-8000-000000000099";
+  const sql = verificationCascadeProbeSql(user, organisation);
+  assert.match(sql, /^begin;/);
+  assert.match(sql, /rollback;$/);
+  assert.ok(sql.includes("@example.invalid"));
+  assert.ok(sql.includes("set local role service_role;"));
+  assert.ok(sql.includes("delete from public.organisations where id='" + organisation + "'"));
+  assert.ok(sql.includes("delete from auth.users where id='" + user + "'"));
+  assert.ok(sql.includes("Synthetic organisation verification cascade failed"));
+  assert.ok(sql.includes("Synthetic student verification cascade failed"));
+  assert.throws(() => verificationCascadeProbeSql(user, user), /distinct generated UUIDs/);
+  assert.throws(() => verificationCascadeProbeSql("invalid", organisation), /distinct generated UUIDs/);
 });

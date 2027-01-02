@@ -11,6 +11,10 @@ Workflow #24 is synthetic hosted evidence at its exact commit. It does not estab
 Source work after #24 adds streaming AES-256-GCM synthetic backup and restore rehearsal commands. The artifact suite passed 9/9 and manifest checks 3/3. Neither command has run against a QA database or Storage service. Local startup stopped at the IPv4-only Docker default-binding probe before services started, and the owner declined changing Docker Desktop defaults. Preserve the probe. Inventory remains 77 migrations, 15 SQL files and 866 assertions. A full hosted workflow is prepared for owner dispatch only.
 
 
+## Recovery regression checkpoint — workflow #29
+
+Workflow #28 passed recovery-only at 1d63f53. Full workflow #29 at that same commit passed 23/24 QA groups, including 866/866 pgTAP assertions, but restore failed with SQLSTATE 23503 on public.organiser_verifications / organiser_verifications_organisation_id_fkey after the browser suite. The original verification BEFORE DELETE guards return NEW (NULL during DELETE) in the trusted null-user context, which can cancel FK cascades and leave orphans. A forward-only migration corrects the trusted student and organiser DELETE return values; no constraints or grants are relaxed and no data repair is attempted. The backup command now refuses source verification orphans and performs a rollback-only synthetic cascade regression in both recovery-only and full QA. This is an unaccepted source change until hosted execution verifies the new probe and restore. Updated inventory: 78 migrations, 15 SQL files, 866 planned pgTAP assertions. Production gates remain disabled.
+
 ## Product context
 
 Zevunio helps verified college students in India discover events, competitions, internships, scholarships, workshops and other opportunities. Students must complete college affiliation verification before protected platform access. Verified organisations and authorised members may publish opportunities. Verified students can submit opportunities for moderation.

@@ -71,7 +71,7 @@ console.log("Node.js " + process.version + ", npm " + npmVersion + ", locked Sup
 
 const migrationCount = readdirSync(resolve("supabase/migrations")).filter((name) => name.endsWith(".sql")).length;
 const sqlTestCount = readdirSync(resolve("supabase/tests/database")).filter((name) => name.endsWith(".sql")).length;
-assert.equal(migrationCount, 77, "The reviewed Phase 9E.1 branch should contain exactly 77 migrations.");
+assert.equal(migrationCount, 78, "The reviewed Phase 9E.1 branch should contain exactly 78 migrations.");
 assert.equal(sqlTestCount, 15, "The reviewed Phase 9E.1 branch should contain fifteen pgTAP SQL files.");
 const plannedAssertions = readdirSync(resolve("supabase/tests/database"))
   .filter((name) => name.endsWith(".sql"))

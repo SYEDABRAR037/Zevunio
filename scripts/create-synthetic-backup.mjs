@@ -1,6 +1,6 @@
 import nextEnv from "@next/env";
 import { createClient } from "@supabase/supabase-js";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { spawn, execFileSync } from "node:child_process";
 import { createReadStream, createWriteStream } from "node:fs";
 import { chmod, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -88,6 +88,72 @@ function validateStorageArchive(path, bucketNames) {
   }
 }
 
+// Run only in the marker-verified synthetic source, inside a rolled-back transaction.
+function assertVerificationCascadeIntegrity() {
+  const args = ["exec", QA_CONTAINER, "psql", "--no-psqlrc", "--set=ON_ERROR_STOP=1",
+    "--no-password", "--username=postgres", "--dbname=postgres", "--tuples-only", "--no-align", "--quiet"];
+  // Detect existing orphans before capturing an archive. Never repair or drop data.
+  const orphanCheck = `select case when exists(
+    select 1 from public.organiser_verifications v
+    where not exists(select 1 from public.organisations o where o.id=v.organisation_id)
+  ) or exists(
+    select 1 from public.student_verifications v
+    where not exists(select 1 from public.profiles p where p.user_id=v.user_id)
+  ) then 'orphan' else 'clean' end`;
+  if (runCapture("docker", [...args, "--command", orphanCheck]) !== "clean") {
+    fail("Synthetic source contains orphan verification records; backup refused.");
+  }
+  const userId = randomUUID();
+  const organisationId = randomUUID();
+  const sql = verificationCascadeProbeSql(userId, organisationId);
+  runCapture("docker", [...args, "--command", sql]);
+}
+
+function verificationCascadeProbeSql(userId, organisationId) {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuid.test(userId) || !uuid.test(organisationId) || userId === organisationId) {
+    fail("Synthetic verification cascade probe requires distinct generated UUIDs.");
+  }
+  // Match the role and null user context used by browser fixture cleanup.
+  // Generated identities are synthetic; no existing account is selected or deleted.
+  return `begin;
+set local request.jwt.claim.sub = '';
+set local request.jwt.claim.role = '';
+set local request.jwt.claims = '{}';
+insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+values ('${userId}','00000000-0000-0000-0000-000000000000','authenticated','authenticated','zevunio-cascade-${userId}@example.invalid','',now(),'{}','{}',now(),now());
+insert into public.organisations(id,name,created_by) values ('${organisationId}','Synthetic recovery cascade fixture','${userId}');
+insert into public.organiser_verifications(organisation_id) values ('${organisationId}');
+do $probe$ begin
+  if not exists(select 1 from public.student_verifications where user_id='${userId}')
+     or not exists(select 1 from public.organiser_verifications where organisation_id='${organisationId}') then
+    raise exception 'Synthetic verification cascade fixture was not created';
+  end if;
+end $probe$;
+set local role service_role;
+set local request.jwt.claim.role = 'service_role';
+set local request.jwt.claims = '{"role":"service_role"}';
+delete from public.organisations where id='${organisationId}';
+reset role;
+set local request.jwt.claim.role = '';
+set local request.jwt.claims = '{}';
+do $probe$ begin
+  if exists(select 1 from public.organisations where id='${organisationId}')
+     or exists(select 1 from public.organiser_verifications where organisation_id='${organisationId}') then
+    raise exception 'Synthetic organisation verification cascade failed';
+  end if;
+end $probe$;
+delete from auth.users where id='${userId}';
+do $probe$ begin
+  if exists(select 1 from auth.users where id='${userId}')
+     or exists(select 1 from public.profiles where user_id='${userId}')
+     or exists(select 1 from public.student_verifications where user_id='${userId}') then
+    raise exception 'Synthetic student verification cascade failed';
+  end if;
+end $probe$;
+rollback;`;
+}
+
 function migrationLedger() {
   const sql = "select json_build_object('migrationCount',count(*),'lastAppliedMigration',(select version::text || '_' || name || '.sql' from supabase_migrations.schema_migrations order by version desc limit 1))::text from supabase_migrations.schema_migrations";
   const output = runCapture("docker", ["exec", QA_CONTAINER, "psql", "--no-psqlrc", "--set=ON_ERROR_STOP=1", "--no-password", "--username=postgres", "--dbname=postgres", "--tuples-only", "--no-align", "--command", sql]);
@@ -167,6 +233,8 @@ async function downloadStorageSnapshot(client, stageRoot) {
 async function createSyntheticBackup(progress = () => {}) {
   progress("CONFIGURATION");
   const config = configuration();
+  progress("SOURCE_INTEGRITY");
+  assertVerificationCascadeIntegrity();
   progress("PRIVATE_OUTPUT");
   const root = resolve(QA_PROJECT_ROOT, "..", "backup-artifacts");
   await mkdir(root, { recursive: true, mode: 0o700 });
@@ -258,4 +326,4 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
 
-export { createSyntheticBackup, downloadStorageSnapshot, migrationLedger };
+export { createSyntheticBackup, downloadStorageSnapshot, migrationLedger, verificationCascadeProbeSql };
