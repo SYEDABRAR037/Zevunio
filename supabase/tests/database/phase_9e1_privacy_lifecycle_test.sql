@@ -1,5 +1,5 @@
 begin;
-select plan(94);
+select plan(95);
 
 select ok((select relrowsecurity from pg_class where oid='private.personal_data_export_requests'::regclass),
   'export request persistence has RLS enabled');
@@ -84,6 +84,11 @@ select ok(has_function_privilege('service_role','public.list_account_erasure_sto
   and not has_function_privilege('authenticated','public.list_account_erasure_storage_objects(uuid)','execute')
   and not has_function_privilege('anon','public.list_account_erasure_storage_objects(uuid)','execute'),
   'erasure Storage inventory is a subject-scoped service-only RPC');
+select ok(pg_get_functiondef('public.list_account_erasure_storage_objects(uuid)'::regprocedure)
+  like '%private.document_quarantine_jobs%' and pg_get_functiondef('public.list_account_erasure_storage_objects(uuid)'::regprocedure)
+  like '%zevunio-document-quarantine%' and pg_get_functiondef('public.list_account_erasure_storage_objects(uuid)'::regprocedure)
+  like '%document_kind%student%',
+  'erasure inventory includes only the subject student’s still-quarantined evidence');
 select ok((select pg_get_functiondef('public.finish_account_erasure_job(uuid,uuid,boolean,text)'::regprocedure)
   ~ 'state[[:space:]]*<>[[:space:]]*''completed'''),
   'the erasure worker cannot complete until every checkpoint is complete');

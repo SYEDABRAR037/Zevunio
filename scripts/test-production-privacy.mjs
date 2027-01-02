@@ -17,10 +17,16 @@ test('privacy request migration keeps destructive work out of SQL and pins privi
   assert.doesNotMatch(migration, /delete\s+from\s+auth\.users/i);
   assert.doesNotMatch(migration, /delete\s+from\s+storage\.objects/i);
   assert.doesNotMatch(migration, /create\s+trigger/i);
+  const erasureInventory = read('supabase/migrations/20270102050000_phase_9e1_erasure_quarantine_storage.sql');
+  assert.match(erasureInventory, /q\.document_kind='student'/);
+  assert.match(erasureInventory, /zevunio-document-quarantine:v1:/);
+  assert.match(erasureInventory, /grant execute on function public\.list_account_erasure_storage_objects\(uuid\) to service_role/);
+  assert.match(read('supabase/tests/database/phase_9e1_privacy_lifecycle_test.sql'), /includes only the subject student’s still-quarantined evidence/);
 });
 
 test('privacy SQL regression suite is rollback-only and included in exact inventories', () => {
   const sqlFiles = readdirSync(resolve(root, 'supabase/tests/database')).filter((file) => file.endsWith('.sql'));
+  const migrations = readdirSync(resolve(root, 'supabase/migrations')).filter((file) => file.endsWith('.sql'));
   const total = sqlFiles.reduce((sum, file) => {
     const source = readFileSync(resolve(root, 'supabase/tests/database', file), 'utf8');
     assert.match(source, /^\s*begin\s*;/i, `${file} begins a transaction`);
@@ -34,10 +40,13 @@ test('privacy SQL regression suite is rollback-only and included in exact invent
   assert.match(privacy, /another student cannot cancel the request/);
   assert.match(privacy, /administrator cannot mark a request complete/);
   assert.equal(sqlFiles.length, 15);
-  assert.equal(Number(lifecycle.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1]), 94);
-  assert.equal(total, 865);
-  assert.match(read('scripts/qa-isolated-database.mjs'), /files\.length !== 15 \|\| plannedAssertions !== 865/);
-  assert.match(read('scripts/qa-isolated-database.mjs'), /aggregatePgTapDiagnostics\(diagnosticRecords, 15, 865\)/);
+  assert.equal(migrations.length, 77);
+  assert.equal(Number(lifecycle.match(/\bselect\s+plan\s*\(\s*(\d+)\s*\)/i)?.[1]), 95);
+  assert.equal(total, 866);
+  assert.match(read('scripts/qa-isolated-database.mjs'), /files\.length !== 15 \|\| plannedAssertions !== 866/);
+  assert.match(read('scripts/qa-isolated-database.mjs'), /aggregatePgTapDiagnostics\(diagnosticRecords, 15, 866\)/);
+  assert.match(read('scripts/qa-github-preflight.mjs'), /migrationCount, 77/);
+  assert.match(read('scripts/qa-github-preflight.mjs'), /plannedAssertions, 866/);
 });
 
 

@@ -422,11 +422,13 @@ test("erasure Storage adapter accepts only subject-owned allowlisted references 
     ["student-profile-photos", new Set([`${subject}/2b5e7e50-0ec3-4f21-a2f0-1d7a98b1db60.jpg`])],
     ["student-verification", new Set([`${subject}/2b5e7e50-0ec3-4f21-a2f0-1d7a98b1db61.jpg`])],
     ["zevunio-personal-exports", new Set(["personal-exports/" + "a".repeat(48) + ".enc"])],
+    ["zevunio-document-quarantine", new Set(["pending/2b5e7e50-0ec3-4f21-a2f0-1d7a98b1db62.jpg"])],
   ]);
   const rows = [
     { bucket_id: "student-profile-photos", object_path: [...objectPaths.get("student-profile-photos")][0] },
     { bucket_id: "student-verification", object_path: [...objectPaths.get("student-verification")][0] },
     { bucket_id: "zevunio-personal-exports", object_path: [...objectPaths.get("zevunio-personal-exports")][0] },
+    { bucket_id: "zevunio-document-quarantine", object_path: [...objectPaths.get("zevunio-document-quarantine")][0] },
   ];
   const client = {
     async rpc(name, args) {
@@ -451,10 +453,12 @@ test("erasure Storage adapter accepts only subject-owned allowlisted references 
     },
   };
   const storage = new supabaseAdapters.SupabaseOwnedErasureStorage(client);
-  assert.equal((await storage.listOwnedObjects(subject)).length, 3);
-  assert.equal(await storage.removeOwnedObjects(subject), 3);
-  assert.deepEqual([...objectPaths.values()].map((set) => set.size), [0, 0, 0]);
+  assert.equal((await storage.listOwnedObjects(subject)).length, 4);
+  assert.equal(await storage.removeOwnedObjects(subject), 4);
+  assert.deepEqual([...objectPaths.values()].map((set) => set.size), [0, 0, 0, 0]);
 
   rows[0] = { bucket_id: "organisation-verification", object_path: "shared-org/document.jpg" };
+  await assert.rejects(storage.listOwnedObjects(subject), /response was invalid/);
+  rows[0] = { bucket_id: "zevunio-document-quarantine", object_path: "pending/../private.jpg" };
   await assert.rejects(storage.listOwnedObjects(subject), /response was invalid/);
 });

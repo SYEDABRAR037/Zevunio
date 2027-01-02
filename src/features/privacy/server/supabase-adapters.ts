@@ -226,7 +226,7 @@ export class SupabaseExportAudit implements ExportAudit {
   async write() {}
 }
 
-export type ErasureStorageObject = { bucketId: "student-profile-photos" | "student-verification" | "zevunio-personal-exports"; objectPath: string };
+export type ErasureStorageObject = { bucketId: "student-profile-photos" | "student-verification" | "zevunio-personal-exports" | "zevunio-document-quarantine"; objectPath: string };
 
 /**
  * Resolves references through a service-only ownership RPC, removes content
@@ -247,7 +247,7 @@ export class SupabaseOwnedErasureStorage {
       const row = jsonObject(item, "Owned private Storage response was invalid.");
       const bucketId = row.bucket_id;
       const objectPath = row.object_path;
-      if ((bucketId !== "student-profile-photos" && bucketId !== "student-verification" && bucketId !== "zevunio-personal-exports")
+      if ((bucketId !== "student-profile-photos" && bucketId !== "student-verification" && bucketId !== "zevunio-personal-exports" && bucketId !== "zevunio-document-quarantine")
           || typeof objectPath !== "string" || !this.validPath(bucketId, subjectUserId, objectPath)) {
         throw new Error("Owned private Storage response was invalid.");
       }
@@ -268,6 +268,7 @@ export class SupabaseOwnedErasureStorage {
 
   private validPath(bucketId: ErasureStorageObject["bucketId"], subjectUserId: string, objectPath: string): boolean {
     if (bucketId === "zevunio-personal-exports") return /^personal-exports\/[a-f0-9]{48}\.enc$/.test(objectPath);
+    if (bucketId === "zevunio-document-quarantine") return /^pending\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.jpg$/i.test(objectPath);
     return new RegExp(`^${subjectUserId}/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.jpg$`, "i").test(objectPath);
   }
 
