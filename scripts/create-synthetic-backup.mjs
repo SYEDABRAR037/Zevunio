@@ -10,6 +10,7 @@ import { pathToFileURL } from "node:url";
 import { QA_CONTAINER, QA_PROFILE, QA_PROFILE_NAME, QA_PROJECT_ROOT, assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 import { decryptSyntheticBackupArtifact, encryptSyntheticBackupArtifact } from "./encrypted-backup-artifacts.mjs";
 import { verifyEncryptedBackupManifest } from "./verify-encrypted-backup-manifest.mjs";
+import { recoveryApiConfiguration, STORAGE_METADATA_FILE, validStorageMime } from "./synthetic-recovery-config.mjs";
 
 const { loadEnvConfig } = nextEnv;
 const MAX_STORAGE_OBJECTS = 50_000;
@@ -24,7 +25,7 @@ function configuration() {
     fail("Synthetic backup creation is disabled outside the explicit Phase 9E.1 QA operation.");
   }
   const identity = assertIsolatedQaEnvironment({ projectRoot: QA_PROJECT_ROOT, requireServices: true, env: process.env });
-  if (identity.profile.projectId !== "ZevunioPhase9E1QA") fail("Synthetic backup project identity is invalid.");
+  const api = recoveryApiConfiguration(identity, process.env);
   const version = process.env.ZEVUNIO_BACKUP_ACTIVE_KEY_VERSION?.trim() ?? "";
   if (!/^[A-Za-z0-9._-]{1,80}$/.test(version)) fail("Synthetic backup key version is missing or invalid.");
   const variable = `ZEVUNIO_BACKUP_KEY_${version.replace(/[^A-Za-z0-9]/g, "_").toUpperCase()}_BASE64`;
@@ -32,11 +33,7 @@ function configuration() {
   if (!/^(?:[A-Za-z0-9+/]{4}){10}[A-Za-z0-9+/]{3}=$/.test(keyBase64) || Buffer.from(keyBase64, "base64").length !== 32) {
     fail("Synthetic backup key custody is unavailable.");
   }
-  let configuredOrigin = "";
-  try { configuredOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").origin; } catch { /* validated below */ }
-  if (process.env.SUPABASE_SECRET_KEY?.startsWith("sb_secret_") !== true
-      || configuredOrigin !== identity.apiUrl.origin) fail("Synthetic backup API configuration is invalid.");
-  return { version, keyBase64, url: identity.apiUrl.toString(), secretKey: process.env.SUPABASE_SECRET_KEY };
+  return { ...api, version, keyBase64 };
 }
 
 function runCapture(binary, args, input = undefined) {
@@ -81,7 +78,7 @@ function validateStorageArchive(path, bucketNames) {
   } catch { fail("Synthetic Storage backup archive could not be listed."); }
   for (const entry of listing.split(/\r?\n/).filter(Boolean)) {
     const clean = entry.replace(/^\.\//, "").replace(/\/$/, "");
-    if (!clean) continue;
+    if (!clean || clean === STORAGE_METADATA_FILE) continue;
     const parts = clean.split("/");
     if (!bucketNames.includes(parts[0]) || parts.some((part) => !SEGMENT.test(part) || part === "." || part === "..")) {
       fail("Synthetic Storage backup contains an unsafe restore path.");
@@ -124,6 +121,7 @@ async function downloadStorageSnapshot(client, stageRoot) {
   const bucketNames = buckets.map((bucket) => bucket.name).sort();
   let objectCount = 0;
   let totalBytes = 0;
+  const metadata = Object.create(null);
   for (const bucketName of bucketNames) {
     const bucket = client.storage.from(bucketName);
     const pending = [""];
@@ -145,6 +143,9 @@ async function downloadStorageSnapshot(client, stageRoot) {
           if (objectCount > MAX_STORAGE_OBJECTS) fail("Synthetic Storage object count exceeds the backup limit.");
           const { data, error: downloadError } = await bucket.download(key);
           if (downloadError || !data) fail("Synthetic Storage object download failed.");
+          const mime = entry.metadata?.mimetype ?? data.type;
+          if (!validStorageMime(mime)) fail("Synthetic Storage object MIME metadata is invalid.");
+          metadata[`${bucketName}/${key}`] = mime;
           const bytes = new Uint8Array(await data.arrayBuffer());
           totalBytes += bytes.byteLength;
           if (bytes.byteLength < 1 || totalBytes > MAX_STORAGE_BYTES) fail("Synthetic Storage snapshot exceeds the backup size limit.");
@@ -157,6 +158,7 @@ async function downloadStorageSnapshot(client, stageRoot) {
       }
     }
   }
+  await writeFile(join(stageRoot, STORAGE_METADATA_FILE), JSON.stringify(metadata), { flag: "wx", mode: 0o600 });
   return { bucketNames, objectCount, totalBytes };
 }
 
@@ -179,7 +181,7 @@ async function createSyntheticBackup() {
     await commandToFile("docker", ["exec", QA_CONTAINER, "pg_dump", "--format=custom", "--no-owner", "--no-acl", "--username=postgres", "--dbname=postgres"], databasePath);
     const storageRoot = join(working, "storage");
     await mkdir(storageRoot, { mode: 0o700 });
-    const client = createClient(config.url, process.env.SUPABASE_SECRET_KEY, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
+    const client = createClient(config.url, config.secretKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
     const storage = await downloadStorageSnapshot(client, storageRoot);
     const storagePath = join(working, "storage.tar");
     await commandToFile("tar", ["--create", "--file=-", "--directory", storageRoot, "."], storagePath);

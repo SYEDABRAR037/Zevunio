@@ -185,7 +185,9 @@ async function recordCheck(results, label, operation, diagnosticGroup) {
     }
   } else {
     const nodeSummary = parseNodeTestSummary(captured);
-    const safeGroup = label.includes("db-lint") ? "database_lint" : label.includes("db-migration-list") ? "migration_list" : label.includes("db-types") ? "database_types"
+    const safeGroup = label === "synthetic encrypted database and Storage backup" ? "synthetic_backup"
+      : label === "synthetic encrypted database and Storage restore rehearsal" ? "synthetic_restore"
+      : label.includes("db-lint") ? "database_lint" : label.includes("db-migration-list") ? "migration_list" : label.includes("db-types") ? "database_types"
       : label.includes("npm audit") ? "dependency_audit" : label.includes("institution-search") ? "institution_search"
         : label.includes("academic-catalog") ? "academic_catalog" : label.includes("search-matrix") ? "search_matrix"
           : label.includes("retention") ? "retention" : label.includes("typecheck") ? "typecheck"

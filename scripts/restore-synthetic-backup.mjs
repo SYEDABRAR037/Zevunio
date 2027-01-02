@@ -10,6 +10,7 @@ import { pathToFileURL } from "node:url";
 import { QA_CONTAINER, QA_PROFILE_NAME, QA_PROJECT_ROOT, assertIsolatedQaEnvironment } from "./qa-isolated-env.mjs";
 import { decryptSyntheticBackupArtifact } from "./encrypted-backup-artifacts.mjs";
 import { verifyEncryptedBackupManifest } from "./verify-encrypted-backup-manifest.mjs";
+import { recoveryApiConfiguration, STORAGE_METADATA_FILE, validStorageMime } from "./synthetic-recovery-config.mjs";
 
 const { loadEnvConfig } = nextEnv;
 const BACKUP_ROOT = resolve(QA_PROJECT_ROOT, "..", "backup-artifacts");
@@ -26,16 +27,7 @@ function configuration() {
     fail("Synthetic restore is disabled outside the explicit Phase 9E.1 QA operation.");
   }
   const identity = assertIsolatedQaEnvironment({ projectRoot: QA_PROJECT_ROOT, requireServices: true, env: process.env });
-  if (identity.profile.projectId !== "ZevunioPhase9E1QA") fail("Synthetic restore project identity is invalid.");
-  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-  let configuredOrigin = "";
-  try { configuredOrigin = new URL(rawUrl).origin; } catch { /* validated below */ }
-  const secretKey = process.env.SUPABASE_SECRET_KEY ?? "";
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
-  if (configuredOrigin !== identity.apiUrl.origin || !secretKey.startsWith("sb_secret_") || !anonKey) {
-    fail("Synthetic restore API configuration is invalid.");
-  }
-  return { url: identity.apiUrl.toString(), secretKey, anonKey };
+  return recoveryApiConfiguration(identity, process.env);
 }
 
 function runCapture(args, database = "postgres") {
@@ -120,6 +112,7 @@ async function filesUnder(root) {
         fail("Restored Storage object is outside the supported test limits.");
       }
       const key = relative(root, path).split(sep).join("/");
+      if (key === STORAGE_METADATA_FILE) continue;
       const [bucketName, ...segments] = key.split("/");
       if (!BUCKET_NAME.test(bucketName ?? "") || !segments.length
           || segments.some((segment) => !SEGMENT.test(segment) || segment === "." || segment === "..")) {
@@ -148,6 +141,7 @@ function validateStorageArchive(archivePath, allowedBuckets) {
     if (rawPath === "." || rawPath === "./") continue;
     const path = rawPath?.replace(/^\.\//, "").replace(/\/$/, "");
     if ((mode !== "-" && mode !== "d") || !path) fail("Synthetic Storage archive contains an unsupported file type.");
+    if (path === STORAGE_METADATA_FILE && mode === "-" && !seen.has(path)) { seen.add(path); continue; }
     const segments = path.split("/");
     if (!allowedBuckets.includes(segments[0])
         || segments.some((segment) => !SEGMENT.test(segment) || segment === "." || segment === "..")
@@ -167,6 +161,12 @@ async function storageExists(client, bucketName, objectKey) {
 
 async function restoreStorageObjects(service, anonymous, root, bucketNames, backupId) {
   const objects = await filesUnder(root);
+  const metadataPath = join(root, STORAGE_METADATA_FILE);
+  const metadataStat = await lstat(metadataPath);
+  if (!metadataStat.isFile() || metadataStat.isSymbolicLink() || metadataStat.size > 50 * 1024 * 1024 || (metadataStat.mode & 0o077) !== 0) fail("Synthetic Storage MIME metadata is not private or valid.");
+  const metadata = JSON.parse(await readFile(metadataPath, "utf8"));
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) || Object.keys(metadata).length !== objects.length
+      || objects.some((object) => !Object.hasOwn(metadata, `${object.bucketName}/${object.objectKey}`) || !validStorageMime(metadata[`${object.bucketName}/${object.objectKey}`]))) fail("Synthetic Storage MIME metadata does not match the archive.");
   if (objects.some((object) => !bucketNames.includes(object.bucketName))) fail("Restored Storage archive references an unknown private bucket.");
   const restoreToken = randomUUID();
   const created = [];
@@ -178,7 +178,7 @@ async function restoreStorageObjects(service, anonymous, root, bucketNames, back
       const expectedHash = createHash("sha256").update(bytes).digest("hex");
       const candidate = { bucketName: object.bucketName, objectKey, expectedHash };
       const { error } = await service.storage.from(object.bucketName).upload(objectKey, bytes, {
-        contentType: "application/octet-stream", cacheControl: "0", upsert: false,
+        contentType: metadata[`${object.bucketName}/${object.objectKey}`], cacheControl: "0", upsert: false,
       });
       if (error) {
         if (await storageExists(service, object.bucketName, objectKey)) created.push(candidate);

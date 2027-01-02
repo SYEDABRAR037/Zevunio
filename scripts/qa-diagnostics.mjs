@@ -9,7 +9,7 @@ const CHECKPOINTS = Object.freeze({
 });
 const CATEGORIES = new Set(["assertion_mismatch","timeout","navigation_error","network_error","database_error","ambiguous_identifier","syntax_error","undefined_column","undefined_function","undefined_table","sql_lint_error","diagnostic_unavailable","permission_denied","unique_violation","setup_error","subprocess_error","test_failure","unknown_failure","not_run"]);
 const PAGE_STATES = new Set(["login","student_recognition","recognition_review","recognition_unavailable","access_denied","not_found","error_state","empty_state","other"]);
-const GROUPS = new Set(["database","database_importer","database_pgtap","rest_storage","notifications","playwright","institution_search","retention","lint","typecheck","build","review_communications","request_auth_header","qa_isolation","academic_catalog","search_matrix","database_lint","database_types","migration_list","dependency_audit","performance","other_check"]);
+const GROUPS = new Set(["database","database_importer","database_pgtap","rest_storage","notifications","playwright","institution_search","retention","lint","typecheck","build","review_communications","request_auth_header","qa_isolation","academic_catalog","search_matrix","database_lint","database_types","migration_list","dependency_audit","performance","synthetic_backup","synthetic_restore","other_check"]);
 const SQL_ASSERTIONS = new Set(["ok","is","isnt","like","unlike","throws_ok","throws_like","throws_matching","lives_ok","results_eq","results_ne","set_eq","bag_eq","cmp_ok","has_table","has_function","has_column","has_role","has_schema","has_index","has_trigger","has_type","has_extension","can","can_ok","is_empty","isnt_empty"]);
 
 function integer(value, min = 0, max = 10_000_000) {

@@ -8,6 +8,7 @@ import { decryptSyntheticBackupArtifact, encryptSyntheticBackupArtifact } from "
 import { verifyEncryptedBackupManifest } from "./verify-encrypted-backup-manifest.mjs";
 import { createSyntheticBackup, downloadStorageSnapshot } from "./create-synthetic-backup.mjs";
 import { restoreStorageObjects, restoreSyntheticBackup } from "./restore-synthetic-backup.mjs";
+import { recoveryApiConfiguration, STORAGE_METADATA_FILE } from "./synthetic-recovery-config.mjs";
 
 const key = randomBytes(32).toString("base64");
 const backupId = "synthetic-backup-20270103";
@@ -124,7 +125,7 @@ test("Storage snapshot copies nested private synthetic objects and rejects unsaf
     storage: {
       listBuckets: async () => ({ data: [{ name: "student-verification", public: false }], error: null }),
       from: () => ({
-        list: async (prefix, options) => ({ data: options.offset > 0 ? [] : prefix === "" ? [{ id: null, metadata: null, name: "synthetic-user" }] : [{ id: "synthetic-object", metadata: { size: content.length }, name: "evidence.jpg" }], error: null }),
+        list: async (prefix, options) => ({ data: options.offset > 0 ? [] : prefix === "" ? [{ id: null, metadata: null, name: "synthetic-user" }] : [{ id: "synthetic-object", metadata: { size: content.length, mimetype: "image/jpeg" }, name: "evidence.jpg" }], error: null }),
         download: async () => ({ data: new Blob([content]), error: null }),
       }),
     },
@@ -134,6 +135,7 @@ test("Storage snapshot copies nested private synthetic objects and rejects unsaf
     assert.deepEqual(snapshot.bucketNames, ["student-verification"]);
     assert.equal(snapshot.objectCount, 1);
     assert.equal(snapshot.totalBytes, content.length);
+    assert.deepEqual(JSON.parse(await readFile(join(directory, STORAGE_METADATA_FILE), "utf8")), { "student-verification/synthetic-user/evidence.jpg": "image/jpeg" });
     assert.deepEqual(await readFile(join(directory, "student-verification", "synthetic-user", "evidence.jpg")), content);
     const unsafe = { storage: { ...client.storage, from: () => ({ list: async () => ({ data: [{ id: null, metadata: null, name: ".." }], error: null }) }) } };
     await assert.rejects(downloadStorageSnapshot(unsafe, directory), /unsafe object path/);
@@ -149,9 +151,10 @@ test("restore rehearsal verifies private Storage bytes, blocks anonymous reads, 
   const content = Buffer.from("synthetic restored evidence bytes");
   await mkdir(join(directory, bucketName, "synthetic-subject"), { recursive: true, mode: 0o700 });
   await writeFile(sourcePath, content, { mode: 0o600 });
+  await writeFile(join(directory, STORAGE_METADATA_FILE), JSON.stringify({ [`${bucketName}/${objectKey}`]: "image/jpeg" }), { mode: 0o600 });
   const stored = new Map();
   const service = { storage: { from: (bucket) => ({
-    upload: async (key, bytes) => { stored.set(`${bucket}/${key}`, Buffer.from(bytes)); return { data: {}, error: null }; },
+    upload: async (key, bytes, options) => { assert.equal(options.contentType, "image/jpeg"); stored.set(`${bucket}/${key}`, Buffer.from(bytes)); return { data: {}, error: null }; },
     download: async (key) => stored.has(`${bucket}/${key}`) ? { data: new Blob([stored.get(`${bucket}/${key}`)]), error: null } : { data: null, error: new Error("missing") },
     remove: async (keys) => { for (const key of keys) stored.delete(`${bucket}/${key}`); return { data: [], error: null }; },
     list: async (prefix, options) => ({ data: [...stored.keys()].filter((key) => key.startsWith(`${bucket}/${prefix}/`) && key.endsWith(`/${options.search}`)).map(() => ({ name: options.search })), error: null }),
@@ -162,4 +165,12 @@ test("restore rehearsal verifies private Storage bytes, blocks anonymous reads, 
     assert.deepEqual(result, { objectCount: 1, privateDenials: 1 });
     assert.equal(stored.size, 0);
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("recovery configuration consumes the real QA guard shape and current publishable key", () => {
+  const identity = { projectId: "ZevunioPhase9E1QA", apiPort: "58321", databaseContainer: "supabase_db_ZevunioPhase9E1QA" };
+  const env = { NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:58321", SUPABASE_SECRET_KEY: "sb_secret_fixture", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture" };
+  assert.deepEqual(recoveryApiConfiguration(identity, env), { url: env.NEXT_PUBLIC_SUPABASE_URL, secretKey: env.SUPABASE_SECRET_KEY, anonKey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY });
+  for (const invalid of [{ ...identity, projectId: "Zevunio" }, { ...identity, apiPort: "54321" }, { ...identity, databaseContainer: "supabase_db_Zevunio" }]) assert.throws(() => recoveryApiConfiguration(invalid, env), /invalid/);
+  for (const invalid of [{ ...env, NEXT_PUBLIC_SUPABASE_URL: "https://example.invalid" }, { ...env, NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321" }, { ...env, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: undefined, NEXT_PUBLIC_SUPABASE_ANON_KEY: "old-key" }]) assert.throws(() => recoveryApiConfiguration(identity, invalid), /invalid/);
 });
